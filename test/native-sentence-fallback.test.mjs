@@ -31,3 +31,16 @@ test('iPhone/unsupported, no user activation, pack error and missing/altered uni
   assert.equal(await n.enable(),true);assert.equal(await n.translate(query,failed),null);
  }
 });
+
+test('independent local translator does not stop at an unrelated count of completed source rows',async()=>{
+ let calls=0;
+ const native=createNativeSentenceFallback(deps({capability:()=>({availability:async()=> 'available',create:async()=>({translate:async source=>{
+  calls++;const id=source.match(/AB-\d+/u)[0];return '零件 '+id+' 上的薄膜厚度為 30 nm。';
+ }})})}));
+ assert.equal(await native.enable(),true);
+ for(let n=100;n<115;n++){
+  const source='The layer is 30 nm thick on part AB-'+n+'.';
+  assert.equal(await native.translate(source,failed),'零件 AB-'+n+' 上的薄膜厚度為 30 nm。');
+ }
+ assert.equal(calls,15);
+});

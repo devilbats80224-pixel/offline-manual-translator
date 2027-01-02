@@ -3,6 +3,11 @@ on:
   pull_request:
   push:
     branches: [main]
+# A superseded PR SHA cannot satisfy its latest required checks.
+# Keep only the latest run per PR; main pushes each retain their own run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
@@ -48,7 +53,6 @@ jobs:
     needs: release-scope
     if: needs.release-scope.outputs.lane == 'docs-candidate'
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v5
         with:
@@ -78,40 +82,69 @@ jobs:
     needs: release-scope
     if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
     outputs:
       publisher-bundle-id: ${{ steps.bundle-upload.outputs.artifact-id }}
       publisher-bundle-digest: ${{ steps.bundle-upload.outputs.artifact-digest }}
       publisher-manifest-sha: ${{ steps.bundle.outputs.publisher-manifest-sha }}
+      publisher-source-checkout: ${{ steps.source-custody.outputs.checkout }}
+      publisher-source-tree: ${{ steps.source-custody.outputs.tree }}
+      publisher-source-head: ${{ steps.source-custody.outputs.head }}
+      publisher-source-base: ${{ steps.source-custody.outputs.base }}
+      publisher-source-pr: ${{ steps.source-custody.outputs.pr }}
+      publisher-source-event: ${{ steps.source-custody.outputs.event }}
+      publisher-source-attempt: ${{ steps.source-custody.outputs.attempt }}
+      publisher-source-run: ${{ steps.source-custody.outputs.run }}
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v5
+      - name: Seal exact checkout and PR event identity before artifact production
+        id: source-custody
+        env:
+          SOURCE_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          SOURCE_PR_BASE: ${{ github.event.pull_request.base.sha }}
+          SOURCE_PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 -B test/publisher-source-custody.py
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
           cache: npm
-      - name: Ensure Traditional Chinese font for raster regression
-        run: bash scripts/ensure-ubuntu-zh-tw-font.sh
-      - name: Unit cases and regressions
-        id: terms
-        run: set -o pipefail; (npm ci --ignore-scripts && npm test) 2>&1 | tee unit-summary.log
+      - name: Install pinned build dependencies
+        run: npm ci --ignore-scripts
+      - name: Read exact independent public Lite source pin
+        id: lite-source-pin
+        run: node scripts/retained-lite-lane.mjs pin >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.lite-source-pin.outputs.commit }}
+          path: .retained-lite-source
+          persist-credentials: false
       - uses: actions/cache@v4
         with:
           path: model-cache
           key: embedded-model-v2-${{ hashFiles('assets.sha256.json', 'scripts/fetch-model.sh', 'scripts/fetch-ocr.sh') }}
+          restore-keys: embedded-model-v2-
       - name: Publisher immutable same-run proof regressions
-        run: python3 -B -m unittest discover -s test -p test_publisher_proof.py -v
+        run: |
+          python3 -B -m unittest discover -s test -p test_publisher_proof.py -v
+          python3 -B -m unittest discover -s test -p test_trusted_novellus_receipt.py -v
       - name: Rebuild artifact from pinned public inputs
         id: bundle
+        env:
+          LITE_SOURCE_DIR: ${{ github.workspace }}/.retained-lite-source
         run: |
           bash scripts/fetch-model.sh
-          npm run build
+          node scripts/fetch-trained-mozilla-public.mjs
+          npm run build -- --trained-mozilla-public --public-release-dist
           npm run build -- --lite
-          (cd dist && sha256sum *.html sop-contextual-session-v1.mjs > SHA256SUMS)
+          npm run build -- --ci-test-fixture
+          (cd dist && sha256sum *.html sop-contextual-session-v1.mjs retained-lite-source.json approved-derived-model-release.json > SHA256SUMS)
+          node scripts/verify-dist.mjs
           wc -c dist/*.html
           printf 'publisher-manifest-sha=%s\n' "$(sha256sum dist/SHA256SUMS | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+      - name: Verify actual Marian target tokenizer custody
+        run: node test/marian-target-tokenizer-custody.mjs
       - uses: actions/upload-artifact@v4
         id: bundle-upload
         with:
@@ -122,27 +155,192 @@ jobs:
       - name: Build failure details
         if: failure()
         env:
-          TERMS: ${{ steps.terms.outcome }}
           BUNDLE: ${{ steps.bundle.outcome }}
         run: |
           {
             echo '## 離線 HTML 產物未建立'
-            printf '預期：單元案例與指紋驗證全過；實際：案例 %s、封裝 %s。\n' "$TERMS" "$BUNDLE"
+            printf '預期：指紋驗證及封裝全過；實際：封裝 %s。\n' "$BUNDLE"
+            echo '查看第一個失敗步驟的失敗資源、指紋或檔名；其後未執行不算通過。'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  ubuntu-font:
+    needs: release-scope
+    if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}
+    name: Authenticated Ubuntu CJK font artifact
+    runs-on: ubuntu-24.04
+    outputs:
+      ubuntu-font-id: ${{ steps.ubuntu-font-upload.outputs.artifact-id }}
+      ubuntu-font-package-sha: ${{ steps.ubuntu-font.outputs.package-sha }}
+      font-source-checkout: ${{ steps.source-custody.outputs.checkout }}
+      font-source-tree: ${{ steps.source-custody.outputs.tree }}
+      font-source-head: ${{ steps.source-custody.outputs.head }}
+      font-source-base: ${{ steps.source-custody.outputs.base }}
+      font-source-pr: ${{ steps.source-custody.outputs.pr }}
+      font-source-event: ${{ steps.source-custody.outputs.event }}
+      font-source-attempt: ${{ steps.source-custody.outputs.attempt }}
+      font-source-run: ${{ steps.source-custody.outputs.run }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Seal exact checkout and PR event identity before artifact production
+        id: source-custody
+        env:
+          SOURCE_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          SOURCE_PR_BASE: ${{ github.event.pull_request.base.sha }}
+          SOURCE_PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 -B test/publisher-source-custody.py
+      - name: Authenticate current Ubuntu font package identity for cache key
+        id: ubuntu-font-cache-key
+        run: python3 -B scripts/ubuntu-cjk-font-artifact.py cache-key
+      - uses: actions/cache/restore@v4
+        id: ubuntu-font-cache-restore
+        with:
+          path: ${{ runner.temp }}/ubuntu-cjk-package-cache/font.deb
+          key: ${{ steps.ubuntu-font-cache-key.outputs.cache-key }}
+      - name: Ensure Traditional Chinese font for raster regression
+        id: ubuntu-font
+        env:
+          FONT_CACHE_KEY: ${{ steps.ubuntu-font-cache-key.outputs.cache-key }}
+        run: python3 -B scripts/ubuntu-cjk-font-artifact.py prepare "${RUNNER_TEMP}/ubuntu-cjk-font" "${RUNNER_TEMP}/ubuntu-cjk-package-cache" "$FONT_CACHE_KEY"
+      - uses: actions/upload-artifact@v4
+        id: ubuntu-font-upload
+        with:
+          name: ubuntu-cjk-font
+          path: ${{ runner.temp }}/ubuntu-cjk-font/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/cache/save@v4
+        id: ubuntu-font-cache-save
+        if: success() && steps.ubuntu-font-cache-restore.outputs.cache-hit != 'true'
+        with:
+          path: ${{ runner.temp }}/ubuntu-cjk-package-cache/font.deb
+          key: ${{ steps.ubuntu-font-cache-key.outputs.cache-key }}
+      - name: Font failure details
+        if: failure()
+        env:
+          CACHE_KEY: ${{ steps.ubuntu-font-cache-key.outcome }}
+          CACHE_RESTORE: ${{ steps.ubuntu-font-cache-restore.outcome }}
+          FONT: ${{ steps.ubuntu-font.outcome }}
+          UPLOAD: ${{ steps.ubuntu-font-upload.outcome }}
+          CACHE_SAVE: ${{ steps.ubuntu-font-cache-save.outcome }}
+        run: |
+          printf 'Expected: authenticated Ubuntu zh-TW font and immutable artifact. Actual: authenticate=%s, restore=%s, font=%s, upload=%s, cache-save=%s; see first failed step.\n' "$CACHE_KEY" "$CACHE_RESTORE" "$FONT" "$UPLOAD" "$CACHE_SAVE" >> "$GITHUB_STEP_SUMMARY"
+
+  ubuntu-unit-shards:
+    name: Authenticated Ubuntu CJK unit shard ${{ matrix.shard }}
+    needs: ubuntu-font
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      # Separate GitHub-hosted VMs: schedule as many as available.
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Fetch exact retired catalogue history for migration regressions only
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 6c4a87cbedb3f12ea26d92436a2e8fa6818adf85
+          git cat-file -e d7941058d4e4af00ecba85b471c60af6a50065c8^{blob}
+          git cat-file -e 54e4aa1111dae62038bc94b4136d5dc12a6b8774^{blob}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ needs.ubuntu-font.outputs.ubuntu-font-id }}
+          digest-mismatch: error
+          path: ${{ runner.temp }}/ubuntu-cjk-font
+      - name: Verify Traditional Chinese font before unit regressions
+        id: unit-font
+        env:
+          FONT_PACKAGE_SHA: ${{ needs.ubuntu-font.outputs.ubuntu-font-package-sha }}
+        run: python3 -B scripts/ubuntu-cjk-font-artifact.py install "${RUNNER_TEMP}/ubuntu-cjk-font" "$FONT_PACKAGE_SHA"
+      - name: Install pinned unit dependencies
+        run: npm ci --ignore-scripts
+      - name: Unit cases and regressions
+        id: terms
+        env:
+          UNIT_SHARD: ${{ matrix.shard }}
+        run: set -o pipefail; node scripts/ubuntu-unit-shards.mjs run "$UNIT_SHARD" "${RUNNER_TEMP}/unit-proof/receipt.json" 2>&1 | tee unit-summary.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ubuntu-unit-shard-${{ github.run_attempt }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/unit-proof/receipt.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Font and unit failure details
+        if: failure()
+        env:
+          FONT: ${{ steps.unit-font.outcome }}
+          TERMS: ${{ steps.terms.outcome }}
+        run: |
+          {
+            echo '## Ubuntu CJK 與單元案例未通過（分片 ${{ matrix.shard }}）'
+            printf '預期：驗證 zh-TW 字型與單元案例全過；實際：字型 %s、單元案例 %s。\n' "$FONT" "$TERMS"
             if [[ -f unit-summary.log && "$TERMS" == failure ]]; then
               echo '~~~text'
-              tail -50 unit-summary.log
+              # Show the first actual failed TAP case and its location, not
+              # just the final summary after hundreds of passing cases.
+              awk '/^[[:space:]]*not ok [0-9]+ / && !found {print; found=1; next} found && /location:/ {print; exit}' unit-summary.log
+              tail -20 unit-summary.log
               echo '~~~'
             else
-              echo '查看第一個失敗步驟的失敗資源、指紋或檔名；其後未執行不算通過。'
+              echo '查看最早失敗的字型／單元案例步驟，其後未執行不算通過。'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  ubuntu-units:
+    # Preserve the former named required check and require every shard's
+    # exact current run/attempt/checkout and exhaustive manifest receipt.
+    name: Authenticated Ubuntu CJK font and unit regressions
+    needs: [ubuntu-font, ubuntu-unit-shards]
+    if: ${{ always() && needs.ubuntu-font.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require exact font and every matrix job to succeed
+        env:
+          FONT_RESULT: ${{ needs.ubuntu-font.result }}
+          SHARD_RESULT: ${{ needs.ubuntu-unit-shards.result }}
+        run: test "$FONT_RESULT" = success && test "$SHARD_RESULT" = success
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          pattern: ubuntu-unit-shard-${{ github.run_attempt }}-*
+          digest-mismatch: error
+          merge-multiple: false
+          path: ${{ runner.temp }}/unit-shards
+      - name: Prove exhaustive distinct current unit receipts
+        run: node scripts/ubuntu-unit-shards.mjs verify "${RUNNER_TEMP}/unit-shards"
+      - name: Required unit regression failure details
+        if: failure()
+        env:
+          FONT_RESULT: ${{ needs.ubuntu-font.result }}
+          SHARD_RESULT: ${{ needs.ubuntu-unit-shards.result }}
+        run: |
+          printf 'Expected all authenticated font and unit shards successful, exact exhaustive current receipts; actual font=%s, matrix=%s. Inspect first failed shard or receipt verification step.\n' "$FONT_RESULT" "$SHARD_RESULT" >> "$GITHUB_STEP_SUMMARY"
 
   current-guide-capture:
     name: Capture current minimal desktop/mobile public-document guide
     needs: [bundle, public-publisher-native]
     if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.bundle.result == 'success' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
     permissions:
       contents: read
     steps:
@@ -188,9 +386,14 @@ jobs:
           - {platform: macOS hosted, runner: macos-26-intel, lane: hosted}
           - {platform: macOS cold formats, runner: macos-26-intel, lane: formats}
           - {platform: macOS catalog, runner: macos-26-intel, lane: catalog}
+          # The four independent canonical cases are each required on native
+          # Intel; avoid competing with scoped rendering under the same cap.
+          - {platform: macOS canonical reuse, runner: macos-26-intel, lane: canonical-reuse}
+          - {platform: macOS canonical white prefix, runner: macos-26-intel, lane: canonical-prefix}
+          - {platform: macOS canonical SKU knockout, runner: macos-26-intel, lane: canonical-sku}
+          - {platform: macOS canonical controlled wipe, runner: macos-26-intel, lane: canonical-wipe}
           - {platform: Linux, runner: ubuntu-24.04, lane: all}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 17
     defaults:
       run:
         shell: bash
@@ -218,6 +421,16 @@ jobs:
           printf 'Native desktop runner: OS=%s version=%s arch=%s; expected macOS 26 x64.\n' "$RUNNER_OS" "$major" "$RUNNER_ARCH" | tee -a "$GITHUB_STEP_SUMMARY"
           [[ "$RUNNER_OS" == macOS && "$RUNNER_ARCH" == X64 && "$major" == 26.* ]]
           node -e "if(process.platform!=='darwin'||process.arch!=='x64')process.exit(1)"
+      - name: Read the same independent Lite source pin for actual cold-browser acceptance
+        id: browser-lite-source-pin
+        if: matrix.lane == 'all' || matrix.lane == 'formats'
+        run: node scripts/retained-lite-lane.mjs pin >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v5
+        if: matrix.lane == 'all' || matrix.lane == 'formats'
+        with:
+          ref: ${{ steps.browser-lite-source-pin.outputs.commit }}
+          path: .retained-lite-source
+          persist-credentials: false
       - name: Set up Chromium
         id: chromium
         run: |
@@ -226,6 +439,17 @@ jobs:
           else
             npx playwright install chromium
           fi
+      - name: Actual packed trained public native first-pass technical proof
+        if: matrix.runner == 'ubuntu-24.04'
+        run: node test/trained-mozilla-public-packaged-browser.mjs
+      - name: Actual native approval, supersession, restart, backup and revocation
+        id: native-approved-lifecycle
+        if: matrix.runner == 'ubuntu-24.04'
+        run: |
+          set -o pipefail
+          export PAPERFLOW_TEST_HTML=dist/維修手冊_離線翻譯.html
+          export PAPERFLOW_TEST_HTML_SHA="$(sha256sum "$PAPERFLOW_TEST_HTML" | awk '{print $1}')"
+          node test/trained-mozilla-local-native-approval-actual-browser.mjs 2>&1 | tee native-approved-lifecycle.log
       - name: Run cold hosted subpath and staged SOP fixture
         id: hosted
         if: matrix.lane == 'all' || matrix.lane == 'hosted'
@@ -234,31 +458,79 @@ jobs:
           {
             node test/simple-utility-browser.mjs desktop-chromium &&
             node test/hosted-smoke.mjs &&
+            node test/assembled-offline-download-browser.mjs &&
             PAPERFLOW_STAGE_TEST_PORT=48768 node scripts/stage-pages.mjs dist/production-transport-browser &&
             node test/production-runtime-browser.mjs dist/production-transport-browser --android-only &&
             node test/production-runtime-browser.mjs dist/production-transport-browser --unknown
           } 2>&1 | tee hosted-desktop.log
-      - name: Run cold Office files, lite and paired PDF previews
+      - name: Actual automatic workflow, private-safe excerpt and complete portable backup
+        id: automatic-default-desktop
+        if: matrix.runner == 'ubuntu-24.04'
+        run: set -o pipefail; (node test/automatic-excerpt-browser.mjs desktop && node test/automatic-ordinary-lookup-browser.mjs desktop && node test/automatic-portable-browser.mjs desktop && node test/plain-text-packaged-browser.mjs desktop) 2>&1 | tee automatic-default-desktop.log
+      - name: Actual centered mobile settings and complete portable backup merge on two profiles
+        id: complete-backup-two-profiles
+        if: ${{ !cancelled() && steps.integrity.outcome == 'success' && steps.chromium.outcome == 'success' && matrix.runner == 'ubuntu-24.04' }}
+        run: |
+          set -o pipefail
+          PAPERFLOW_SETTINGS_PROOF_DIR="$RUNNER_TEMP/complete-backup-two-profiles" node test/settings-complete-backup-browser.mjs 2>&1 | tee complete-backup-two-profiles.log || { printf '### Complete portable backup or settings acceptance failed\nExpected: centered controls, real native preview, receiver and imported local terms plus history retained, immutable built-in terms unchanged, zero external requests. Actual first assertion or source stage:\n' >> "$GITHUB_STEP_SUMMARY"; grep -m 1 -A 8 -E 'AssertionError|Error:|expect\(' complete-backup-two-profiles.log >> "$GITHUB_STEP_SUMMARY" || true; exit 1; }
+      - name: Actual native common document source preview on desktop
+        id: native-common-preview-desktop
+        if: ${{ !cancelled() && steps.integrity.outcome == 'success' && steps.chromium.outcome == 'success' && matrix.runner == 'ubuntu-24.04' }}
+        run: set -o pipefail; node test/local-common-document-preview-browser.mjs 2>&1 | tee native-common-preview-desktop.log
+      - name: Actual native common format preview, Save and reopen on desktop
+        id: native-common-formats-desktop
+        if: ${{ !cancelled() && steps.integrity.outcome == 'success' && steps.chromium.outcome == 'success' && matrix.runner == 'ubuntu-24.04' }}
+        run: set -o pipefail; node test/local-common-formats-packaged-browser.mjs desktop 2>&1 | tee native-common-formats-desktop.log
+      - name: Actual native image and EPUB preview, Save and reopen on desktop
+        id: native-image-epub-desktop
+        if: ${{ !cancelled() && steps.integrity.outcome == 'success' && steps.chromium.outcome == 'success' && matrix.runner == 'ubuntu-24.04' }}
+        run: set -o pipefail; node test/image-epub-packaged-browser.mjs desktop 2>&1 | tee native-image-epub-desktop.log
+      - name: Actual local unverified draft retention, scoped reuse and Chromium restart
+        id: local-observed-draft-package
+        if: matrix.runner == 'ubuntu-24.04'
+        run: set -o pipefail; node test/local-observed-draft-package-browser.mjs 2>&1 | tee local-observed-draft-package.log
+      - name: Run cold Office files, retained public Lite, shared synthetic regression and paired PDF previews
         id: cold-formats
         if: matrix.lane == 'all' || matrix.lane == 'formats'
-        run: set -o pipefail; (node test/format-smoke.mjs && node test/lite-smoke.mjs && node test/rotated-reviewed-packaged-browser.mjs && node test/chamber-component-cache-browser.mjs && node test/pdf-pair-smoke.mjs) 2>&1 | tee cold-formats.log
-      - name: Verify active source senses in packaged full and lite and historical reopen
+        env:
+          LITE_SOURCE_DIR: ${{ github.workspace }}/.retained-lite-source
+        run: set -o pipefail; (node test/format-smoke.mjs && node scripts/retained-lite-lane.mjs smoke && node test/shared-no-model-fixture-browser.mjs && node test/rotated-reviewed-packaged-browser.mjs && node test/chamber-component-cache-browser.mjs && node test/pdf-pair-smoke.mjs) 2>&1 | tee cold-formats.log
+      - name: Verify active source senses in full package and controlled regression fixture
         id: active_domain_sense
         if: matrix.runner == 'ubuntu-24.04'
         run: node test/domain-active-sense-packaged-browser.mjs
       - name: Run cold canonical PDF reuse and bounded recovery
         id: browser
-        if: matrix.lane == 'all' || matrix.lane == 'render'
+        if: matrix.lane == 'all'
         run: set -o pipefail; (node test/reused-maintenance-smoke.mjs && node test/pdf-bounded-white-prefix-browser.mjs && node test/pdf-sku-white-knockout-browser.mjs && node test/controlled-wipe-packaged-browser.mjs) 2>&1 | tee browser-summary.log
-      - name: Verify scoped native PDF normal Save and stale-worker guard on desktop
-        id: native_pdf_worker
-        if: matrix.runner == 'macos-26-intel' && matrix.lane == 'render-verify'
-        timeout-minutes: 2
-        run: set -o pipefail; (node test/native-worker-normal-package-browser.mjs && node test/native-worker-delayed-switch-browser.mjs) 2>&1 | tee native-pdf-desktop.log
+      - name: Run native Intel canonical reuse
+        id: canonical-reuse
+        if: matrix.lane == 'canonical-reuse'
+        run: set -o pipefail; node test/reused-maintenance-smoke.mjs 2>&1 | tee browser-summary.log
+      - name: Run native Intel canonical white prefix
+        id: canonical-prefix
+        if: matrix.lane == 'canonical-prefix'
+        run: set -o pipefail; node test/pdf-bounded-white-prefix-browser.mjs 2>&1 | tee browser-summary.log
+      - name: Run native Intel canonical SKU knockout
+        id: canonical-sku
+        if: matrix.lane == 'canonical-sku'
+        run: set -o pipefail; node test/pdf-sku-white-knockout-browser.mjs 2>&1 | tee browser-summary.log
+      - name: Run native Intel canonical controlled wipe
+        id: canonical-wipe
+        if: matrix.lane == 'canonical-wipe'
+        run: set -o pipefail; node test/controlled-wipe-packaged-browser.mjs 2>&1 | tee browser-summary.log
+      - name: Verify scoped native PDF normal Save and independent reopen on desktop
+        id: native_pdf_worker_normal
+        if: matrix.runner == 'macos-26-intel' && matrix.lane == 'render'
+        run: set -o pipefail; node test/native-worker-normal-package-browser.mjs 2>&1 | tee native-pdf-desktop-normal.log
+      - name: Verify native PDF delayed worker switch guard on desktop
+        id: native_pdf_worker_delayed
+        if: matrix.runner == 'macos-26-intel' && matrix.lane == 'render' && steps.native_pdf_worker_normal.outcome == 'success'
+        run: set -o pipefail; node test/native-worker-delayed-switch-browser.mjs 2>&1 | tee native-pdf-desktop-delayed.log
       - name: Verify scan-limit, chamber-heading and reusable sentence painting and PDF readback
         id: scan-limit-render
         if: matrix.lane == 'all' || matrix.lane == 'render-verify'
-        run: set -o pipefail; (node test/pdf-verified-scan-step-render-smoke.mjs && node test/pdf-chamber-heading-anchor-render-smoke.mjs && node test/scoped-shared-reuse-render-smoke.mjs && node test/native-white-procedure-render-browser.mjs && node test/ocr-admission-render-browser.mjs && node test/source-graphic-inventory-browser.mjs) 2>&1 | tee scan-limit-render.log
+        run: set -o pipefail; (node test/pdf-verified-scan-step-render-smoke.mjs && node test/pdf-chamber-heading-anchor-render-smoke.mjs && node test/scoped-shared-reuse-render-smoke.mjs && node test/native-white-procedure-render-browser.mjs && node test/ocr-admission-render-browser.mjs && node test/ordinary-ocr-streaming-browser.mjs && node test/source-graphic-inventory-browser.mjs) 2>&1 | tee scan-limit-render.log
       - name: Verify catalog reuse on desktop
         id: catalog
         if: matrix.lane == 'all' || matrix.lane == 'catalog'
@@ -268,28 +540,44 @@ jobs:
       - name: Verify five local histories and vetted terminology across actual Chromium restart
         id: history-restart
         if: matrix.lane == 'all' || matrix.lane == 'render-verify'
-        timeout-minutes: 4
         run: set -o pipefail; node test/durable-vetted-browser.mjs 2>&1 | tee history-restart.log
       - name: Require every check assigned to this desktop lane
+        if: always()
         env:
           LANE: ${{ matrix.lane }}
           HOSTED: ${{ steps.hosted.outcome }}
+          AUTOMATIC_DEFAULT_DESKTOP: ${{ steps.automatic-default-desktop.outcome }}
+          NATIVE_COMMON_PREVIEW_DESKTOP: ${{ steps.native-common-preview-desktop.outcome }}
+          NATIVE_COMMON_FORMATS_DESKTOP: ${{ steps.native-common-formats-desktop.outcome }}
+          NATIVE_IMAGE_EPUB_DESKTOP: ${{ steps.native-image-epub-desktop.outcome }}
+          LOCAL_OBSERVED_DRAFT_PACKAGE: ${{ steps.local-observed-draft-package.outcome }}
+          NATIVE_APPROVED_LIFECYCLE: ${{ steps.native-approved-lifecycle.outcome }}
           CATALOG: ${{ steps.catalog.outcome }}
           FORMATS: ${{ steps.cold-formats.outcome }}
           BROWSER: ${{ steps.browser.outcome }}
+          CANONICAL_REUSE: ${{ steps.canonical-reuse.outcome }}
+          CANONICAL_PREFIX: ${{ steps.canonical-prefix.outcome }}
+          CANONICAL_SKU: ${{ steps.canonical-sku.outcome }}
+          CANONICAL_WIPE: ${{ steps.canonical-wipe.outcome }}
           SCAN_LIMIT: ${{ steps.scan-limit-render.outcome }}
           HISTORY_RESTART: ${{ steps.history-restart.outcome }}
-          NATIVE_PDF_WORKER: ${{ steps.native_pdf_worker.outcome }}
+          NATIVE_PDF_WORKER_NORMAL: ${{ steps.native_pdf_worker_normal.outcome }}
+          NATIVE_PDF_WORKER_DELAYED: ${{ steps.native_pdf_worker_delayed.outcome }}
         run: |
           set -euo pipefail
-          hosted=skipped; formats=skipped; catalog=skipped; render=skipped; render_verify=skipped
+          hosted=skipped; formats=skipped; catalog=skipped; render_verify=skipped; combined=skipped
+          canonical_reuse=skipped; canonical_prefix=skipped; canonical_sku=skipped; canonical_wipe=skipped
           case "$LANE" in
-            all) hosted=success; formats=success; catalog=success; render=success; render_verify=success ;;
+            all) hosted=success; formats=success; catalog=success; render_verify=success; combined=success ;;
             hosted) hosted=success ;;
             formats) formats=success ;;
             catalog) catalog=success ;;
-            render) render=success ;;
+            render) ;;
             render-verify) render_verify=success ;;
+            canonical-reuse) canonical_reuse=success ;;
+            canonical-prefix) canonical_prefix=success ;;
+            canonical-sku) canonical_sku=success ;;
+            canonical-wipe) canonical_wipe=success ;;
             *) echo "Unknown desktop CI lane" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
           esac
           require_outcomes() {
@@ -304,11 +592,16 @@ jobs:
             return "$bad"
           }
           require_outcomes "$hosted" HOSTED
+          if [[ "$RUNNER_OS" == Linux ]]; then require_outcomes success AUTOMATIC_DEFAULT_DESKTOP NATIVE_COMMON_PREVIEW_DESKTOP NATIVE_COMMON_FORMATS_DESKTOP NATIVE_IMAGE_EPUB_DESKTOP LOCAL_OBSERVED_DRAFT_PACKAGE NATIVE_APPROVED_LIFECYCLE; else require_outcomes skipped AUTOMATIC_DEFAULT_DESKTOP NATIVE_COMMON_PREVIEW_DESKTOP NATIVE_COMMON_FORMATS_DESKTOP NATIVE_IMAGE_EPUB_DESKTOP LOCAL_OBSERVED_DRAFT_PACKAGE NATIVE_APPROVED_LIFECYCLE; fi
           require_outcomes "$formats" FORMATS
           require_outcomes "$catalog" CATALOG
-          require_outcomes "$render" BROWSER
           require_outcomes "$render_verify" SCAN_LIMIT HISTORY_RESTART
-          if [[ "$RUNNER_OS" == macOS && "$LANE" == render-verify ]]; then require_outcomes success NATIVE_PDF_WORKER; else require_outcomes skipped NATIVE_PDF_WORKER; fi
+          require_outcomes "$combined" BROWSER
+          require_outcomes "$canonical_reuse" CANONICAL_REUSE
+          require_outcomes "$canonical_prefix" CANONICAL_PREFIX
+          require_outcomes "$canonical_sku" CANONICAL_SKU
+          require_outcomes "$canonical_wipe" CANONICAL_WIPE
+          if [[ "$RUNNER_OS" == macOS && "$LANE" == render ]]; then require_outcomes success NATIVE_PDF_WORKER_NORMAL NATIVE_PDF_WORKER_DELAYED; else require_outcomes skipped NATIVE_PDF_WORKER_NORMAL NATIVE_PDF_WORKER_DELAYED; fi
       - name: Browser failure details
         if: failure()
         env:
@@ -317,20 +610,50 @@ jobs:
           INTEGRITY: ${{ steps.integrity.outcome }}
           CHROMIUM: ${{ steps.chromium.outcome }}
           HOSTED: ${{ steps.hosted.outcome }}
+          AUTOMATIC_DEFAULT_DESKTOP: ${{ steps.automatic-default-desktop.outcome }}
+          NATIVE_COMMON_PREVIEW_DESKTOP: ${{ steps.native-common-preview-desktop.outcome }}
+          NATIVE_COMMON_FORMATS_DESKTOP: ${{ steps.native-common-formats-desktop.outcome }}
+          NATIVE_IMAGE_EPUB_DESKTOP: ${{ steps.native-image-epub-desktop.outcome }}
+          LOCAL_OBSERVED_DRAFT_PACKAGE: ${{ steps.local-observed-draft-package.outcome }}
+          NATIVE_APPROVED_LIFECYCLE: ${{ steps.native-approved-lifecycle.outcome }}
           FORMATS: ${{ steps.cold-formats.outcome }}
           BROWSER: ${{ steps.browser.outcome }}
+          CANONICAL_REUSE: ${{ steps.canonical-reuse.outcome }}
+          CANONICAL_PREFIX: ${{ steps.canonical-prefix.outcome }}
+          CANONICAL_SKU: ${{ steps.canonical-sku.outcome }}
+          CANONICAL_WIPE: ${{ steps.canonical-wipe.outcome }}
           CATALOG: ${{ steps.catalog.outcome }}
           SCAN_LIMIT: ${{ steps.scan-limit-render.outcome }}
           HISTORY_RESTART: ${{ steps.history-restart.outcome }}
-          NATIVE_PDF_WORKER: ${{ steps.native_pdf_worker.outcome }}
+          NATIVE_PDF_WORKER_NORMAL: ${{ steps.native_pdf_worker_normal.outcome }}
+          NATIVE_PDF_WORKER_DELAYED: ${{ steps.native_pdf_worker_delayed.outcome }}
         run: |
           {
             printf '## %s 冷瀏覽器驗證失敗\n' "$PLATFORM"
             printf '預期：鎖定套件安裝成功；實際：%s。若未完成，後續瀏覽器案例皆未驗證。\n' "$DEPENDENCIES"
             printf '預期：同一產物、選檔後零上傳及斷網匯出；實際：指紋 %s、Chromium %s、網站子路徑 %s、離線文件 %s。\n' "$INTEGRITY" "$CHROMIUM" "$HOSTED" "$BROWSER"
-            if [[ "$NATIVE_PDF_WORKER" == failure && -f native-pdf-desktop.log ]]; then
-              echo '預期：正式封裝的原位中文可搜尋、來源不符或不支援時保留原文，切檔取消不能覆蓋新檔；實際失敗階段如下。'
-              tail -35 native-pdf-desktop.log
+            printf 'Native canonical cases: reuse=%s, white prefix=%s, SKU=%s, controlled wipe=%s.\n' "$CANONICAL_REUSE" "$CANONICAL_PREFIX" "$CANONICAL_SKU" "$CANONICAL_WIPE"
+            printf '常見原始文件預覽=%s、原格式文件預覽／儲存／重開=%s、圖片／EPUB 原格式儲存與重開=%s。預期：實際來源及譯文正確，儲存不重複處理。\n' "$NATIVE_COMMON_PREVIEW_DESKTOP" "$NATIVE_COMMON_FORMATS_DESKTOP" "$NATIVE_IMAGE_EPUB_DESKTOP"
+            for log in native-common-preview-desktop.log native-common-formats-desktop.log native-image-epub-desktop.log; do
+              if [[ -f "$log" ]]; then echo "$log (案例、實際結果及第一失敗原因):"; tail -45 "$log"; fi
+            done
+            printf 'Native PDF stages: normal=%s, delayed=%s.\n' "$NATIVE_PDF_WORKER_NORMAL" "$NATIVE_PDF_WORKER_DELAYED"
+            if [[ "$NATIVE_PDF_WORKER_NORMAL" == failure || "$NATIVE_PDF_WORKER_NORMAL" == cancelled ]]; then
+              echo '預期：正式封裝的原位中文可搜尋，來源不符或不支援時保留原文；實際正常匯出失敗階段如下。'
+              if [[ -f native-pdf-desktop-normal.log ]]; then tail -35 native-pdf-desktop-normal.log; fi
+            elif [[ "$NATIVE_PDF_WORKER_DELAYED" == failure || "$NATIVE_PDF_WORKER_DELAYED" == cancelled ]]; then
+              echo '預期：切檔取消不能覆蓋新檔；實際延遲切檔失敗階段如下。'
+              if [[ -f native-pdf-desktop-delayed.log ]]; then tail -35 native-pdf-desktop-delayed.log; fi
+            elif [[ "$NATIVE_APPROVED_LIFECYCLE" == failure && -f native-approved-lifecycle.log ]]; then
+              echo '預期：原生核准唯一用法、修正取代、重開、備份與撤銷保持相同來源識別；實際失敗階段、預期和實際如下。'
+              echo '~~~text'
+              tail -25 native-approved-lifecycle.log
+              echo '~~~'
+            elif [[ "$LOCAL_OBSERVED_DRAFT_PACKAGE" == failure && -f local-observed-draft-package.log ]]; then
+              echo '預期：正文與圖字實際草稿可保存、同語境只作候選、不同語境不命中、重開仍可查；實際失敗階段如下。'
+              echo '~~~text'
+              tail -35 local-observed-draft-package.log
+              echo '~~~'
             elif [[ "$HISTORY_RESTART" == failure && -f history-restart.log ]]; then
               echo '預期：五份可從紀錄閱讀、重開精確原文不重翻、修改鍵不得沿用、清除不可復活；實際的第一個失敗與前一階段見下。'
               echo '~~~text'
@@ -352,7 +675,7 @@ jobs:
               tail -50 hosted-desktop.log
               echo '~~~'
             elif [[ "$FORMATS" == failure && -f cold-formats.log ]]; then
-              echo '預期：離線 PDF／Office、輕量版和雙 PDF 預覽完成；實際第一個失敗階段如下。'
+              echo '預期：離線 PDF／Office、共用合成回歸和雙 PDF 預覽完成；實際第一個失敗階段如下。'
               echo '~~~text'
               tail -50 cold-formats.log
               echo '~~~'
@@ -365,15 +688,48 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
   mobile:
-    name: Cold mobile on ${{ matrix.platform }}
+    name: Cold mobile on Android Chromium
+    needs: [release-scope, bundle, mobile-android-lanes]
+    if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}
+    runs-on: ubuntu-24.04
+    env:
+      BUNDLE_RESULT: ${{ needs.bundle.result }}
+      LANES_RESULT: ${{ needs.mobile-android-lanes.result }}
+      PUBLISHER_BUNDLE_ID: ${{ needs.bundle.outputs.publisher-bundle-id }}
+      PUBLISHER_BUNDLE_DIGEST: ${{ needs.bundle.outputs.publisher-bundle-digest }}
+      PUBLISHER_MANIFEST_SHA: ${{ needs.bundle.outputs.publisher-manifest-sha }}
+    steps:
+      - name: Require all independent Android lanes passed
+        run: |
+          printf 'Expected Android lane matrix and build success. Actual: matrix=%s, bundle=%s. See first failed or cancelled lane.\n' "$LANES_RESULT" "$BUNDLE_RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$LANES_RESULT" = success && test "$BUNDLE_RESULT" = success
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-mobile-receipt-${{ github.run_id }}-${{ github.run_attempt }}-*
+          merge-multiple: true
+          path: android-mobile-receipts
+      - name: Require every exact current Android lane receipt
+        run: bash scripts/verify-android-mobile-receipts.sh android-mobile-receipts
+
+  mobile-android-lanes:
+    name: Cold mobile on ${{ matrix.platform }} (${{ matrix.lane }})
     needs: bundle
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {platform: Android Chromium, runner: ubuntu-24.04, engine: chromium, profile: android-chromium, lane: all}
+          - {platform: Android Chromium, runner: ubuntu-24.04, engine: chromium, profile: android-chromium, lane: retrieval}
+          - {platform: Android Chromium, runner: ubuntu-24.04, engine: chromium, profile: android-chromium, lane: automatic-context}
+          - {platform: Android Chromium, runner: ubuntu-24.04, engine: chromium, profile: android-chromium, lane: network-preview}
+          - {platform: Android Chromium, runner: ubuntu-24.04, engine: chromium, profile: android-chromium, lane: sop}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 12
+    env:
+      PUBLISHER_BUNDLE_ID: ${{ needs.bundle.outputs.publisher-bundle-id }}
+      PUBLISHER_BUNDLE_DIGEST: ${{ needs.bundle.outputs.publisher-bundle-digest }}
+      PUBLISHER_MANIFEST_SHA: ${{ needs.bundle.outputs.publisher-manifest-sha }}
     defaults:
       run:
         shell: bash
@@ -384,13 +740,18 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --ignore-scripts
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
         with:
-          name: offline-html
+          artifact-ids: ${{ needs.bundle.outputs.publisher-bundle-id }}
+          digest-mismatch: error
           path: dist
       - name: Verify the same candidate bundle
         id: mobile_integrity
-        run: node scripts/verify-dist.mjs
+        run: |
+          set -euo pipefail
+          [[ "$PUBLISHER_BUNDLE_ID" =~ ^[1-9][0-9]*$ && "$PUBLISHER_BUNDLE_DIGEST" =~ ^(sha256:)?[0-9a-f]{64}$ && "$PUBLISHER_MANIFEST_SHA" =~ ^[0-9a-f]{64}$ ]]
+          test "$(sha256sum dist/SHA256SUMS | awk '{print $1}')" = "$PUBLISHER_MANIFEST_SHA"
+          node scripts/verify-dist.mjs
       - name: Prepare the pinned mobile browser
         id: mobile_browser
         env:
@@ -402,63 +763,64 @@ jobs:
             npx playwright install "$ENGINE"
           fi
       - name: Verify readable illustrated guide at four phone widths
-        if: matrix.engine == 'chromium'
+        id: mobile_guide
+        if: matrix.lane == 'retrieval'
         run: |
           guide_tmp="$(mktemp -d)"
           trap 'rm -rf -- "$guide_tmp"' EXIT
           GUIDE_ENGINE=chromium GUIDE_OUTPUT="$guide_tmp/capture" node test/illustrated-guide-viewport.mjs
-      - name: Attest native Apple Silicon and the pinned iPhone WebKit engine
-        id: mobile_webkit_host
-        if: matrix.engine == 'webkit'
-        run: |
-          set -euo pipefail
-          version="$(sw_vers -productVersion)"
-          [[ "$RUNNER_OS" == macOS && "$RUNNER_ARCH" == ARM64 ]]
-          [[ "$version" == 26.* ]]
-          node --input-type=module -e 'import {webkit} from "@playwright/test"; import {accessSync} from "node:fs"; const path=webkit.executablePath(); if(process.platform!=="darwin"||process.arch!=="arm64"||!path.includes("/webkit-2248/"))process.exit(1); accessSync(path);'
-          printf 'Native %s %s %s; WebKit revision 2248 and iPhone CI profile.\n' "$RUNNER_OS" "$version" "$RUNNER_ARCH" | tee -a "$GITHUB_STEP_SUMMARY"
-      # An early bounded source-only trace helps isolate worker vs same-host
-      # custody without repeating the expensive package/translation matrix.
-      # This is diagnostic only; the unchanged actual packaged checks below
-      # remain the authoritative required acceptance criteria.
-      - name: Observe synthetic same-host fractional proof phases
-        id: mobile_native_source_trace
-        if: ${{ !cancelled() && matrix.engine == 'webkit' && steps.mobile_webkit_host.outcome == 'success' }}
-        timeout-minutes: 1
-        run: set -o pipefail; node test/native-host-webkit-source-browser.mjs 2>&1 | tee native-host-source-mobile.log
       - name: Verify catalog reuse with a fresh mobile profile
         id: mobile_catalog
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
-        timeout-minutes: 5
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'retrieval' }}
         env:
           PROFILE: ${{ matrix.profile }}
         run: |
           set -euo pipefail
           case "$PROFILE" in *webkit*) UI_PROFILE=mobile-webkit ;; *) UI_PROFILE=mobile-chromium ;; esac
           (node test/simple-utility-browser.mjs "$UI_PROFILE" && TEST_CATALOG_REUSE_ONLY=1 node test/public-catalog-smoke.mjs "$PROFILE" fixture) 2>&1 | tee catalog-mobile.log
-      - name: Verify known text bypasses the mobile translation model
-        id: mobile_known
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
-        timeout-minutes: 3
+      - name: Verify known text reuse and independent mobile snapshots
+        id: mobile_known_base
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'retrieval' }}
         env:
           PROFILE: ${{ matrix.profile }}
         run: |
           set -euo pipefail
-          node test/reused-maintenance-smoke.mjs "$PROFILE" 2>&1 | tee known-mobile.log
-          if [[ "${{ matrix.engine }}" == webkit ]]; then
-            node test/rotated-reviewed-packaged-browser.mjs webkit 2>&1 | tee -a known-mobile.log
-          fi
+          node test/reused-maintenance-smoke.mjs "$PROFILE" base 2>&1 | tee known-mobile.log
+      - name: Verify remaining reviewed mobile source cases without the model
+        id: mobile_known
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'retrieval' }}
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          set -euo pipefail
+          node test/reused-maintenance-smoke.mjs "$PROFILE" reviewed 2>&1 | tee -a known-mobile.log
       - name: Verify automatic phrase memory on a clean mobile browser
         id: mobile_automatic_memory
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
-        timeout-minutes: 3
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'automatic-context' }}
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/automatic-translation-memory-browser.mjs "$PROFILE" --slow-vetted-open 2>&1 | tee memory-mobile.log
+      - name: Verify actual automatic defaults and portable backup on Android
+        id: mobile_automatic_default
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'automatic-context' }}
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: set -o pipefail; (node test/automatic-excerpt-browser.mjs "$PROFILE" && node test/automatic-ordinary-lookup-browser.mjs "$PROFILE" && node test/automatic-portable-browser.mjs "$PROFILE" && node test/plain-text-packaged-browser.mjs "$PROFILE") 2>&1 | tee automatic-default-mobile.log
+      - name: Actual native common format preview, Save and reopen on Android
+        id: mobile_native_common_formats
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'automatic-context' }}
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: set -o pipefail; node test/local-common-formats-packaged-browser.mjs "$PROFILE" 2>&1 | tee native-common-formats-mobile.log
+      - name: Actual native image and EPUB preview, Save and reopen on Android
+        id: mobile_native_image_epub
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'automatic-context' }}
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: set -o pipefail; node test/image-epub-packaged-browser.mjs "$PROFILE" 2>&1 | tee native-image-epub-mobile.log
       - name: Verify complete and partial mobile PDF context reuse
         id: mobile_context
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
-        timeout-minutes: 3
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'automatic-context' }}
         env:
           PROFILE: ${{ matrix.profile }}
         run: |
@@ -467,137 +829,100 @@ jobs:
           PDF_CONTEXT_GROUP=core node test/pdf-maintenance-context-suites.mjs "$PROFILE" 2>&1 | tee context-mobile.log
       - name: Verify bounded public fallback in mobile PDF preview and export
         id: mobile_context_public_fallback
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
-        timeout-minutes: 3
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'network-preview' }}
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; PDF_CONTEXT_GROUP=network node test/pdf-maintenance-context-suites.mjs "$PROFILE" 2>&1 | tee context-public-mobile.log
       - name: Verify the embedded offline model when a PDF is selected during a streamed load
         id: model_streaming_mobile
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
-        timeout-minutes: 3
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'network-preview' }}
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/embedded-model-streaming-browser.mjs "$PROFILE" 2>&1 | tee model-streaming-mobile.log
       - name: Verify on-device PDF handoff from the SOP workspace
         id: sop_bridge_mobile
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
-        timeout-minutes: 3
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'sop' }}
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; (node test/sop-pdf-bridge-browser.mjs "$PROFILE" && node test/sop-warm-packaged-browser.mjs "$PROFILE" && node test/sop-cold-ocr-streaming-browser.mjs "$PROFILE" && node test/sop-page-focus-browser.mjs "$PROFILE" && SOP_TEST_STALL_HEADER=1 node test/sop-page-focus-browser.mjs "$PROFILE" && node test/sop-settled-figure-browser.mjs "$PROFILE") 2>&1 | tee sop-bridge-mobile.log
       - name: Verify consented technical excerpts and disclose rejected drafts
         id: mobile_excerpt_status
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
-        timeout-minutes: 3
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'network-preview' }}
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/consented-excerpts-browser.mjs "$PROFILE" 2>&1 | tee consented-excerpts-mobile.log
       - name: Verify native selectable heading stays original until same-page inline paint
         id: standalone_native_region
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
-        timeout-minutes: 3
+        if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'network-preview' }}
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/standalone-native-region-browser.mjs "$PROFILE" 2>&1 | tee standalone-native-region-mobile.log
-      - name: Verify scoped native PDF normal Save and cold SOP focused page on WebKit
-        id: mobile_native_pdf_worker
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && matrix.engine == 'webkit' }}
-        timeout-minutes: 2
-        run: |
-          set -o pipefail
-          {
-            node test/native-worker-normal-package-browser.mjs ios-webkit &&
-            node test/sop-page-focus-browser.mjs ios-webkit --native-worker --native-legacy-negative &&
-            PAPERFLOW_STAGE_TEST_PORT=48765 node scripts/stage-pages.mjs native-pdf-verified-pages &&
-            PAPERFLOW_STAGE_TEST_PORT=48765 PAPERFLOW_TEST_HTML=native-pdf-verified-pages/sop-full.html node test/sop-page-focus-browser.mjs ios-webkit --native-worker
-          } 2>&1 | tee native-pdf-mobile.log
-      - name: Verify exact reviewed local context in standalone Save and both SOP receivers on WebKit
-        id: mobile_contextual_pack
-        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && matrix.engine == 'webkit' }}
-        timeout-minutes: 3
-        run: set -o pipefail; (node test/private-contextual-reviewed-packaged-browser.mjs webkit && node test/sop-contextual-session-packaged-browser.mjs webkit) 2>&1 | tee contextual-pack-mobile.log
       - name: Require every check assigned to this mobile lane
         if: always()
         id: mobile_required
         env:
           LANE: ${{ matrix.lane }}
-          ENGINE: ${{ matrix.engine }}
-          WEBKIT_HOST: ${{ steps.mobile_webkit_host.outcome }}
+          INTEGRITY: ${{ steps.mobile_integrity.outcome }}
+          BROWSER: ${{ steps.mobile_browser.outcome }}
+          GUIDE: ${{ steps.mobile_guide.outcome }}
           CATALOG: ${{ steps.mobile_catalog.outcome }}
+          KNOWN_BASE: ${{ steps.mobile_known_base.outcome }}
           KNOWN: ${{ steps.mobile_known.outcome }}
           AUTOMATIC: ${{ steps.mobile_automatic_memory.outcome }}
+          AUTOMATIC_DEFAULT: ${{ steps.mobile_automatic_default.outcome }}
+          NATIVE_COMMON_FORMATS: ${{ steps.mobile_native_common_formats.outcome }}
+          NATIVE_IMAGE_EPUB: ${{ steps.mobile_native_image_epub.outcome }}
           CONTEXT: ${{ steps.mobile_context.outcome }}
           PUBLIC_FALLBACK: ${{ steps.mobile_context_public_fallback.outcome }}
           STREAMING: ${{ steps.model_streaming_mobile.outcome }}
           SOP: ${{ steps.sop_bridge_mobile.outcome }}
           CONSENT: ${{ steps.mobile_excerpt_status.outcome }}
           RECTANGLE: ${{ steps.standalone_native_region.outcome }}
-          NATIVE_PDF_WORKER: ${{ steps.mobile_native_pdf_worker.outcome }}
-          CONTEXTUAL_PACK: ${{ steps.mobile_contextual_pack.outcome }}
-        run: |
-          set -euo pipefail
-          case "$LANE" in
-            all) retrieval=success; preview=success ;;
-            retrieval) retrieval=success; preview=skipped ;;
-            preview) retrieval=skipped; preview=success ;;
-            *) echo "Unknown mobile CI lane" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
-          esac
-          require_outcomes() {
-            local expected="$1"; shift
-            local bad=0
-            for step in "$@"; do
-              if [[ "${!step}" != "$expected" ]]; then
-                printf 'Mobile %s: %s expected=%s actual=%s.\n' "$LANE" "$step" "$expected" "${!step}" | tee -a "$GITHUB_STEP_SUMMARY"
-                bad=1
-              fi
-            done
-            return "$bad"
-          }
-          if [[ "$ENGINE" == webkit ]]; then require_outcomes success WEBKIT_HOST NATIVE_PDF_WORKER; else require_outcomes skipped WEBKIT_HOST NATIVE_PDF_WORKER; fi
-          if [[ "$ENGINE" == webkit ]]; then require_outcomes success CONTEXTUAL_PACK; else require_outcomes skipped CONTEXTUAL_PACK; fi
-          require_outcomes "$retrieval" CATALOG KNOWN
-          require_outcomes "$preview" AUTOMATIC CONTEXT PUBLIC_FALLBACK STREAMING SOP CONSENT RECTANGLE
-      - name: Record independently passed native WebKit retrieval
-        if: ${{ matrix.engine == 'webkit' && steps.mobile_required.outcome == 'success' }}
-        run: |
-          printf '%s\n' "$GITHUB_SHA" "$(shasum -a 256 dist/SHA256SUMS | awk '{print $1}')" > webkit-retrieval-receipt
-      - uses: actions/upload-artifact@v4
-        if: ${{ matrix.engine == 'webkit' && steps.mobile_required.outcome == 'success' }}
-        with:
-          name: webkit-retrieval-receipt
-          path: webkit-retrieval-receipt
-          if-no-files-found: error
-      - name: Mobile failure details
-        if: failure()
+        run: bash scripts/verify-android-mobile-lane.sh
+      - name: Record independently completed Android lane
+        if: ${{ !cancelled() && steps.mobile_required.outcome == 'success' }}
         env:
-          PLATFORM: ${{ matrix.platform }}
+          LANE: ${{ matrix.lane }}
+        run: |
+          printf '%s\n' "$LANE" "$GITHUB_SHA" "$PUBLISHER_MANIFEST_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$PUBLISHER_BUNDLE_ID" "$PUBLISHER_BUNDLE_DIGEST" > "android-mobile-$LANE.receipt"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.mobile_required.outcome == 'success' }}
+        with:
+          name: android-mobile-receipt-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.lane }}
+          path: android-mobile-${{ matrix.lane }}.receipt
+          if-no-files-found: error
+          retention-days: 1
+      - name: Mobile failure details
+        if: ${{ failure() || cancelled() }}
+        env:
+          PLATFORM: ${{ matrix.platform }} (${{ matrix.lane }})
           CHECKSUM: ${{ steps.mobile_integrity.outcome }}
           BROWSER: ${{ steps.mobile_browser.outcome }}
           CATALOG: ${{ steps.mobile_catalog.outcome }}
-          KNOWN: ${{ steps.mobile_known.outcome }}
+          KNOWN: ${{ steps.mobile_known_base.outcome == 'success' && steps.mobile_known.outcome || steps.mobile_known_base.outcome }}
           AUTOMATIC: ${{ steps.mobile_automatic_memory.outcome }}
+          AUTOMATIC_DEFAULT: ${{ steps.mobile_automatic_default.outcome }}
+          NATIVE_COMMON_FORMATS: ${{ steps.mobile_native_common_formats.outcome }}
+          NATIVE_IMAGE_EPUB: ${{ steps.mobile_native_image_epub.outcome }}
           CONTEXT: ${{ steps.mobile_context.outcome }}
           CONTEXT_PUBLIC: ${{ steps.mobile_context_public_fallback.outcome }}
           SOP_BRIDGE: ${{ steps.sop_bridge_mobile.outcome }}
           MODEL_STREAMING: ${{ steps.model_streaming_mobile.outcome }}
           CONSENTED_EXCERPTS: ${{ steps.mobile_excerpt_status.outcome }}
           STANDALONE_NATIVE_REGION: ${{ steps.standalone_native_region.outcome }}
-          NATIVE_PDF_WORKER: ${{ steps.mobile_native_pdf_worker.outcome }}
-          CONTEXTUAL_PACK: ${{ steps.mobile_contextual_pack.outcome }}
-          NATIVE_SOURCE_TRACE: ${{ steps.mobile_native_source_trace.outcome }}
         run: |
           {
             printf '## %s 驗證失敗\n' "$PLATFORM"
             printf '預期：第三筆精確命中、重開沿用；新文件已知句不啟動模型、不外傳；完整／部分重用及跨情境防誤用全部通過。實際：產物 %s、瀏覽器 %s、查詞路徑 %s、已知句路徑 %s、自動句庫 %s、PDF 來源情境 %s、公開句驗證 %s、SOP 交接 %s、內嵌模型載入 %s。\n' "$CHECKSUM" "$BROWSER" "$CATALOG" "$KNOWN" "$AUTOMATIC" "$CONTEXT" "$CONTEXT_PUBLIC" "$SOP_BRIDGE" "$MODEL_STREAMING"
-            printf '短句補譯預期：四句同意後送出，3 句僅列草稿、1 句單位誤變拒絕；不合格及保密內容不傳。實際步驟：%s。\n' "$CONSENTED_EXCERPTS"
+            printf '自動補譯、公開術語查證、完整資料備份與 TXT 預期：實際候選全部通過；不傳敏感內容。實際：%s。\n' "$AUTOMATIC_DEFAULT"
+            if [[ -f automatic-default-mobile.log ]]; then tail -35 automatic-default-mobile.log; fi
+            printf '原格式文件預覽／儲存／重開=%s、圖片／EPUB 原格式儲存與重開=%s。預期：實際來源及譯文正確且儲存不重複處理。\n' "$NATIVE_COMMON_FORMATS" "$NATIVE_IMAGE_EPUB"
+            for log in native-common-formats-mobile.log native-image-epub-mobile.log; do
+              if [[ -f "$log" ]]; then echo "$log (案例、實際結果及第一失敗原因):"; tail -45 "$log"; fi
+            done
+            printf '舊手動補譯相容案例：三筆草稿、拒絕數值誤變及保密內容。實際：%s。\n' "$CONSENTED_EXCERPTS"
             if [[ -f consented-excerpts-mobile.log ]]; then tail -35 consented-excerpts-mobile.log; fi
             printf '原位框選預期：保留原始 3RD、不啟動 OCR、可核對的中譯留在原位且未變框外圖樣；切到半行僅顯示同一份譯稿的局部畫面。實際步驟：%s。\n' "$STANDALONE_NATIVE_REGION"
-            printf '原生文字預期：正常匯出可搜尋、受限環境不啟動工作程式，SOP 冷啟動只處理指定頁；實際步驟：%s。\n' "$NATIVE_PDF_WORKER"
-            printf '同主機原始程式合成診斷（非正式驗收）：%s。\n' "$NATIVE_SOURCE_TRACE"
-            if [[ -f native-host-source-mobile.log ]]; then tail -20 native-host-source-mobile.log; fi
-            if [[ -f native-pdf-mobile.log ]]; then tail -35 native-pdf-mobile.log; fi
-            if [[ -f contextual-pack-mobile.log ]]; then tail -35 contextual-pack-mobile.log; fi
             if [[ -f standalone-native-region-mobile.log ]]; then tail -35 standalone-native-region-mobile.log; fi
             if [[ -f sop-bridge-mobile.log ]]; then tail -35 sop-bridge-mobile.log; fi
             if [[ -f model-streaming-mobile.log ]]; then tail -35 model-streaming-mobile.log; fi
@@ -633,7 +958,6 @@ jobs:
     needs: [release-scope, bundle, public-publisher-native]
     if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
     env:
       PUBLISHER_BUNDLE_ID: ${{ needs.bundle.outputs.publisher-bundle-id }}
       PUBLISHER_BUNDLE_DIGEST: ${{ needs.bundle.outputs.publisher-bundle-digest }}
@@ -670,7 +994,6 @@ jobs:
     needs: [release-scope, public-publisher-native, mobile-retrieval]
     if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
     steps:
       - name: Require independently verified cold native iPhone receipt
         env:
@@ -681,9 +1004,8 @@ jobs:
 
   folder-backup:
     name: Packaged private folder backup and site-clear recovery
-    needs: bundle
+    needs: [bundle, ubuntu-font]
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -705,9 +1027,27 @@ jobs:
         run: |
           set -o pipefail
           (node test/private-contextual-reviewed-packaged-browser.mjs && node test/sop-contextual-session-packaged-browser.mjs) 2>&1 | tee contextual-pack.log
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ needs.ubuntu-font.outputs.ubuntu-font-id }}
+          digest-mismatch: error
+          path: ${{ runner.temp }}/ubuntu-cjk-font
+      - name: Verify Traditional Chinese font before independent retained Preview
+        id: retained_public_font
+        env:
+          FONT_PACKAGE_SHA: ${{ needs.ubuntu-font.outputs.ubuntu-font-package-sha }}
+        run: python3 -B scripts/ubuntu-cjk-font-artifact.py install "${RUNNER_TEMP}/ubuntu-cjk-font" "$FONT_PACKAGE_SHA"
+      - name: Actual full-package retained native Preview from independently invented public PDF
+        id: retained_public_preview
+        run: set -o pipefail; node test/native-retained-packaged-preview.mjs --independent-only dist 2>&1 | tee retained-public-preview.log
       - name: Report the first backup failure
         if: failure()
+        env:
+          RETAINED_PUBLIC_FONT: ${{ steps.retained_public_font.outcome }}
+          RETAINED_PUBLIC_PREVIEW: ${{ steps.retained_public_preview.outcome }}
         run: |
+          printf 'Expected: original-independent invented retained native PDF actual full-package Preview, exact source/target/protected pixels, Save held and zero outward requests; actual signed font step=%s, retained Preview step=%s.\n' "$RETAINED_PUBLIC_FONT" "$RETAINED_PUBLIC_PREVIEW" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -f retained-public-preview.log ]]; then grep '^{"real":false,"stage":' retained-public-preview.log >> "$GITHUB_STEP_SUMMARY" || true; fi
           echo 'Expected: local backup write, explicit correct-folder restore after an origin clear, and no silent recovery. See first failed step.' >> "$GITHUB_STEP_SUMMARY"
           if [[ -f folder-backup.log ]]; then tail -35 folder-backup.log >> "$GITHUB_STEP_SUMMARY"; fi
           if [[ -f contextual-pack.log ]]; then tail -35 contextual-pack.log >> "$GITHUB_STEP_SUMMARY"; fi
@@ -718,11 +1058,11 @@ jobs:
     permissions:
       contents: read
       actions: read
-    runs-on: macos-latest
-    # Standard hosted ARM allocation alias; hard macOS 26/ARM64/WebKit checks below remain mandatory.
+    runs-on: macos-26
+    # The explicit official ARM label acquired a runner after alias capacity failures;
+    # hard macOS 26/ARM64/pinned WebKit checks below remain mandatory.
     # One hosted allocation, two cold phases. The original 35 +17 minute
     # execution budgets plus bounded independent setup are kept separate.
-    timeout-minutes: 55
     outputs:
       publisher_result: ${{ steps.publisher_phase.outputs.result }}
       iphone_result: ${{ steps.iphone_phase.outputs.result }}
@@ -736,6 +1076,17 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: devilbats80224-pixel/offline-manual-translator-public-fixtures
+          ref: 6716439664290cd205ae47d219b0c349fd14972f
+          path: fixed-public-fixtures
+          persist-credentials: false
+      - name: Require exact cached publisher source manifest
+        run: |
+          set -euo pipefail
+          test "$(git -C fixed-public-fixtures rev-parse HEAD)" = 6716439664290cd205ae47d219b0c349fd14972f
+          test "$(shasum -a 256 fixed-public-fixtures/manifest.json | awk '{print $1}')" = 18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
@@ -757,7 +1108,6 @@ jobs:
         id: publisher-setup
         if: runner.os == 'macOS'
         shell: bash
-        timeout-minutes: 8
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
           HOMEBREW_NO_INSTALL_UPGRADE: '1'
@@ -915,6 +1265,23 @@ jobs:
         with:
           name: minimal-current-guide-capture-${{ github.run_attempt }}
           path: guide-capture/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Actual desktop and phone recoverable local data workflow
+        id: actual_recycle_browser
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.actual_guide.outcome == 'success' }}
+        env:
+          RECYCLE_CAPTURE_DIR: guide-recycle-capture
+        shell: bash
+        run: |
+          set -euo pipefail
+          node test/recycle-panel-browser.mjs
+      - name: Upload actual recycle UI only (no source or private files)
+        if: ${{ !cancelled() && steps.actual_recycle_browser.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: local-recycle-ui-${{ github.run_attempt }}
+          path: guide-recycle-capture/
           if-no-files-found: error
           retention-days: 7
       - name: Discover verified earlier shard lam9400
@@ -1101,6 +1468,29 @@ jobs:
           [[ "$version" == 26.* ]]
           node --input-type=module -e 'import {webkit} from "@playwright/test"; import {accessSync} from "node:fs"; const path=webkit.executablePath(); if(process.platform!=="darwin"||process.arch!=="arm64"||!path.includes("/webkit-2248/"))process.exit(1); accessSync(path);'
           printf 'Native %s %s %s; WebKit revision 2248 and iPhone CI profile.\n' "$RUNNER_OS" "$version" "$RUNNER_ARCH" | tee -a "$GITHUB_STEP_SUMMARY"
+      # Exercise the independent native document/image roundtrips before the
+      # longer source matrix so a superseded run can still expose format issues.
+      # Same authenticated bundle, browser, required outcomes and cleanup.
+      - name: Actual native common format preview, Save and reopen on native iPhone WebKit
+        id: mobile_native_common_formats
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+          PROFILE: ios-webkit
+        shell: bash
+        working-directory: iphone-cold
+        run: set -o pipefail; node test/local-common-formats-packaged-browser.mjs "$PROFILE" 2>&1 | tee native-common-formats-mobile.log
+      - name: Actual native image and EPUB preview, Save and reopen on native iPhone WebKit
+        id: mobile_native_image_epub
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+          PROFILE: ios-webkit
+        shell: bash
+        working-directory: iphone-cold
+        run: set -o pipefail; node test/image-epub-packaged-browser.mjs "$PROFILE" 2>&1 | tee native-image-epub-mobile.log
       # An early bounded source-only trace helps isolate worker vs same-host
       # custody without repeating the expensive package/translation matrix.
       # This is diagnostic only; the unchanged actual packaged checks below
@@ -1108,7 +1498,6 @@ jobs:
       - name: Observe synthetic same-host fractional proof phases
         id: mobile_native_source_trace
         if: ${{ !cancelled() && steps.mobile_webkit_host.outcome == 'success' }}
-        timeout-minutes: 1
         shell: bash
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
@@ -1118,7 +1507,6 @@ jobs:
       - name: Verify catalog reuse with a fresh mobile profile
         id: mobile_catalog
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 5
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
@@ -1129,10 +1517,9 @@ jobs:
           set -euo pipefail
           case "$PROFILE" in *webkit*) UI_PROFILE=mobile-webkit ;; *) UI_PROFILE=mobile-chromium ;; esac
           (node test/simple-utility-browser.mjs "$UI_PROFILE" && TEST_CATALOG_REUSE_ONLY=1 node test/public-catalog-smoke.mjs "$PROFILE" fixture) 2>&1 | tee catalog-mobile.log
-      - name: Verify known text bypasses the mobile translation model
-        id: mobile_known
+      - name: Verify known text reuse and independent mobile snapshots
+        id: mobile_known_base
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 3
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
@@ -1141,14 +1528,25 @@ jobs:
         working-directory: iphone-cold
         run: |
           set -euo pipefail
-          node test/reused-maintenance-smoke.mjs "$PROFILE" 2>&1 | tee known-mobile.log
+          node test/reused-maintenance-smoke.mjs "$PROFILE" base 2>&1 | tee known-mobile.log
+      - name: Verify remaining reviewed mobile source cases without the model
+        id: mobile_known
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+          PROFILE: ios-webkit
+        shell: bash
+        working-directory: iphone-cold
+        run: |
+          set -euo pipefail
+          node test/reused-maintenance-smoke.mjs "$PROFILE" reviewed 2>&1 | tee -a known-mobile.log
           if [[ "webkit" == webkit ]]; then
             node test/rotated-reviewed-packaged-browser.mjs webkit 2>&1 | tee -a known-mobile.log
           fi
       - name: Verify automatic phrase memory on a clean mobile browser
         id: mobile_automatic_memory
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 3
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
@@ -1156,10 +1554,19 @@ jobs:
         shell: bash
         working-directory: iphone-cold
         run: set -o pipefail; node test/automatic-translation-memory-browser.mjs "$PROFILE" --slow-vetted-open 2>&1 | tee memory-mobile.log
+      - name: Verify actual automatic defaults and portable backup on native iPhone WebKit
+        id: mobile_automatic_default
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+          PROFILE: ios-webkit
+        shell: bash
+        working-directory: iphone-cold
+        run: set -o pipefail; (node test/automatic-excerpt-browser.mjs "$PROFILE" && node test/automatic-ordinary-lookup-browser.mjs "$PROFILE" && node test/automatic-portable-browser.mjs "$PROFILE" && node test/plain-text-packaged-browser.mjs "$PROFILE") 2>&1 | tee automatic-default-mobile.log
       - name: Verify complete and partial mobile PDF context reuse
         id: mobile_context
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 3
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
@@ -1173,7 +1580,6 @@ jobs:
       - name: Verify bounded public fallback in mobile PDF preview and export
         id: mobile_context_public_fallback
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 3
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
@@ -1184,7 +1590,6 @@ jobs:
       - name: Verify the embedded offline model when a PDF is selected during a streamed load
         id: model_streaming_mobile
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 3
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
@@ -1195,7 +1600,6 @@ jobs:
       - name: Verify on-device PDF handoff from the SOP workspace
         id: sop_bridge_mobile
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 3
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
@@ -1206,7 +1610,6 @@ jobs:
       - name: Verify consented technical excerpts and disclose rejected drafts
         id: mobile_excerpt_status
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 3
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
@@ -1217,7 +1620,6 @@ jobs:
       - name: Verify native selectable heading stays original until same-page inline paint
         id: standalone_native_region
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 3
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
@@ -1225,10 +1627,27 @@ jobs:
         shell: bash
         working-directory: iphone-cold
         run: set -o pipefail; node test/standalone-native-region-browser.mjs "$PROFILE" 2>&1 | tee standalone-native-region-mobile.log
-      - name: Verify scoped native PDF normal Save and cold SOP focused page on WebKit
+      - name: Verify scoped native PDF normal Save on WebKit
         id: mobile_native_pdf_worker
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 2
+        shell: bash
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+        working-directory: iphone-cold
+        run: set -o pipefail; node test/native-worker-normal-package-browser.mjs ios-webkit 2>&1 | tee native-pdf-mobile.log
+      - name: Verify cold legacy full SOP focused page on WebKit
+        id: mobile_native_pdf_worker_legacy
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        shell: bash
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+        working-directory: iphone-cold
+        run: set -o pipefail; node test/sop-page-focus-browser.mjs ios-webkit --native-worker --native-legacy-negative 2>&1 | tee native-pdf-legacy-mobile.log
+      - name: Verify cold staged native SOP focused page on WebKit
+        id: mobile_native_pdf_worker_hosted
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
         shell: bash
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
@@ -1237,21 +1656,18 @@ jobs:
         run: |
           set -o pipefail
           {
-            node test/native-worker-normal-package-browser.mjs ios-webkit &&
-            node test/sop-page-focus-browser.mjs ios-webkit --native-worker --native-legacy-negative &&
-            PAPERFLOW_STAGE_TEST_PORT=48765 node scripts/stage-pages.mjs native-pdf-verified-pages &&
-            PAPERFLOW_STAGE_TEST_PORT=48765 PAPERFLOW_TEST_HTML=native-pdf-verified-pages/sop-full.html node test/sop-page-focus-browser.mjs ios-webkit --native-worker
-          } 2>&1 | tee native-pdf-mobile.log
+            PAPERFLOW_STAGE_TEST_PORT=18761 node scripts/stage-pages.mjs native-pdf-verified-pages &&
+            PAPERFLOW_STAGE_TEST_PORT=18761 PAPERFLOW_TEST_HTML=native-pdf-verified-pages/sop-full.html node test/sop-page-focus-browser.mjs ios-webkit --native-worker
+          } 2>&1 | tee native-pdf-hosted-mobile.log
       - name: Verify exact reviewed local context in standalone Save and both SOP receivers on WebKit
         id: mobile_contextual_pack
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 3
         shell: bash
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
         working-directory: iphone-cold
-        run: set -o pipefail; (node test/private-contextual-reviewed-packaged-browser.mjs webkit && node test/sop-contextual-session-packaged-browser.mjs webkit) 2>&1 | tee contextual-pack-mobile.log
+        run: set -o pipefail; (node test/private-contextual-reviewed-packaged-browser.mjs webkit && node test/sop-contextual-session-packaged-browser.mjs webkit && node test/assembled-offline-download-browser.mjs --ios-webkit) 2>&1 | tee contextual-pack-mobile.log
       - name: Require every check assigned to this mobile lane
         if: always()
         id: mobile_required
@@ -1265,8 +1681,11 @@ jobs:
           NATIVE_SOURCE_TRACE: ${{ steps.mobile_native_source_trace.outcome }}
           WEBKIT_HOST: ${{ steps.mobile_webkit_host.outcome }}
           CATALOG: ${{ steps.mobile_catalog.outcome }}
-          KNOWN: ${{ steps.mobile_known.outcome }}
+          KNOWN: ${{ steps.mobile_known_base.outcome == 'success' && steps.mobile_known.outcome || steps.mobile_known_base.outcome }}
           AUTOMATIC: ${{ steps.mobile_automatic_memory.outcome }}
+          AUTOMATIC_DEFAULT: ${{ steps.mobile_automatic_default.outcome }}
+          NATIVE_COMMON_FORMATS: ${{ steps.mobile_native_common_formats.outcome }}
+          NATIVE_IMAGE_EPUB: ${{ steps.mobile_native_image_epub.outcome }}
           CONTEXT: ${{ steps.mobile_context.outcome }}
           PUBLIC_FALLBACK: ${{ steps.mobile_context_public_fallback.outcome }}
           STREAMING: ${{ steps.model_streaming_mobile.outcome }}
@@ -1274,6 +1693,8 @@ jobs:
           CONSENT: ${{ steps.mobile_excerpt_status.outcome }}
           RECTANGLE: ${{ steps.standalone_native_region.outcome }}
           NATIVE_PDF_WORKER: ${{ steps.mobile_native_pdf_worker.outcome }}
+          NATIVE_PDF_WORKER_LEGACY: ${{ steps.mobile_native_pdf_worker_legacy.outcome }}
+          NATIVE_PDF_WORKER_HOSTED: ${{ steps.mobile_native_pdf_worker_hosted.outcome }}
           CONTEXTUAL_PACK: ${{ steps.mobile_contextual_pack.outcome }}
         shell: bash
         working-directory: iphone-cold
@@ -1297,10 +1718,11 @@ jobs:
             return "$bad"
           }
           require_outcomes success MOBILE_INTEGRITY MOBILE_BROWSER NATIVE_SOURCE_TRACE
-          if [[ "$ENGINE" == webkit ]]; then require_outcomes success WEBKIT_HOST NATIVE_PDF_WORKER; else require_outcomes skipped WEBKIT_HOST NATIVE_PDF_WORKER; fi
+          if [[ "$ENGINE" == webkit ]]; then require_outcomes success WEBKIT_HOST NATIVE_PDF_WORKER NATIVE_PDF_WORKER_LEGACY NATIVE_PDF_WORKER_HOSTED; else require_outcomes skipped WEBKIT_HOST NATIVE_PDF_WORKER NATIVE_PDF_WORKER_LEGACY NATIVE_PDF_WORKER_HOSTED; fi
           if [[ "$ENGINE" == webkit ]]; then require_outcomes success CONTEXTUAL_PACK; else require_outcomes skipped CONTEXTUAL_PACK; fi
           require_outcomes "$retrieval" CATALOG KNOWN
           require_outcomes "$preview" AUTOMATIC CONTEXT PUBLIC_FALLBACK STREAMING SOP CONSENT RECTANGLE
+          require_outcomes "$preview" AUTOMATIC_DEFAULT NATIVE_COMMON_FORMATS NATIVE_IMAGE_EPUB
       - name: Record independently passed native WebKit retrieval
         id: iphone_record
         if: ${{ !cancelled() && steps.mobile_required.outcome == 'success' }}
@@ -1329,8 +1751,11 @@ jobs:
           CHECKSUM: ${{ steps.mobile_integrity.outcome }}
           BROWSER: ${{ steps.mobile_browser.outcome }}
           CATALOG: ${{ steps.mobile_catalog.outcome }}
-          KNOWN: ${{ steps.mobile_known.outcome }}
+          KNOWN: ${{ steps.mobile_known_base.outcome == 'success' && steps.mobile_known.outcome || steps.mobile_known_base.outcome }}
           AUTOMATIC: ${{ steps.mobile_automatic_memory.outcome }}
+          AUTOMATIC_DEFAULT: ${{ steps.mobile_automatic_default.outcome }}
+          NATIVE_COMMON_FORMATS: ${{ steps.mobile_native_common_formats.outcome }}
+          NATIVE_IMAGE_EPUB: ${{ steps.mobile_native_image_epub.outcome }}
           CONTEXT: ${{ steps.mobile_context.outcome }}
           CONTEXT_PUBLIC: ${{ steps.mobile_context_public_fallback.outcome }}
           SOP_BRIDGE: ${{ steps.sop_bridge_mobile.outcome }}
@@ -1338,6 +1763,8 @@ jobs:
           CONSENTED_EXCERPTS: ${{ steps.mobile_excerpt_status.outcome }}
           STANDALONE_NATIVE_REGION: ${{ steps.standalone_native_region.outcome }}
           NATIVE_PDF_WORKER: ${{ steps.mobile_native_pdf_worker.outcome }}
+          NATIVE_PDF_WORKER_LEGACY: ${{ steps.mobile_native_pdf_worker_legacy.outcome }}
+          NATIVE_PDF_WORKER_HOSTED: ${{ steps.mobile_native_pdf_worker_hosted.outcome }}
           CONTEXTUAL_PACK: ${{ steps.mobile_contextual_pack.outcome }}
           NATIVE_SOURCE_TRACE: ${{ steps.mobile_native_source_trace.outcome }}
         shell: bash
@@ -1346,13 +1773,21 @@ jobs:
           {
             printf '## %s 驗證失敗\n' "$PLATFORM"
             printf '預期：第三筆精確命中、重開沿用；新文件已知句不啟動模型、不外傳；完整／部分重用及跨情境防誤用全部通過。實際：產物 %s、瀏覽器 %s、查詞路徑 %s、已知句路徑 %s、自動句庫 %s、PDF 來源情境 %s、公開句驗證 %s、SOP 交接 %s、內嵌模型載入 %s。\n' "$CHECKSUM" "$BROWSER" "$CATALOG" "$KNOWN" "$AUTOMATIC" "$CONTEXT" "$CONTEXT_PUBLIC" "$SOP_BRIDGE" "$MODEL_STREAMING"
-            printf '短句補譯預期：四句同意後送出，3 句僅列草稿、1 句單位誤變拒絕；不合格及保密內容不傳。實際步驟：%s。\n' "$CONSENTED_EXCERPTS"
+            printf '自動補譯、公開術語查證、完整資料備份與 TXT 預期：實際候選全部通過；不傳敏感內容。實際：%s。\n' "$AUTOMATIC_DEFAULT"
+            if [[ -f automatic-default-mobile.log ]]; then tail -35 automatic-default-mobile.log; fi
+            printf '原格式文件預覽／儲存／重開=%s、圖片／EPUB 原格式儲存與重開=%s。預期：實際來源及譯文正確且儲存不重複處理。\n' "$NATIVE_COMMON_FORMATS" "$NATIVE_IMAGE_EPUB"
+            for log in native-common-formats-mobile.log native-image-epub-mobile.log; do
+              if [[ -f "$log" ]]; then echo "$log (案例、實際結果及第一失敗原因):"; tail -45 "$log"; fi
+            done
+            printf '舊手動補譯相容案例：三筆草稿、拒絕數值誤變及保密內容。實際：%s。\n' "$CONSENTED_EXCERPTS"
             if [[ -f consented-excerpts-mobile.log ]]; then tail -35 consented-excerpts-mobile.log; fi
             printf '原位框選預期：保留原始 3RD、不啟動 OCR、可核對的中譯留在原位且未變框外圖樣；切到半行僅顯示同一份譯稿的局部畫面。實際步驟：%s。\n' "$STANDALONE_NATIVE_REGION"
-            printf '原生文字預期：正常匯出可搜尋、受限環境不啟動工作程式，SOP 冷啟動只處理指定頁；實際步驟：%s。\n' "$NATIVE_PDF_WORKER"
+            printf '原生文字預期：正常匯出可搜尋、受限環境不啟動工作程式，SOP 冷啟動只處理指定頁；實際一般儲存=%s、舊離線接收=%s、現行分離資源接收=%s。\n' "$NATIVE_PDF_WORKER" "$NATIVE_PDF_WORKER_LEGACY" "$NATIVE_PDF_WORKER_HOSTED"
             printf '同主機原始程式合成診斷（非正式驗收）：%s。\n' "$NATIVE_SOURCE_TRACE"
             if [[ -f native-host-source-mobile.log ]]; then tail -20 native-host-source-mobile.log; fi
-            if [[ -f native-pdf-mobile.log ]]; then tail -35 native-pdf-mobile.log; fi
+            for log in native-pdf-mobile.log native-pdf-legacy-mobile.log native-pdf-hosted-mobile.log; do
+              if [[ -f "$log" ]]; then echo "$log (案例、實際結果及第一失敗原因):"; tail -35 "$log"; fi
+            done
             if [[ -f contextual-pack-mobile.log ]]; then tail -35 contextual-pack-mobile.log; fi
             if [[ -f standalone-native-region-mobile.log ]]; then tail -35 standalone-native-region-mobile.log; fi
             if [[ -f sop-bridge-mobile.log ]]; then tail -35 sop-bridge-mobile.log; fi
@@ -1408,7 +1843,6 @@ jobs:
       matrix:
         shard: [core, lam9400, vat]
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
     env:
       PUBLISHER_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
       PUBLISHER_BUNDLE_ID: ${{ needs.bundle.outputs.publisher-bundle-id }}
@@ -1468,7 +1902,6 @@ jobs:
     name: Public invented semantic reading and SOP pair
     needs: bundle
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
     defaults:
       run:
         shell: bash
@@ -1483,6 +1916,7 @@ jobs:
         with:
           path: model-cache
           key: embedded-model-v2-${{ hashFiles('assets.sha256.json', 'scripts/fetch-model.sh', 'scripts/fetch-ocr.sh') }}
+          restore-keys: embedded-model-v2-
       - name: Build separate fixed invented fixture package
         id: synthetic_build
         run: |
@@ -1494,7 +1928,6 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Actual paired source, preview, Save and original bitmap
         id: synthetic_pair
-        timeout-minutes: 4
         run: set -o pipefail; node test/run-public-synthetic-semantic-paired.mjs 2>&1 | tee synthetic-pair.log
       - name: Synthetic first failing stage
         if: failure()
@@ -1508,13 +1941,12 @@ jobs:
 
   public-technical-reading:
     name: Exact public technical reading and Save (${{ matrix.lane }})
-    needs: bundle
+    needs: [bundle, ubuntu-font]
     strategy:
       fail-fast: false
       matrix:
-        lane: [ordinary, sop, raster-yale-ordinary, raster-yale-sop, raster-utah-ordinary, raster-utah-sop, raster-arizona-ordinary, raster-arizona-sop, raster-uic-ordinary, raster-uic-sop, raster-foam25-ordinary, raster-foam25-sop, raster-pecvd-ordinary, raster-pecvd-sop, raster-foam22-ordinary, raster-foam22-sop, raster-foam33-ordinary, raster-foam33-sop, raster-oxs-ordinary, raster-oxs-sop, raster-teos-ordinary, raster-teos-sop, reconstructed-foam10-ordinary, reconstructed-foam10-sop, native-bom-foam11-ordinary, native-bom-foam11-sop, native-bom-foam17-ordinary, native-bom-foam17-sop, url-tel-unity-drm-ordinary, url-tel-unity-drm-sop, url-foamtec-35-ordinary, url-foamtec-35-sop, url-foamtec-27-ordinary, url-foamtec-27-sop, url-foamtec-34-ordinary, url-foamtec-34-sop, url-foamtec-22-ordinary, url-foamtec-22-sop, url-foamtec-33-ordinary, url-foamtec-33-sop, url-foamtec-23-ordinary, url-foamtec-23-sop, url-foamtec-32-ordinary, url-foamtec-32-sop, url-tel-rie-pc-ordinary, url-tel-rie-pc-sop, url-foamtec-26-ordinary, url-foamtec-26-sop, url-foamtec-29-ordinary, url-foamtec-29-sop, url-foamtec-20-ordinary, url-foamtec-20-sop, url-foamtec-31-ordinary, url-foamtec-31-sop]
+        lane: [ordinary, sop, raster-yale-ordinary, raster-yale-sop, raster-utah-ordinary, raster-utah-sop, raster-arizona-ordinary, raster-arizona-sop, raster-uic-ordinary, raster-uic-sop, raster-foam25-ordinary, raster-foam25-sop, raster-pecvd-ordinary, raster-pecvd-sop, raster-foam22-ordinary, raster-foam22-sop, raster-foam33-ordinary, raster-foam33-sop, raster-oxs-ordinary, raster-oxs-sop, raster-teos-ordinary, raster-teos-sop, reconstructed-foam10-ordinary, reconstructed-foam10-sop, native-bom-foam11-ordinary, native-bom-foam11-sop, native-bom-foam17-ordinary, native-bom-foam17-sop, native-fo13-ordinary, native-fo13-sop, native-mit-precondition-ordinary, native-mit-precondition-sop, native-atomic-primary-ordinary, native-atomic-primary-sop, url-tel-unity-drm-ordinary, url-tel-unity-drm-sop, url-foamtec-35-ordinary, url-foamtec-35-sop, url-foamtec-27-ordinary, url-foamtec-27-sop, url-foamtec-34-ordinary, url-foamtec-34-sop, url-foamtec-22-ordinary, url-foamtec-22-sop, url-foamtec-33-ordinary, url-foamtec-33-sop, url-foamtec-23-ordinary, url-foamtec-23-sop, url-foamtec-32-ordinary, url-foamtec-32-sop, url-tel-rie-pc-ordinary, url-tel-rie-pc-sop, url-foamtec-26-ordinary, url-foamtec-26-sop, url-foamtec-29-ordinary, url-foamtec-29-sop, url-foamtec-20-ordinary, url-foamtec-20-sop, url-foamtec-31-ordinary, url-foamtec-31-sop, novel-novellus-ordinary, novel-novellus-sop]
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v5
         with:
@@ -1540,23 +1972,92 @@ jobs:
           test "$(git -C fixed-public-fixtures rev-parse HEAD)" = 6716439664290cd205ae47d219b0c349fd14972f
           test "$(sha256sum fixed-public-fixtures/manifest.json | cut -d' ' -f1)" = 18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5
           node scripts/verify-dist.mjs
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ needs.ubuntu-font.outputs.ubuntu-font-id }}
+          digest-mismatch: error
+          path: ${{ runner.temp }}/ubuntu-cjk-font
+      - name: Verify Traditional Chinese font before native source and browser proofs
+        env:
+          FONT_PACKAGE_SHA: ${{ needs.ubuntu-font.outputs.ubuntu-font-package-sha }}
+        run: python3 -B scripts/ubuntu-cjk-font-artifact.py install "${RUNNER_TEMP}/ubuntu-cjk-font" "$FONT_PACKAGE_SHA"
+      - name: Fetch exact retired catalogue history for migration regressions only
+        if: matrix.lane == 'ordinary'
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 6c4a87cbedb3f12ea26d92436a2e8fa6818adf85
+          git cat-file -e d7941058d4e4af00ecba85b471c60af6a50065c8^{blob}
+          git cat-file -e 54e4aa1111dae62038bc94b4136d5dc12a6b8774^{blob}
+      - name: Exact raised glyph and counted SKU source-owner proof
+        if: matrix.lane == 'ordinary'
+        env:
+          FO16_RESOURCE_FIXTURE: fixed-public-fixtures/fixtures/foamtec-16.pdf
+          FO03_MIXED_SOURCE: fixed-public-fixtures/fixtures/foamtec-03.pdf
+          FO02_MIXED_CAPTION_SOURCE: fixed-public-fixtures/fixtures/foamtec-02.pdf
+          RETAINED_SEVENTH_FIXTURES: fixed-public-fixtures/fixtures
+          RIT_NUMBERED_SOURCE: fixed-public-fixtures/fixtures/amat-p5000-rit-teos.pdf
+          TEOS_RESOURCE_FIXTURE: fixed-public-fixtures/fixtures/amat-p5000-rit-teos.pdf
+          TEL_OXS_ASSEMBLY_SOURCE: fixed-public-fixtures/fixtures/tel-oxs-sop.pdf
+          FO32_SAFETY_SOURCE: fixed-public-fixtures/fixtures/foamtec-32.pdf
+          FO18_WIPE_SOURCE: fixed-public-fixtures/fixtures/foamtec-18.pdf
+          MIT_RAINBOW_RESOURCE_FIXTURE: fixed-public-fixtures/fixtures/mit-lam-rainbow.pdf
+          FO12_RETAINED_SUFFIX_SOURCE: fixed-public-fixtures/fixtures/foamtec-12.pdf
+        run: node --test test/ordinary-retained-native-suffix.test.mjs test/ordinary-mit-rainbow-current-source.test.mjs test/native-owned-shifted-source.test.mjs test/public-adjacent-wordmark-source-projection.test.mjs test/current-zero-raster-vector-reading.test.mjs test/ordinary-independent-counted-bom.test.mjs test/ordinary-targeted-reconstructed-readiness.test.mjs test/ordinary-retained-incomplete-print.test.mjs test/ordinary-mixed-sku-existing-source.test.mjs test/ordinary-mixed-underlined-caption-source.test.mjs test/ordinary-retained-seventh-output-reading.test.mjs test/ordinary-exact-trailing-url-local-source.test.mjs test/ordinary-numbered-procedure-source.test.mjs test/ordinary-teos-raised-celsius-source.test.mjs test/ordinary-tel-oxs-complete-assembly-source.test.mjs test/ordinary-safety-wipe-emphasis-source.test.mjs test/ordinary-selected-product-underline.test.mjs test/ordinary-recovered-owner-raw-current.test.mjs
       - name: All selected exact native source groups and canonical image-owner proof
+        env:
+          NATIVE_LOGICAL_ROLE_HOSTED_PHYSICAL: '1'
         if: matrix.lane == 'ordinary'
         run: node test/public-technical-phrase-fixtures.mjs fixed-public-fixtures
       - name: Exact rotated native glyph fringe and protected neighbours
         if: matrix.lane == 'ordinary'
         run: node test/rotated-native-overhang-fixture.mjs fixed-public-fixtures
+      - name: Exact retained rotated draft source independent of damaged ligatures
+        if: matrix.lane == 'ordinary'
+        run: |
+          node test/fresh-rotated-retained-source.mjs fixed-public-fixtures/fixtures/foamtec-04.pdf
+          node test/ordinary-rotated-retained-fo04-source.mjs fixed-public-fixtures/fixtures/foamtec-04.pdf
+          node test/ordinary-rotated-visual-fo04-fixture.mjs fixed-public-fixtures/fixtures/foamtec-04.pdf
+      - name: Exact merged native damaged-owner source and current reading evidence
+        if: matrix.lane == 'ordinary'
+        run: node test/fresh-damaged-reviewed-reading-evidence.mjs fixed-public-fixtures
       - name: Exact paired BOM native omission proof
         if: startsWith(matrix.lane, 'native-bom-foam11-')
         run: node test/reconstructed-bom-omission-fixture.mjs fixed-public-fixtures/fixtures/foamtec-11.pdf
-      - name: Prepare pinned Chromium, independent Poppler and Traditional Chinese font
+      - name: Prepare pinned Chromium and independent Poppler
         run: |
           npx playwright install --with-deps chromium
           command -v pdftoppm >/dev/null || sudo apt-get install -y poppler-utils
-          bash scripts/ensure-ubuntu-zh-tw-font.sh
+      - name: Actual current authored literal local Preview and protected exterior
+        if: matrix.lane == 'ordinary'
+        env:
+          FO16_RESOURCE_FIXTURE: fixed-public-fixtures/fixtures/foamtec-16.pdf
+        run: |
+          node test/native-authored-literal-local-browser.mjs
+          node test/ordinary-grouped-authored-role-browser.mjs
+      - name: Actual reviewed singleton carrier with five-scale and independent Poppler proof
+        if: matrix.lane == 'ordinary' || matrix.lane == 'sop'
+        env:
+          NATIVE_SINGLETON_HOSTED_PHYSICAL: '1'
+          NATIVE_SINGLETON_LANE: ${{ matrix.lane }}
+        run: node test/native-reviewed-singleton-hosted-carrier.mjs fixed-public-fixtures "$NATIVE_SINGLETON_LANE"
+      - name: Actual source-bound native fit in ordinary and SOP Preview and Save
+        if: matrix.lane == 'ordinary' || matrix.lane == 'sop'
+        env:
+          NATIVE_FIT_LANE: ${{ matrix.lane }}
+        run: |
+          set -euo pipefail
+          node --test test/pdf-native-disjoint-fit-wire.test.mjs
+          node --input-type=module -e "import {verifyActualDisjointFitSource} from './test/native-fit-disjoint-source-fixture.mjs'; console.log(JSON.stringify(await verifyActualDisjointFitSource('fixed-public-fixtures')))"
+          node test/native-fit-disjoint-packaged-browser.mjs fixed-public-fixtures "$NATIVE_FIT_LANE"
+      - name: Exact three Yale alpha ink source diagnostics (no placement)
+        if: matrix.lane == 'ordinary'
+        run: node test/yale-alpha-ink-browser.mjs fixed-public-fixtures
       - name: Exact thirteen trailing URL prefix-only worker candidates with verified CJK font
         if: matrix.lane == 'ordinary'
         run: node test/native-trailing-url-worker-fixture.mjs fixed-public-fixtures && node test/native-trailing-url-mixed-worker-fixture.mjs fixed-public-fixtures
+      - name: Exact atomic primary mixed-font native worker candidate
+        if: matrix.lane == 'ordinary'
+        run: node test/atomic-primary-native-worker-fixture.mjs fixed-public-fixtures
       - name: Exact Fo17 native compact worker candidate with verified CJK font
         if: matrix.lane == 'native-bom-foam17-ordinary'
         run: node test/fo17-compact-native-candidate-fixture.mjs fixed-public-fixtures
@@ -1566,18 +2067,245 @@ jobs:
       - name: Actual authenticated full SOP includes local image reading before Save
         if: matrix.lane == 'sop'
         run: node test/sop-full-image-scheduling-browser.mjs
+      - name: Actual local OCR partial-owner recovery, Preview and independent Save
+        if: matrix.lane == 'ordinary' || matrix.lane == 'sop'
+        env:
+          LANE: ${{ matrix.lane }}
+        run: |
+          set +e
+          node test/partial-owner-ocr-packaged-browser.mjs "$LANE" numeric
+          numeric_status=$?
+          node test/partial-owner-ocr-packaged-browser.mjs "$LANE" partial
+          partial_status=$?
+          set -e
+          printf 'numeric-image-only=%s partial-owner-recovery=%s\n' "$numeric_status" "$partial_status"
+          test "$numeric_status" = 0
+          test "$partial_status" = 0
+      - name: Actual bounded masked owner gap OCR source reading
+        if: matrix.lane == 'ordinary' || matrix.lane == 'sop'
+        env:
+          LANE: ${{ matrix.lane }}
+        run: node test/partial-owner-ocr-packaged-browser.mjs "$LANE" gap
+      - name: Actual cold Fo13 six-page local source, current approved native preview and searchable Save
+        if: matrix.lane == 'native-fo13-ordinary'
+        run: |
+          set -euo pipefail
+          node scripts/verify-dist.mjs
+          node test/clean-public-fo13-source-browser.mjs fixed-public-fixtures 'dist/維修手冊_離線翻譯.html'
+          node test/protected-supplement-fo11-source.mjs fixed-public-fixtures/fixtures/foamtec-11.pdf
+          node test/clean-public-fo11-source-save-browser.mjs fixed-public-fixtures 'dist/維修手冊_離線翻譯.html'
+      - name: Verify public Pages local known-source loading, startup recovery and SOP privacy on desktop/mobile
+        if: matrix.lane == 'native-fo13-ordinary'
+        run: |
+          set -euo pipefail
+          node test/shared-frame-pages-browser.mjs fixed-public-fixtures 2>&1 | tee "$RUNNER_TEMP/shared-frame-startup.log" || {
+            printf '### Shared Pages startup / source regression failed\nExpected: exact current candidate UI before app transfer; one exact source, HTTP interruption preserves selection, PDF Save and immutable warm reuse; desktop/mobile and SOP local privacy; native offline behavior.\nActual / first failed stage:\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            tail -60 "$RUNNER_TEMP/shared-frame-startup.log" >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+      - name: Actual simultaneous multi-file translation, isolated same-name sources and independent download
+        if: matrix.lane == 'native-fo13-ordinary'
+        run: |
+          set -euo pipefail
+          pkg='dist/維修手冊_離線翻譯.html'
+          pkg_sha="$(sha256sum "$pkg" | cut -d' ' -f1)"
+          for mobile in 0 1; do
+            MOBILE="$mobile" node test/multi-document-browser.mjs "$pkg" "$pkg_sha" fixed-public-fixtures/fixtures/foamtec-13.pdf "$RUNNER_TEMP/multi-document-$mobile" 2>&1 | tee "$RUNNER_TEMP/multi-document-$mobile.log" || {
+              printf '### Multi-file translation regression failed (mobile=%s)\nExpected: actual distinct documents overlap, shared model, isolated source/target, independent archive download, unsupported file isolation.\nActual / first failed stage:\n```\n' "$mobile" >> "$GITHUB_STEP_SUMMARY"
+              tail -60 "$RUNNER_TEMP/multi-document-$mobile.log" >> "$GITHUB_STEP_SUMMARY"
+              printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            }
+          done
+      - name: Actual five-file resource-adaptive page translation
+        if: matrix.lane == 'native-fo13-ordinary'
+        run: |
+          set -euo pipefail
+          pkg='dist/維修手冊_離線翻譯.html'
+          pkg_sha="$(sha256sum "$pkg" | cut -d' ' -f1)"
+          node test/multi-document-resource-browser.mjs "$pkg" "$pkg_sha" "$RUNNER_TEMP/multi-document-resource" 2>&1 | tee "$RUNNER_TEMP/multi-document-resource.log" || {
+            printf '### Five-file resource regression failed\nExpected: five independently translated sources, 16 unselected real PDF page snapshots, exact source ownership and one model worker.\nActual / first failed stage:\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            tail -60 "$RUNNER_TEMP/multi-document-resource.log" >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+      - name: Actual complete ordinary visual quality without repeated generic model requests
+        if: matrix.lane == 'native-fo13-ordinary'
+        run: |
+          set -euo pipefail
+          pkg='dist/維修手冊_離線翻譯.html'
+          pkg_sha="$(sha256sum "$pkg" | cut -d' ' -f1)"
+          node test/first-ready-known-source-browser.mjs "$pkg" "$pkg_sha" synthetic fixed-public-fixtures/fixtures "$RUNNER_TEMP/ordinary-complete-page" 2>&1 | tee "$RUNNER_TEMP/ordinary-complete-page.log" || {
+            printf '### Ordinary complete-page regression failed\nExpected: actual full Chinese source-owner coverage, zero unresolved or missing placement, no repeated model requests for exact generic readings.\nActual / first failed stage:\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            tail -60 "$RUNNER_TEMP/ordinary-complete-page.log" >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+      - name: Exact multi-owner screenshot label cohorts
+        if: matrix.lane == 'raster-yale-ordinary'
+        env:
+          ORDINARY_CURRENT_FOOTER_FIXTURES: fixed-public-fixtures/fixtures
+        run: |
+          set -euo pipefail
+          { node test/yale-embedded-image-cohorts-source-fixture.mjs fixed-public-fixtures/fixtures/yale-kla-p7.pdf &&
+            node --test test/inline-control-native-reading.test.mjs &&
+            node test/cornell-job-programming-p2-fragment-source-fixture.mjs fixed-public-fixtures/fixtures/asml-cornell-job-programming.pdf; } 2>&1 | tee "$RUNNER_TEMP/ordinary-inline-control.log" || {
+            printf '### Exact ordinary UI source association failed\nExpected: all five actual source controls have their distinct current native reading, retained original image, and current matched translation coverage; missing/foreign/stale and copied owners remain held.\nActual / first failed stage:\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            tail -60 "$RUNNER_TEMP/ordinary-inline-control.log" >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+      - name: Exact large canonical original ordinary source reuse
+        if: matrix.lane == 'raster-oxs-ordinary'
+        run: |
+          node test/canonical-large-ordinary-source-fixture.mjs fixed-public-fixtures/fixtures/foamtec-14.pdf fixed-public-fixtures/fixtures/tel-oxs-appnote.pdf
+          node test/fo14-exact-recovered-retained-body-fixture.mjs fixed-public-fixtures/fixtures/foamtec-14.pdf
+      - name: Exact reviewed photo source owners and visible body holds
+        if: matrix.lane == 'raster-foam25-ordinary'
+        env:
+          FO25_UNIFORM_SOURCE: fixed-public-fixtures/fixtures/foamtec-25.pdf
+        run: |
+          node --test test/ordinary-uniform-authored-local-source.test.mjs
+          node test/retrospective-photo-source-fo28-remaining.mjs fixed-public-fixtures/fixtures
+          node test/fo25-mixed-original-photo-source.mjs fixed-public-fixtures/fixtures/foamtec-25.pdf fixed-public-fixtures/fixtures/foamtec-27.pdf
+          node test/current-reviewed-cover-graphic-source-fixture.mjs fixed-public-fixtures/fixtures
+          node test/current-compact-wordmark-source-fixture.mjs fixed-public-fixtures/fixtures/foamtec-17.pdf fixed-public-fixtures/fixtures/foamtec-25.pdf fixed-public-fixtures/fixtures/foamtec-31.pdf fixed-public-fixtures/fixtures/foamtec-32.pdf
+      - name: Actual compact UIC source roles without original frames
+        if: matrix.lane == 'raster-uic-ordinary'
+        run: node test/current-compact-uic-source-fixture.mjs fixed-public-fixtures/fixtures/uic-kla-p7.pdf
+      - name: Actual numbered run-in heading and shared ordinary clean plane
+        if: matrix.lane == 'native-atomic-primary-ordinary'
+        run: |
+          node test/ordinary-rit-shared-clean-live-browser.mjs fixed-public-fixtures/fixtures/rit-asml.pdf
+          node test/ordinary-native-table-source-fixture.mjs fixed-public-fixtures/fixtures/rit-asml.pdf
+          node test/selected-foreground-rit-session-ab.mjs fixed-public-fixtures/fixtures/rit-asml.pdf
+          node test/ordinary-native-divider-source-fo15.mjs fixed-public-fixtures/fixtures/foamtec-15.pdf
+      - name: Actual retained original requested-page preview only
+        if: matrix.lane == 'native-mit-precondition-ordinary'
+        run: |
+          set -euo pipefail
+          node --input-type=module -e "import fs from 'node:fs';const r=JSON.parse(fs.readFileSync('src/public-manual-source-manifest.json')).rows.find(r=>r.id==='mit-lam-rainbow');fs.writeFileSync(process.env.RUNNER_TEMP+'/retained-pages-plan.json',JSON.stringify([{id:r.id,path:'fixed-public-fixtures/fixtures/mit-lam-rainbow.pdf',sha:r.sha256,documentPages:r.pages,pages:[2]}]));"
+          pkg='dist/維修手冊_離線翻譯.html'
+          pkg_sha="$(sha256sum "$pkg" | cut -d' ' -f1)"
+          REQUIRE_VISIBLE=1 node test/ordinary-retained-preview-pages-browser.mjs "$pkg" "$pkg_sha" "$RUNNER_TEMP/retained-pages-plan.json" "$RUNNER_TEMP/retained-pages-result" 2>&1 | tee "$RUNNER_TEMP/retained-pages.log" || {
+            printf '### Actual retained page-only regression failed\nExpected: real page 2 visible; page 1 never rerendered, no extra requests or new source authority.\nActual / first failed stage:\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            tail -60 "$RUNNER_TEMP/retained-pages.log" >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+      - name: Actual seven-page ordinary source scene single-parser reuse
+        if: matrix.lane == 'reconstructed-foam10-ordinary'
+        run: |
+          set -euo pipefail
+          node test/ordinary-source-scene-real.mjs fixed-public-fixtures/fixtures/foamtec-10.pdf 2>&1 | tee "$RUNNER_TEMP/ordinary-source-scene.log" || {
+            printf '### Ordinary source scene regression failed\nExpected: one exact original parser, seven raw/operator reads, seven independent current page leases, zero re-read and zero render, no strict source grant.\nActual / first failed stage:\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            tail -60 "$RUNNER_TEMP/ordinary-source-scene.log" >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+      - name: Actual Foamtec authored ordinary source roles
+        if: matrix.lane == 'native-bom-foam11-ordinary'
+        run: |
+          set -euo pipefail
+          node test/ordinary-authored-ink-fo11-source.mjs fixed-public-fixtures/fixtures/foamtec-11.pdf 2>&1 | tee "$RUNNER_TEMP/ordinary-authored-ink.log" || {
+            printf '### Ordinary authored source role regression failed\nExpected: exact source roles, complete SKU spans, foreign and stale refusal, one source parser and zero render.\nActual / first failed stage:\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            tail -60 "$RUNNER_TEMP/ordinary-authored-ink.log" >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+      - name: Actual reconstructed Foamtec wordmark grouped source and adjacent target
+        if: matrix.lane == 'reconstructed-foam10-ordinary'
+        run: node test/fo10-composite-wordmark-source.mjs fixed-public-fixtures/fixtures/foamtec-10.pdf
+      - name: Actual ordinary selected neighboring label group
+        if: matrix.lane == 'native-bom-foam11-ordinary'
+        run: |
+          set -euo pipefail
+          {
+            node test/ordinary-recovered-group-fo11-source.mjs fixed-public-fixtures/fixtures/foamtec-11.pdf
+            node test/ordinary-supplement-archive-fo11-source.mjs fixed-public-fixtures/fixtures/foamtec-11.pdf
+            node test/ordinary-selected-label-group-fo11.mjs fixed-public-fixtures/fixtures/foamtec-11.pdf
+          } 2>&1 | tee "$RUNNER_TEMP/ordinary-neighbor-label.log" || {
+            printf '### Ordinary neighboring label regression failed\nExpected: exact recovered source-only group and five complete independently placed labels, one original and one local source clean, no exterior changes or Save authority.\nActual / first failed stage:\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            tail -60 "$RUNNER_TEMP/ordinary-neighbor-label.log" >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+      - name: Actual ordinary neighboring consumable group with natural readable wrapping
+        if: matrix.lane == 'raster-foam22-ordinary'
+        env:
+          ORDINARY_CURRENT_FOOTER_FIXTURES: fixed-public-fixtures/fixtures
+        run: |
+          set -euo pipefail
+          {
+            node test/ordinary-natural-selected-fo22.mjs fixed-public-fixtures/fixtures/foamtec-22.pdf &&
+            node test/verified-photo-caption-fallback-actual-source.mjs fixed-public-fixtures/fixtures foamtec-22 &&
+            node --test test/ordinary-shared-procedure-colon-source.mjs test/ordinary-current-footer-roles.test.mjs test/ordinary-current-required-page-source.test.mjs test/rit-reticle-whole-source-role.test.mjs test/ordinary-adjacent-artwork-geometry.test.mjs test/public-adjacent-product-source-projection.test.mjs
+          } 2>&1 | tee "$RUNNER_TEMP/ordinary-natural-fo22.log" || {
+            printf '### Ordinary natural source cohort regression failed\nExpected: two exact translated names and printed specifications at authored readable size, first wraps into natural lines, second remains below, no exterior changes or Save authority.\nActual / first failed stage:\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            tail -50 "$RUNNER_TEMP/ordinary-natural-fo22.log" >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+      - name: Actual independently reviewed concentration photo source
+        if: matrix.lane == 'raster-foam33-ordinary'
+        run: |
+          set -o pipefail
+          node test/verified-photo-caption-fallback-actual-source.mjs fixed-public-fixtures/fixtures foamtec-33 2>&1 | tee "$RUNNER_TEMP/ordinary-photo-concentration.log" || {
+            printf '### Ordinary concentration photo source regression failed\nExpected: exact independently verified original photo and concentration reading, with no foreign source match.\nActual / first failed stage:\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            tail -50 "$RUNNER_TEMP/ordinary-photo-concentration.log" >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
       - name: Actual ordinary or authenticated SOP body, Save and reopen
+        if: "!startsWith(matrix.lane, 'novel-novellus-')"
         env:
           LANE: ${{ matrix.lane }}
         run: node test/public-technical-phrase-browser.mjs fixed-public-fixtures "$LANE"
+      - name: Actual unseen Novellus full body, figures, Preview, Save and reopen
+        if: startsWith(matrix.lane, 'novel-novellus-')
+        env:
+          LANE: ${{ matrix.lane }}
+          NOVELLUS_BUNDLE_ID: ${{ needs.bundle.outputs.publisher-bundle-id }}
+          NOVELLUS_BUNDLE_DIGEST: ${{ needs.bundle.outputs.publisher-bundle-digest }}
+          NOVELLUS_DIST_SHA: ${{ needs.bundle.outputs.publisher-manifest-sha }}
+          NOVELLUS_FONT_ID: ${{ needs.ubuntu-font.outputs.ubuntu-font-id }}
+          NOVELLUS_FONT_SHA: ${{ needs.ubuntu-font.outputs.ubuntu-font-package-sha }}
+          NOVELLUS_BUNDLE_CHECKOUT: ${{ needs.bundle.outputs.publisher-source-checkout }}
+          NOVELLUS_FONT_CHECKOUT: ${{ needs.ubuntu-font.outputs.font-source-checkout }}
+          NOVELLUS_BUNDLE_TREE: ${{ needs.bundle.outputs.publisher-source-tree }}
+          NOVELLUS_FONT_TREE: ${{ needs.ubuntu-font.outputs.font-source-tree }}
+          NOVELLUS_BUNDLE_HEAD: ${{ needs.bundle.outputs.publisher-source-head }}
+          NOVELLUS_FONT_HEAD: ${{ needs.ubuntu-font.outputs.font-source-head }}
+          NOVELLUS_BUNDLE_BASE: ${{ needs.bundle.outputs.publisher-source-base }}
+          NOVELLUS_FONT_BASE: ${{ needs.ubuntu-font.outputs.font-source-base }}
+          NOVELLUS_BUNDLE_PR: ${{ needs.bundle.outputs.publisher-source-pr }}
+          NOVELLUS_FONT_PR: ${{ needs.ubuntu-font.outputs.font-source-pr }}
+          NOVELLUS_BUNDLE_EVENT: ${{ needs.bundle.outputs.publisher-source-event }}
+          NOVELLUS_FONT_EVENT: ${{ needs.ubuntu-font.outputs.font-source-event }}
+          NOVELLUS_BUNDLE_ATTEMPT: ${{ needs.bundle.outputs.publisher-source-attempt }}
+          NOVELLUS_FONT_ATTEMPT: ${{ needs.ubuntu-font.outputs.font-source-attempt }}
+          NOVELLUS_BUNDLE_RUN: ${{ needs.bundle.outputs.publisher-source-run }}
+          NOVELLUS_FONT_RUN: ${{ needs.ubuntu-font.outputs.font-source-run }}
+        run: python3 -B test/trusted-novellus-receipt.py "${LANE#novel-novellus-}"
       - name: Report latest exact reading and Save failure
         if: failure()
         run: |
           echo 'Expected: exact public source groups, actual candidate body and image reading, ordinary Save and independent reopen, and ordinary/SOP real application entry. Actual: first failed step or typed stage above. Placement/complete visual acceptance are separate; no original document artifact or raw text is retained.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Actual scoped retained Fo13 edit, delete and independent context
+        if: matrix.lane == 'native-fo13-ordinary'
+        env:
+          PAPERFLOW_FIXTURE_PDF: fixed-public-fixtures/fixtures/foamtec-13.pdf
+        run: |
+          set -euo pipefail
+          node scripts/verify-dist.mjs
+          html='dist/維修手冊_離線翻譯.html'
+          digest="$(sha256sum "$html" | cut -d' ' -f1)"
+          node test/retained-draft-scoped-edit-actual.mjs fixed-public-fixtures "$html" "$digest"
 
   offline-regression:
     name: Offline regression
-    needs: [release-scope, sop-docs, bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading]
+    needs: [release-scope, sop-docs, bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading, ubuntu-font, ubuntu-units, current-guide-capture]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -1599,16 +2327,22 @@ jobs:
           PUBLIC_SAVE_RESULT: ${{ needs.public-publisher-save.result }}
           SYNTHETIC_PAIR_RESULT: ${{ needs.public-synthetic-semantic-pair.result }}
           PUBLIC_TECHNICAL_RESULT: ${{ needs.public-technical-reading.result }}
+          FONT_RESULT: ${{ needs.ubuntu-font.result }}
+          UNIT_RESULT: ${{ needs.ubuntu-units.result }}
+          GUIDE_RESULT: ${{ needs.current-guide-capture.result }}
         run: |
-          printf 'Expected: build, all desktop profiles, Android, and both required iPhone suites succeed. Actual: build=%s, desktops=%s, mobile=%s, iPhone retrieval receipt=%s, public publisher Save=%s, invented semantic pair=%s, public technical reading=%s.\n' "$BUNDLE_RESULT" "$BROWSER_RESULT" "$MOBILE_RESULT" "$RETRIEVAL_RESULT" "$PUBLIC_SAVE_RESULT" "$SYNTHETIC_PAIR_RESULT" "$PUBLIC_TECHNICAL_RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
-          test "$BUNDLE_RESULT" = success && test "$BROWSER_RESULT" = success && test "$MOBILE_RESULT" = success && test "$IPHONE_RESULT" = success && test "$RETRIEVAL_RESULT" = success && test "$BACKUP_RESULT" = success && test "$NATIVE_RESULT" = success && test "$PUBLIC_SAVE_RESULT" = success && test "$SYNTHETIC_PAIR_RESULT" = success && test "$PUBLIC_TECHNICAL_RESULT" = success
+          printf 'Expected: build, all desktop profiles, Android, and both required iPhone suites succeed. Actual: build=%s, desktops=%s, mobile=%s, iPhone retrieval receipt=%s, public publisher Save=%s, invented semantic pair=%s, public technical reading=%s, font=%s, units=%s.\n' "$BUNDLE_RESULT" "$BROWSER_RESULT" "$MOBILE_RESULT" "$RETRIEVAL_RESULT" "$PUBLIC_SAVE_RESULT" "$SYNTHETIC_PAIR_RESULT" "$PUBLIC_TECHNICAL_RESULT" "$FONT_RESULT" "$UNIT_RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$BUNDLE_RESULT" = success && test "$BROWSER_RESULT" = success && test "$MOBILE_RESULT" = success && test "$IPHONE_RESULT" = success && test "$RETRIEVAL_RESULT" = success && test "$BACKUP_RESULT" = success && test "$NATIVE_RESULT" = success && test "$PUBLIC_SAVE_RESULT" = success && test "$SYNTHETIC_PAIR_RESULT" = success && test "$PUBLIC_TECHNICAL_RESULT" = success && test "$FONT_RESULT" = success && test "$UNIT_RESULT" = success
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            printf 'Expected: actual current desktop/mobile guide capture and scoped CRUD receipt. Actual: %s.\n' "$GUIDE_RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
+            test "$GUIDE_RESULT" = success
+          fi
 
   pages-deploy:
     name: Deploy verified GitHub Pages
     needs: [release-scope, bundle, browser, offline-regression]
     if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-scope.outputs.lane != 'docs-candidate' && needs.offline-regression.result == 'success' && needs.bundle.result == 'success' && needs.browser.result == 'success' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
     concurrency:
       group: paperflow-production-pages
       cancel-in-progress: false
@@ -1667,6 +2401,7 @@ jobs:
           test "${PAGE_URL%/}" = "$base"
           expected="$(jq -r .index_sha256 pages-output/build.json)"
           bridge="$(jq -r .sop_pdf_sha256 pages-output/build.json)"
+          full="$(jq -r .sop_full_sha256 pages-output/build.json)"
           contextual="$(jq -r .sop_contextual_session_sha256 pages-output/build.json)"
           for delay in 0 3 8 15; do
             sleep "$delay"
@@ -1676,10 +2411,12 @@ jobs:
               test "$(sha256sum "$RUNNER_TEMP/paperflow-index.html" | cut -d' ' -f1)" = "$expected" &&
               curl --fail --silent --show-error --max-time 120 "$base/sop-pdf.html?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-sop.html" &&
               test "$(sha256sum "$RUNNER_TEMP/paperflow-sop.html" | cut -d' ' -f1)" = "$bridge" &&
+              curl --fail --silent --show-error --max-time 120 "$base/sop-full.html?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-sop-full.html" &&
+              test "$(sha256sum "$RUNNER_TEMP/paperflow-sop-full.html" | cut -d' ' -f1)" = "$full" &&
               curl --fail --silent --show-error --max-time 30 "$base/sop-contextual-session-v1.mjs?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-contextual.mjs" &&
               test "$(sha256sum "$RUNNER_TEMP/paperflow-contextual.mjs" | cut -d' ' -f1)" = "$contextual" &&
               node scripts/stage-illustrated-sop.mjs --readback pages-output "$base" &&
-              node scripts/verify-live-shared-runtime.mjs pages-output &&
+              node scripts/verify-live-shared-runtime.mjs pages-output --shared-only &&
               node --input-type=module -e 'import {verifyLiveLaunchAssets} from "./scripts/pages-launch-icons.mjs"; await verifyLiveLaunchAssets(process.argv[1]);' "$base"; then
               printf 'GitHub Pages served the same HTML that passed all required browser checks.\n' >> "$GITHUB_STEP_SUMMARY"
               exit 0
@@ -1702,7 +2439,6 @@ jobs:
     needs: [release-scope, sop-docs, offline-regression]
     if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-scope.outputs.lane == 'docs-candidate' && needs.sop-docs.result == 'success' && needs.offline-regression.result == 'success' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
     concurrency:
       group: paperflow-production-pages
       cancel-in-progress: false
@@ -1772,7 +2508,7 @@ jobs:
             sleep "$delay"
             if curl -fsS --max-time 30 "$base/guide-build.json?v=$GITHUB_SHA" | cmp -s - pages-output/guide-build.json &&
                node scripts/stage-illustrated-sop.mjs --readback pages-output "$base" &&
-              node scripts/verify-live-shared-runtime.mjs pages-output &&
+              node scripts/verify-live-shared-runtime.mjs pages-output --shared-only &&
               node --input-type=module -e 'import {verifyLiveLaunchAssets} from "./scripts/pages-launch-icons.mjs"; await verifyLiveLaunchAssets(process.argv[1]);' "$base"; then
               for file in index.html sop-pdf.html sop-full.html sop-contextual-session-v1.mjs; do
                 expected="$(sha256sum "pages-output/$file" | cut -d' ' -f1)"

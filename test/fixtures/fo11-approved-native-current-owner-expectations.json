@@ -1,0 +1,258 @@
+[
+  {
+    "ordinal": 0,
+    "source": "APPLICATION NOTES",
+    "sourceSHA": "9de3ed3731f84944c36584f776124eaf7bca2ae3e1eab96c62e37205a35d8060",
+    "target": "應用註",
+    "targetSHA": "197f060dfb7047ad13b648875f72eacdd2aa846d0720cbad9ecdafaed96b43a6",
+    "kind": "approved-current-native-owner"
+  },
+  {
+    "ordinal": 1,
+    "source": "AMAT P5000 CVD CHAMBER",
+    "sourceSHA": "3e08d92a2039de5ba026d88ae502932ec26e2eb3904526599ed61d3bbdba3377",
+    "target": "AMAT P5000 CVD 腔室",
+    "targetSHA": "fff13e148b5367cd779ca759d7bcff852002b73f512445b79a2809c3bf714d7b",
+    "kind": "approved-current-native-owner"
+  },
+  {
+    "ordinal": 2,
+    "source": "Problem:",
+    "sourceSHA": "4204e14466dc61d8f8923ebf33664638eab13ef32600f3b4a4eec6a3eb94fc1a",
+    "target": "問題:",
+    "targetSHA": "090b7c760168d03ea996868e833029c94f7c4ef9b21bef151f417be1ee8efdba",
+    "kind": "approved-current-native-owner"
+  },
+  {
+    "ordinal": 3,
+    "source": "Processes that deposit a nitride passivation layer develop a residue on the",
+    "sourceSHA": "78b2f5b2e6abfce27e36a06d87c5f30e3dbefe8c8afc48292a69286bcbfbfea6",
+    "target": "沉積氮化物鈍化層的製程會在腔室內部形成極難去除的殘留物。由於這層殘留物難以清除，許多使用者選擇僅以濕擦方式清潔腔室。用 ScotchBrite™ 去除這層薄膜極為困難且費時，因此，相較於ScotchBrite™ 可能引入的污染風險，清除這層薄膜並不值得。",
+    "targetSHA": "e68f1cd822b38d15d1c3756c74ba22d124af6c04149636952b125eea674a4088",
+    "kind": "approved-whole-group"
+  },
+  {
+    "ordinal": 4,
+    "source": "inside of the chamber that is very difficult to remove. This layer is so difficult to remove that many users elect to merely wet wipe the chamber. The film is so tough and time consuming to remove with ScotchBrite™",
+    "sourceSHA": "b7ebda040ee04fc9ff43f8ad1ab009f15d51ced431ab3fe51009da61e9bd8953",
+    "target": "沉積氮化物鈍化層的製程會在腔室內部形成極難去除的殘留物。由於這層殘留物難以清除，許多使用者選擇僅以濕擦方式清潔腔室。用 ScotchBrite™ 去除這層薄膜極為困難且費時，因此，相較於ScotchBrite™ 可能引入的污染風險，清除這層薄膜並不值得。",
+    "targetSHA": "e68f1cd822b38d15d1c3756c74ba22d124af6c04149636952b125eea674a4088",
+    "kind": "approved-whole-group"
+  },
+  {
+    "ordinal": 5,
+    "source": ", that its removal is not worth the contamination",
+    "sourceSHA": "2ee50783d2d2e8b7026d302daba94932c9c9ccffc156bfd7e544720932969cff",
+    "target": "沉積氮化物鈍化層的製程會在腔室內部形成極難去除的殘留物。由於這層殘留物難以清除，許多使用者選擇僅以濕擦方式清潔腔室。用 ScotchBrite™ 去除這層薄膜極為困難且費時，因此，相較於ScotchBrite™ 可能引入的污染風險，清除這層薄膜並不值得。",
+    "targetSHA": "e68f1cd822b38d15d1c3756c74ba22d124af6c04149636952b125eea674a4088",
+    "kind": "approved-whole-group"
+  },
+  {
+    "ordinal": 6,
+    "source": "that would be introduced by ScotchBrite™.",
+    "sourceSHA": "8dbdafd07dce954af312f07fede95cf54d7b45eeb414ee7ad1a71a20151bc569",
+    "target": "沉積氮化物鈍化層的製程會在腔室內部形成極難去除的殘留物。由於這層殘留物難以清除，許多使用者選擇僅以濕擦方式清潔腔室。用 ScotchBrite™ 去除這層薄膜極為困難且費時，因此，相較於ScotchBrite™ 可能引入的污染風險，清除這層薄膜並不值得。",
+    "targetSHA": "e68f1cd822b38d15d1c3756c74ba22d124af6c04149636952b125eea674a4088",
+    "kind": "approved-whole-group"
+  },
+  {
+    "ordinal": 7,
+    "source": "The use of the UltraSOLV® HT4536DS-10 diamond-based, slitted ScrubPAD allows for a much more thorough and faster clean of the chamber as compared with ScotchBrite®.",
+    "sourceSHA": "b24abaf4d99282d3e02a702c4bf56abce281b26d0bd65b04e519a6b47f9939a0",
+    "target": "與 ScotchBrite® 相比，使用 UltraSOLV® HT4536DS-10 開槽式鑽石研磨墊（ScrubPAD）能更徹底且快速地清潔腔室。",
+    "targetSHA": "46b2de2c25751468f0e503a3e821443c56b1d2130170b5313bd785979ce186dd",
+    "kind": "approved-current-native-owner"
+  },
+  {
+    "ordinal": 8,
+    "source": "Procedure:",
+    "sourceSHA": "20749f29c6cccf4299bb2bc95c806a7baead1aff37011801d1c684da1541b32f",
+    "target": "程序：",
+    "targetSHA": "f0f620cd1b50e9a6279ad4b5e4b9c2debd0e9e292c90014de11446667b4333dd",
+    "kind": "approved-current-native-owner"
+  },
+  {
+    "ordinal": 9,
+    "source": "The tech should mix and match the UltraSOLV® HT4536D-10 diamond-based ScrubPAD with an UltraSOLV® HT4540S-10 SIC-based, slitted ScrubPAD to clean the lid, lip and walls of the chamber.",
+    "sourceSHA": "9bb9d8b6627d4dc0213cc7cb813376f20aa547b30e1f752788fdc32a0174ec15",
+    "target": "技術員應搭配使用 UltraSOLV® HT4536D-10 鑽石材質 ScrubPAD 研磨墊與 UltraSOLV® HT4540S-10 碳化矽（SIC）開縫 ScrubPAD 研磨墊，以清潔腔室上蓋、唇緣及壁面。",
+    "targetSHA": "7592deda993dfdacc9aa5ba850f23ce4cad8f8bb836ef18de5f2a04416ca3c40",
+    "kind": "approved-current-native-owner"
+  },
+  {
+    "ordinal": 10,
+    "source": "Since the chamber is normally cleaned at 65°C, then it is best to immediately wipe the recently scrubbed areas with the back of the ScrubPAD or an UltraSOLV® HT4790 Wiper, as to prevent re-adhesion to the chamber.",
+    "sourceSHA": "901bd9b2454da41fb8c1bc9618eaf5a80fe3f0a54aa93c0bc28a703882c5d868",
+    "target": "由於腔室通常在 65°C 下清潔，最好立即使用 ScrubPAD 研磨墊背面或 UltraSOLV® HT4790 無塵擦拭布，擦拭剛刷洗過的區域，以避免殘留物重新附著於腔室。",
+    "targetSHA": "c689befc5c9548158c60c868757a50365ab0c4c04a611d8fa0e9f1606ad53a5e",
+    "kind": "approved-current-native-owner"
+  },
+  {
+    "ordinal": 11,
+    "source": "DI H2O is the desired solvent for this wet clean.",
+    "sourceSHA": "a5c815feff79652f1477d20cedb1a62d8a4482234f2c99ab1eccf6a76a11e70d",
+    "target": "此次濕式清潔建議使用去離子水（DI H2O）作為溶劑。",
+    "targetSHA": "094bf82e4b48795deb3fdd69b546c14d28a83700281f2d401fcb16f16ebdfbc0",
+    "kind": "approved-current-native-owner"
+  },
+  {
+    "ordinal": 12,
+    "source": "For final wiping, a combination of HT5790S MiraWIPE® Wiper, HT4790 UltraSOLV® Wiper, HT1701 and HT1700 UltraSOLV® Swabs should be used. Please be sure to follow the usage procedures as outlined in the 4500 “How to” document.",
+    "sourceSHA": "ad9e3fbf6daa2bef40f477c544678cda19411b52dd55ff601231d0dfff5049c1",
+    "target": "最後一道擦拭應搭配使用 HT5790S MiraWIPE® 高纖無塵布、HT4790 UltraSOLV® 擦拭布，以及 HT1701 和 HT1700 UltraSOLV® 清潔拭子。請務必依照 4500「How to（操作方法）」文件所列的使用程序。",
+    "targetSHA": "74cd3b70343b4bfe273ebc3fb501aac8b8c90e59ec1220fe1b8e5160115f881b",
+    "kind": "approved-current-native-owner"
+  },
+  {
+    "ordinal": 13,
+    "source": "Required Supplies:",
+    "sourceSHA": "9ed1fba2dcee49cb95c8ac37de08ac22899c42c70d45c5bb953411e63dec61a2",
+    "target": "所需用品:",
+    "targetSHA": "0ad3f216a652421142f6ccb75c9670d4021fb5b38468cc2bcb4e44516cd69bc2",
+    "kind": "approved-current-native-owner"
+  },
+  {
+    "ordinal": 14,
+    "source": "1 ea.",
+    "sourceSHA": "8393215d03ac096fdb6fced57d0bb0f120641ee9ccfd5e1b29ffa4c787d90850",
+    "target": "1 個（ea.）",
+    "targetSHA": "f8cd25a01cb9acab1a6ea7ff6e2832b107d1f88ce377890efe9ebf69ca588011",
+    "kind": "approved-current-native-owner"
+  },
+  {
+    "ordinal": 15,
+    "source": "HT4536DS-10",
+    "sourceSHA": "104ee45b5114b9c71d579fff95a5cd0ab3730c1fc2834c04ec2c2786e469dd24",
+    "target": "HT4536DS-10",
+    "targetSHA": "104ee45b5114b9c71d579fff95a5cd0ab3730c1fc2834c04ec2c2786e469dd24",
+    "kind": "approved-literal-preserve"
+  },
+  {
+    "ordinal": 16,
+    "source": "UltraSOLV® ScrubPAD",
+    "sourceSHA": "d5b7704647f31dd733822d86c869b5b473bd83a8fb6e1ea51e43fd5c65960c18",
+    "target": "清潔研磨墊",
+    "targetSHA": "034a71634c9c1b95afe86c82dd94beb066abc2eef2cf2b1511a86409aa0838eb",
+    "kind": "approved-strict-native-compact"
+  },
+  {
+    "ordinal": 17,
+    "source": "1 ea.",
+    "sourceSHA": "8393215d03ac096fdb6fced57d0bb0f120641ee9ccfd5e1b29ffa4c787d90850",
+    "target": "1 個（ea.）",
+    "targetSHA": "f8cd25a01cb9acab1a6ea7ff6e2832b107d1f88ce377890efe9ebf69ca588011",
+    "kind": "approved-current-native-owner"
+  },
+  {
+    "ordinal": 18,
+    "source": "HT4540S-10",
+    "sourceSHA": "fbdee23c78577fcdf6d94ebd419ccacb1433938428f7c90eba61ac2e3f32938f",
+    "target": "HT4540S-10",
+    "targetSHA": "fbdee23c78577fcdf6d94ebd419ccacb1433938428f7c90eba61ac2e3f32938f",
+    "kind": "approved-literal-preserve"
+  },
+  {
+    "ordinal": 19,
+    "source": "UltraSOLV® ScrubPAD",
+    "sourceSHA": "d5b7704647f31dd733822d86c869b5b473bd83a8fb6e1ea51e43fd5c65960c18",
+    "target": "清潔研磨墊",
+    "targetSHA": "034a71634c9c1b95afe86c82dd94beb066abc2eef2cf2b1511a86409aa0838eb",
+    "kind": "approved-strict-native-compact"
+  },
+  {
+    "ordinal": 20,
+    "source": "5-10 ea.",
+    "sourceSHA": "fa6bfeedc033e5e645b0dcb547ff7222565f445be184f111cfd9dccb1f8b1ff9",
+    "target": "5-10 ea.",
+    "targetSHA": "fa6bfeedc033e5e645b0dcb547ff7222565f445be184f111cfd9dccb1f8b1ff9",
+    "kind": "approved-literal-preserve"
+  },
+  {
+    "ordinal": 21,
+    "source": "HT4790",
+    "sourceSHA": "484b6d989cea7812d2b756ec2fdd8dedc32b2a2e3c94800e713cce9c38262964",
+    "target": "HT4790",
+    "targetSHA": "484b6d989cea7812d2b756ec2fdd8dedc32b2a2e3c94800e713cce9c38262964",
+    "kind": "approved-literal-preserve"
+  },
+  {
+    "ordinal": 22,
+    "source": "UltraSOLV® Wiper",
+    "sourceSHA": "6e6eccd3c487bae3ab521e071c61369b7880574f4819952f463007aab294ca29",
+    "target": "無塵泡棉擦拭片（UltraSOLV® Wiper）",
+    "targetSHA": "69bec08990af1e51fddac8791af690bbaf553e770d590600fd72d29e6604e5e4",
+    "kind": "approved-current-native-owner"
+  },
+  {
+    "ordinal": 23,
+    "source": "5 ea.",
+    "sourceSHA": "0b1854d9e463b614d6ef535fd31ded0dcd900893cdf93a5568966dbd5e41e02b",
+    "target": "5 ea.",
+    "targetSHA": "0b1854d9e463b614d6ef535fd31ded0dcd900893cdf93a5568966dbd5e41e02b",
+    "kind": "approved-literal-preserve"
+  },
+  {
+    "ordinal": 24,
+    "source": "HT5790S",
+    "sourceSHA": "805c5a21b83a7fe1508ab8ac608c00c98e884456cdf6fce039bcae98584162af",
+    "target": "HT5790S",
+    "targetSHA": "805c5a21b83a7fe1508ab8ac608c00c98e884456cdf6fce039bcae98584162af",
+    "kind": "approved-literal-preserve"
+  },
+  {
+    "ordinal": 25,
+    "source": "www.foamtecintlwcc.com",
+    "sourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+    "target": "www.foamtecintlwcc.com",
+    "targetSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+    "kind": "approved-literal-preserve"
+  },
+  {
+    "ordinal": 26,
+    "source": "This Document For Reference Only",
+    "sourceSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+    "target": "本文件僅供參考",
+    "targetSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+    "kind": "approved-current-native-owner"
+  },
+  {
+    "ordinal": 27,
+    "source": "MiraWIPE® Wiper",
+    "sourceSHA": "be1fd5aa6c387a03e0abe40987a91d5a26ca85479e543294745dc48274dee20f",
+    "target": "MiraWIPE® 高纖無塵布",
+    "targetSHA": "07b36adf5745a6679d0350b15d6498cb27f2b30709ee1a192e01d202c66c1839",
+    "kind": "approved-current-native-owner"
+  },
+  {
+    "ordinal": 28,
+    "source": "5-10 ea.",
+    "sourceSHA": "fa6bfeedc033e5e645b0dcb547ff7222565f445be184f111cfd9dccb1f8b1ff9",
+    "target": "5-10 ea.",
+    "targetSHA": "fa6bfeedc033e5e645b0dcb547ff7222565f445be184f111cfd9dccb1f8b1ff9",
+    "kind": "approved-literal-preserve"
+  },
+  {
+    "ordinal": 29,
+    "source": "HT1700 and HT1701",
+    "sourceSHA": "0a15d352a4660eb6dd2ef11ef79fab9f4deca7c7aabd2a7cf13f49ec9a5bd3c8",
+    "target": "HT1700 及 HT1701",
+    "targetSHA": "d448e8fd29ea571243cb01a7505aea3d9f2e364711b90c264ccafa3c17bf41cd",
+    "kind": "approved-current-sku-conjunction"
+  },
+  {
+    "ordinal": 30,
+    "source": "UltraSOLV® Swab",
+    "sourceSHA": "943c6e7af92aae07d72f60b70e37332cf74f5a000351953a442cdfad37d98c0e",
+    "target": "無塵泡棉清潔棉棒（UltraSOLV® Swab）",
+    "targetSHA": "8266e7fb0641164cfef4cbef6bac132d2421d1e14791b28e145d8d3a7ba798a3",
+    "kind": "approved-current-native-owner"
+  },
+  {
+    "ordinal": 31,
+    "source": "*Scotch-Brite™ is a trademark of 3M",
+    "sourceSHA": "6ef0d073e39f52ca6c81b8d95bbb7599f2913dad834e3b3c7ee1b10c431b012f",
+    "target": "* Scotch-Brite™ 是 3M 的商標。",
+    "targetSHA": "2786ff8fd2d29befbea03db517f401c60bdf59f97b89b1b6f4782139f3bcd50a",
+    "kind": "approved-current-native-owner"
+  }
+]

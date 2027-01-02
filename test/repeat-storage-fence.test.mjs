@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
  readRepeatCache, writeRepeatCache, repeatKey, repeatClearEpochKey,
- readRepeatStorage, clearRepeatStorage, commitRepeatStorage, isRepeatStorageCurrent,
+ readRepeatStorage, clearRepeatStorage, removeRepeatStorage, commitRepeatStorage, isRepeatStorageCurrent,
 } from '../src/repeat-cache.mjs';
 
 const id=n=>String(n).repeat(64);
@@ -155,7 +155,7 @@ test('the app’s normal save and alias-promotion call sites both honor an inter
    fullSopOffline:false,$:()=>repeatOption.checkbox,readyDocument:()=>true,automaticImageReview:()=>false,
    ocrReady:()=>false,activeGlossary:()=>'',repeatLookupKeys:async(_j,options)=>options?.visual?[]:[id(2)],
    repeatOption,localStorage,repeatKey,packRepeat:()=>receipt,sameContextPageProofs,readRepeatCache,
-   readRepeatStorage,commitRepeatStorage:(storage,snapshot,key,value,options)=>commitRepeatStorage(storage,snapshot,key,value,{...options,locks:null}),isRepeatStorageCurrent,
+   readRepeatStorage,historyRepeatAllowed:async()=>true,commitRepeatStorage:(storage,snapshot,key,value,options)=>commitRepeatStorage(storage,snapshot,key,value,{...options,locks:null}),isRepeatStorageCurrent,
    keys:[id(2),id(1)],j,inflateRepeat:item=>item,
   };
   const actual=mode==='save'
@@ -241,4 +241,40 @@ test('actual partial-page reuse fence retires cached candidates during awaited r
   assert.equal(await pending,null,'old candidate must not reach native output after awaited verification');
   assert.equal(current(),false);
  }
+});
+
+
+test('specific recycled cache row and aliases are retired without evicting unrelated active results or letting pre-delete writers revive it',async()=>{
+ const first=writeRepeatCache('',id(1),receipt,{aliases:[id(4)]});
+ const raw=writeRepeatCache(first,id(2),receipt,{aliases:[id(5)]});
+ const a=fixture({[repeatKey]:raw,'sop.recent':'unchanged'}),old=readRepeatStorage(a);
+ await removeRepeatStorage(a,[id(1)],{locks:null,token:()=> 'selective'});
+ const current=readRepeatStorage(a);assert.equal(readRepeatCache(current.raw,id(1)),null);assert.equal(readRepeatCache(current.raw,id(4)),null);
+ assert.ok(readRepeatCache(current.raw,id(2)));assert.ok(readRepeatCache(current.raw,id(5)));
+ assert.equal(await commitRepeatStorage(a,old,id(1),receipt,{locks:null}),false);
+ assert.equal(a.getItem('sop.recent'),'unchanged');
+ await removeRepeatStorage(a,[id(5)],{locks:null,token:()=> 'selective-alias'});
+ assert.equal(readRepeatCache(readRepeatStorage(a).raw,id(2)),null);
+});
+
+test('actual new-document cache gate rejects recycled, purged and stale-generation jobs while unrelated originals still translate',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const source=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const start=source.indexOf('async function historyIdentity(j,'),end=source.indexOf('async function saveHistory(j,observe)',start);
+ const gate=source.match(/const keys=approved\|\|partial\|\|j\.historyRestored\|\|j\.historyLegacyBlocked[^\n]+;/u)?.[0];
+ assert.ok(start>=0&&end>start&&gate);
+ const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+ const statuses=[{deleted:true,generation:3},{deleted:false,generation:4},{deleted:false,generation:3}];
+ const job={doc:{fileDigest:id(1)},historyGeneration:3};
+ for(const state of statuses){
+  const calls=[];
+  const env={historyStore:{get:async identity=>{calls.push(['history',identity.key]);return state;}},historyOption:{checkbox:{checked:false}},historyRecipe:()=>id(2),
+   repeatLookupKeys:async(_j,opts)=>{calls.push(opts.history?'identity':'reuse');return [id(3)];},approved:false,partial:false,j:job};
+  const actual=source.slice(start,end)+'\n'+gate+'\nreturn keys;';
+  const result=await new AsyncFunction(...Object.keys(env),actual)(...Object.values(env));
+  assert.equal(result.length,state.deleted||state.generation!==job.historyGeneration?0:1);
+  assert.deepEqual(calls.slice(0,2),['identity',['history',id(3)]],'mixed history disabled / repeat enabled still checks durable tombstone');
+  if(state.deleted)assert.ok(!calls.includes('reuse'),'fresh original must take ordinary translation path, not cached result');
+ }
+ assert.match(source,/await removeRepeatStorage\(localStorage,retireRepeat\)/u);
 });

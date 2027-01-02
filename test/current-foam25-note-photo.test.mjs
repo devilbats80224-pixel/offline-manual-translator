@@ -1,0 +1,10 @@
+import test from'node:test';import assert from'node:assert/strict';import{createHash}from'node:crypto';import packs from'../src/public-draft-result-pack.json' with{type:'json'};import records from'../src/recovered-reviewed-preview-data.mjs';import sources from'../src/current-photo-source-reading-a1-third.json' with{type:'json'};
+const H=x=>createHash('sha256').update(x).digest('hex'),pack=packs.find(x=>x.id==='foamtec-25'),page=5,q=records.find(x=>x.edition===pack.rawSHA&&x.page===page);
+test('actual hot-plate fifth page retains original three photos and renders full source Note without whole-page retranslation',async()=>{
+ const {readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive}=await import('../src/reviewed-results-pack.mjs');const {createCanvas,loadImage}=await import('@napi-rs/canvas');
+ const prior=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe}),body=prior.body[page-1],image=prior.images[page-1];assert.ok(prior.completedFramePages.includes(page));
+ const f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:pack.nativeSkeleton[page-1].view,current:()=>true});assert.ok(f?.current());assert.equal(H(f.after),q.afterSHA);assert.equal(f.saveAuthority,false);assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image})?.current());assert.equal(body.unresolved[14],false);assert.match(body.result[14],/務必視需要轉動套在研磨筆上的 ScrubBELT®/);
+ const sc=sources.entries.find(s=>s.edition===pack.rawSHA&&s.page===page),[left,bottom,right,top]=q.geometry.viewBox,sx=q.width/(right-left),sy=q.height/(top-bottom);assert.equal(sc.objects.length,3);
+ const canvases=await Promise.all([f.before,f.after].map(async b=>{const im=await loadImage(Buffer.from(b)),cv=createCanvas(im.width,im.height),ctx=cv.getContext('2d');ctx.drawImage(im,0,0);return ctx;}));
+ for(const o of sc.objects){const [x,y,r,z]=[Math.floor((o.box[0]-left)*sx),Math.floor((top-o.box[3])*sy),Math.ceil((o.box[2]-left)*sx),Math.ceil((top-o.box[1])*sy)];assert.equal(H(canvases[0].getImageData(x,y,r-x,z-y).data),H(canvases[1].getImageData(x,y,r-x,z-y).data));}
+});

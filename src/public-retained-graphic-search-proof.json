@@ -1,0 +1,3545 @@
+{
+  "schema": "exact-retained-graphic-search-v1",
+  "sourceOnly": true,
+  "paintAuthority": false,
+  "saveAuthority": false,
+  "automaticStore": false,
+  "records": [
+    {
+      "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+      "page": 1,
+      "sourceCaptureSHA": "5d8314e9127f514be32d2436722bfee8cab9ac4fb75c7948eaac81e136b38678",
+      "beforeSHA": "fa42d650e6c3b266a6a39fdd2d531683e213d67a70317c4e8f1e7ba68ae4e292",
+      "afterSHA": "34d4034a5194f913c46823708f05f04268cb7b4930f72cb60f3a70253a573abb",
+      "captureRecipe": "6e12684525ba3e2a092de9213da08a0bab63a47e6d41b9cee14037d8bfd88427",
+      "packageSHA": "5577448ea0b2106ff19942fa1a8c2f797bdf955045b376dc51cb9b2584037bb0",
+      "imageSHA": "6e27390c42f13d9c89b1c9f9d60bc163eaf764b2a71a057dcd3240bc25238b29",
+      "sourceProofSHA": "6e12684525ba3e2a092de9213da08a0bab63a47e6d41b9cee14037d8bfd88427",
+      "region": [
+        234,
+        784,
+        378,
+        851
+      ],
+      "priorWhite": true,
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "boxes": [
+            [
+              279,
+              788,
+              333,
+              802
+            ]
+          ],
+          "changedInkPixels": [
+            625
+          ],
+          "afterCropRGBASHA": [
+            "bf136d994f48b8132dff57ee4485a05b3d54bd0756b17759d78f94594545d01b"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "boxes": [
+            [
+              243,
+              810,
+              369,
+              825
+            ]
+          ],
+          "changedInkPixels": [
+            1090
+          ],
+          "afterCropRGBASHA": [
+            "e5650e48820c55c7fe7b220c91b0894befbf91ca4c058f934c73c7488ff0fe2d"
+          ]
+        },
+        {
+          "ordinal": 2,
+          "source": "cleaning critical surfaces",
+          "target": "清潔關鍵表面",
+          "boxes": [
+            [
+              265,
+              832,
+              347,
+              848
+            ]
+          ],
+          "changedInkPixels": [
+            947
+          ],
+          "afterCropRGBASHA": [
+            "6b31c286ff9fbdf2bdc177668d08786e48659e988de34fd37a68f9efe966a287"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+      "page": 2,
+      "sourceCaptureSHA": "5d8314e9127f514be32d2436722bfee8cab9ac4fb75c7948eaac81e136b38678",
+      "beforeSHA": "c1d34fd0138f6fe13473f982e597ce23ce0008f1700b2f552734fb1df97b62c9",
+      "afterSHA": "94fbb726dfbc53cfc7f1aeb76eb3d46e5020500aaea9a01cadcaa5c67ed41dba",
+      "captureRecipe": "a938e70f0a35262d5de277c4490f8d82f800ff2121f37cb23db867a2af141f1b",
+      "packageSHA": "5577448ea0b2106ff19942fa1a8c2f797bdf955045b376dc51cb9b2584037bb0",
+      "imageSHA": "b8b120db06569479b7bba7b78aed43f461ecce2047bc4ef9ee8a1be1d54eea1c",
+      "sourceProofSHA": "a938e70f0a35262d5de277c4490f8d82f800ff2121f37cb23db867a2af141f1b",
+      "region": [
+        234,
+        790,
+        378,
+        857
+      ],
+      "priorWhite": true,
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "boxes": [
+            [
+              279,
+              794,
+              333,
+              808
+            ]
+          ],
+          "changedInkPixels": [
+            625
+          ],
+          "afterCropRGBASHA": [
+            "bf136d994f48b8132dff57ee4485a05b3d54bd0756b17759d78f94594545d01b"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "boxes": [
+            [
+              243,
+              816,
+              369,
+              831
+            ]
+          ],
+          "changedInkPixels": [
+            1090
+          ],
+          "afterCropRGBASHA": [
+            "e5650e48820c55c7fe7b220c91b0894befbf91ca4c058f934c73c7488ff0fe2d"
+          ]
+        },
+        {
+          "ordinal": 2,
+          "source": "cleaning critical surfaces",
+          "target": "清潔關鍵表面",
+          "boxes": [
+            [
+              265,
+              838,
+              347,
+              854
+            ]
+          ],
+          "changedInkPixels": [
+            947
+          ],
+          "afterCropRGBASHA": [
+            "6b31c286ff9fbdf2bdc177668d08786e48659e988de34fd37a68f9efe966a287"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+      "page": 3,
+      "sourceCaptureSHA": "5d8314e9127f514be32d2436722bfee8cab9ac4fb75c7948eaac81e136b38678",
+      "beforeSHA": "20dce1e1048b9807a680fe7cb58ec3d80c35dcb661dcd3fa2ce18732691d167e",
+      "afterSHA": "737265b56af6f55a83b72547282c4f98c78411fffc2193019e398ef3cb0ee6b8",
+      "captureRecipe": "987df575ba44e9dd3a260a178d32c8d2bc55febce98839b20436de2064c52a07",
+      "packageSHA": "5577448ea0b2106ff19942fa1a8c2f797bdf955045b376dc51cb9b2584037bb0",
+      "imageSHA": "abbd2a8580648e6320f1cf918e92489f1daf61ce38cb5d5698ad2826c0263c03",
+      "sourceProofSHA": "987df575ba44e9dd3a260a178d32c8d2bc55febce98839b20436de2064c52a07",
+      "region": [
+        234,
+        790,
+        378,
+        857
+      ],
+      "priorWhite": true,
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "boxes": [
+            [
+              279,
+              794,
+              333,
+              808
+            ]
+          ],
+          "changedInkPixels": [
+            625
+          ],
+          "afterCropRGBASHA": [
+            "bf136d994f48b8132dff57ee4485a05b3d54bd0756b17759d78f94594545d01b"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "boxes": [
+            [
+              243,
+              816,
+              369,
+              831
+            ]
+          ],
+          "changedInkPixels": [
+            1090
+          ],
+          "afterCropRGBASHA": [
+            "e5650e48820c55c7fe7b220c91b0894befbf91ca4c058f934c73c7488ff0fe2d"
+          ]
+        },
+        {
+          "ordinal": 2,
+          "source": "cleaning critical surfaces",
+          "target": "清潔關鍵表面",
+          "boxes": [
+            [
+              265,
+              838,
+              347,
+              854
+            ]
+          ],
+          "changedInkPixels": [
+            947
+          ],
+          "afterCropRGBASHA": [
+            "6b31c286ff9fbdf2bdc177668d08786e48659e988de34fd37a68f9efe966a287"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+      "page": 4,
+      "sourceCaptureSHA": "5d8314e9127f514be32d2436722bfee8cab9ac4fb75c7948eaac81e136b38678",
+      "beforeSHA": "00cbddc4f3762bd4d2ee73e8aac84afad930eabe643779e8077429f6488fe2c7",
+      "afterSHA": "cb3482845cb31bf326a6a5fd45b32930db91ec91709088fb7b76cb594cfd52fa",
+      "captureRecipe": "41f66a5d87d5522dd4dc89c7a896563d80320d067f729aa5244ffb4f27d2c036",
+      "packageSHA": "5577448ea0b2106ff19942fa1a8c2f797bdf955045b376dc51cb9b2584037bb0",
+      "imageSHA": "74331e63edbbed0398f44a8f95a1ce338496eb1c162a35835b1c750d4ef4671b",
+      "sourceProofSHA": "41f66a5d87d5522dd4dc89c7a896563d80320d067f729aa5244ffb4f27d2c036",
+      "region": [
+        234,
+        790,
+        378,
+        857
+      ],
+      "priorWhite": true,
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "boxes": [
+            [
+              279,
+              794,
+              333,
+              808
+            ]
+          ],
+          "changedInkPixels": [
+            625
+          ],
+          "afterCropRGBASHA": [
+            "bf136d994f48b8132dff57ee4485a05b3d54bd0756b17759d78f94594545d01b"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "boxes": [
+            [
+              243,
+              816,
+              369,
+              831
+            ]
+          ],
+          "changedInkPixels": [
+            1090
+          ],
+          "afterCropRGBASHA": [
+            "e5650e48820c55c7fe7b220c91b0894befbf91ca4c058f934c73c7488ff0fe2d"
+          ]
+        },
+        {
+          "ordinal": 2,
+          "source": "cleaning critical surfaces",
+          "target": "清潔關鍵表面",
+          "boxes": [
+            [
+              265,
+              838,
+              347,
+              854
+            ]
+          ],
+          "changedInkPixels": [
+            947
+          ],
+          "afterCropRGBASHA": [
+            "6b31c286ff9fbdf2bdc177668d08786e48659e988de34fd37a68f9efe966a287"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+      "page": 5,
+      "sourceCaptureSHA": "5d8314e9127f514be32d2436722bfee8cab9ac4fb75c7948eaac81e136b38678",
+      "beforeSHA": "1930877f768ed3c9ec3bfb1c5512627dc661008c9a06fa01e2e94780c0015063",
+      "afterSHA": "8ed0e1ac503354bbdb8d6b17de9147fed70fd77c51f80354162851dd85eaa10e",
+      "captureRecipe": "4c45c67f4fb3513d2e5cdef733d0243f8fa07616961e07d505665af0fc002e06",
+      "packageSHA": "5577448ea0b2106ff19942fa1a8c2f797bdf955045b376dc51cb9b2584037bb0",
+      "imageSHA": "1381c82bcbb58de41a90363cf8c8a19926d514061c30a603eda710269dec158b",
+      "sourceProofSHA": "4c45c67f4fb3513d2e5cdef733d0243f8fa07616961e07d505665af0fc002e06",
+      "region": [
+        234,
+        790,
+        378,
+        857
+      ],
+      "priorWhite": true,
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "boxes": [
+            [
+              279,
+              794,
+              333,
+              808
+            ]
+          ],
+          "changedInkPixels": [
+            625
+          ],
+          "afterCropRGBASHA": [
+            "bf136d994f48b8132dff57ee4485a05b3d54bd0756b17759d78f94594545d01b"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "boxes": [
+            [
+              243,
+              816,
+              369,
+              831
+            ]
+          ],
+          "changedInkPixels": [
+            1090
+          ],
+          "afterCropRGBASHA": [
+            "e5650e48820c55c7fe7b220c91b0894befbf91ca4c058f934c73c7488ff0fe2d"
+          ]
+        },
+        {
+          "ordinal": 2,
+          "source": "cleaning critical surfaces",
+          "target": "清潔關鍵表面",
+          "boxes": [
+            [
+              265,
+              838,
+              347,
+              854
+            ]
+          ],
+          "changedInkPixels": [
+            947
+          ],
+          "afterCropRGBASHA": [
+            "6b31c286ff9fbdf2bdc177668d08786e48659e988de34fd37a68f9efe966a287"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+      "page": 6,
+      "sourceCaptureSHA": "5d8314e9127f514be32d2436722bfee8cab9ac4fb75c7948eaac81e136b38678",
+      "beforeSHA": "db872a8ccd15a429b0812c0b41837c54007f11aa7c0043a53c3b1ec16439fbd3",
+      "afterSHA": "92f4a3e287471a9b7ccb8c94ae3de68542686218dad9eeb6879aaa5f7ccfa3e8",
+      "captureRecipe": "0a1129b24f6f9f2ddad0b33312ec014eba0ad4f4f3443d7c6ec82d6dc318bbe1",
+      "packageSHA": "5577448ea0b2106ff19942fa1a8c2f797bdf955045b376dc51cb9b2584037bb0",
+      "imageSHA": "31162b9f417ec73673455291e3e6ac28af6b9a4fee5cedf113c1160c6a084cb2",
+      "sourceProofSHA": "0a1129b24f6f9f2ddad0b33312ec014eba0ad4f4f3443d7c6ec82d6dc318bbe1",
+      "region": [
+        234,
+        790,
+        378,
+        857
+      ],
+      "priorWhite": true,
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "boxes": [
+            [
+              279,
+              794,
+              333,
+              808
+            ]
+          ],
+          "changedInkPixels": [
+            625
+          ],
+          "afterCropRGBASHA": [
+            "bf136d994f48b8132dff57ee4485a05b3d54bd0756b17759d78f94594545d01b"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "boxes": [
+            [
+              243,
+              816,
+              369,
+              831
+            ]
+          ],
+          "changedInkPixels": [
+            1090
+          ],
+          "afterCropRGBASHA": [
+            "e5650e48820c55c7fe7b220c91b0894befbf91ca4c058f934c73c7488ff0fe2d"
+          ]
+        },
+        {
+          "ordinal": 2,
+          "source": "cleaning critical surfaces",
+          "target": "清潔關鍵表面",
+          "boxes": [
+            [
+              265,
+              838,
+              347,
+              854
+            ]
+          ],
+          "changedInkPixels": [
+            947
+          ],
+          "afterCropRGBASHA": [
+            "6b31c286ff9fbdf2bdc177668d08786e48659e988de34fd37a68f9efe966a287"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+      "page": 7,
+      "sourceCaptureSHA": "5d8314e9127f514be32d2436722bfee8cab9ac4fb75c7948eaac81e136b38678",
+      "beforeSHA": "cba41a66d2fd500131172d86019a2ed9c2fbcd4ebeccd957784761cbfd049c52",
+      "afterSHA": "a7608a41d38074d6b9f79be01a67fa3780e568fc14e98c108a8a9653fc8db21c",
+      "captureRecipe": "e9d13b4e7e54bfa034f579cb24e8ba5a41d2bd2765e57f84d0d52311d54b52cc",
+      "packageSHA": "5577448ea0b2106ff19942fa1a8c2f797bdf955045b376dc51cb9b2584037bb0",
+      "imageSHA": "24ffe2318a1e81db3e987bc64d514ec6f8d85849b7ca5bc9c19f8ea91360cb19",
+      "sourceProofSHA": "e9d13b4e7e54bfa034f579cb24e8ba5a41d2bd2765e57f84d0d52311d54b52cc",
+      "region": [
+        234,
+        790,
+        378,
+        857
+      ],
+      "priorWhite": true,
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "boxes": [
+            [
+              279,
+              794,
+              333,
+              808
+            ]
+          ],
+          "changedInkPixels": [
+            625
+          ],
+          "afterCropRGBASHA": [
+            "bf136d994f48b8132dff57ee4485a05b3d54bd0756b17759d78f94594545d01b"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "boxes": [
+            [
+              243,
+              816,
+              369,
+              831
+            ]
+          ],
+          "changedInkPixels": [
+            1090
+          ],
+          "afterCropRGBASHA": [
+            "e5650e48820c55c7fe7b220c91b0894befbf91ca4c058f934c73c7488ff0fe2d"
+          ]
+        },
+        {
+          "ordinal": 2,
+          "source": "cleaning critical surfaces",
+          "target": "清潔關鍵表面",
+          "boxes": [
+            [
+              265,
+              838,
+              347,
+              854
+            ]
+          ],
+          "changedInkPixels": [
+            947
+          ],
+          "afterCropRGBASHA": [
+            "6b31c286ff9fbdf2bdc177668d08786e48659e988de34fd37a68f9efe966a287"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+      "page": 8,
+      "sourceCaptureSHA": "5d8314e9127f514be32d2436722bfee8cab9ac4fb75c7948eaac81e136b38678",
+      "beforeSHA": "a8c2f01b2b3aebbb8bcdea173fd48890702934fdc938affe6b34d525e7d8c6ce",
+      "afterSHA": "0c70d401d72cf70b65ff202de1e37a307ce664a70b9e285b0070cc28571acdcf",
+      "captureRecipe": "0a6893b0e1366d377e442d936b36fcec56e6449b86fe317081f61952080f6d69",
+      "packageSHA": "5577448ea0b2106ff19942fa1a8c2f797bdf955045b376dc51cb9b2584037bb0",
+      "imageSHA": "d838449a0a17993c67023abb34992e1a07b589e87cafba5b3aad1778d34df29b",
+      "sourceProofSHA": "0a6893b0e1366d377e442d936b36fcec56e6449b86fe317081f61952080f6d69",
+      "region": [
+        234,
+        790,
+        378,
+        857
+      ],
+      "priorWhite": true,
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "boxes": [
+            [
+              279,
+              794,
+              333,
+              808
+            ]
+          ],
+          "changedInkPixels": [
+            625
+          ],
+          "afterCropRGBASHA": [
+            "bf136d994f48b8132dff57ee4485a05b3d54bd0756b17759d78f94594545d01b"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "boxes": [
+            [
+              243,
+              816,
+              369,
+              831
+            ]
+          ],
+          "changedInkPixels": [
+            1090
+          ],
+          "afterCropRGBASHA": [
+            "e5650e48820c55c7fe7b220c91b0894befbf91ca4c058f934c73c7488ff0fe2d"
+          ]
+        },
+        {
+          "ordinal": 2,
+          "source": "cleaning critical surfaces",
+          "target": "清潔關鍵表面",
+          "boxes": [
+            [
+              265,
+              838,
+              347,
+              854
+            ]
+          ],
+          "changedInkPixels": [
+            947
+          ],
+          "afterCropRGBASHA": [
+            "6b31c286ff9fbdf2bdc177668d08786e48659e988de34fd37a68f9efe966a287"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+      "page": 9,
+      "sourceCaptureSHA": "5d8314e9127f514be32d2436722bfee8cab9ac4fb75c7948eaac81e136b38678",
+      "beforeSHA": "fd9934a07686466173a39a1c3d70704268d8811b255966c00d2110a7a5286275",
+      "afterSHA": "d4ef572517db9ff1de6aece37cd085a54cfd134bdd7dd196040a168ca516dff1",
+      "captureRecipe": "7db73f815e7119a7fceeb75f17d04df01920cfa418408f876e435b8a464f072a",
+      "packageSHA": "5577448ea0b2106ff19942fa1a8c2f797bdf955045b376dc51cb9b2584037bb0",
+      "imageSHA": "52ea71193644d89bb832e25b6c4124406458cdcfc9c04f27f3ec6693b77145db",
+      "sourceProofSHA": "7db73f815e7119a7fceeb75f17d04df01920cfa418408f876e435b8a464f072a",
+      "region": [
+        82,
+        744,
+        227,
+        812
+      ],
+      "priorWhite": true,
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "boxes": [
+            [
+              127,
+              749,
+              182,
+              763
+            ]
+          ],
+          "changedInkPixels": [
+            643
+          ],
+          "afterCropRGBASHA": [
+            "cffaf73b81a693d02227373fb0fefbca479dea12fe42626149530f14d5b0c8cd"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "boxes": [
+            [
+              92,
+              770,
+              217,
+              785
+            ]
+          ],
+          "changedInkPixels": [
+            1104
+          ],
+          "afterCropRGBASHA": [
+            "1124ee4633422bd9ebed960f0fb57e532d7be3e1a4e0ebc331c9241a73918f58"
+          ]
+        },
+        {
+          "ordinal": 2,
+          "source": "cleaning critical surfaces",
+          "target": "清潔關鍵表面",
+          "boxes": [
+            [
+              114,
+              793,
+              195,
+              809
+            ]
+          ],
+          "changedInkPixels": [
+            930
+          ],
+          "afterCropRGBASHA": [
+            "2a76648b349784c5ad5306053836bea31415602f3078ec89d4b7dcb5fb85cc34"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+      "page": 10,
+      "sourceCaptureSHA": "5d8314e9127f514be32d2436722bfee8cab9ac4fb75c7948eaac81e136b38678",
+      "beforeSHA": "cf19b63a0a8c8faf1f96651338d543cfd3af30b0c8bd57020fc76d461c7f4042",
+      "afterSHA": "65f374f28e63aa334010f16cb6d101d88c7f5818c5008085409136c73913a34c",
+      "captureRecipe": "2f0d0b31a9f1744d5e4346ecc23bf301e5cd5ea48be257fc35db75748930d720",
+      "packageSHA": "5577448ea0b2106ff19942fa1a8c2f797bdf955045b376dc51cb9b2584037bb0",
+      "imageSHA": "50e7749cb3bb9d8c8874e02fa086cfc5e0f1c156c8dda5aea7d2518115ab8a5a",
+      "sourceProofSHA": "2f0d0b31a9f1744d5e4346ecc23bf301e5cd5ea48be257fc35db75748930d720",
+      "region": [
+        234,
+        790,
+        378,
+        857
+      ],
+      "priorWhite": true,
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "boxes": [
+            [
+              279,
+              794,
+              333,
+              808
+            ]
+          ],
+          "changedInkPixels": [
+            625
+          ],
+          "afterCropRGBASHA": [
+            "bf136d994f48b8132dff57ee4485a05b3d54bd0756b17759d78f94594545d01b"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "boxes": [
+            [
+              243,
+              816,
+              369,
+              831
+            ]
+          ],
+          "changedInkPixels": [
+            1090
+          ],
+          "afterCropRGBASHA": [
+            "e5650e48820c55c7fe7b220c91b0894befbf91ca4c058f934c73c7488ff0fe2d"
+          ]
+        },
+        {
+          "ordinal": 2,
+          "source": "cleaning critical surfaces",
+          "target": "清潔關鍵表面",
+          "boxes": [
+            [
+              265,
+              838,
+              347,
+              854
+            ]
+          ],
+          "changedInkPixels": [
+            947
+          ],
+          "afterCropRGBASHA": [
+            "6b31c286ff9fbdf2bdc177668d08786e48659e988de34fd37a68f9efe966a287"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+      "page": 11,
+      "sourceCaptureSHA": "5d8314e9127f514be32d2436722bfee8cab9ac4fb75c7948eaac81e136b38678",
+      "beforeSHA": "042e72ff9192f909e401bf93e0011bed3c5a258b9fc7ecced70624b60af71056",
+      "afterSHA": "c88d592bcb105b9c2c05cec0289eae3a3fb3d1c9c59f30806d83eec62e6770db",
+      "captureRecipe": "e5935f043a58a96331a8dcb10b0cb14d8518689c86a94f440c14e17b03d7e65a",
+      "packageSHA": "5577448ea0b2106ff19942fa1a8c2f797bdf955045b376dc51cb9b2584037bb0",
+      "imageSHA": "3e65cc6c73df40d43b9913bb4f8bb96228997f14c143abaeb564e46deb38ef6d",
+      "sourceProofSHA": "e5935f043a58a96331a8dcb10b0cb14d8518689c86a94f440c14e17b03d7e65a",
+      "region": [
+        234,
+        790,
+        378,
+        857
+      ],
+      "priorWhite": true,
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "boxes": [
+            [
+              279,
+              794,
+              333,
+              808
+            ]
+          ],
+          "changedInkPixels": [
+            625
+          ],
+          "afterCropRGBASHA": [
+            "bf136d994f48b8132dff57ee4485a05b3d54bd0756b17759d78f94594545d01b"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "boxes": [
+            [
+              243,
+              816,
+              369,
+              831
+            ]
+          ],
+          "changedInkPixels": [
+            1090
+          ],
+          "afterCropRGBASHA": [
+            "e5650e48820c55c7fe7b220c91b0894befbf91ca4c058f934c73c7488ff0fe2d"
+          ]
+        },
+        {
+          "ordinal": 2,
+          "source": "cleaning critical surfaces",
+          "target": "清潔關鍵表面",
+          "boxes": [
+            [
+              265,
+              838,
+              347,
+              854
+            ]
+          ],
+          "changedInkPixels": [
+            947
+          ],
+          "afterCropRGBASHA": [
+            "6b31c286ff9fbdf2bdc177668d08786e48659e988de34fd37a68f9efe966a287"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899",
+      "page": 1,
+      "sourceCaptureSHA": "09c96629727609098d636f750d9bdfacdfc6a38886fdcacf9ffd0a0edb05d5f8",
+      "beforeSHA": "7d7c5962cd6bf5247a7c472c8e943f6ad8440e0212c0142a133d4f019eba3fb5",
+      "afterSHA": "add417a7d029c1d4a6b690b29df8b152578817ab1521f816e14095a42a481ccc",
+      "captureRecipe": "e39c5d29fc28d49f46f802899e24d94f7e2d97bc424e5369dbec081fd3bd01e0",
+      "packageSHA": "9dc508896f010d27ea9c14d3780637adf0ca66577b4918c6c8f6aef858dd4104",
+      "imageSHA": "3d5af89e5cd62db071a08d9020b87490c114ac55f1c3caad2be592cfa6d06b8f",
+      "sourceProofSHA": "40cb2462bfbc210f39869f0bc42d74e81d0af7b2f4ae48836608befe0e8d9e49",
+      "region": [
+        228,
+        89,
+        314,
+        197
+      ],
+      "priorWhite": true,
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "boxes": [
+            [
+              241,
+              93,
+              301,
+              109
+            ]
+          ],
+          "changedInkPixels": [
+            718
+          ],
+          "afterCropRGBASHA": [
+            "8155ada82d6de8f6e3d094089a714824f39720aaecc7466db9fc4f17a92fa167"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "boxes": [
+            [
+              241,
+              114,
+              301,
+              127
+            ],
+            [
+              233,
+              135,
+              309,
+              151
+            ]
+          ],
+          "changedInkPixels": [
+            475,
+            808
+          ],
+          "afterCropRGBASHA": [
+            "bf4d5784b116e23e915038d1c57b779abb5bbf76ed40ba35e600d8fbe4ba27dd",
+            "16936371f96ba0e0bc7ba4b07a4f182b38880ae630ea9f772e61155a193d63d0"
+          ]
+        },
+        {
+          "ordinal": 2,
+          "source": "cleaning critical surfaces",
+          "target": "清潔關鍵表面",
+          "boxes": [
+            [
+              233,
+              157,
+              309,
+              172
+            ],
+            [
+              264,
+              180,
+              278,
+              194
+            ]
+          ],
+          "changedInkPixels": [
+            926,
+            161
+          ],
+          "afterCropRGBASHA": [
+            "3848475d100aaf51b37d8a6ae9725f17e79b22e5626b1ef3cab26cfae4e8f329",
+            "2e192d18779cf91f227f3006964881f750679f0a62d3f6250ff3f8e05463947c"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      "page": 1,
+      "sourceCaptureSHA": "a2300e7b2d2ac28743fef555946803e3f84c11204b336a766c1e2be9ba18dc79",
+      "beforeSHA": "294ed2de667f8ead75fd4ac9d5d83df6643bab9a2188445fb4679c03285103ff",
+      "afterSHA": "dd17463c5774911f349f697e1a93267ecf9ffeb61918cc284ac93619e4784cb5",
+      "captureRecipe": "7cff504564f4fc2c8fbfafb40f495a1e57511710e74ab835ffe37efebe0b09c3",
+      "packageSHA": "44d7735403a2393d1a194e445203f35389c0cb4071134ae22cfe13fea1349099",
+      "imageSHA": "fcf5102c3751e282ebf7768c442e957374a0199b5dafc390e430e22717fdef11",
+      "sourceProofSHA": "7cff504564f4fc2c8fbfafb40f495a1e57511710e74ab835ffe37efebe0b09c3",
+      "regions": [
+        [
+          62,
+          136,
+          272,
+          174
+        ]
+      ],
+      "priorWhite": true,
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "region": [
+            62,
+            136,
+            272,
+            174
+          ],
+          "boxes": [
+            [
+              137,
+              138,
+              197,
+              154
+            ]
+          ],
+          "changedInkPixels": [
+            718
+          ],
+          "afterCropRGBASHA": [
+            "8155ada82d6de8f6e3d094089a714824f39720aaecc7466db9fc4f17a92fa167"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "region": [
+            62,
+            136,
+            272,
+            174
+          ],
+          "boxes": [
+            [
+              97,
+              156,
+              237,
+              172
+            ]
+          ],
+          "changedInkPixels": [
+            1295
+          ],
+          "afterCropRGBASHA": [
+            "ec7bbdc20e033ee11cd7ecd789fdd3d7d0cc1d3cf1a36f97798d434a21b63f25"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      "page": 2,
+      "sourceCaptureSHA": "a2300e7b2d2ac28743fef555946803e3f84c11204b336a766c1e2be9ba18dc79",
+      "beforeSHA": "5477926f2a28a4de6e7fdf345f5d2ab74993f3bc7fc2c92380a7101fcb3f9080",
+      "afterSHA": "a81fbb0ea69584f5429326ce5aa3f38074bd80b86e4bad676f7235bb53c96edf",
+      "captureRecipe": "8c321b8839f1bacbc71a0a1f813ee4ee766787879a34cca2a242c77f4e2f248c",
+      "packageSHA": "d8e737b9b66d8b2e4e9caae16254923e9acd2f3677778fe25e6a3eba7c179ac7",
+      "imageSHA": "49521dcdfe163ac1bf77cafb83e4fc5ae8818beece32359fc803fe32d6d9848e",
+      "sourceProofSHA": "8c321b8839f1bacbc71a0a1f813ee4ee766787879a34cca2a242c77f4e2f248c",
+      "regions": [
+        [
+          62,
+          136,
+          272,
+          174
+        ]
+      ],
+      "priorWhite": true,
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "region": [
+            62,
+            136,
+            272,
+            174
+          ],
+          "boxes": [
+            [
+              137,
+              137,
+              198,
+              154
+            ]
+          ],
+          "changedInkPixels": [
+            729
+          ],
+          "afterCropRGBASHA": [
+            "e2139752d7e2e9cd6af0136dfd1dce0d7dd78e0e23d59e65aa42ae31cabeb41a"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "region": [
+            62,
+            136,
+            272,
+            174
+          ],
+          "boxes": [
+            [
+              97,
+              156,
+              237,
+              173
+            ]
+          ],
+          "changedInkPixels": [
+            1303
+          ],
+          "afterCropRGBASHA": [
+            "b3201452ee6bf94305ca81daa6f1f0213dbbb9eccecf76c67d5cb1c83c25ad16"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      "page": 3,
+      "sourceCaptureSHA": "a2300e7b2d2ac28743fef555946803e3f84c11204b336a766c1e2be9ba18dc79",
+      "beforeSHA": "1495c1c7c244a766e12d588760efb56101919cb77fc3a2efc18f9c379db95eda",
+      "afterSHA": "95a9ff4f7e263dbd6e9bae4333b18ebb7b6d685c557287344f082bfc4f72566d",
+      "captureRecipe": "26a08db235c0b16b2d7df31e372a43253f15daabb7b30f6e7e5083e00a7ed318",
+      "packageSHA": "d8e737b9b66d8b2e4e9caae16254923e9acd2f3677778fe25e6a3eba7c179ac7",
+      "imageSHA": "79710d1d1ec1fc045ebf5cd510e85041442de2c3347eb0c4031a17333509fbe7",
+      "sourceProofSHA": "26a08db235c0b16b2d7df31e372a43253f15daabb7b30f6e7e5083e00a7ed318",
+      "regions": [
+        [
+          62,
+          136,
+          272,
+          174
+        ],
+        [
+          60,
+          376,
+          159,
+          403
+        ],
+        [
+          577,
+          364,
+          711,
+          410
+        ]
+      ],
+      "priorWhite": true,
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "region": [
+            62,
+            136,
+            272,
+            174
+          ],
+          "boxes": [
+            [
+              137,
+              137,
+              198,
+              154
+            ]
+          ],
+          "changedInkPixels": [
+            729
+          ],
+          "afterCropRGBASHA": [
+            "e2139752d7e2e9cd6af0136dfd1dce0d7dd78e0e23d59e65aa42ae31cabeb41a"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "region": [
+            62,
+            136,
+            272,
+            174
+          ],
+          "boxes": [
+            [
+              97,
+              156,
+              237,
+              173
+            ]
+          ],
+          "changedInkPixels": [
+            1303
+          ],
+          "afterCropRGBASHA": [
+            "b3201452ee6bf94305ca81daa6f1f0213dbbb9eccecf76c67d5cb1c83c25ad16"
+          ]
+        },
+        {
+          "ordinal": 2,
+          "source": "Isopropanol",
+          "target": "異丙醇（IPA）",
+          "region": [
+            60,
+            376,
+            159,
+            403
+          ],
+          "boxes": [
+            [
+              64,
+              382,
+              145,
+              397
+            ]
+          ],
+          "changedInkPixels": [
+            520
+          ],
+          "afterCropRGBASHA": [
+            "a42a5bf75858ce7229d57eba9e3428a0f0f099c68abcd14152bba65779e8a628"
+          ]
+        },
+        {
+          "ordinal": 3,
+          "source": "EQUIPMENT LOCKED OUT",
+          "target": "原標籤：設備已能源隔離上鎖",
+          "region": [
+            577,
+            364,
+            711,
+            410
+          ],
+          "boxes": [
+            [
+              581,
+              365,
+              661,
+              378
+            ],
+            [
+              581,
+              379,
+              650,
+              392
+            ]
+          ],
+          "changedInkPixels": [
+            536,
+            523
+          ],
+          "afterCropRGBASHA": [
+            "2cdc1d15a9f3c440500a0f94e8add1748db785efae2fd8951933778790587ae0",
+            "70d817281310b23dc9896df0acedf975b551f63fe5584101c2625684fc4c94f4"
+          ]
+        },
+        {
+          "ordinal": 4,
+          "source": "See Other Side",
+          "target": "請看另一側",
+          "region": [
+            577,
+            364,
+            711,
+            410
+          ],
+          "boxes": [
+            [
+              581,
+              393,
+              651,
+              408
+            ]
+          ],
+          "changedInkPixels": [
+            484
+          ],
+          "afterCropRGBASHA": [
+            "bff109e54fc7282f5e28de072f81258e3f6f04e0afde3a10652516434f237722"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      "page": 4,
+      "sourceCaptureSHA": "a2300e7b2d2ac28743fef555946803e3f84c11204b336a766c1e2be9ba18dc79",
+      "beforeSHA": "7c7134fcdc00ce861774a68b02c5340615229f393bedfc99e0d0ae96ac66c108",
+      "afterSHA": "057c21f3eef18e434eb03b7f5e2aa2f153ccd74512c378f013e270230bdd109d",
+      "captureRecipe": "ef308a3e0c52365c0c7f5a4fe52bfcc0e54d6e991a93372a5e5be8cc11522069",
+      "packageSHA": "d8e737b9b66d8b2e4e9caae16254923e9acd2f3677778fe25e6a3eba7c179ac7",
+      "imageSHA": "e83a8b0ccca349fbb796c8982711abc349ea1091a08522c3a40dedc714078285",
+      "sourceProofSHA": "ef308a3e0c52365c0c7f5a4fe52bfcc0e54d6e991a93372a5e5be8cc11522069",
+      "regions": [
+        [
+          62,
+          136,
+          272,
+          174
+        ],
+        [
+          6,
+          706,
+          158,
+          750
+        ]
+      ],
+      "priorWhite": true,
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "region": [
+            62,
+            136,
+            272,
+            174
+          ],
+          "boxes": [
+            [
+              137,
+              137,
+              198,
+              154
+            ]
+          ],
+          "changedInkPixels": [
+            729
+          ],
+          "afterCropRGBASHA": [
+            "e2139752d7e2e9cd6af0136dfd1dce0d7dd78e0e23d59e65aa42ae31cabeb41a"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "region": [
+            62,
+            136,
+            272,
+            174
+          ],
+          "boxes": [
+            [
+              97,
+              156,
+              237,
+              173
+            ]
+          ],
+          "changedInkPixels": [
+            1303
+          ],
+          "afterCropRGBASHA": [
+            "b3201452ee6bf94305ca81daa6f1f0213dbbb9eccecf76c67d5cb1c83c25ad16"
+          ]
+        },
+        {
+          "ordinal": 2,
+          "source": "UltraSOLV® ScrubPAD",
+          "target": "UltraSOLV® 研磨墊",
+          "region": [
+            6,
+            706,
+            158,
+            750
+          ],
+          "boxes": [
+            [
+              11,
+              712,
+              120,
+              726
+            ]
+          ],
+          "changedInkPixels": [
+            686
+          ],
+          "afterCropRGBASHA": [
+            "f34a532087d816c69714beb0b006a76508f82c448560756331888c58557d7e3c"
+          ]
+        },
+        {
+          "ordinal": 3,
+          "source": "Foamtec International | cleaning critical surfaces",
+          "target": "豐美國際｜清潔關鍵表面",
+          "region": [
+            6,
+            706,
+            158,
+            750
+          ],
+          "boxes": [
+            [
+              10,
+              730,
+              153,
+              743
+            ]
+          ],
+          "changedInkPixels": [
+            1102
+          ],
+          "afterCropRGBASHA": [
+            "88284a36bf345440f9f4780ac50073a70aa8046c01392e484ebb5631561b5b8f"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      "page": 5,
+      "sourceCaptureSHA": "a2300e7b2d2ac28743fef555946803e3f84c11204b336a766c1e2be9ba18dc79",
+      "beforeSHA": "3988564a2ca67bef629f765d28b28c70efa3b0bc7f3a44b8b4e896d67a212d58",
+      "afterSHA": "60d2028b1d6cbc0c6daa59d798804fa9faf88da06728be61d31a74767456cfc5",
+      "captureRecipe": "554af95b39b58176a6eb4edc5c855ec401c9441e5be6031c5656725e7da38ab1",
+      "packageSHA": "d8e737b9b66d8b2e4e9caae16254923e9acd2f3677778fe25e6a3eba7c179ac7",
+      "imageSHA": "482b2b831447ca1a5650f6bcbbd7bae41d7ad9d003ba9921019b575d03a95668",
+      "sourceProofSHA": "554af95b39b58176a6eb4edc5c855ec401c9441e5be6031c5656725e7da38ab1",
+      "regions": [
+        [
+          62,
+          136,
+          272,
+          174
+        ]
+      ],
+      "priorWhite": true,
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "region": [
+            62,
+            136,
+            272,
+            174
+          ],
+          "boxes": [
+            [
+              137,
+              137,
+              198,
+              154
+            ]
+          ],
+          "changedInkPixels": [
+            729
+          ],
+          "afterCropRGBASHA": [
+            "e2139752d7e2e9cd6af0136dfd1dce0d7dd78e0e23d59e65aa42ae31cabeb41a"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "region": [
+            62,
+            136,
+            272,
+            174
+          ],
+          "boxes": [
+            [
+              97,
+              156,
+              237,
+              173
+            ]
+          ],
+          "changedInkPixels": [
+            1303
+          ],
+          "afterCropRGBASHA": [
+            "b3201452ee6bf94305ca81daa6f1f0213dbbb9eccecf76c67d5cb1c83c25ad16"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      "page": 6,
+      "sourceCaptureSHA": "a2300e7b2d2ac28743fef555946803e3f84c11204b336a766c1e2be9ba18dc79",
+      "beforeSHA": "0d96d499de85c08792efea9bb6c3a53b9cd2301209994567b70c4bd3691fcf53",
+      "afterSHA": "b0961c1022de4d54e80143726fc875121f944fa902e8b3ef0bfb2f8e04a90100",
+      "captureRecipe": "b7c636a4747c6c224810d557b368b6d1700e6f595da4c436e533ce6fdaca3577",
+      "packageSHA": "d8e737b9b66d8b2e4e9caae16254923e9acd2f3677778fe25e6a3eba7c179ac7",
+      "imageSHA": "1a5a91ac79365cda76926e5434f3b294dd49dde5c14720166052ddbf546506f9",
+      "sourceProofSHA": "b7c636a4747c6c224810d557b368b6d1700e6f595da4c436e533ce6fdaca3577",
+      "regions": [
+        [
+          62,
+          136,
+          272,
+          174
+        ]
+      ],
+      "priorWhite": true,
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "region": [
+            62,
+            136,
+            272,
+            174
+          ],
+          "boxes": [
+            [
+              137,
+              137,
+              198,
+              154
+            ]
+          ],
+          "changedInkPixels": [
+            729
+          ],
+          "afterCropRGBASHA": [
+            "e2139752d7e2e9cd6af0136dfd1dce0d7dd78e0e23d59e65aa42ae31cabeb41a"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "region": [
+            62,
+            136,
+            272,
+            174
+          ],
+          "boxes": [
+            [
+              97,
+              156,
+              237,
+              173
+            ]
+          ],
+          "changedInkPixels": [
+            1303
+          ],
+          "afterCropRGBASHA": [
+            "b3201452ee6bf94305ca81daa6f1f0213dbbb9eccecf76c67d5cb1c83c25ad16"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      "page": 7,
+      "sourceCaptureSHA": "a2300e7b2d2ac28743fef555946803e3f84c11204b336a766c1e2be9ba18dc79",
+      "beforeSHA": "38bb2ffd3a02441fa2cd890c8e3c1d72c3a1eac09e0d6b47e3b84d62dfcdf61f",
+      "afterSHA": "e941c2d35b3d9c7141109ba71b5d20d67ae46cf778a3f714609122e4aab5081f",
+      "captureRecipe": "0e78a35b72233cf0394357c98da19f0bfce1a410008bf79fc4d159822efca762",
+      "packageSHA": "d8e737b9b66d8b2e4e9caae16254923e9acd2f3677778fe25e6a3eba7c179ac7",
+      "imageSHA": "0b4c8215dde361603dd2a94d7b125fa050e9a60b3f423af67259d7c8078aa962",
+      "sourceProofSHA": "0e78a35b72233cf0394357c98da19f0bfce1a410008bf79fc4d159822efca762",
+      "regions": [
+        [
+          62,
+          136,
+          272,
+          174
+        ]
+      ],
+      "priorWhite": true,
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "region": [
+            62,
+            136,
+            272,
+            174
+          ],
+          "boxes": [
+            [
+              137,
+              137,
+              198,
+              154
+            ]
+          ],
+          "changedInkPixels": [
+            729
+          ],
+          "afterCropRGBASHA": [
+            "e2139752d7e2e9cd6af0136dfd1dce0d7dd78e0e23d59e65aa42ae31cabeb41a"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "region": [
+            62,
+            136,
+            272,
+            174
+          ],
+          "boxes": [
+            [
+              97,
+              156,
+              237,
+              173
+            ]
+          ],
+          "changedInkPixels": [
+            1303
+          ],
+          "afterCropRGBASHA": [
+            "b3201452ee6bf94305ca81daa6f1f0213dbbb9eccecf76c67d5cb1c83c25ad16"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 2,
+      "sourceCaptureSHA": "fd9faf1375b61628d859d26add302bdc9fe4177caae469714bd231302a13d4b8",
+      "beforeSHA": "7e6d3ad85d2852ba72a77a8318524ceb49b22d99536397d6de51c3cd50197e3a",
+      "afterSHA": "1f5014fd87d68bf6c67c96285ec41681298d603748520496d31f3674206b3d53",
+      "captureRecipe": "6ea17f12311c1f7ff316caeae5ec763b7b3b69cc5cb1790b36a43abbf3c89f60",
+      "packageSHA": "5aab2308b3598b254470081f0183ca5deb3d4bb3eadc5a3b076d23d666c44b9c",
+      "imageSHA": "1d457477a3e143a3bb5e9c5395121e98ce437c992ac6b9cbc37e544326bba8b6",
+      "sourceProofSHA": "6ea17f12311c1f7ff316caeae5ec763b7b3b69cc5cb1790b36a43abbf3c89f60",
+      "priorWhite": true,
+      "regions": [
+        [
+          62,
+          136,
+          272,
+          155
+        ],
+        [
+          62,
+          155,
+          272,
+          174
+        ]
+      ],
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "region": [
+            62,
+            136,
+            272,
+            155
+          ],
+          "boxes": [
+            [
+              137,
+              137,
+              198,
+              154
+            ]
+          ],
+          "changedInkPixels": [
+            729
+          ],
+          "afterCropRGBASHA": [
+            "e2139752d7e2e9cd6af0136dfd1dce0d7dd78e0e23d59e65aa42ae31cabeb41a"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "region": [
+            62,
+            155,
+            272,
+            174
+          ],
+          "boxes": [
+            [
+              97,
+              156,
+              237,
+              173
+            ]
+          ],
+          "changedInkPixels": [
+            1303
+          ],
+          "afterCropRGBASHA": [
+            "b3201452ee6bf94305ca81daa6f1f0213dbbb9eccecf76c67d5cb1c83c25ad16"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 3,
+      "sourceCaptureSHA": "fd9faf1375b61628d859d26add302bdc9fe4177caae469714bd231302a13d4b8",
+      "beforeSHA": "586e14ae5558a48828bf1b469b69781d0ebb06acc11dc73a5899132eea710600",
+      "afterSHA": "5fc3352ae9859181bdbac8b39b51a1b2282cf2519ed9f43c3d0c1635ec87a15b",
+      "captureRecipe": "bb0c812904ac1f6e9b6ee6464c4848801314b19890f36074f4ceaa749389a5ab",
+      "packageSHA": "d8e737b9b66d8b2e4e9caae16254923e9acd2f3677778fe25e6a3eba7c179ac7",
+      "imageSHA": "fedb69f3aa5b5c7a0820d2f63fe9d769672f01d088bd62324b1ea5f62000dcb5",
+      "sourceProofSHA": "bb0c812904ac1f6e9b6ee6464c4848801314b19890f36074f4ceaa749389a5ab",
+      "priorWhite": true,
+      "regions": [
+        [
+          62,
+          136,
+          272,
+          155
+        ],
+        [
+          62,
+          155,
+          272,
+          174
+        ]
+      ],
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "region": [
+            62,
+            136,
+            272,
+            155
+          ],
+          "boxes": [
+            [
+              137,
+              137,
+              198,
+              154
+            ]
+          ],
+          "changedInkPixels": [
+            729
+          ],
+          "afterCropRGBASHA": [
+            "e2139752d7e2e9cd6af0136dfd1dce0d7dd78e0e23d59e65aa42ae31cabeb41a"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "region": [
+            62,
+            155,
+            272,
+            174
+          ],
+          "boxes": [
+            [
+              97,
+              156,
+              237,
+              173
+            ]
+          ],
+          "changedInkPixels": [
+            1303
+          ],
+          "afterCropRGBASHA": [
+            "b3201452ee6bf94305ca81daa6f1f0213dbbb9eccecf76c67d5cb1c83c25ad16"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 4,
+      "sourceCaptureSHA": "fd9faf1375b61628d859d26add302bdc9fe4177caae469714bd231302a13d4b8",
+      "beforeSHA": "d90e5c725d3585e129872e30644a57be1d269c14245047fd0c77809068c6f317",
+      "afterSHA": "4b7486fb739c3f26dfd4e1acafab86da0b3a27eb73be9149e32725c869e5a893",
+      "captureRecipe": "fbb5093049b4568bbd8237f8fbbeab58e3d3ab0e88afa064bd3bfa36f90f96bb",
+      "packageSHA": "d8e737b9b66d8b2e4e9caae16254923e9acd2f3677778fe25e6a3eba7c179ac7",
+      "imageSHA": "4889e80caee88299017b1f0e2e1439e4c9b3292f957b16b7c59bb7b13b1b5e13",
+      "sourceProofSHA": "fbb5093049b4568bbd8237f8fbbeab58e3d3ab0e88afa064bd3bfa36f90f96bb",
+      "priorWhite": true,
+      "regions": [
+        [
+          62,
+          136,
+          272,
+          155
+        ],
+        [
+          62,
+          155,
+          272,
+          174
+        ],
+        [
+          164,
+          878,
+          374,
+          902
+        ]
+      ],
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "region": [
+            62,
+            136,
+            272,
+            155
+          ],
+          "boxes": [
+            [
+              137,
+              137,
+              198,
+              154
+            ]
+          ],
+          "changedInkPixels": [
+            729
+          ],
+          "afterCropRGBASHA": [
+            "e2139752d7e2e9cd6af0136dfd1dce0d7dd78e0e23d59e65aa42ae31cabeb41a"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "region": [
+            62,
+            155,
+            272,
+            174
+          ],
+          "boxes": [
+            [
+              97,
+              156,
+              237,
+              173
+            ]
+          ],
+          "changedInkPixels": [
+            1303
+          ],
+          "afterCropRGBASHA": [
+            "b3201452ee6bf94305ca81daa6f1f0213dbbb9eccecf76c67d5cb1c83c25ad16"
+          ]
+        },
+        {
+          "ordinal": 2,
+          "source": "CAUTION / NOT A ST… (remainder occluded)",
+          "target": "注意（其餘警示文字被遮住）",
+          "region": [
+            164,
+            878,
+            374,
+            902
+          ],
+          "boxes": [
+            [
+              190,
+              883,
+              340,
+              897
+            ]
+          ],
+          "changedInkPixels": [
+            1257
+          ],
+          "afterCropRGBASHA": [
+            "daa97c8b02869b022679a16aa6a5a648ada670a286ee7a8512659917464a6894"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 5,
+      "sourceCaptureSHA": "fd9faf1375b61628d859d26add302bdc9fe4177caae469714bd231302a13d4b8",
+      "beforeSHA": "1a7730a1f267132682dbc9388e5065007a8a5321329dba2dfe80c186e1f2bcba",
+      "afterSHA": "970bcda8a70d3b7a08e5470f9fc9e89c44bb94f9e611bc7d3a469fb5eaf5fb26",
+      "captureRecipe": "9cbfa7056ef9c575e31026f65c504733f22d5d9fb7f0b2ffee07b0a86f4a69e9",
+      "packageSHA": "d8e737b9b66d8b2e4e9caae16254923e9acd2f3677778fe25e6a3eba7c179ac7",
+      "imageSHA": "609215d9f8bd64476694c628536381ce5c454b6f4a34d1b4cd062ffa32f9a9f9",
+      "sourceProofSHA": "9cbfa7056ef9c575e31026f65c504733f22d5d9fb7f0b2ffee07b0a86f4a69e9",
+      "priorWhite": true,
+      "regions": [
+        [
+          62,
+          136,
+          272,
+          155
+        ],
+        [
+          62,
+          155,
+          272,
+          174
+        ]
+      ],
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "region": [
+            62,
+            136,
+            272,
+            155
+          ],
+          "boxes": [
+            [
+              137,
+              137,
+              198,
+              154
+            ]
+          ],
+          "changedInkPixels": [
+            729
+          ],
+          "afterCropRGBASHA": [
+            "e2139752d7e2e9cd6af0136dfd1dce0d7dd78e0e23d59e65aa42ae31cabeb41a"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "region": [
+            62,
+            155,
+            272,
+            174
+          ],
+          "boxes": [
+            [
+              97,
+              156,
+              237,
+              173
+            ]
+          ],
+          "changedInkPixels": [
+            1303
+          ],
+          "afterCropRGBASHA": [
+            "b3201452ee6bf94305ca81daa6f1f0213dbbb9eccecf76c67d5cb1c83c25ad16"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 6,
+      "sourceCaptureSHA": "fd9faf1375b61628d859d26add302bdc9fe4177caae469714bd231302a13d4b8",
+      "beforeSHA": "c86127475929cad2c3a36dbe22c18bfe88740e624e5edeb78c959101a3e95dc2",
+      "afterSHA": "4a6fbf6afad3bfac0a32b64554af3e2ddc4efe2f4cb0f71a84e68ac1d41cb897",
+      "captureRecipe": "43f5a8cedd442d96d86513943a0787a7bfcbcc7a8cb90fd8d55e2bd247261a4c",
+      "packageSHA": "d8e737b9b66d8b2e4e9caae16254923e9acd2f3677778fe25e6a3eba7c179ac7",
+      "imageSHA": "bc1cada6c7a6d4e242f1943681a4f3bd10d3d93652ac2047ee132d78a97416d6",
+      "sourceProofSHA": "43f5a8cedd442d96d86513943a0787a7bfcbcc7a8cb90fd8d55e2bd247261a4c",
+      "priorWhite": true,
+      "regions": [
+        [
+          62,
+          136,
+          272,
+          155
+        ],
+        [
+          62,
+          155,
+          272,
+          174
+        ]
+      ],
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "region": [
+            62,
+            136,
+            272,
+            155
+          ],
+          "boxes": [
+            [
+              137,
+              137,
+              198,
+              154
+            ]
+          ],
+          "changedInkPixels": [
+            729
+          ],
+          "afterCropRGBASHA": [
+            "e2139752d7e2e9cd6af0136dfd1dce0d7dd78e0e23d59e65aa42ae31cabeb41a"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "region": [
+            62,
+            155,
+            272,
+            174
+          ],
+          "boxes": [
+            [
+              97,
+              156,
+              237,
+              173
+            ]
+          ],
+          "changedInkPixels": [
+            1303
+          ],
+          "afterCropRGBASHA": [
+            "b3201452ee6bf94305ca81daa6f1f0213dbbb9eccecf76c67d5cb1c83c25ad16"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 7,
+      "sourceCaptureSHA": "fd9faf1375b61628d859d26add302bdc9fe4177caae469714bd231302a13d4b8",
+      "beforeSHA": "4b0b1ba9c3f66ca6913c914678288738ce8230da143762d08f487bc986a09ae9",
+      "afterSHA": "d80a957fb968a4319a3695195578feb5733e01a63bf84c558f4c461ce3a7e6ee",
+      "captureRecipe": "0b366512b1b9dc9de2f101c35570da9eeb18ab3aa95f7532f4d4c9b9c0921bcc",
+      "packageSHA": "d8e737b9b66d8b2e4e9caae16254923e9acd2f3677778fe25e6a3eba7c179ac7",
+      "imageSHA": "9167f1e5af55b01fc0e225102f89734ccfcb70b66bcd92c1f555b91779cc61b8",
+      "sourceProofSHA": "0b366512b1b9dc9de2f101c35570da9eeb18ab3aa95f7532f4d4c9b9c0921bcc",
+      "priorWhite": true,
+      "regions": [
+        [
+          62,
+          136,
+          272,
+          155
+        ],
+        [
+          62,
+          155,
+          272,
+          174
+        ]
+      ],
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "region": [
+            62,
+            136,
+            272,
+            155
+          ],
+          "boxes": [
+            [
+              137,
+              137,
+              198,
+              154
+            ]
+          ],
+          "changedInkPixels": [
+            729
+          ],
+          "afterCropRGBASHA": [
+            "e2139752d7e2e9cd6af0136dfd1dce0d7dd78e0e23d59e65aa42ae31cabeb41a"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "region": [
+            62,
+            155,
+            272,
+            174
+          ],
+          "boxes": [
+            [
+              97,
+              156,
+              237,
+              173
+            ]
+          ],
+          "changedInkPixels": [
+            1303
+          ],
+          "afterCropRGBASHA": [
+            "b3201452ee6bf94305ca81daa6f1f0213dbbb9eccecf76c67d5cb1c83c25ad16"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 8,
+      "sourceCaptureSHA": "fd9faf1375b61628d859d26add302bdc9fe4177caae469714bd231302a13d4b8",
+      "beforeSHA": "df884e689ff5b59e812da070dbdf083e2a5c3477c956bd5d58d9e3e675979d14",
+      "afterSHA": "348a1229e523dc98b5808b41ef9d6533f22fc9db159d922c4bb61e2286b23bd6",
+      "captureRecipe": "751da1628f43ec4e4515e60dfaf3a9d73f80f435c3088cbbfc879a453aa97817",
+      "packageSHA": "d8e737b9b66d8b2e4e9caae16254923e9acd2f3677778fe25e6a3eba7c179ac7",
+      "imageSHA": "69ed159e36c7252ed5499a157406e2ca183434092ace22ed402449809499f670",
+      "sourceProofSHA": "751da1628f43ec4e4515e60dfaf3a9d73f80f435c3088cbbfc879a453aa97817",
+      "priorWhite": true,
+      "regions": [
+        [
+          62,
+          136,
+          272,
+          155
+        ],
+        [
+          62,
+          155,
+          272,
+          174
+        ]
+      ],
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "region": [
+            62,
+            136,
+            272,
+            155
+          ],
+          "boxes": [
+            [
+              137,
+              137,
+              198,
+              154
+            ]
+          ],
+          "changedInkPixels": [
+            729
+          ],
+          "afterCropRGBASHA": [
+            "e2139752d7e2e9cd6af0136dfd1dce0d7dd78e0e23d59e65aa42ae31cabeb41a"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "region": [
+            62,
+            155,
+            272,
+            174
+          ],
+          "boxes": [
+            [
+              97,
+              156,
+              237,
+              173
+            ]
+          ],
+          "changedInkPixels": [
+            1303
+          ],
+          "afterCropRGBASHA": [
+            "b3201452ee6bf94305ca81daa6f1f0213dbbb9eccecf76c67d5cb1c83c25ad16"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
+      "page": 2,
+      "sourceCaptureSHA": "2077011ef55b46db39aa2c6daaa8d30571f502fd1e20bd737eeb7878b1b44b47",
+      "beforeSHA": "af40ce0b6ac1f17dd41fbe25bb60c35a896c883ab1fc21ad88315a32f03b5de3",
+      "afterSHA": "f4a539bd179abf436aaac06829a16d42b91315978abc6a214230d9425c93428b",
+      "captureRecipe": "e77a1db01a264ffe9ba81ec8fc5a98a07e8a99aafc9ad8926ed1f1b585d98cda",
+      "packageSHA": "02a13b83c2382ec30461dba1c92393e08c93dc09b8688cb7f86d540eddd0f251",
+      "imageSHA": "bc8674822ba5f7763262beebc0093b34f6a348348a894b1049634e590a559091",
+      "sourceProofSHA": "e77a1db01a264ffe9ba81ec8fc5a98a07e8a99aafc9ad8926ed1f1b585d98cda",
+      "priorWhite": true,
+      "localGraphicCustody": true,
+      "regions": [
+        [
+          182,
+          416,
+          455,
+          519
+        ]
+      ],
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "UltraSOLV ScrubPAD；UltraSOLV Sponge；Desc: UltraSOLV Sponge",
+          "target": "圖1 實物耗材標示；UltraSOLV® ScrubPAD：清潔研磨墊；UltraSOLV® Sponge：無塵清潔海綿；包裝品名：UltraSOLV® 無塵清潔海綿；細小料號與批號保留原圖",
+          "region": [
+            182,
+            416,
+            455,
+            519
+          ],
+          "boxes": [
+            [
+              187,
+              422,
+              294,
+              435
+            ],
+            [
+              187,
+              441,
+              410,
+              454
+            ],
+            [
+              187,
+              460,
+              409,
+              476
+            ],
+            [
+              187,
+              479,
+              415,
+              492
+            ],
+            [
+              187,
+              498,
+              339,
+              511
+            ]
+          ],
+          "changedInkPixels": [
+            637,
+            992,
+            1056,
+            1122,
+            916
+          ],
+          "afterCropRGBASHA": [
+            "bf5bfb380642a810ba374278c78d5e0dc295c50a4d8f2b2f6f8a0268571a4157",
+            "5eac960478f934cf483b88d07d6375cba717e4b075bcf69bbe5ae81a066203e7",
+            "1b98185ebdd16597ec8b9ac48a4ef4512a27db73e7f26a2d408bb60c0e0e85ca",
+            "a8e6641b67f8c9c4767f552dde7fdc69d4723347dcc86e740b96575d14c52509",
+            "0f2c5ced694d37bb3e01e860d8d4e7a697596b9738f2125d68d86d4f2385b3bc"
+          ],
+          "positionEvidenceSHA": "4cfdfb75c7b18523a257207d100150f2714ebec005b2d099dd01049e0b8586ce"
+        }
+      ]
+    },
+    {
+      "edition": "91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
+      "page": 7,
+      "sourceCaptureSHA": "2077011ef55b46db39aa2c6daaa8d30571f502fd1e20bd737eeb7878b1b44b47",
+      "beforeSHA": "ae4e717d64ddf708324e2ebd6d710e8cbe91f771f7a17aa21ed3c1521c8e5753",
+      "afterSHA": "5f41b0a70e56a3b7844061d5eba6597618a47e8f60ef5b6b4acec921aa65387f",
+      "captureRecipe": "1dafa8531e240838a37d5f2f7aae6c7fe3f08e847e7f2d4ac27e4f079a9de203",
+      "packageSHA": "02a13b83c2382ec30461dba1c92393e08c93dc09b8688cb7f86d540eddd0f251",
+      "imageSHA": "2a50bbf91ed19ffff059039066e51e1901bc295135b0a717e4b5a8e47ad3d919",
+      "sourceProofSHA": "1dafa8531e240838a37d5f2f7aae6c7fe3f08e847e7f2d4ac27e4f079a9de203",
+      "priorWhite": true,
+      "localGraphicCustody": true,
+      "regions": [
+        [
+          387,
+          124,
+          673,
+          265
+        ],
+        [
+          207,
+          489,
+          454,
+          611
+        ]
+      ],
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "MiraWIPE® Wiper；Effectively removes embedded particles and residues from critical surfaces；Resists abrasion-related fiber generation；Part No.: HT5790S-25；Desc.: Wide Seal Edges；Qty.: 25/Bag；Lot Number: 754025；Foamex ASIA；Wilshire Contamination Control Division；cleaning critical surfaces",
+          "target": "圖13 實物包裝：MiraWIPE® 高纖無塵布；有效去除關鍵表面嵌入的微粒及殘留物；減少摩擦造成的纖維脫落；品名：寬封邊；數量：25片／袋；料號：HT5790S-25；批號：754025；Foamex ASIA｜Wilshire 污染管制部；清潔關鍵表面",
+          "region": [
+            387,
+            124,
+            673,
+            265
+          ],
+          "boxes": [
+            [
+              392,
+              130,
+              634,
+              143
+            ],
+            [
+              392,
+              149,
+              628,
+              162
+            ],
+            [
+              392,
+              168,
+              545,
+              181
+            ],
+            [
+              392,
+              187,
+              588,
+              200
+            ],
+            [
+              391,
+              206,
+              614,
+              219
+            ],
+            [
+              392,
+              225,
+              613,
+              238
+            ],
+            [
+              392,
+              244,
+              474,
+              257
+            ]
+          ],
+          "changedInkPixels": [
+            1263,
+            1402,
+            945,
+            879,
+            793,
+            952,
+            581
+          ],
+          "afterCropRGBASHA": [
+            "1e46dc20602b49cd89e82eda971847eaf4583ca3d2287cec120729b703165cf2",
+            "13b38b92f28a00efb8ee24b055fc8e8ec53b39fcacfdf82b98c297d1692d1db6",
+            "8bf208c8247034ab2ee0cf075460c5d63cbff5f66e5af1f2c33134bbacc3c702",
+            "3ab273cd979a9da04f23f6ab5c180ff8b5af063a50d790eee40efc8a5b5ddaf2",
+            "7fd467272e7f72b0d79be39f3acfde503e23a8f436953b554bb3a5105be683ce",
+            "acb562ec6c84387152c6c6b79ed21a5e40285969e78159cc91350eb1674091bf",
+            "057a0560f841257b146d184ee65998ffc8cc32140125b58dc5b74a1afa612cc4"
+          ],
+          "positionEvidenceSHA": "ec0a27a7ed88a37ec503b5125d1cd798459e31442f6f7c57928fc9bf3bb42c46"
+        },
+        {
+          "ordinal": 1,
+          "source": "ISOPROPANOL；VAPOUR VENTING WASH…；MAXIMUM FILL LEVEL；(Propan-2-ol)；KEEP AWAY FROM SOURCES OF IGNITION - NO SMOKING；READ INSTRUCTIONS BEFORE USE；WASH BOTTLE USE ONLY；NOT FOR STORAGE",
+          "target": "圖14 洗瓶標示：異丙醇（2-丙醇）；蒸氣排放式洗瓶；最高液位；遠離火源，禁止吸菸；使用前閱讀說明；僅供洗瓶使用，不得用於儲存；化學式、CAS編號及危害圖示保留原圖",
+          "region": [
+            207,
+            489,
+            454,
+            611
+          ],
+          "boxes": [
+            [
+              212,
+              495,
+              415,
+              508
+            ],
+            [
+              212,
+              514,
+              378,
+              527
+            ],
+            [
+              211,
+              533,
+              337,
+              546
+            ],
+            [
+              211,
+              552,
+              308,
+              565
+            ],
+            [
+              211,
+              571,
+              392,
+              584
+            ],
+            [
+              212,
+              590,
+              446,
+              603
+            ]
+          ],
+          "changedInkPixels": [
+            1025,
+            909,
+            683,
+            641,
+            989,
+            1271
+          ],
+          "afterCropRGBASHA": [
+            "ae376e3affb99e514e500ae191c1a0f963c993967eaf93ddb6e46c9454713242",
+            "3be7cf622c7552de2dd6f9d4940312f8ebb1adfd7b3e3e2e81b72a3f28590565",
+            "cb54296f7d83ab3ecdf72ca9a7d7466ab6ef5d455e92e210eaa111d1f83363ef",
+            "1b37a4798c8d18430cee394f410c31131cd142e8976a8da2ad6e80eb172dee41",
+            "71c3af7a25da2106bdbfae9cf8ea8b760ebca7c21ff5a80280e1a3f0c5b9e6e7",
+            "ba47e8eda92f4028230c575284ce8b57499ab759fd8d5ce3a8c9b924bfdeeab7"
+          ],
+          "positionEvidenceSHA": "49831b838c56720da16d2306b9a002e0b3731a7ed78a6d2d9de1a66981607230"
+        }
+      ]
+    },
+    {
+      "edition": "288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
+      "page": 1,
+      "sourceCaptureSHA": "2113932cd2fd94c6b3175a4eea11ea83c87447bc8d5b16e9a03998b9ffb3aa14",
+      "beforeSHA": "91ad13f11993a67c698b887a8fb9965f606e54e3fbd00112891e77ad6c459818",
+      "afterSHA": "914fa8e3148e6dc9b1c9ebb1e8d18f4767ccd2c7a9a3dd37f11a5fda9c2888c0",
+      "captureRecipe": "ddf3e46ae535a68e94af4f90fff1afee5afe0d1868cf5d8e8c287204995b17b5",
+      "packageSHA": "02a13b83c2382ec30461dba1c92393e08c93dc09b8688cb7f86d540eddd0f251",
+      "imageSHA": "950f7fe329035deea6db725f38b36b588474ca964468d4122c248939e78a5b0b",
+      "sourceProofSHA": "ddf3e46ae535a68e94af4f90fff1afee5afe0d1868cf5d8e8c287204995b17b5",
+      "priorWhite": false,
+      "localGraphicCustody": true,
+      "regions": [
+        [
+          330,
+          238,
+          609,
+          302
+        ],
+        [
+          610,
+          825,
+          902,
+          921
+        ],
+        [
+          76,
+          82,
+          182,
+          100
+        ],
+        [
+          659,
+          82,
+          761,
+          100
+        ],
+        [
+          610,
+          921,
+          902,
+          973
+        ]
+      ],
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International；Wilshire Contamination Control Division；cleaning critical surfaces",
+          "target": "豐美國際（Foamtec International）；Wilshire 污染管制部；關鍵表面清潔",
+          "region": [
+            330,
+            238,
+            609,
+            302
+          ],
+          "boxes": [
+            [
+              356,
+              241,
+              573,
+              255
+            ],
+            [
+              406,
+              262,
+              531,
+              276
+            ],
+            [
+              428,
+              281,
+              510,
+              295
+            ]
+          ],
+          "changedInkPixels": [
+            1000,
+            630,
+            581
+          ],
+          "afterCropRGBASHA": [
+            "baafb60a3bc169e5397e52e83e99fe7c6acb6609742292cc915e2587263950f2",
+            "9c8aca09f66d726759262781c0167624dcef605f62beec4e6ff2e323c4201ede",
+            "22001fc6a4eb6a28a2948b52130297ced7ccf77f78bb2c59e2978e4dd1d151f5"
+          ],
+          "positionEvidenceSHA": "5975e7f35ccd2ad80726407d75aec63ed25e3a92666d1ed1ee997bd9479d1859"
+        },
+        {
+          "ordinal": 1,
+          "source": "UltraSOLV® Sponges；Strong and Abrasion Resistant for cleaning rough tool surfaces；Class 10 Compatible; Low in Metals；High Absorbency；Low in Sodium",
+          "target": "下方耗材包裝標示：；UltraSOLV® 無塵清潔海綿；強韌耐磨，適用粗糙機台表面；適用 Class 10 無塵室；低金屬含量；高吸收性；低鈉含量",
+          "region": [
+            610,
+            825,
+            902,
+            921
+          ],
+          "boxes": [
+            [
+              615,
+              831,
+              726,
+              844
+            ],
+            [
+              616,
+              849,
+              763,
+              862
+            ],
+            [
+              615,
+              869,
+              783,
+              882
+            ],
+            [
+              615,
+              888,
+              813,
+              901
+            ],
+            [
+              616,
+              907,
+              732,
+              920
+            ]
+          ],
+          "changedInkPixels": [
+            522,
+            750,
+            995,
+            982,
+            611
+          ],
+          "afterCropRGBASHA": [
+            "81c3db00202b50c5ef67cea0363c9df64e6c1e5c8d67e5a7c39ede9d6fbb98d6",
+            "9891c0ddff2076d0743df520432f5caf811de57fa46ca03c87cb55a5f043ca5a",
+            "ddf94d61da6391d2efb9332c375b94b1a0736d0c50d830d3e7c35e0227e8abc9",
+            "84d3b40e3fc199cdf3a502395af6107f8dc000f47ebe15f44e6eab9cea2f4736",
+            "503edefbed90f0898f880f27f829cd66556190188fc6d2d6194f05ee28fba95d"
+          ],
+          "positionEvidenceSHA": "afef3d0f1964fcd2f6afb8376d8e247ebbe432ca1a4d80ac7c65c57e90b9e5fc"
+        },
+        {
+          "ordinal": 2,
+          "source": "BEFORE",
+          "target": "清潔前",
+          "region": [
+            76,
+            82,
+            182,
+            100
+          ],
+          "boxes": [
+            [
+              107,
+              82,
+              151,
+              97
+            ]
+          ],
+          "changedInkPixels": [
+            243
+          ],
+          "afterCropRGBASHA": [
+            "939d3ed598baf8cd7ec2877158241604068ee6022ce36e91796740ac0b96aa74"
+          ],
+          "positionEvidenceSHA": "9adb23458952303abc03652b375c6e02af59fe98b17c0f392b4da6e33f183a8f"
+        },
+        {
+          "ordinal": 3,
+          "source": "AFTER",
+          "target": "清潔後",
+          "region": [
+            659,
+            82,
+            761,
+            100
+          ],
+          "boxes": [
+            [
+              693,
+              84,
+              727,
+              96
+            ]
+          ],
+          "changedInkPixels": [
+            131
+          ],
+          "afterCropRGBASHA": [
+            "965d686b1c342df87f7fffde37580862ee37da9134e05b6378df2717d96ac3da"
+          ],
+          "positionEvidenceSHA": "4d4654d129f0b901c1213c82fe2940b888d9801e28aabdd619aa93bda5ec96a4"
+        },
+        {
+          "ordinal": 4,
+          "source": "Part No.; Lot No.; Lot No. 0542",
+          "target": "Part No.：料號；Lot No.：批號；批號 0542 等原始數值保留原圖",
+          "region": [
+            610,
+            921,
+            902,
+            973
+          ],
+          "boxes": [
+            [
+              616,
+              925,
+              798,
+              938
+            ],
+            [
+              615,
+              945,
+              792,
+              958
+            ]
+          ],
+          "changedInkPixels": [
+            654,
+            984
+          ],
+          "afterCropRGBASHA": [
+            "b681d42de49e522b394e27fb961b8dab897260c7d94fa2eef9c61ab168832d1e",
+            "3a2767cd3d4da054ba33137c0ec2560436f541efec9f8270101fd0a8eff2e590"
+          ],
+          "positionEvidenceSHA": "6522264fb621b52dd42bcc6a1dd25afeb0293f6f19916c9b0827d4f7b68f5341"
+        }
+      ]
+    },
+    {
+      "edition": "288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
+      "page": 2,
+      "sourceCaptureSHA": "2113932cd2fd94c6b3175a4eea11ea83c87447bc8d5b16e9a03998b9ffb3aa14",
+      "beforeSHA": "c53dbad8499ea3de2174e36546a31efb2bfe18535ace109dcea89161a2fb0e55",
+      "afterSHA": "8815b733b94ff34869e042102b2a539404ff88399356cc89a336f078ad83bcef",
+      "captureRecipe": "953af653952fe41e406c9d82e3b396ee608634638cc6115fc8b35b000c373b8c",
+      "packageSHA": "02a13b83c2382ec30461dba1c92393e08c93dc09b8688cb7f86d540eddd0f251",
+      "imageSHA": "85aba6b271d3286b72d8b6c07109dec4c649bce80cd7198d07bd8930d6a86f52",
+      "sourceProofSHA": "953af653952fe41e406c9d82e3b396ee608634638cc6115fc8b35b000c373b8c",
+      "priorWhite": false,
+      "localGraphicCustody": true,
+      "regions": [
+        [
+          199,
+          250,
+          290,
+          265
+        ]
+      ],
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "with LOWER ELECTRODE",
+          "target": "含下電極",
+          "region": [
+            199,
+            250,
+            290,
+            265
+          ],
+          "boxes": [
+            [
+              223,
+              252,
+              265,
+              263
+            ]
+          ],
+          "changedInkPixels": [
+            147
+          ],
+          "afterCropRGBASHA": [
+            "dfce8191843d3a735716041f3809c573fea6413ac50e97023a6d5add5fd8d2d8"
+          ],
+          "positionEvidenceSHA": "2cb8f0596e5691244cd7eb5183d5c8da679b0e4a8846e2398e9fb5be4a8bc7fe"
+        }
+      ]
+    },
+    {
+      "edition": "288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
+      "page": 6,
+      "sourceCaptureSHA": "2113932cd2fd94c6b3175a4eea11ea83c87447bc8d5b16e9a03998b9ffb3aa14",
+      "beforeSHA": "da45732eba0767ef94e66b24dcd60f8d5ef36226ce18dd8c645480e4d3f6a5d8",
+      "afterSHA": "d56534a9bf35318cec6d708cb93003f0795f1bc81985047166023a8f31d9cd40",
+      "captureRecipe": "5d6be58e13722192911d8917e3141f85815e44dbe12e7bdb8bca6603efae220d",
+      "packageSHA": "02a13b83c2382ec30461dba1c92393e08c93dc09b8688cb7f86d540eddd0f251",
+      "imageSHA": "30c040b3c07b0a34325d6d10fcdad8e977eba9cd182268afcd64db5bee06c363",
+      "sourceProofSHA": "5d6be58e13722192911d8917e3141f85815e44dbe12e7bdb8bca6603efae220d",
+      "priorWhite": false,
+      "localGraphicCustody": true,
+      "regions": [
+        [
+          199,
+          605,
+          241,
+          632
+        ],
+        [
+          369,
+          541,
+          415,
+          563
+        ]
+      ],
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "film",
+          "target": "膜層",
+          "region": [
+            199,
+            605,
+            241,
+            632
+          ],
+          "boxes": [
+            [
+              204,
+              609,
+              234,
+              625
+            ]
+          ],
+          "changedInkPixels": [
+            251
+          ],
+          "afterCropRGBASHA": [
+            "c2e4def3ced1a7dd3c4b675f32439eb922343a41e8fd44315e7850569d13c483"
+          ],
+          "positionEvidenceSHA": "a8439e6bf9ddda51b102605244ae66461776da8d49d2730bbe9b16711186d322"
+        },
+        {
+          "ordinal": 1,
+          "source": "o-ring",
+          "target": "密封圈",
+          "region": [
+            369,
+            541,
+            415,
+            563
+          ],
+          "boxes": [
+            [
+              371,
+              544,
+              408,
+              557
+            ]
+          ],
+          "changedInkPixels": [
+            237
+          ],
+          "afterCropRGBASHA": [
+            "1a6cee052499f954d7a16385f69c88383fbed48529d0f35c59a254e187bb520f"
+          ],
+          "positionEvidenceSHA": "9e12e3d44231211a3075a87a5362d1298742f91c14777345ec106b1550b30045"
+        }
+      ]
+    },
+    {
+      "edition": "288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
+      "page": 9,
+      "sourceCaptureSHA": "2113932cd2fd94c6b3175a4eea11ea83c87447bc8d5b16e9a03998b9ffb3aa14",
+      "beforeSHA": "9d1b2b40eb6bba3f7132ee034017734bff101764ee17c4f334a051216656612c",
+      "afterSHA": "5f8251a25da54022fb1e646382196682115631dc68482781b2cae2f5e33963d4",
+      "captureRecipe": "59fe8da66a62bdb81ced9f0ef7fa5fe50c69b4361a3058499f216deae715dbd5",
+      "packageSHA": "02a13b83c2382ec30461dba1c92393e08c93dc09b8688cb7f86d540eddd0f251",
+      "imageSHA": "38a2c5764c2c62d153579294758c0867199723945d64db9279a1938638a413c4",
+      "sourceProofSHA": "59fe8da66a62bdb81ced9f0ef7fa5fe50c69b4361a3058499f216deae715dbd5",
+      "priorWhite": false,
+      "localGraphicCustody": true,
+      "regions": [
+        [
+          134,
+          284,
+          199,
+          300
+        ],
+        [
+          545,
+          302,
+          609,
+          320
+        ],
+        [
+          709,
+          348,
+          782,
+          364
+        ],
+        [
+          709,
+          364,
+          782,
+          385
+        ],
+        [
+          370,
+          636,
+          449,
+          653
+        ],
+        [
+          135,
+          702,
+          202,
+          719
+        ],
+        [
+          488,
+          706,
+          547,
+          736
+        ],
+        [
+          703,
+          784,
+          796,
+          806
+        ],
+        [
+          703,
+          806,
+          796,
+          828
+        ],
+        [
+          703,
+          828,
+          796,
+          845
+        ],
+        [
+          367,
+          1063,
+          444,
+          1078
+        ]
+      ],
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "加總 的Count",
+          "target": "加總計數",
+          "region": [
+            134,
+            284,
+            199,
+            300
+          ],
+          "boxes": [
+            [
+              135,
+              287,
+              178,
+              298
+            ]
+          ],
+          "changedInkPixels": [
+            195
+          ],
+          "afterCropRGBASHA": [
+            "2ba8f91a16702da5804d2ebe27d8e76849f05f138805774fd28742d9adfcefa4"
+          ],
+          "positionEvidenceSHA": "291f32c53e364bd3076a8193b27931e5a643915bf2a5709e7ec65e37a174fb07"
+        },
+        {
+          "ordinal": 1,
+          "source": "release",
+          "target": "放行",
+          "region": [
+            545,
+            302,
+            609,
+            320
+          ],
+          "boxes": [
+            [
+              546,
+              305,
+              574,
+              320
+            ]
+          ],
+          "changedInkPixels": [
+            109
+          ],
+          "afterCropRGBASHA": [
+            "2c89ec8f392411f0a01b93f9d28bdc43331494bbfea0c91bea097c3370cb8b50"
+          ],
+          "positionEvidenceSHA": "635138302d41c718de1c5c18bcde5797ba2af8536f1e5163cbfac1d3edcc08bc"
+        },
+        {
+          "ordinal": 2,
+          "source": "EQPT_ID",
+          "target": "設備識別碼",
+          "region": [
+            709,
+            348,
+            782,
+            364
+          ],
+          "boxes": [
+            [
+              711,
+              351,
+              764,
+              362
+            ]
+          ],
+          "changedInkPixels": [
+            249
+          ],
+          "afterCropRGBASHA": [
+            "215c3138f8c3a1dd5a7b89d17cf9fbc90c44a73f76e1d41d6483f981e07e3e79"
+          ],
+          "positionEvidenceSHA": "2b82e64f15b02866d807271323999cb88f4dc747f5eb5098e7fd2532775ec021"
+        },
+        {
+          "ordinal": 3,
+          "source": "CHB",
+          "target": "腔室",
+          "region": [
+            709,
+            364,
+            782,
+            385
+          ],
+          "boxes": [
+            [
+              710,
+              372,
+              731,
+              383
+            ]
+          ],
+          "changedInkPixels": [
+            100
+          ],
+          "afterCropRGBASHA": [
+            "3714c9c3d2450524321e9e045cd3115c27c9cab8b7a9baf04ba5d1c5b184bdc1"
+          ],
+          "positionEvidenceSHA": "827e8248a84585d8ffe3d5204f4f61ffd1852add8a71d4377d5df5a26937a3fe"
+        },
+        {
+          "ordinal": 4,
+          "source": "PROCESSTIME",
+          "target": "製程時間",
+          "region": [
+            370,
+            636,
+            449,
+            653
+          ],
+          "boxes": [
+            [
+              389,
+              639,
+              431,
+              650
+            ]
+          ],
+          "changedInkPixels": [
+            215
+          ],
+          "afterCropRGBASHA": [
+            "0fb6f7ccf2a9dfa31dd8bd81e847043f64bd77a985f894c8f137aade4a70bd04"
+          ],
+          "positionEvidenceSHA": "198c36b6565ee1e9b9b4b788963b429dd95ba2d19bd4a138a967d8562c385e5c"
+        },
+        {
+          "ordinal": 5,
+          "source": "加總 的Count",
+          "target": "加總計數",
+          "region": [
+            135,
+            702,
+            202,
+            719
+          ],
+          "boxes": [
+            [
+              136,
+              705,
+              179,
+              716
+            ]
+          ],
+          "changedInkPixels": [
+            195
+          ],
+          "afterCropRGBASHA": [
+            "2ba8f91a16702da5804d2ebe27d8e76849f05f138805774fd28742d9adfcefa4"
+          ],
+          "positionEvidenceSHA": "e6df2201b0af9aa18d3ea7204bdb5daf49b9042d44af450023eaa67809046aaa"
+        },
+        {
+          "ordinal": 6,
+          "source": "9/27 0.5改造 release",
+          "target": "9/27 0.5改造；放行",
+          "region": [
+            488,
+            706,
+            547,
+            736
+          ],
+          "boxes": [
+            [
+              489,
+              712,
+              539,
+              731
+            ]
+          ],
+          "changedInkPixels": [
+            168
+          ],
+          "afterCropRGBASHA": [
+            "269b1c392301309e4027dc9a1c0a45fb300aa6f74d5973c44aabd65c9006a7f8"
+          ],
+          "positionEvidenceSHA": "d821257269483047acc6ddb906bd28323054b35994a92be702c1d36c4057fe1c"
+        },
+        {
+          "ordinal": 7,
+          "source": "Model",
+          "target": "機型",
+          "region": [
+            703,
+            784,
+            796,
+            806
+          ],
+          "boxes": [
+            [
+              704,
+              787,
+              725,
+              798
+            ]
+          ],
+          "changedInkPixels": [
+            103
+          ],
+          "afterCropRGBASHA": [
+            "ebc06cea8f33828939f914850ae4b66e8285e959430ca494bd58baca12083bcd"
+          ],
+          "positionEvidenceSHA": "3ceb3f9aec425c84572b9557ad218ddf2f96250d5c58a648edc738d116d7acc1"
+        },
+        {
+          "ordinal": 8,
+          "source": "EQPT_ID",
+          "target": "設備識別碼",
+          "region": [
+            703,
+            806,
+            796,
+            828
+          ],
+          "boxes": [
+            [
+              705,
+              809,
+              758,
+              820
+            ]
+          ],
+          "changedInkPixels": [
+            249
+          ],
+          "afterCropRGBASHA": [
+            "215c3138f8c3a1dd5a7b89d17cf9fbc90c44a73f76e1d41d6483f981e07e3e79"
+          ],
+          "positionEvidenceSHA": "2f1538e136f2d7ff728fca7f11e579d6e56d9815f9c1eee76ba0cc4e54aff025"
+        },
+        {
+          "ordinal": 9,
+          "source": "CHB",
+          "target": "腔室",
+          "region": [
+            703,
+            828,
+            796,
+            845
+          ],
+          "boxes": [
+            [
+              704,
+              831,
+              725,
+              842
+            ]
+          ],
+          "changedInkPixels": [
+            101
+          ],
+          "afterCropRGBASHA": [
+            "3714c9c3d2450524321e9e045cd3115c27c9cab8b7a9baf04ba5d1c5b184bdc1"
+          ],
+          "positionEvidenceSHA": "6f40608e574183387e497713cc2f02c277f8785ced607ad7cafa18ce69a449f0"
+        },
+        {
+          "ordinal": 10,
+          "source": "PROCESSTIME",
+          "target": "製程時間",
+          "region": [
+            367,
+            1063,
+            444,
+            1078
+          ],
+          "boxes": [
+            [
+              385,
+              1065,
+              427,
+              1076
+            ]
+          ],
+          "changedInkPixels": [
+            214
+          ],
+          "afterCropRGBASHA": [
+            "8da3d0643e24d92fb160cf5483c6a85c8327195b356ef508afe7ff971ca892a8"
+          ],
+          "positionEvidenceSHA": "86e050f7e22dd0bf0c5311560e7d22df00d91ef6c69012eeae28b98d3a9f7cc7"
+        }
+      ]
+    },
+    {
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 1,
+      "sourceCaptureSHA": "fd9faf1375b61628d859d26add302bdc9fe4177caae469714bd231302a13d4b8",
+      "beforeSHA": "a969ae338f3f01e841155a768277ed24f801554d4f48818480fa887d105c2ede",
+      "afterSHA": "c0f813658e9d3a1db061939070b684e2d2aa40141eda298ad01c48eab8613ee9",
+      "captureRecipe": "664aa865e9d5977d38f92039ee0e276055503d1ebb0a33f7082088bd9118b593",
+      "packageSHA": "44d7735403a2393d1a194e445203f35389c0cb4071134ae22cfe13fea1349099",
+      "imageSHA": "c439aff4073394c6fabc3f50a946e39ecc7c90c19cc5261073e3587fb0dbc29c",
+      "sourceProofSHA": "664aa865e9d5977d38f92039ee0e276055503d1ebb0a33f7082088bd9118b593",
+      "priorWhite": true,
+      "regions": [
+        [
+          91,
+          136,
+          244,
+          156
+        ],
+        [
+          91,
+          156,
+          244,
+          175
+        ]
+      ],
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "region": [
+            91,
+            136,
+            244,
+            156
+          ],
+          "boxes": [
+            [
+              137,
+              139,
+              197,
+              154
+            ]
+          ],
+          "changedInkPixels": [
+            598
+          ],
+          "afterCropRGBASHA": [
+            "ce7b331d945c57c990a940d71cb9d863088b49a58bab42e192aef85caa119ec8"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "region": [
+            91,
+            156,
+            244,
+            175
+          ],
+          "boxes": [
+            [
+              100,
+              159,
+              234,
+              174
+            ]
+          ],
+          "changedInkPixels": [
+            1009
+          ],
+          "afterCropRGBASHA": [
+            "268d5b28971af00d42a34ae6484c83aba638682c0b649cadd1a8f1c59f0e311a"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "page": 1,
+      "sourceCaptureSHA": "a4676fea3ed27a076650c0afb0ff0f8dcf501f712518197ca03f0444edccbf1c",
+      "beforeSHA": "5c3c0229f25a6c7f94b5a3c69f385520cea612722bc80cf334645bb82eced3a8",
+      "afterSHA": "f1585579e739aa81e9182cd593196ef9748a43aa92104bf19ad7a172cb797413",
+      "captureRecipe": "4d9cfc2890b93f651d9eabc2cfcc340ca29ba0d7b520653bf8adbe4d78267f00",
+      "packageSHA": "02a13b83c2382ec30461dba1c92393e08c93dc09b8688cb7f86d540eddd0f251",
+      "imageSHA": "04addee6e877f31af564e7dcbf21eafc8e30084535c6a59695d69312959d92fd",
+      "sourceProofSHA": "4d9cfc2890b93f651d9eabc2cfcc340ca29ba0d7b520653bf8adbe4d78267f00",
+      "priorWhite": true,
+      "localGraphicCustody": true,
+      "regions": [
+        [
+          326,
+          254,
+          602,
+          276
+        ],
+        [
+          326,
+          276,
+          602,
+          296
+        ],
+        [
+          326,
+          296,
+          602,
+          322
+        ]
+      ],
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "region": [
+            326,
+            254,
+            602,
+            276
+          ],
+          "boxes": [
+            [
+              429,
+              257,
+              500,
+              275
+            ]
+          ],
+          "changedInkPixels": [
+            903
+          ],
+          "afterCropRGBASHA": [
+            "5c7acb489f6cf818cc053cbd91699e45b9df736e55c308cd42aad4f1a826b584"
+          ],
+          "positionEvidenceSHA": "874a1b48cd04cd47c13eacd6ecf08bb174c2cc1c6a01821e9046d47842049bcd"
+        },
+        {
+          "ordinal": 1,
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "region": [
+            326,
+            276,
+            602,
+            296
+          ],
+          "boxes": [
+            [
+              390,
+              279,
+              538,
+              295
+            ]
+          ],
+          "changedInkPixels": [
+            1265
+          ],
+          "afterCropRGBASHA": [
+            "d4a25658492176df4fd4e8c8e8af4f97821f292a5f49eb28baf3b11e0b6bbd72"
+          ],
+          "positionEvidenceSHA": "f965d4b4288c4147ce785347a138954bc9de6cd281cbed6f757ad532f4b1e8db"
+        },
+        {
+          "ordinal": 2,
+          "source": "cleaning critical surfaces",
+          "target": "清潔關鍵表面",
+          "region": [
+            326,
+            296,
+            602,
+            322
+          ],
+          "boxes": [
+            [
+              413,
+              298,
+              514,
+              315
+            ]
+          ],
+          "changedInkPixels": [
+            949
+          ],
+          "afterCropRGBASHA": [
+            "4f8c1d13824aef0f008c4d7ae91746da128dee486546660993c747f5f4d300c4"
+          ],
+          "positionEvidenceSHA": "9a81a2d1efd6493ed11cc9acaa6fb9222abeddc783d4bb2df2a48faa90e881d6"
+        }
+      ]
+    },
+    {
+      "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "page": 8,
+      "sourceCaptureSHA": "a4676fea3ed27a076650c0afb0ff0f8dcf501f712518197ca03f0444edccbf1c",
+      "beforeSHA": "9fce08a0a5ba32114cb0f1a1d37193ff5044ecc857fd903f2822fd8b6a37ddb4",
+      "afterSHA": "76a255152f5e3f5fbd5772c2b664025d38eb5a79475741e8c4d3079c5eea23fb",
+      "captureRecipe": "791efd4edba088a787f5fb52be1f2fbe8ad6dc191abdda8827334894e8aea33e",
+      "packageSHA": "02a13b83c2382ec30461dba1c92393e08c93dc09b8688cb7f86d540eddd0f251",
+      "imageSHA": "34e613a9de7d5b5f7aada19a297533953c1f38f96763464296e0eea1f54953a6",
+      "sourceProofSHA": "791efd4edba088a787f5fb52be1f2fbe8ad6dc191abdda8827334894e8aea33e",
+      "priorWhite": true,
+      "localGraphicCustody": true,
+      "regions": [
+        [
+          86,
+          593,
+          294,
+          750
+        ]
+      ],
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "MiraSWAB; Part No. PT-HT1511FC-10; Desc. 4″ Medium Flexible Oval Tip; Qty. 10/Bag; Lot No.; cleaning critical surfaces",
+          "target": "MiraSWAB® 包裝標示\n料號：PT-HT1511FC-10\n品名：4″ 中型可撓式\n橢圓頭\n數量：10 支／袋\n批號：原標示保留\n清潔關鍵表面",
+          "region": [
+            86,
+            593,
+            294,
+            750
+          ],
+          "boxes": [
+            [
+              91,
+              599,
+              246,
+              615
+            ],
+            [
+              90,
+              621,
+              238,
+              635
+            ],
+            [
+              91,
+              640,
+              229,
+              655
+            ],
+            [
+              90,
+              660,
+              135,
+              675
+            ],
+            [
+              90,
+              680,
+              200,
+              695
+            ],
+            [
+              90,
+              701,
+              201,
+              715
+            ],
+            [
+              90,
+              720,
+              180,
+              735
+            ]
+          ],
+          "changedInkPixels": [
+            1293,
+            672,
+            787,
+            420,
+            640,
+            710,
+            764
+          ],
+          "afterCropRGBASHA": [
+            "4058d8745cd3e4efeb37342fc29c6679e9d40bc5b313f5a6aec9f881179e0c30",
+            "e0c7c7daad58e24818d4fc250a2d8a116b1d2da651d07e1611ebb84e7aa9caa4",
+            "5b982c7018d67f40b55451132d83e4877fcc7aaa0972332c66fbacfd17f16831",
+            "6cac8e05d67f2c0fd9fdcff6d051ed8c31ed3916f9f007a93ca9fd2d86a754db",
+            "27902e3a8a1c791d66f6f7bacae6ecd20d844cb9bc70fc755ecc0b09eb4d2ddb",
+            "b320b07e5f3626240bf364d634fce48fc45133fed2f44eb1b0aafd83e4530dfd",
+            "a8787d7371e77d2a862f212c04e1c6c7418c9afce88269020d3a00d94ff43d15"
+          ],
+          "positionEvidenceSHA": "b4164bad51babd9ff582cf05e8960c9c23bbc2447db5cdfd340e5db2cef0a039"
+        }
+      ]
+    },
+    {
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 2,
+      "sourceCaptureSHA": "12a6cdf15102e554bba49677f53a6a770a2f09068ebee74f1c2e271402251219",
+      "beforeSHA": "cbf92b117e1e68949b2475d45584171ce92f41f0a9bf12df19beedd26eff0cf7",
+      "afterSHA": "f3b329a472fd6a8d827985168244b46153dbe157cf5475d38e2e08ed4536280a",
+      "captureRecipe": "bc8e4139cc84df9cffba31bd4a824133ef76c2ba84fef5d2f16fbca61e9e51f3",
+      "packageSHA": "5aab2308b3598b254470081f0183ca5deb3d4bb3eadc5a3b076d23d666c44b9c",
+      "imageSHA": "c7b9ccbfe946fe6c998b69ac6d72c9ad96394f56b44010f9c7dad11f1abae99e",
+      "sourceProofSHA": "bc8e4139cc84df9cffba31bd4a824133ef76c2ba84fef5d2f16fbca61e9e51f3",
+      "priorWhite": true,
+      "regions": [
+        [
+          580,
+          366,
+          850,
+          391
+        ]
+      ],
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International MiraWIPE® Wipes",
+          "target": "豐美國際｜MiraWIPE® 高纖無塵布",
+          "region": [
+            580,
+            366,
+            850,
+            391
+          ],
+          "boxes": [
+            [
+              584,
+              371,
+              793,
+              385
+            ]
+          ],
+          "changedInkPixels": [
+            1011
+          ],
+          "afterCropRGBASHA": [
+            "51836731cd1ab169f669a7630712a2beb0bfcc85e73cace63f10bb5b71caeb4a"
+          ]
+        }
+      ]
+    },
+    {
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 3,
+      "sourceCaptureSHA": "12a6cdf15102e554bba49677f53a6a770a2f09068ebee74f1c2e271402251219",
+      "beforeSHA": "34aa78265ebfde43562d232a227f909dec82f973cc76cbee86fbd6125fce9c9e",
+      "afterSHA": "5c8e8e57f0245f8e991060845a163cae920cf6fccaa0955921aab5dbf98ecbbf",
+      "captureRecipe": "23698a309ac10d213aea53b6dfc4dac5425e40a31b71393a72251f8cd6a14056",
+      "packageSHA": "5aab2308b3598b254470081f0183ca5deb3d4bb3eadc5a3b076d23d666c44b9c",
+      "imageSHA": "a8ab48f32ea470e153b82cd4c3af04e35b551851fa5fa4d304c2acbd920f9fe3",
+      "sourceProofSHA": "23698a309ac10d213aea53b6dfc4dac5425e40a31b71393a72251f8cd6a14056",
+      "priorWhite": true,
+      "regions": [
+        [
+          224,
+          1108,
+          465,
+          1127
+        ]
+      ],
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "ACETONE",
+          "target": "丙酮（原瓶身標示）",
+          "region": [
+            224,
+            1108,
+            465,
+            1127
+          ],
+          "boxes": [
+            [
+              228,
+              1112,
+              335,
+              1125
+            ]
+          ],
+          "changedInkPixels": [
+            454
+          ],
+          "afterCropRGBASHA": [
+            "929ab4c1ad81eb11682801ead092cd246902a6cbdbc821a324cf286bdb43af30"
+          ]
+        }
+      ]
+    }
+  ]
+}

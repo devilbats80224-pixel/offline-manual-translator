@@ -29,6 +29,5 @@ export function updateGlossaryText({raw,baseline,parse,action,source,target,orig
   set(key,value);
  }else throw Error('未支援的操作');
  const next=lines.join('\n');
- if(next.length>100_000||parse(next).size>2000)throw Error('術語容量已滿');
  return next;
 }

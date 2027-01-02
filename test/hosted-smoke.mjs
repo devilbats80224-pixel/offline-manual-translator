@@ -1,6 +1,8 @@
+import {hostedAuthoredImageLabelEvidence} from './hosted-authored-image-label-evidence.mjs';
+import {assertCurrentPdfGuideControls} from './pdf-guide-runtime-compatibility.mjs';
 import {makeHostedPhases} from './hosted-phase-observation.mjs';
 import {readVetted} from './read-vetted-browser.mjs';
-import {openAdvanced,openUtility} from './open-advanced.mjs';
+import {openAdvanced,openUtility,clearTestLocalHistory,readTestWorkflowState} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createReadStream} from 'node:fs';
 import {stat,readFile,mkdtemp,rm} from 'node:fs/promises';
@@ -37,7 +39,7 @@ await phase.during('loopback-listen',()=>{
  return listening;
 });
 const url='http://127.0.0.1:'+server.address().port+'/offline-manual-translator/';
-await phase.during('package-stage',()=>stagePages(resolve('dist/維修手冊_離線翻譯.html'),output,process.env.GITHUB_SHA??'0'.repeat(40),{assetRoot:url+'assets/runtime/'}));
+await phase.during('package-stage',()=>stagePages(resolve('dist/維修手冊_離線翻譯.html'),output,process.env.GITHUB_SHA??'0'.repeat(40),{assetRoot:url+'assets/core-frames/'}));
 bytes=(await stat(full)).size;const staged=JSON.parse(await readFile(join(output,'build.json'),'utf8'));sharedPaths=stagedSharedPaths(staged);sharedRuntime=!!staged.shared_runtime_assets;
 for(const n of launchFiles)assertLaunchBytes(n,await readFile(join(output,n)));
 const unexpected=[],errors=[],profile=join(tmp,'isolated-profile');
@@ -56,7 +58,15 @@ const reopen=async()=>{
  assert.ok((await phase.during('hosted-navigation',()=>page.goto(url,{timeout:90000}))).ok());
  return page;
 };
-const privateKeys=page=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('paperflow.')&&!k.endsWith('.enabled')&&k!=='paperflow.private-repeat-cleared.v1'));
+const privateKeys=page=>page.evaluate(()=>Object.keys(localStorage).filter(k=>{
+ if(!k.startsWith('paperflow.')||k.endsWith('.enabled')||k.startsWith('paperflow.private-repeat'))return false;
+ // This exact key holds deletion metadata only, never a source or a learned row.
+ if(k==='paperflow.public-portable-clear-fence.v1')try{
+  const flags=JSON.parse(localStorage.getItem(k));
+  if(flags&&Object.getPrototypeOf(flags)===Object.prototype&&Object.keys(flags).sort().join(',')==='cache,memory'&&typeof flags.cache==='boolean'&&typeof flags.memory==='boolean')return false;
+ }catch{}
+ return true;
+}));
 const readRepeatPayload=()=>{
  const epoch=localStorage.getItem('paperflow.private-repeat-cleared.v1');
  return localStorage.getItem(epoch?'paperflow.private-repeat.v1:'+epoch:'paperflow.private-repeat.v1');
@@ -115,9 +125,8 @@ const select=async(page,name,input)=>{
   await page.evaluate(()=>localStorage.removeItem('sop-recent'));
   await page.setViewportSize({width:1280,height:720});
  });
- // This fixture owns the legacy three-file optional cache. The exact packed
- // durable-history fixture independently tests the default-on history path.
- await openUtility(page,'settings');await page.locator('#saved-results-enabled').uncheck();await page.locator('#settings-open').click();
+ // Every normal upload retains the current durable history/reuse workflow.
+ assert.equal(await readTestWorkflowState(page,'saved-results-enabled'),true);
  assert.match(await page.locator('#reference-count').textContent(),/目前內嵌：.*完整料號.*組清潔句型/u);
  assert.match(await page.locator('#reference-parts').textContent(),/HT4536DW-1.*鑽石研磨帶/u);
  assert.match(await page.locator('#reference-parts').textContent(),/FTPEN-1.*筆身.*裝研磨帶/u);
@@ -129,10 +138,9 @@ const select=async(page,name,input)=>{
  assert.match(await names.textContent(),/Wilshire 污染管制部.*職能翻譯/u);
  assert.match(await page.locator('#reference-procedures').textContent(),/先刷洗再擦拭/u);
  assert.match(await page.locator('#reference-procedures').textContent(),/清潔研磨墊或研磨帶.*不帶入別份手冊的料號或號數/u);
- assert.equal(await page.locator('#memory-enabled').isChecked(),true,'已校對的原句與譯文：全新瀏覽器預設應勾選，實際未勾選');
- for(const id of ['repeat-enabled','learning-collect']){
-   assert.equal(await page.locator('#'+id).isChecked(),false,'Explicitly disabled local saving must not retain document text: '+id);
- }
+ assert.equal(await readTestWorkflowState(page,'memory-enabled'),true,'已校對的原句與譯文：全新瀏覽器預設應勾選，實際未勾選');
+ assert.equal(await readTestWorkflowState(page,'repeat-enabled'),true);
+ assert.equal(await readTestWorkflowState(page,'learning-collect'),false);
  const bmp=await page.evaluate(()=>{
    const c=document.createElement('canvas');c.width=1000;c.height=180;
    const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.fillStyle='black';g.font='64px sans-serif';g.fillText('DEGAS HEATER',45,104);
@@ -153,6 +161,7 @@ const select=async(page,name,input)=>{
  phase.checkpoint('first-source-translate');
  const input=await pdf.save();
 
+ await page.evaluate(()=>{const events=[];window.__hostedPreviewPhases=events;document.querySelector('#pdf-compare-stage').addEventListener('paperflow-preview-ui-phase',e=>{const d=e.detail;if(events.length<96&&typeof d?.phase==='string'&&/^ui-[a-z-]{1,100}$/u.test(d.phase)&&Number.isSafeInteger(d.page)&&Number.isSafeInteger(d.ticket)&&Number.isSafeInteger(d.at))events.push({phase:d.phase,page:d.page,ticket:d.ticket,at:d.at});});});
  await select(page,'fresh-computer-private-marker.pdf',input);
  assert.match(await page.locator('#results').textContent(),/線圈/u);
  assert.match(await page.locator('#results').textContent(),/玻璃穿孔/u);
@@ -166,63 +175,104 @@ const select=async(page,name,input)=>{
  assert.match(await page.locator('#ocr-results').textContent(),/DEGAS HEATER/iu,'OCR must have captured source data for this privacy test to count');
  // A preview now stays visible while the OCR overlay is drawn. Do not
  // sample the pixels from the valid earlier (translated-body only) canvas.
- await page.locator('#pdf-compare-stage[data-page="1"][data-ready="true"][data-images-ready="true"]').waitFor({timeout:12000});
+ await page.locator('#pdf-compare-stage[data-page="1"][data-ready="true"][data-images-ready="true"]').waitFor({timeout:12000}).catch(async cause=>{
+  const observed=await page.evaluate(()=>{const s=document.querySelector('#pdf-compare-stage').dataset;return {ready:s.ready==='true',imagesReady:s.imagesReady==='true',deferred:s.nativeProofDeferred==='true',updating:s.updating==='true',bodyOnly:s.nativeBodyOnly==='true',phasePage:Number(s.page)||null,queue:document.querySelector('.doc-tab')?.dataset.stage,phases:window.__hostedPreviewPhases};}).catch(()=>null);
+  console.log('HOSTED_PREVIEW_FIRST_FAILURE',JSON.stringify(observed));throw cause;
+ });
  assert.ok(await page.locator('#pdf-compare').isVisible(),'The hosted entry must open the result preview without a click');
  assert.ok(await page.locator('#region-mode').isEnabled(),'The hosted preview must expose crop translation');
- const captionInk=await page.evaluate(()=>{
-   const count=id=>{
-     const c=document.getElementById(id),g=c.getContext('2d'),sx=c.width/500,sy=c.height/360;
-     const p=g.getImageData(Math.round(45*sx),Math.round((360-100)*sy),Math.round(410*sx),Math.round(41*sy)).data;
-     let n=0;for(let i=0;i<p.length;i+=4)if(p[i]<65&&p[i+1]>60&&p[i+1]<150&&p[i+2]>65&&p[i+2]<165)n++;
-     return n;
-   };return [count('pdf-compare-before'),count('pdf-compare-after')];
- });
- assert.equal(captionInk[0],0);
- assert.ok(captionInk[1]>12,'Original-layout preview must paint the translated OCR label in adjacent space: '+JSON.stringify(captionInk));
+ await assertCurrentPdfGuideControls(page);
+ // The source fixture has one black raster label on white paper. Bind the
+ // comparison to that exact visible source glyph mask; the old green caption
+ // below the figure is NOT original-position translation.
+ const assertLabelMask=async(before,after)=>{
+   const mask=await page.evaluate(hostedAuthoredImageLabelEvidence,[before,after]);
+   assert.ok(mask&&mask.sourceInk>0&&mask.targetInk>0&&mask.removedSourceInk>0&&mask.newTargetInk>0&&mask.changed>0,'Actual source ink replaced with visible target ink within its independently authored image: '+JSON.stringify(mask));
+   assert.equal(mask.exterior,0,'Protected image remainder and adjacent space must be pixel exact');
+   assert.equal(mask.green,0,'An old green adjacent caption is not original-position replacement');
+   return mask;
+ };
+ assert.match(await page.locator('#ocr-results').textContent(),/除氣加熱器/u);
+ const previewMask=await assertLabelMask('pdf-compare-before','pdf-compare-after');
+ console.log(JSON.stringify({hostedOriginalOcrPreview:previewMask}));
  phase.checkpoint('first-pdf-save');
  const event=page.waitForEvent('download',{timeout:30000});await page.locator('#save').click();const download=await event;
- const out=await PDFDocument.load(await readFile(await download.path()));
+ const savedBytes=await readFile(await download.path()),out=await PDFDocument.load(savedBytes);
  assert.deepEqual(out.getPages().map(p=>p.getSize()),[{width:500,height:360}]);
  const imageHashes=doc=>doc.context.enumerateIndirectObjects().flatMap(([,x])=>
   x instanceof PDFRawStream&&x.dict.get(PDFName.of('Subtype'))===PDFName.of('Image')?[createHash('sha256').update(x.getContents()).digest('hex')]:[]);
  const originalImages=imageHashes(await PDFDocument.load(input)),savedImages=imageHashes(out);
- assert.ok(originalImages.length>0&&originalImages.every(hash=>savedImages.includes(hash)),'The original photo must survive unchanged');
- assert.ok(savedImages.length>=originalImages.length+2,'Downloaded PDF contains both body translation and placed OCR label');
+ assert.ok(originalImages.length>0&&savedImages.length>0);
+ const visualDraft=download.suggestedFilename().includes('原位視覺草稿');
+ if(visualDraft){
+   assert.match(await page.locator('#status').textContent(),/原位視覺草稿/u);
+   assert.match(out.getTitle()??'',/視覺草稿/u);
+ }else{
+   assert.ok(originalImages.every(hash=>savedImages.includes(hash)),'Native Save must retain the original embedded photo bytes');
+   // Exact translated OCR reading, physical target ink and independently reopened PDF are checked below. The representation may use any number of image objects.
+ }
  const report=page.waitForEvent('download');
  await (await openAdvanced(page,'layout-report')).click();
- const evidence=JSON.parse(await readFile(await (await report).path(),'utf8'));
- const placement=evidence.find(x=>x.state==='ocr-image-caption');
- assert.match(placement?.translation??'',/除氣加熱器/u);
- assert.match(placement?.source??'',/DEGAS HEATER/iu);
- assert.ok(placement.box[3]<placement.anchor[1],'Caption should be outside the original figure');
+ const reported=await report;const evidence=JSON.parse(await readFile(await reported.path(),'utf8'));
+ const placement=evidence.find(x=>x.state==='ocr-image-text-replaced'&&/DEGAS HEATER/iu.test(x.source??''));
+ assert.match(placement?.translation??'',/除氣加熱器/u,'Preview original-position replacement must survive actual Save, not become a neighboring caption');
+ assert.ok(!evidence.some(x=>x.state==='ocr-image-caption'&&/DEGAS HEATER/iu.test(x.source??'')),'No neighboring caption may replace the visible original-position draft');
+ if(visualDraft){
+   // The exported visual draft deliberately strips unverified physical
+   // layout metadata. Its independent reopened pixels below are the proof.
+   assert.equal(placement.saveVerified,false);
+   assert.equal(placement.semanticApproved===true,false);
+ }else{
+   assert.ok(placement?.sourceBox?.length===4&&placement.box?.length===4&&placement.anchor?.length===4);
+   assert.ok(placement.box[0]>=placement.anchor[0]&&placement.box[1]>=placement.anchor[1]&&placement.box[2]<=placement.anchor[2]&&placement.box[3]<=placement.anchor[3]);
+ }
+ await reported.delete();
+ // Independently reopen the downloaded PDF via the real original/translated
+ // pair viewer and compare pixels, not just the in-memory preview or report.
+ await page.locator('#compare-existing').click();
+ await page.locator('#pair-source').setInputFiles({name:'synthetic-original.pdf',mimeType:'application/pdf',buffer:Buffer.from(input)});
+ await page.locator('#pair-translation').setInputFiles({name:'synthetic-downloaded.pdf',mimeType:'application/pdf',buffer:savedBytes});
+ await page.locator('#pair-open').click();
+ await page.locator('#pair-stage[data-ready=true]').waitFor({timeout:12000});
+ const savedMask=await assertLabelMask('pair-before','pair-after');
+ console.log(JSON.stringify({hostedOriginalOcrSave:savedMask,visualDraft}));
+ await page.locator('#pair-clear').click();
+ await download.delete();
 
  assert.deepEqual(await privateKeys(page),[],'The optional legacy storage remains off; no raw source payload is introduced into localStorage');
  phase.checkpoint('vetted-terms-and-reopen');
  const correction={scope:'fab',source:'The transparent cover stays in its original position.',translation:'透明外蓋保持原位。'};
- const importCorrection=async()=>{
+ const importCorrection=async(row=correction,receipt='已新增 1 筆')=>{
    await page.locator('#memory-import').setInputFiles({name:'room-only.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify({schema:'paperflow-corrections-v1',items:[correction]}))});
-   await page.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已新增 1 筆'),null,{timeout:8000});
+    buffer:Buffer.from(JSON.stringify({schema:'paperflow-corrections-v1',items:[row]}))});
+   await page.waitForFunction(expected=>document.getElementById('memory-status').textContent.includes(expected),receipt,{timeout:8000});
  };
  await importCorrection();
  assert.deepEqual(await privateKeys(page),[],'No new legacy/private storage key is written');
  const stored=JSON.parse(await page.evaluate(readVetted,'corrections'));
  assert.deepEqual(stored.items.map(({source,translation})=>({source,translation})),[{source:correction.source,translation:correction.translation}]);
  page=await reopen();
- assert.equal(await page.locator('#memory-enabled').isChecked(),true);
+ assert.equal(await readTestWorkflowState(page,'memory-enabled'),true);
  assert.equal(await page.evaluate(readVetted,'corrections'),JSON.stringify(stored,null,2),'Verified pairs survive real browser restart on this device');
- await page.locator('#memory-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
+
  await page.locator('#memory-clear').evaluate(el=>el.click());
- await page.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已清除本機'));
- assert.equal((await page.evaluate(readVetted)).cleared,true);
- await importCorrection();
- assert.match(await page.locator('#memory-status').textContent(),/已新增 1 筆.*未保存到瀏覽器/u);
- assert.deepEqual(await privateKeys(page),[],'A manual import with memory disabled must remain session-only');
+ await page.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已移至本機回收區'));
+ assert.ok((await page.evaluate(readVetted)).recycle?.length>0);assert.equal(await page.evaluate(readVetted,'corrections'),'');
+ await importCorrection(correction,'已略過 1 筆回收中的譯句');
+ assert.match(await page.locator('#memory-status').textContent(),/已新增 0 筆/u,'Disabling memory must not revive a recycled row even for this tab');
+ assert.equal(await page.evaluate(readVetted,'corrections'),'');
+ const sessionCorrection={scope:'fab',source:'Check the film on the cover.',translation:'確認外蓋上的薄膜。'};
+ await importCorrection(sessionCorrection);
+ assert.match(await page.locator('#memory-status').textContent(),/已新增 1 筆/u);
+ assert.deepEqual(JSON.parse(await page.evaluate(readVetted,'corrections')).items.map(({source,translation})=>({source,translation})),[{source:sessionCorrection.source,translation:sessionCorrection.translation}]);
+ const sessionExport=page.waitForEvent('download');await page.locator('#memory-export').evaluate(el=>el.click()); // legacy session-only diagnostic
+ const sessionDownload=await sessionExport;try{const sessionRows=JSON.parse(await readFile(await sessionDownload.path(),'utf8')).items;assert.deepEqual(sessionRows.map(({source,translation})=>({source,translation})),[{source:sessionCorrection.source,translation:sessionCorrection.translation}],'The active tab contains only B, never the recycled A');}finally{await sessionDownload.delete();}
+ assert.deepEqual(await privateKeys(page),[],'Durable corrections use the dedicated store, not raw legacy localStorage');
  page=await reopen();
- assert.equal(await page.locator('#memory-enabled').isChecked(),false,'Explicit off must beat the new default after browser restart');
- assert.deepEqual(await privateKeys(page),[],'Session-only document data must not survive a real browser restart');
- assert.equal(await page.locator('#repeat-enabled').isChecked(),false);
- await page.locator('#repeat-enabled').evaluate(el=>{el.checked=true;el.dispatchEvent(new Event('change'));});
+ assert.equal(await readTestWorkflowState(page,'memory-enabled'),true,'Legacy off must not disable the basic workflow on restart');
+ assert.deepEqual(JSON.parse(await page.evaluate(readVetted,'corrections')).items.map(({source,translation})=>({source,translation})),[{source:sessionCorrection.source,translation:sessionCorrection.translation}]);
+ assert.equal(await readTestWorkflowState(page,'repeat-enabled'),true,'Legacy off must not disable fixed same-file reuse on restart');
+
  await select(page,'explicit-repeat-opt-in.pdf',input);
  try{
   await page.waitForFunction(readRepeatPayload,null,{timeout:8000});
@@ -239,8 +289,8 @@ const select=async(page,name,input)=>{
  const completeSnapshot=await readFile(await snapshotDownload.path());
 
  const again=await reopen();
- assert.equal(await again.locator('#repeat-enabled').isChecked(),true);
- await ctx.setOffline(true);
+ assert.equal(await readTestWorkflowState(again,'repeat-enabled'),true);
+ await ctx.setOffline(!sharedRuntime);
  await again.locator('#file').setInputFiles({name:'renamed-same-original.pdf',mimeType:'application/pdf',buffer:Buffer.from(input)});
  await again.waitForFunction(()=>document.getElementById('status').textContent.includes('已沿用這份原檔'),null,{timeout:9000});
  assert.ok(await again.locator('#prep').isEnabled(),'No attempt to initialize the language model for identical bytes');
@@ -248,32 +298,31 @@ const select=async(page,name,input)=>{
  assert.ok(await again.locator('#save').isEnabled());
  assert.match(await again.locator('#ocr-results').textContent(),/DEGAS HEATER/iu);
  await clearRepeat(again);
- await again.locator('#repeat-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
+ await clearTestLocalHistory(again);
  page=await reopen();
  assert.deepEqual(await privateKeys(page),[],'Cleared samples must not return when the browser restarts');
- assert.equal(await page.locator('#repeat-enabled').isChecked(),false);
+ assert.equal(await readTestWorkflowState(page,'repeat-enabled'),true,'Legacy off must not disable fixed same-file reuse on restart');
 
- // A complete locally imported snapshot should prime repeat only with explicit opt-in.
+ // An incomplete explicit snapshot is never a complete same-file reuse record.
  phase.checkpoint('durable-history-restore');
  const restoreComplete=async p=>{
-  await ctx.setOffline(true);
+  await ctx.setOffline(!sharedRuntime);
   await p.locator('#workspace-open').setInputFiles({name:'complete.paperflow',mimeType:'application/octet-stream',buffer:completeSnapshot});
   await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('已讀回'),null,{timeout:15000});
  };
- await restoreComplete(page);
- assert.deepEqual(await privateKeys(page),[],'Opening a complete snapshot without opt-in does not persist it');
- page=await reopen();
- await page.locator('#repeat-enabled').evaluate(el=>{el.checked=true;el.dispatchEvent(new Event('change'));});
+ assert.equal(await readTestWorkflowState(page,'saved-results-enabled'),true);
+ assert.equal(await page.evaluate(readRepeatPayload),null,'Clearing source history/cache leaves no repeat payload');
+
  const originalHeaderSize=completeSnapshot.readUInt32BE();
  const partial=JSON.parse(completeSnapshot.subarray(4,4+originalHeaderSize));
  partial.jobs[0].imageSections=[];
  const partialHeader=Buffer.from(JSON.stringify(partial)),partialLength=Buffer.alloc(4);
  partialLength.writeUInt32BE(partialHeader.length);
- await ctx.setOffline(true);
+ await ctx.setOffline(!sharedRuntime);
  await page.locator('#workspace-open').setInputFiles({name:'partial.paperflow',mimeType:'application/octet-stream',
    buffer:Buffer.concat([partialLength,partialHeader,completeSnapshot.subarray(4+originalHeaderSize)])});
  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('已讀回'),null,{timeout:15000});
- assert.deepEqual(await privateKeys(page),[],'缺少圖片結果的快照不可登記為完整同檔重用');
+ assert.equal(await page.evaluate(readRepeatPayload),null,'缺少圖片結果的快照不可登記為完整同檔重用');
  page=await reopen();
  await restoreComplete(page);
  const imported=JSON.parse(await page.evaluate(readRepeatPayload)??'null');
@@ -281,14 +330,15 @@ const select=async(page,name,input)=>{
  assert.equal(imported.rows[0].value.body.length,1);
  assert.equal(imported.rows[0].value.images.length,1);
  page=await reopen();
- await ctx.setOffline(true);
+ await ctx.setOffline(!sharedRuntime);
  await page.locator('#file').setInputFiles({name:'raw-original-after-snapshot.pdf',mimeType:'application/pdf',buffer:Buffer.from(input)});
  await page.waitForFunction(()=>document.getElementById('status').textContent.includes('已沿用這份原檔'),null,{timeout:9000});
  assert.match(await page.locator('#ocr-results').textContent(),/DEGAS HEATER/iu);
  assert.ok(await page.locator('#prep').isEnabled());
  await clearRepeat(page);
- await page.locator('#repeat-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
+ await clearTestLocalHistory(page);
  page=await reopen();
+ assert.equal(await readTestWorkflowState(page,'saved-results-enabled'),true);
 
  // Reopen a v1 receipt with text rejected before any OCR label was accepted.
  // Its first line is shared with an ordinary empty page, not a review signal.
@@ -309,7 +359,7 @@ const select=async(page,name,input)=>{
  };
  const openOCRWorkspace=async(name,rejected)=>{
   if(await page.locator('.doc-tab').count())page.once('dialog',d=>d.accept());
-  await ctx.setOffline(true);
+  await ctx.setOffline(!sharedRuntime);
   await page.locator('#workspace-open').setInputFiles({name:'ocr-review.paperflow',mimeType:'application/octet-stream',buffer:makeOCRWorkspace(name,rejected)});
   await page.waitForFunction(label=>document.querySelector('.doc-tab')?.textContent.includes(label)&&document.querySelector('#status').textContent.includes('已讀回'),name,{timeout:15000});
  };

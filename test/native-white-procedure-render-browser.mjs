@@ -1,10 +1,11 @@
+import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
 import assert from 'node:assert/strict';
 import {chromium,expect} from '@playwright/test';
 import {PDFDocument,PDFName,PDFString,StandardFonts,rgb} from 'pdf-lib';
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
-import {openAdvanced} from './open-advanced.mjs';
+import {openAdvanced,setTestWorkflowState,assertTestWorkflowState,armRealStopAfterBody} from './open-advanced.mjs';
 
 // Synthetic source, generated independently: split PDF text paints above a
 // white raster and a second, colored raster. Only the white row may change.
@@ -37,23 +38,23 @@ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
 try{
  const context=await browser.newContext({offline:true,acceptDownloads:true,serviceWorkers:'block'});
  const requests=[];await context.route(/^https?:/u,r=>{requests.push(r.request().method());return r.abort();});
+ await installFixtureTranslationReply(context);
  await context.addInitScript(()=>{
   const Native=Worker;window.fixtureModelCalls=[];
   window.Worker=function(url,options){
    if(!options?.name?.startsWith('offline-translation'))return new Native(url,options);
    return {onmessage:null,onerror:null,terminate(){},postMessage(m){
-    if(m.type==='translate')window.fixtureModelCalls.push(m.text);
-    const value=m.type==='prepare'?true:m.type==='translate'&&m.text==='Safety check'?'安全檢查':'unverified output';
-    queueMicrotask(()=>this.onmessage?.({data:{type:'result',id:m.id,value}}));
+    const reply=globalThis.fixtureTranslationReply(m,text=>{window.fixtureModelCalls.push(text);return text==='Safety check'?'安全檢查':'unverified output';});
+    if(reply.handled)queueMicrotask(()=>this.onmessage?.({data:{type:'result',id:m.id,value:reply.value}}));
    }};
   };
   window.Worker.prototype=Object.create(Native.prototype);
  });
  const page=await context.newPage();
  await page.goto(pathToFileURL(resolve(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html')).href,{timeout:60000});
- await page.locator('#public-auto').evaluate(x=>{x.checked=false;x.dispatchEvent(new Event('change'));});
- await (await openAdvanced(page,'page-step')).check();
- await page.locator('#file').setInputFiles(input);await page.locator('#go').click();
+ await assertTestWorkflowState(page,'public-auto',true);
+ await armRealStopAfterBody(page);
+ await page.locator('#file').setInputFiles(input);
  await expect(page.locator('#count')).toHaveText('正文 1 / 1',{timeout:80000});
  await expect(page.locator('#results pre[data-side=translation]')).toContainText(target);
  await expect(page.locator('#results pre[data-side=translation]')).toContainText('327um/0.1953125A');
@@ -73,6 +74,15 @@ try{
  const check=(r,label)=>assert.ok(r?.inside>100&&r.outside===0,label+': '+JSON.stringify(r));
  await page.locator('#pdf-compare-open').click();await expect(page.locator('#pdf-compare-stage')).toHaveAttribute('data-ready','true',{timeout:45000});
  const preview=await pixels(['pdf-compare-before','pdf-compare-after']);check(preview,'preview');
+ // The actual user Stop after body commit can leave image work unprocessed;
+ // Save must not pretend a physically checked preview is a complete job.
+ if(await page.locator('.doc-tab').getAttribute('data-stage')!=='ready'){
+  await expect(page.locator('#save')).toBeDisabled();
+  await assertTestWorkflowState(page,'page-step',false);
+  await page.locator('#go').click();
+ }
+ await expect(page.locator('.doc-tab')).toHaveAttribute('data-stage','ready',{timeout:55000});
+ await expect(page.locator('#save')).toBeEnabled({timeout:15000});
  const [download]=await Promise.all([page.waitForEvent('download',{timeout:55000}),page.locator('#save').click()]);
  const bytes=await readFile(await download.path());assert.equal((await PDFDocument.load(bytes)).getPageCount(),1);
  assert.equal(await page.locator('#finished-pair').isVisible(),false,'two-file comparison stays closed until requested');await page.locator('#compare-existing').click();assert.equal(await page.locator('#finished-pair').isVisible(),true,'two-file comparison is reachable through the actual chooser action');await page.locator('#pair-source').setInputFiles(input);

@@ -420,3 +420,13 @@ test('plain DI rinse instructions preserve emphasis on the isolated rinse action
   [source,text,runs.map(r=>r.bold?{...r,text:'RINSE-OUT thoroughly'}:r)]])
    assert.equal(pdfEmphasisPlan(actual,zh,{source:en}),null);
 });
+
+test('draft link search placement requires a changed real prefix and unchanged exact literal URL pixels',async()=>{
+ const {pdfCurrentTrailingLinkDraftPlacement}=await import('../src/pdf-style.mjs'),url='https://example.invalid/learn/',runs=[{text:'Watch the video at',x:40,w:95},{text:url,x:141,w:155}],prefixBox=[0,0,3,2],urlBox=[5,0,10,2];
+ const beforePrefix=new Uint8ClampedArray(24).fill(255),afterPrefix=beforePrefix.slice(),beforeUrl=new Uint8ClampedArray(40).fill(255),afterUrl=beforeUrl.slice();afterPrefix[0]=10;
+ const args={runs,source:'Watch the video at '+url,target:'觀看操作示範：'+url,prefixBox,urlBox,beforePrefix,afterPrefix,beforeUrl,afterUrl};
+ assert.deepEqual(pdfCurrentTrailingLinkDraftPlacement(args),[prefixBox,urlBox]);
+ assert.equal(pdfCurrentTrailingLinkDraftPlacement({...args,source:'Different'+url}),null);
+ assert.equal(pdfCurrentTrailingLinkDraftPlacement({...args,afterPrefix:beforePrefix}),null);
+ afterUrl[0]=10;assert.equal(pdfCurrentTrailingLinkDraftPlacement(args),null);
+});

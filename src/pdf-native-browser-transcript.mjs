@@ -43,7 +43,7 @@ function transcript(page,list,OPS,raw,fonts,marked){
   if(name==='setHScale')props.hScale=a[0];
   if(['showSpacedText','nextLineShowText','nextLineSetSpacingShowText'].includes(name))return null;
   if(name!=='showText')continue;
-  if(!Array.isArray(a?.[0])||a[0].length<1||a[0].length>256)return null;
+  if(!Array.isArray(a?.[0])||a[0].length<1)return null;
   const glyphs=a[0].map(g=>typeof g==='number'?g:{width:g.width,isSpace:g.isSpace===true});
   if(glyphs.some(g=>!Number.isFinite(typeof g==='number'?g:g.width)))return null;
   const text=a[0].flatMap(g=>typeof g==='number'?[]:[g.unicode]).join('');
@@ -66,7 +66,7 @@ async function observe({bytes,pageNumber,open,createCanvas,OPS,fonts,raw,marked,
  try{
   task=open(bytes.slice(),{fontExtraProperties:true});
   const doc=await task.promise;
-  if(doc.numPages<pageNumber||doc.numPages>24)return null;
+  if(doc.numPages<pageNumber)return null;
   page=await doc.getPage(pageNumber);
   if(page.rotate)return null;
   const viewport=page.getViewport({scale:1}),w=Math.ceil(viewport.width),h=Math.ceil(viewport.height);
@@ -75,6 +75,10 @@ async function observe({bytes,pageNumber,open,createCanvas,OPS,fonts,raw,marked,
   note(marked?'source-probe-operators':'source-baseline-operators');
   if(!Array.isArray(list.fnArray)||list.fnArray.length>3600)return null;
   canvas=createCanvas(w,h);
+  // PDF.js acquires the first canvas context during render. Opt in before
+  // that immutable context is created, identically for original and probe.
+  const context=canvas.getContext('2d',{willReadFrequently:true});
+  if(!context)return null;
   await page.render({canvas,viewport,background:'white'}).promise;
   note(marked?'source-probe-rendered':'source-baseline-rendered');
   const runs=transcript(page,list,OPS,raw,fonts,marked);
@@ -82,14 +86,22 @@ async function observe({bytes,pageNumber,open,createCanvas,OPS,fonts,raw,marked,
   const items=(await page.getTextContent()).items;
   if(items.length>1500)return null;
   note(marked?'source-probe-text':'source-baseline-text');
-  const px=canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;
-  return {runs,marks:pdfVectorMarks(list,OPS),items:items.map(v=>[v.str,v.transform,v.width,v.height]),
-   dimensions:[w,h,page.view],pageCount:doc.numPages,ink:await sha(px)};
+  note(marked?'source-probe-pixels-start':'source-baseline-pixels-start');
+  const px=context.getImageData(0,0,w,h).data;
+  note(marked?'source-probe-pixels-end':'source-baseline-pixels-end');
+  const result={runs,marks:pdfVectorMarks(list,OPS),items:items.map(v=>[v.str,v.transform,v.width,v.height]),
+   dimensions:[w,h,page.view],pageCount:doc.numPages};
+  note(marked?'source-probe-hash-start':'source-baseline-hash-start');
+  result.ink=await sha(px);
+  note(marked?'source-probe-hash-end':'source-baseline-hash-end');
+  return result;
  }catch{return null;}
  finally{
+  note(marked?'source-probe-cleanup-start':'source-baseline-cleanup-start');
   if(canvas)canvas.width=canvas.height=1;
   page?.cleanup();
-  if(task)await task.destroy().catch(()=>{});
+  note(marked?'source-probe-cleanup-end':'source-baseline-cleanup-end');
+  if(task){note(marked?'source-probe-destroy-start':'source-baseline-destroy-start');await task.destroy().catch(()=>{});note(marked?'source-probe-destroy-end':'source-baseline-destroy-end');}
  }
 }
 
@@ -102,7 +114,7 @@ const tinyBytes=b=>b instanceof Uint8Array&&ArrayBuffer.isView(b)&&Object.getPro
 const hashString=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
 export function prepareTinyNativeMarkerProbe({source,sourceSha,pageNumber,streamRef,decodedSha,rawText,spans,scope,signal,write=reopenNativeProbeBytes}={}){
  try{
-  if(signal?.aborted||!tinyBytes(source)||!hashString(sourceSha)||!hashString(decodedSha)||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||
+  if(signal?.aborted||!tinyBytes(source)||!hashString(sourceSha)||!hashString(decodedSha)||!Number.isSafeInteger(pageNumber)||pageNumber<1||
      typeof streamRef!=='string'||!/^\d{1,8} \d{1,5} R$/u.test(streamRef)||typeof rawText!=='string'||rawText.length<1||rawText.length>4096||
      !Array.isArray(spans)||spans.length<1||spans.length>96||!Array.isArray(scope)||scope.length!==4||typeof write!=='function')return null;
   const box=Array.from({length:4},(_,i)=>ownData(scope,String(i)));
@@ -148,19 +160,24 @@ export async function deriveBrowserNativeRow({source,sourceSha,plan,allPageUnits
   const note=phase=>{try{onPhase?.(phase);}catch{}};
   note('source-open');
   const raw=inspectNativeRawShowScope(first.rawText,first.graphics,scope);
-  if(!raw?.length||raw.length>96)return null;
+  if(!raw?.length)return null;
   const readArgs={pageNumber,open,createCanvas,OPS,fonts:first.fonts,raw,note};
   markerAhead=prepareTinyNativeMarkerProbe({source:bytes,pageNumber,sourceSha:first.sourceSha,streamRef:first.streamRef,decodedSha:first.decodedSha,rawText:first.rawText,spans:raw,scope,signal});
   const baseline=await observe({...readArgs,bytes,marked:false});
   if(!baseline||baseline.pageCount!==intent.pageCount)return null;
+  note('source-provenance-start');
   const proof=await produceNativeRowProvenance({source:bytes,pageNumber,unit,region:scope,adapters:{
    async read({pdfBytes}){
+    note('source-provenance-read-start');
     if(await sha(pdfBytes)!==first.sourceSha)return null;
+    note('source-provenance-read-end');
     return {...first,pageNumber,decoded:first.decodedBytes,runs:baseline.runs,units};
    },
    async probe({pdfBytes,sourceSha,pageNumber,streamRef,decodedSha,probeText}){
+    note('source-marker-await-start');
     const probe=markerAhead?await markerAhead.take({pdfBytes,sourceSha,pageNumber,streamRef,decodedSha,probeText,scope}):
      await reopenNativeProbeBytes({source:pdfBytes,sourceSha,pageNumber,streamRef,decodedSha,replacement:probeText,region:scope});
+    note('source-marker-await-end');
     if(!probe)return null;
     note('source-probe-reopened');
     const staged=await observe({...readArgs,bytes:probe.bytes,marked:true});

@@ -1,3 +1,5 @@
+import {defaultTerms} from '../src/glossary.mjs';
+import {readTestWorkflowState,assertTestWorkflowState} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createReadStream,statSync} from 'node:fs';
 import {createServer} from 'node:http';
@@ -39,11 +41,10 @@ try{
  }
  const original=Buffer.from(await doc.save());
  const settings=await page.locator('#terms').inputValue();
- const preset=await page.locator('#profile').inputValue();
- // Use the explicit UI preset for deterministic reuse across refresh.
- await page.locator('#profile').evaluate(el=>{el.value='fab';el.dispatchEvent(new Event('change'));});
- const glossary=await page.locator('#terms').inputValue();
- assert.ok(settings.length&&preset);
+ assert.equal(await page.locator('#profile').count(),0);
+ // Existing legacy workspace carries its authentic explicit old preset;
+ // current device normalizes its custom delta and detects source scope.
+ const glossary=defaultTerms('fab');assert.ok(settings.length&&glossary.length);
  const pages=i=>'PDF 第 '+(i+1)+' 頁';
  const body=texts.map((source,i)=>({label:pages(i),lines:[source],result:[['線圈','除氣加熱器'][i]],review:false,caution:false}));
  const images=texts.map((_,i)=>({label:pages(i)+' · 圖片辨識待校（1 段）',lines:['Sample label'],result:['圖字範例 '+(i+1)],review:true,caution:false}));
@@ -54,8 +55,8 @@ try{
  }]}));
  const prefix=Buffer.alloc(4);prefix.writeUInt32BE(header.length);
  const file={name:'sample.paperflow',mimeType:'application/octet-stream',buffer:Buffer.concat([prefix,header,original])};
- phase='明確開啟同檔暫存並匯入完整快照';
- await page.locator('#repeat-enabled').evaluate(el=>{el.checked=true;el.dispatchEvent(new Event('change'));});
+ phase='確認預設同檔暫存並匯入舊版完整快照';
+ assert.equal(await readTestWorkflowState(page,'repeat-enabled'),true);
  await page.locator('#workspace-open').setInputFiles(file,{timeout:15000});
  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('已加入 1 份同檔快速再開'),null,{timeout:15000,polling:200});
  phase='在新分頁上以原 PDF 驗正文、圖字和補譯重用';
@@ -63,7 +64,7 @@ try{
  const fresh=await context.newPage();let workers=0;
  fresh.on('worker',()=>workers++);
  await fresh.goto(url,{timeout:45000});
- await fresh.locator('#profile').evaluate(el=>{el.value='fab';el.dispatchEvent(new Event('change'));});
+ assert.equal(await fresh.locator('#workflow-state').getAttribute('data-scope'),'auto');
  await fresh.locator('#file').setInputFiles({name:'renamed-but-identical.pdf',mimeType:'application/pdf',buffer:original},{timeout:15000});
  await fresh.waitForFunction(()=>document.querySelector('#status').textContent.includes('已沿用這份原檔'),null,{timeout:15000,polling:200});
  assert.equal(await fresh.locator('#results section').count(),2);

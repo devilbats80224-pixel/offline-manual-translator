@@ -38,37 +38,54 @@ test('current ordinary, restore and partial reuse bind the exact source ordinal 
  assert.match(app,/verifiedInstitutionHeaderLiteral\(u\.text,\{\.\.\.renderContext,sourceOrdinal:s\.units\.indexOf\(u\)\}\)[\s\S]*?sourceInstitutionHeader:true\},remembered:null,builtinText:null,autoHit:null/);
  assert.match(app,/verifiedInstitutionHeaderLiteral\(u\.text,\{\.\.\.restoredContext,sourceOrdinal:k\}\)[\s\S]*?restoredRow\.result\[k\]=u\.text;[\s\S]*?put\(u,null\);continue;/);
  assert.match(app,/verifiedInstitutionHeaderLiteral\(u\.text,\{\.\.\.partialContext,sourceOrdinal:k\}\)[\s\S]*?revisedResults\[k\]=u\.text;revisedUnresolved\[k\]=false;stagedPuts\.push\(\(\)=>u\.put\(null\)\);continue;/);
- assert.match(app,/if\(!draft\.reviewedMemoryRefresh&&!a\.sourceInstitutionHeader&&!a\.privateReviewedSlot/);
+ assert.doesNotMatch(app,/\$\('learning-collect'\)\.checked/u);
  assert.match(app,/if\(draft\.sourceInstitutionHeader\)\{[\s\S]*?sourceOrdinal:lines\.length[\s\S]*?u\.put\(null\);\s*\}\s*else if\(draft\.primaryOnly/);
 });
 
 test('actual RIT restore branch publishes original through the shared staged page commit, and stale proof never writes',()=>{
  const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
- const rowStart=app.indexOf('const restoredRow=stagedMemory?'),rowEnd=app.indexOf('const safety=',rowStart);
+ const rowStart=app.indexOf('let storedChecked=false;'),rowEnd=app.indexOf('const safety=',rowStart);
  const roleStart=app.indexOf('if(verifiedInstitutionHeaderLiteral(u.text,{...restoredContext,sourceOrdinal:k}))',rowEnd),roleEnd=app.indexOf('const feed=',roleStart);
- const commitStart=app.indexOf('if(stagedMemory){',app.indexOf('const publicCurrent=publicPending.every(',roleEnd)),commitEnd=app.indexOf('    // An approved reading',commitStart);
+ const commitStart=app.indexOf('if(stagedMemory){',app.indexOf('const publicCurrent=publicPending.every(',roleEnd)),commitEnd=app.indexOf('    }\n    // An approved reading',commitStart);
  assert.ok(rowStart>=0&&rowEnd>rowStart&&roleStart>rowEnd&&roleEnd>roleStart&&commitStart>roleEnd&&commitEnd>commitStart);
  // Select only the actual staged commit block, excluding its surrounding loops.
- const commit=app.slice(commitStart,commitEnd),last=commit.indexOf('for(const commit of stagedPuts)commit();')+'for(const commit of stagedPuts)commit();'.length;
- assert.ok(last>0);
+ const commit=app.slice(commitStart,commitEnd);
+ assert.ok(commit.includes('for(const commit of stagedPuts)commit();')&&commit.includes('}else receipt[i]=restoredRow;'));
  const run=new Function('verifiedInstitutionHeaderLiteral','state',`
-  const {receipt,j,stagedMemory,restoredContext,u}=state,i=0,originalReceipt=receipt[i],reviewedMemory={current:()=>state.live},restoreFooterDrafts=[];
+  const {receipt,j,stagedMemory,restoredContext,u}=state,i=0,originalReceipt=receipt[i],reviewedMemory={current:()=>state.live,actions:new Map()},restoreFooterDrafts=[],restoreSplitReadings=[],closedCaption=null;
+  const restoreSplitUnits=new Set(),publicPendingUnits=new Set(),restoreFooterUnits=new Set(),builtin=new Map(),restoredIndependent=new Map(),sourcePage={units:[u]};
   const receiptCurrent=()=>receipt[i]===originalReceipt;let provePublicResult=true;
   `+app.slice(rowStart,rowEnd)+`
-  for(const [k,unit] of [[0,u]]){const u=unit;
+  for(const [k,unit] of [[0,u]]){const u=unit,trace=state.trace;
   `+app.slice(roleStart,roleEnd)+`
    state.fellThrough=true;
   }
   state.beforeCommit={target:receipt[0].result[0],unresolved:receipt[0].unresolved[0],puts:[...state.puts]};
-  `+commit.slice(0,last)+'}return provePublicResult;');
+  `+commit+'if(restoredIndependent.get(restoredRow)?.size!==0)throw Error("foreign independent owner in institution-only fixture");return provePublicResult;');
  const setup=(stagedMemory=true,live=true,restoredContext=exact)=>{
-  const state={stagedMemory,live,restoredContext,receipt:[{result:['wrong institution'],unresolved:[true]}],j:{publicResultRevision:'old'},puts:[],fellThrough:false};
+  const state={stagedMemory,live,restoredContext,receipt:[{result:['wrong institution'],unresolved:[true]}],j:{publicResultRevision:'old'},puts:[],fellThrough:false,trace:{stages:[]}};
   state.u={text:'RIT',put:value=>state.puts.push(value)};return state;
  };
  const staged=setup();assert.equal(run(verifiedInstitutionHeaderLiteral,staged),null);
  assert.deepEqual(staged.beforeCommit,{target:'wrong institution',unresolved:true,puts:[]});
- assert.deepEqual(staged.receipt[0],{result:['RIT'],unresolved:[false]});assert.deepEqual(staged.puts,[null]);assert.equal(staged.j.publicResultRevision,undefined);assert.equal(staged.fellThrough,false);
+ assert.deepEqual(staged.receipt[0],{result:['RIT'],unresolved:[false]});assert.deepEqual(staged.puts,[null]);assert.equal(staged.j.publicResultRevision,undefined);assert.equal(staged.fellThrough,false);assert.deepEqual(staged.trace.stages,['institution-literal']);
  const ordinary=setup(false);assert.equal(run(verifiedInstitutionHeaderLiteral,ordinary),null);assert.deepEqual(ordinary.puts,[null]);assert.equal(ordinary.receipt[0].result[0],'RIT');
  const stale=setup(true,false);assert.throws(()=>run(verifiedInstitutionHeaderLiteral,stale),/已核對譯文來源已變動/);assert.deepEqual(stale.puts,[]);assert.equal(stale.receipt[0].result[0],'wrong institution');assert.equal(stale.receipt[0].unresolved[0],true);
- const foreign=setup(true,true,{...exact,documentDigest:'0'.repeat(64)});assert.equal(run(verifiedInstitutionHeaderLiteral,foreign),true);assert.equal(foreign.fellThrough,true);assert.deepEqual(foreign.puts,[]);assert.equal(foreign.receipt[0].result[0],'wrong institution');
+ const foreign=setup(true,true,{...exact,documentDigest:'0'.repeat(64)});assert.equal(run(verifiedInstitutionHeaderLiteral,foreign),true);assert.equal(foreign.fellThrough,true);assert.deepEqual(foreign.trace.stages,[]);assert.deepEqual(foreign.puts,[]);assert.equal(foreign.receipt[0].result[0],'wrong institution');
+});
+test('actual RIT ASML reticle diagram school marks are two exact printed source identifiers, never translated or duplicated into the diagram',async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{default:records}=await import('../src/current-zero-raster-vector-reading.json',{with:{type:'json'}}),{boundedSourceSHA256}=await import('../src/bounded-source-sha.mjs');
+ const p=packs.find(v=>v.id==='rit-asml'),e=records.entries.find(v=>v.id===p.id&&v.page===2),nativePageLines=p.body[1].lines;
+ assert.equal(boundedSourceSHA256(JSON.stringify(nativePageLines)),e.nativeSourceRowsSHA);assert.deepEqual(nativePageLines.flatMap((v,i)=>v==='RIT'?[i]:[]),[15,16]);
+ for(const sourceOrdinal of [15,16]){const ctx={documentDigest:p.rawSHA,sourcePage:2,sourceOrdinal,nativePageLines};assert.deepEqual(printedLiteralPolicy('RIT',ctx),{role:'verified-institution-header',preserve:true,approved:true});assert.deepEqual(await renderText('RIT',new Map(),()=>{throw Error('diagram label cannot infer');},ctx),{text:'RIT',caution:false,review:false});assert.deepEqual(screenReading('RIT','RIT 轉',ctx),{state:'quality-screen',issues:['printed-institution-header-changed']});assert.deepEqual(screenReading('RIT','RIT',ctx),{state:'exact-printed-literal',issues:[]});for(const wrong of [{sourcePage:3},{sourceOrdinal:14},{documentDigest:'a'.repeat(64)},{nativePageLines:nativePageLines.map((v,i)=>i===8?v+' foreign':v)}])assert.equal(verifiedInstitutionHeaderLiteral('RIT',{...ctx,...wrong}),false);}
+});
+
+test('current independently reviewed exact Yale page-three attribution and Utah dated revision retain original identity without translation',async()=>{
+ const {default:docs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{renderText}=await import('../src/core.mjs'),{screenReading}=await import('../src/upload-coverage.mjs');
+ for(const [id,page,ordinal] of [['yale-kla-p7',3,7],['kla-tencor-utah',7,20]]){
+  const d=docs.find(x=>x.id===id),nativePageLines=d.nativeSkeleton[page-1].units.map(u=>u.orig),source=nativePageLines[ordinal],ctx={documentDigest:d.rawSHA,sourcePage:page,sourceOrdinal:ordinal,nativePageLines};
+  assert.deepEqual(printedLiteralPolicy(source,ctx),{role:'verified-institution-header',preserve:true,approved:true});assert.deepEqual(await renderText(source,new Map(),()=>{throw Error('original public attribution must not infer');},ctx),{text:source,caution:false,review:false});
+  assert.equal(screenReading(source,source,ctx).state,'exact-printed-literal');
+  for(const bad of [{sourcePage:page+1},{sourceOrdinal:ordinal-1},{documentDigest:'f'.repeat(64)},{nativePageLines:nativePageLines.map((x,i)=>i===0?x+' foreign':x)}])assert.equal(verifiedInstitutionHeaderLiteral(source,{...ctx,...bad}),false);
+ }
 });

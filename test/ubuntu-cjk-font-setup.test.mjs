@@ -7,12 +7,8 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
 const repo=fileURLToPath(new URL('../',import.meta.url));
-const workflow=readFileSync(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
-const step=workflow.split('      - name: Ensure Traditional Chinese font for raster regression\n')[1]?.split('\n      - name:')[0];
-assert.ok(step);
-const command=step.startsWith('        run: |\n')
- ?step.split('\n').slice(1).map(line=>line.slice(10)).join('\n')
- :step.trim().replace(/^run: /,'');
+// Preserve the previous bounded standalone installer regression; hosted technical lanes now consume the authenticated same-run artifact.
+const command='bash scripts/ensure-ubuntu-zh-tw-font.sh';
 const timeoutPath=spawnSync('bash',['-c','command -v timeout'],{encoding:'utf8'}).stdout.trim();
 assert.ok(timeoutPath,'native timeout command is required on hosted Ubuntu');
 

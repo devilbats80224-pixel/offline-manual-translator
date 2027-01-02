@@ -1,7 +1,7 @@
-const kinds=new Set(['glossary','equipment','local','custom']);
+const kinds=new Set(['glossary','equipment','local','custom','draft']);
 const fold=s=>String(s??'').normalize('NFKC').toLowerCase();
-const validPair=q=>q&&kinds.has(q.kind)&&typeof q.source==='string'&&q.source.trim()&&typeof q.target==='string'&&q.target.trim()&&(q.kind==='custom'||/\p{Script=Han}/u.test(q.target))&&typeof q.context==='string'&&q.context.trim();
-const labels={glossary:'內建術語',equipment:'設備與語境',local:'本機核准',custom:'自訂術語'};
+const validPair=q=>q&&kinds.has(q.kind)&&(q.kind!=='draft'||q.entry?.kind==='local-observed-v1'&&q.entry.status==='draft'&&q.entry.sourceOnly===true&&q.entry.source===q.source&&q.entry.target===q.target)&&typeof q.source==='string'&&q.source.trim()&&typeof q.target==='string'&&q.target.trim()&&(q.kind==='custom'||/\p{Script=Han}/u.test(q.target))&&typeof q.context==='string'&&q.context.trim();
+const labels={glossary:'內建術語',equipment:'設備與語境',local:'本機核准',custom:'自訂術語',draft:'本機草稿（未核）'};
 const processes=['通用','黃光','薄膜','蝕刻','清洗','CMP','量測','電鍍','未分類'];
 // Exact pre-existing metadata labels, not a keyword guess about the term.
 const profileProcesses={
@@ -66,9 +66,9 @@ export function mountUtilityPanel({lookup:$,onOpen=()=>{}}){
  const buttons=Array.from(document.querySelectorAll('[data-open-utility]')),panes=Array.from(panel.querySelectorAll('[data-utility]')),close=$('utility-close');let active=null,returnY=0;
  function open(kind){
   const previous=active;if(!previous)returnY=globalThis.scrollY??0;active=active===kind?null:kind;
-  panel.hidden=active===null;if(close)close.hidden=!active;
+  panel.hidden=active===null;if(close){close.hidden=false;close.textContent=active?'回翻譯':'翻譯';close.setAttribute('aria-pressed',String(active===null));}
   for(const p of panes)p.hidden=p.dataset.utility!==active;
-  for(const b of buttons)b.setAttribute('aria-expanded',String(b.dataset.openUtility===active));
+  for(const b of buttons){const selected=String(b.dataset.openUtility===active);b.setAttribute('aria-expanded',selected);b.setAttribute('aria-pressed',selected);}
   if(active)onOpen(active);else if(previous)globalThis.scrollTo?.({top:returnY,behavior:'instant'});
  }
  for(const b of buttons)b.addEventListener('click',()=>open(b.dataset.openUtility));
@@ -77,7 +77,7 @@ export function mountUtilityPanel({lookup:$,onOpen=()=>{}}){
 }
 const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
 const action=(text,onclick)=>{const b=node('button',text);b.type='button';b.addEventListener('click',onclick);return b;};
-const isLocal=row=>row.kind==='custom'||row.kind==='local';
+const isLocal=row=>row.kind==='custom'||row.kind==='local'||row.kind==='draft';
 const isEditable=row=>row.editable===true&&isLocal(row);
 const isDeletable=row=>isLocal(row)&&(row.deletable===true||(row.deletable!==false&&isEditable(row)));
 export function mountRelationBrowser({lookup:$,readRows,readHeld=()=>0,pageSize=12,onAdd,onEdit,onDelete,onRetain}){
@@ -89,13 +89,13 @@ export function mountRelationBrowser({lookup:$,readRows,readHeld=()=>0,pageSize=
   editorOpen=true;detail.hidden=false;detail.replaceChildren();
   const form=node('form'),en=node('input'),zh=node('input'),enLabel=node('label','英文'),zhLabel=node('label','譯法');
   en.type=zh.type='text';en.id='relation-edit-source';zh.id='relation-edit-target';enLabel.htmlFor=en.id;zhLabel.htmlFor=zh.id;
-  en.required=zh.required=true;en.value=row?.source??'';zh.value=row?.target??'';if(row?.kind==='local'&&!override)en.readOnly=true;
+  en.required=zh.required=true;en.value=row?.source??'';zh.value=row?.target??'';if((row?.kind==='local'||row?.kind==='draft')&&!override)en.readOnly=true;
   enLabel.append(en);zhLabel.append(zh);form.append(enLabel,zhLabel);
   const controls=node('div');controls.className='controls';const save=node('button','儲存');save.type='submit';controls.append(save,action('取消',()=>{editorOpen=false;render();}));form.append(controls);
   const msg=node('p');msg.setAttribute('role','status');form.append(msg);detail.append(form);
   form.addEventListener('submit',async event=>{
    event.preventDefault();if(pending)return;
-   const source=en.value.trim(),target=zh.value.trim();if(!source||!target||row?.kind==='local'&&!override&&!(/\p{Script=Han}/u.test(target))){msg.textContent='請填英文與譯法。';return;}
+   const source=en.value.trim(),target=zh.value.trim();if(!source||!target||(row?.kind==='local'||row?.kind==='draft')&&!override&&!(/\p{Script=Han}/u.test(target))){msg.textContent='請填英文與譯法。';return;}
    pending=true;save.disabled=true;msg.textContent='';
    try{const ok=await (row&&!override?callback(row,{source,target}):callback({source,target}));if(!ok){msg.textContent='未儲存，請再確認。';return;}editorOpen=false;activeMessage='已儲存。';}
    catch{msg.textContent='未儲存，請再確認。';}
@@ -122,7 +122,7 @@ export function mountRelationBrowser({lookup:$,readRows,readHeld=()=>0,pageSize=
     const ops=node('div');ops.className='controls relation-row-actions';
     if(isEditable(row)&&typeof onEdit==='function')ops.append(action('編輯',()=>showEditor(row)));
     if(isEditable(row)&&typeof onRetain==='function')ops.append(action('保留',()=>void rowAction(row,onRetain,'已保留。')));
-    if(isDeletable(row)&&typeof onDelete==='function')ops.append(action('刪除',()=>{if(globalThis.confirm('刪除此筆本機詞語？內建詞庫不受影響。'))void rowAction(row,onDelete,'已刪除。');}));
+    if(isDeletable(row)&&typeof onDelete==='function')ops.append(action('刪除',()=>{if(globalThis.confirm('刪除此筆本機詞語？已儲存的詞句會移到回收區，內建詞庫不受影響。'))void rowAction(row,onDelete,'已刪除。');}));
     if(ops.childElementCount)li.append(ops);
    }
    provenance.append(li);

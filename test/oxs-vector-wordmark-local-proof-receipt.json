@@ -1,0 +1,134 @@
+[
+  {
+    "page": 2,
+    "captionBox": [
+      62,
+      136,
+      272,
+      174
+    ],
+    "anchor": [
+      92,
+      66,
+      241,
+      120
+    ],
+    "changed": 2032,
+    "outside": 0,
+    "correctedSHA": "bf8c68441da54cf49be3d3e21b322eb0821d22add9b7e7c94388a4d4737529b5",
+    "sourceRenders": 0,
+    "ocr": 0,
+    "models": 0,
+    "saveAuthority": false
+  },
+  {
+    "page": 3,
+    "captionBox": [
+      62,
+      136,
+      272,
+      174
+    ],
+    "anchor": [
+      92,
+      66,
+      241,
+      120
+    ],
+    "changed": 2032,
+    "outside": 0,
+    "correctedSHA": "7eca5c0648dadaece22e7a6dd52ca4f6d9ace5602e5e1d6bcbfc3172aa0d78a8",
+    "sourceRenders": 0,
+    "ocr": 0,
+    "models": 0,
+    "saveAuthority": false
+  },
+  {
+    "page": 4,
+    "captionBox": [
+      62,
+      136,
+      272,
+      174
+    ],
+    "anchor": [
+      92,
+      66,
+      241,
+      120
+    ],
+    "changed": 2032,
+    "outside": 0,
+    "correctedSHA": "8415c7d4f6ba3a06742c16861d098901bf17189101356be1c810a6a40d09fa36",
+    "sourceRenders": 0,
+    "ocr": 0,
+    "models": 0,
+    "saveAuthority": false
+  },
+  {
+    "page": 5,
+    "captionBox": [
+      62,
+      136,
+      272,
+      174
+    ],
+    "anchor": [
+      92,
+      66,
+      241,
+      120
+    ],
+    "changed": 2032,
+    "outside": 0,
+    "correctedSHA": "8991b89f3c231d04a2fc5fb2b23c72f28d4fc152fa2a2044ece57edef806ab9c",
+    "sourceRenders": 0,
+    "ocr": 0,
+    "models": 0,
+    "saveAuthority": false
+  },
+  {
+    "page": 6,
+    "captionBox": [
+      62,
+      136,
+      272,
+      174
+    ],
+    "anchor": [
+      92,
+      66,
+      241,
+      120
+    ],
+    "changed": 2032,
+    "outside": 0,
+    "correctedSHA": "37717d99705910e2c78c6c434dbd80170883e839547cd70de111643c8a0fd2cf",
+    "sourceRenders": 0,
+    "ocr": 0,
+    "models": 0,
+    "saveAuthority": false
+  },
+  {
+    "page": 7,
+    "captionBox": [
+      62,
+      136,
+      272,
+      174
+    ],
+    "anchor": [
+      92,
+      66,
+      241,
+      120
+    ],
+    "changed": 2032,
+    "outside": 0,
+    "correctedSHA": "48d5d523bc7216de787f809f441b2cfe85b6e9e75ea322852d2b9ba8ac1a95cb",
+    "sourceRenders": 0,
+    "ocr": 0,
+    "models": 0,
+    "saveAuthority": false
+  }
+]

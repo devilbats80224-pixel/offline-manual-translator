@@ -1,5 +1,5 @@
 import {findMaintenanceEvidenceTerms,finishMaintenanceEvidence,scanMaintenanceApplies,allCurrentTermOccurrences,naerMaintenanceTerm} from './public-maintenance-evidence.mjs';
-import {prepareVerifiedPublicExcerpt,verifiedPublicSource} from './verified-public-query.mjs';
+import {prepareVerifiedPublicExcerpt,verifiedPublicQuerySource} from './verified-public-query.mjs';
 export const publicEvidenceKey='paperflow.searched-public-references.v1';
 export const publicAcceptedEvidenceKey='paperflow.accepted-public-vocabulary.v1'; // historical; never auto-write
 export const publicCandidateEvidenceKey='paperflow.public-reference-candidates.v1';
@@ -27,7 +27,7 @@ const cleanLinks=rows=>{
  return [...out.values()].slice(0,4);
 };
 export async function publicQueryKey(documentDigest,query){
- if(!verifiedPublicSource(documentDigest)||typeof query!=='string'||query.length>360||!globalThis.crypto?.subtle)return null;
+ if(!verifiedPublicQuerySource(documentDigest)||typeof query!=='string'||query.length>360||!globalThis.crypto?.subtle)return null;
  const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(documentDigest+'\n'+norm(query))));
  return Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');
 }
@@ -40,7 +40,7 @@ async function bodyJson(res){
  return JSON.parse(result+decoder.decode());
 }
 function cleanPublicRecord(row){
- const source=verifiedPublicSource(row?.digest);
+ const source=verifiedPublicQuerySource(row?.digest);
  if(!source||row.source!==source||!Number.isInteger(row.page)||row.page<1||row.page>400||!/^[a-f0-9]{64}$/u.test(row?.queryKey??''))return null;
  const links=cleanLinks(row.links);if(!links.length)return null;
  const matches=new Set(Array.isArray(row.matches)?row.matches:[]);
@@ -59,7 +59,7 @@ export function cleanPublicResearch(rows){
 }
 export function cleanAcceptedPublicEvidence(rows){
  const accepted=new Map();
- for(const row of (Array.isArray(rows)?rows:[]).slice(-256)){
+ for(const row of (Array.isArray(rows)?rows:[])){
   const clean=cleanPublicRecord(row);
   if(!clean)continue;
   const {learned=[],matches,...base}=clean;
@@ -74,9 +74,8 @@ export function cleanAcceptedPublicEvidence(rows){
    if(!accepted.has(id))accepted.set(id,{...base,matches:[term]});
   }
  }
- // Source/term allowlists currently bound this well below 128 distinct entries.
  // A citation with no corroborated wording can never occupy a vocabulary slot.
- return [...accepted.values()].slice(0,128);
+ return [...accepted.values()];
 }
 function loadEvidence(storage,key){
  try{const rows=JSON.parse(storage.getItem(key)||'[]');return Array.isArray(rows)?rows:[];}catch{return [];}
@@ -99,28 +98,31 @@ export function savePublicResearchState(storage,state,record){
   return true;
  }catch{return false;}
 }
-export function choosePublicResearchExcerpts(documentDigest,sections,page,drafts,limit=3){
- if(!Number.isSafeInteger(limit)||limit<1)return [];
+export function choosePublicResearchExcerpts(documentDigest,sections,page,drafts,limit=undefined){
+ if(limit!==undefined&&(!Number.isSafeInteger(limit)||limit<1))return [];
  const ranked=new Map();
  for(const {u,a} of drafts??[]){
   const input={documentDigest,sections,page,text:u?.text};
   const excerpt=prepareVerifiedPublicExcerpt(input);
   if(!excerpt||useful(excerpt.query).size<2)continue;
   const recheck=bilingual.some(([en])=>phrase(excerpt.query,en));
-  const discover=findMaintenanceEvidenceTerms(excerpt.query,sections,page).find(e=>!bilingual.some(([en])=>en===e.en));
-  if(!discover&&!recheck&&!a?.review&&!a?.untranslated)continue;
-  const score=(discover?150:recheck?100:0)+(a?.untranslated?30:0)+Math.min(useful(excerpt.query).size,24);
-  const key=discover?'term:'+discover.en:'excerpt:'+norm(excerpt.query);
-  const previous=ranked.get(key);
-  if(!previous||score>previous.score)ranked.set(key,{score,input:discover?{...input,discoverTerm:discover.en}:input});
+  const discoveries=findMaintenanceEvidenceTerms(excerpt.query,sections,page).filter(e=>!bilingual.some(([en])=>en===e.en));
+  if(!discoveries.length&&!recheck&&!a?.review&&!a?.untranslated)continue;
+  for(const discover of discoveries.length?discoveries:[null]){
+   const score=(discover?150:recheck?100:0)+(a?.untranslated?30:0)+useful(excerpt.query).size;
+   const key=discover?'term:'+discover.en:'excerpt:'+norm(excerpt.query);
+   const previous=ranked.get(key);
+   if(!previous||score>previous.score)ranked.set(key,{score,input:discover?{...input,discoverTerm:discover.en}:input});
+  }
  }
- return [...ranked.values()].sort((a,b)=>b.score-a.score).slice(0,Math.min(limit,4)).map(x=>x.input);
+ const result=[...ranked.values()].sort((a,b)=>b.score-a.score).map(x=>x.input);
+ return limit===undefined?result:result.slice(0,limit);
 }
 export function choosePublicResearchExcerpt(documentDigest,sections,page,drafts){
  return choosePublicResearchExcerpts(documentDigest,sections,page,drafts,1)[0]??null;
 }
 export function preflightPublicMaintenanceQueries(documentDigest,sections,limit=16){
- if(!verifiedPublicSource(documentDigest)||!Array.isArray(sections)||!Number.isInteger(limit)||limit<1)return [];
+ if(!verifiedPublicQuerySource(documentDigest)||!Array.isArray(sections)||!Number.isInteger(limit)||limit<1)return [];
  const hits=new Map();
  limit=Math.min(limit,16);
  for(const [i,s] of sections.slice(0,60).entries()){
@@ -193,7 +195,7 @@ export async function researchVerifiedPublicExcerpt(input,fetcher=globalThis.fet
 // records are neither inputs nor authority for this effective glossary.
 export function applyCorroboratedPublicTerms(digest,sections,rows,accepted=[]){
  const choices=new Map();
- if(!verifiedPublicSource(digest)||!Array.isArray(sections))return choices;
+ if(!verifiedPublicQuerySource(digest)||!Array.isArray(sections))return choices;
  for(const [en,zh,context] of bilingual){
   if(allCurrentTermOccurrences(sections,en,t=>context.test(t)))choices.set(en,zh);
  }

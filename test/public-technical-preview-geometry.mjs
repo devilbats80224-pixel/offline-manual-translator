@@ -10,6 +10,16 @@ export function exactPreviewPdfPixels(box,viewport,width,height){
  return rect[0]>=0&&rect[1]>=0&&rect[2]<=width&&rect[3]<=height&&rect[0]<rect[2]&&rect[1]<rect[3]?rect:null;
 }
 
+// Select an independently created exact PDF.js viewport. Never infer a
+// scale from rounded canvas dimensions or resample a candidate image.
+export function selectExactPreviewViewport(primary,directViewports,{width,height,afterWidth,afterHeight,renderPath}={}){
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<=0||height<=0||width!==afterWidth||height!==afterHeight||!Array.isArray(directViewports))return null;
+ const matches=[primary,...(renderPath==='direct'?directViewports:[])].filter(v=>v&&Number.isFinite(v.width)&&Number.isFinite(v.height)&&width===Math.ceil(v.width)&&height===Math.ceil(v.height)&&Array.isArray(v.transform)&&v.transform.length===6&&v.transform.every(Number.isFinite));
+ if(!matches.length)return null;
+ const first=matches[0],same=v=>v.width===first.width&&v.height===first.height&&v.transform.every((n,i)=>Object.is(n,first.transform[i]));
+ return matches.every(same)?first:null;
+}
+
 // Serialized directly into the actual candidate browser. Compact controls
 // have verified gray/gradient backdrops, not paper-white backgrounds. Use
 // the same signed contrast transition as independent compact Save (while
@@ -47,4 +57,20 @@ export function protectedUrlExterior({source,candidate,width,height,channels,pro
   for(let j=0;j<channels;j++)if(source[k+j]!==candidate[k+j]){changed++;break;}
  }
  return examined>0?{examined,changed}:null;
+}
+
+// The independently parsed source regions may take long enough for a
+// progressive preview to publish another generation. Read only one exact
+// settled same-page canvas pair; a transient stage transition isn't a
+// dimension or pixel failure. No render request or resampling is issued.
+export async function readStablePreviewRaster(view,args){
+ for(let attempt=0;attempt<2;attempt++){
+  await view.waitForFunction(({page,width,height})=>{
+   const d=document.getElementById('pdf-compare-stage')?.dataset,a=document.getElementById('pdf-compare-before'),b=document.getElementById('pdf-compare-after');
+   return d?.page===String(page)&&d.ready==='true'&&d.imagesReady==='true'&&d.updating!=='true'&&document.getElementById('pdf-compare-page')?.value===String(page)&&a?.width===width&&b?.width===width&&a.height===height&&b.height===height;
+  },args,{timeout:60000});
+  const pixels=await view.evaluate(previewRasterChanges,args);
+  if(pixels!==null)return pixels;
+ }
+ return null;
 }

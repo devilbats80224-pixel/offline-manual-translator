@@ -1,3 +1,5 @@
+import {translationIssues} from '../src/translation-quality.mjs';
+import {acceptsApprovedBrandText} from '../src/approved-consumable-brands.mjs';
 import {bundledConsumableGuide} from '../src/document-consumables.mjs';
 
 import test from 'node:test';
@@ -7,7 +9,7 @@ import {compactPdfHeading,detectVendorWordmark,readSupplyLabel} from '../src/sup
 const terms=parseGlossary(glossarySeed), noModel=()=>{throw Error('Do not guess a catalog name');};
 test('translates multiple material descriptions and preserves part numbers, grit and count',async()=>{
  const a=await renderText('• (1) AB-420 360 Grit Diamond ScrubPAD • (2) XY-12 360 Grit Diamond ScrubBELT®',terms,noModel);
- assert.equal(a.text,'• (1) AB-420 360 號鑽石研磨墊（Diamond ScrubPAD） • (2) XY-12 360 號鑽石研磨帶（Diamond ScrubBELT®）');
+ assert.equal(a.text,'• (1) AB-420 360 Grit 鑽石研磨墊（Diamond ScrubPAD） • (2) XY-12 360 Grit 鑽石研磨帶（Diamond ScrubBELT®）');
  const b=await renderText('• (3) ZZ-5 UltraSOLV® Swabs',terms,noModel);
  assert.equal(b.text,'• (3) ZZ-5 無塵泡棉清潔棉棒（UltraSOLV® Swabs）');
 });
@@ -107,7 +109,7 @@ test('adjacent catalog and assembly names stay readable in a tight photo label',
 });
 test('consumable table keeps pack count distinct from unit quantity and preserves part numbers', async()=>{
  const a=await renderText('• (2) AB-224 MiraSWABS® (10 MiraSWABS®) • (1) XY-7 UltraSOLV® Wipers (5 wipers)',terms,noModel);
- assert.equal(a.text,'• (2) AB-224 超細纖維無塵清潔棉棒（MiraSWABS®）（10 支） • (1) XY-7 無塵泡棉擦拭片（UltraSOLV® Wipers）（5 片）');
+ assert.equal(a.text,'• (2) AB-224 超細纖維無塵清潔棉棒（MiraSWABS®）（10 支 MiraSWABS®） • (1) XY-7 無塵泡棉擦拭片（UltraSOLV® Wipers）（5 片）');
 });
 test('maintenance duration line retains a heading that wraps onto the next extracted block',async()=>{
  const a=await renderText('1 hour using Diamond ScrubPAD, ScrubWRIGHT™ Pen, MiraWIPE® and MiraSWABS® Recovery time:',terms,noModel);
@@ -130,7 +132,7 @@ test('supplier catalog distinctions are available offline in both presets',async
  for(const preset of ['fab','litho']){
   const glossary=parseGlossary(defaultTerms(preset));
   for(const [source,zh] of pairs)
-   assert.equal((await renderText(source,glossary,noModel)).text,zh+'（'+source+'）',preset+': '+source);
+   assert.equal((await renderText(source,glossary,noModel)).text,source==='TPEG™ Vertical MEMS'?zh+'（'+source+'）':zh,preset+': '+source);
   assert.equal(glossary.get('athena'),undefined);
  }
 });
@@ -244,7 +246,7 @@ test('a narrow summary keeps Chinese product categories rather than leaving all 
 
 test('the cover wordmark labels get a legible three-line translation, and a rinse is written like a work instruction',async()=>{
  const hit=detectVendorWordmark(['Wilshire Contamination Control Division','cleaning critical surfaces']);
- assert.deepEqual(hit.lines,['豐美泰克國際','Wilshire 污染管制部','專做關鍵表面清潔']);
+ assert.deepEqual(hit.lines,['豐美國際','Wilshire 污染管制部','專做關鍵表面清潔']);
  assert.equal(hit.minPointSize,10.5);
  hit.anchor=[1,2,3,4];
  assert.equal(detectVendorWordmark(['Wilshire Contamination Control Division','cleaning critical surfaces']).anchor,undefined);
@@ -263,7 +265,7 @@ test('narrow measurement table cells use the verified Chinese label while retain
 
 test('recognized wordmark carries a sourced Chinese company name in bilingual output',()=>{
  const hit=detectVendorWordmark(['Foamtec International','Wilshire Contamination Control Division','cleaning critical surfaces']);
- assert.match(hit.translation,/豐美泰克國際有限公司（Foamtec International）/u);
+ assert.match(hit.translation,/豐美國際（Foamtec International）/u);
  assert.match(hit.translation,/Wilshire 污染管制部/u);
  assert.equal(detectVendorWordmark(['Foamtec','cleaning critical surfaces']),null);
 });
@@ -277,7 +279,7 @@ test('residue cleaning reuses the action but retains the current procedure’s a
  const long='As the HT4528D 280 Grit Diamond ScrubPAD begins to load up with deposition, pull ScrubPAD across dampened UltraSOLV® Sponge to properly unload ScrubPAD (See Fig 6, 7 & 8)';
  const first='As ScrubPAD loads up with deposition, pull across the dampened UltraSOLV® Sponge to unload ScrubPAD';
  const r=await renderText(long,terms,noModel);
- assert.equal(r.text,'HT4528D 280 號鑽石研磨墊（Diamond ScrubPAD）開始沾到沉積物時，把研磨墊在沾濕的無塵清潔海綿（UltraSOLV® Sponge）表面拉過，把墊上的沉積物留在海綿上（見圖 6、7、8）。');
+ assert.equal(r.text,'HT4528D 280 Grit 鑽石研磨墊（Diamond ScrubPAD）開始沾到沉積物時，把研磨墊在沾濕的無塵清潔海綿（UltraSOLV® Sponge）表面拉過，把墊上的沉積物留在海綿上（見圖 6、7、8）。');
  assert.doesNotMatch(r.text,/360|卸載|HT4528D-10-1/u);
  assert.match((await renderText(first,terms,noModel)).text,/^清潔研磨墊（ScrubPAD）沾到沉積物時/u);
  for(const input of [long.replace('pull ScrubPAD','pull the belt'),long.replace('unload ScrubPAD','unload the wafer'),long.replace('pull ScrubPAD','pull 360 Grit Diamond ScrubPAD')]){
@@ -285,7 +287,7 @@ test('residue cleaning reuses the action but retains the current procedure’s a
  }
  for(const [sku,n,qty] of [['HT5790S-5',2,10],['HT5790S-25',1,25]]){
   const r=await renderText('• ('+n+') '+sku+' MiraWIPES® ('+qty+' MiraWIPES®)',terms,noModel);
-  assert.equal(r.text,'• ('+n+') '+sku+' 高纖無塵布（MiraWIPES®）（'+qty+' 片）');
+  assert.equal(r.text,'• ('+n+') '+sku+' 高纖無塵布（MiraWIPES®）（'+qty+' 片 MiraWIPES®）');
  }
 });
 
@@ -346,10 +348,10 @@ test('maintenance timing rows translate independently while preserving the label
 
 test('unbulleted BOM count and exact SKU keep only the printed trailing grit and product type',async()=>{
  const examples=[
-  ['(1) QP840-B Diamond ScrubPAD, 420 Grit','(1) QP840-B 420 號鑽石研磨墊（Diamond ScrubPAD）'],
-  ['(2) ZK620-A Diamond ScrubBELT™, 560 Grit','(2) ZK620-A 560 號鑽石研磨帶（Diamond ScrubBELT™）'],
+  ['(1) QP840-B Diamond ScrubPAD, 420 Grit','(1) QP840-B 420 Grit 鑽石研磨墊（Diamond ScrubPAD）'],
+  ['(2) ZK620-A Diamond ScrubBELT™, 560 Grit','(2) ZK620-A 560 Grit 鑽石研磨帶（Diamond ScrubBELT™）'],
   ['(1) PEN-27 ScrubWRIGHT™ pen','(1) PEN-27 腔室細部清潔研磨筆（ScrubWRIGHT™ pen）'],
-  ['(3) WP171-A MiraWIPES® (12 MiraWIPES®)','(3) WP171-A 高纖無塵布（MiraWIPES®）（12 片）'],
+  ['(3) WP171-A MiraWIPES® (12 MiraWIPES®)','(3) WP171-A 高纖無塵布（MiraWIPES®）（12 片 MiraWIPES®）'],
   ['(1) AN-ZX22 Documentation Application Note','(1) AN-ZX22 應用說明文件'],
  ];
  const conflicting=new Map([['qp840-b','181 號鑽石研磨帶（QP840-B）']]);
@@ -368,4 +370,20 @@ test('unbulleted BOM count and exact SKU keep only the printed trailing grit and
    '(3) WP171-A MiraWIPES (12 MiraSWABS)',
  ])assert.equal(readSupplyLabel(en),null,en);
  assert.equal(readSupplyLabel('(1) QP840-B Diamond ScrubPAD',conflicting),'(1) QP840-B 鑽石研磨墊（Diamond ScrubPAD）');
+});
+
+test('printed repeated named pack preserves both exact printed marks and inner total without inventing quantity',async()=>{
+ const en='(3) QW-123 MiraSWABS® (12 MiraSWABS®)';
+ const old='(3) QW-123 超細纖維無塵清潔棉棒（MiraSWABS®）（12 支）';
+ const target='(3) QW-123 超細纖維無塵清潔棉棒（MiraSWABS®）（12 支 MiraSWABS®）';
+ assert.equal(readSupplyLabel(en,terms),target);
+ assert.equal((await renderText(en,terms,noModel)).text,target);
+ assert.deepEqual(translationIssues(en,target,true),[]);
+ assert.ok(translationIssues(en,old,true).includes('changed-trademark'));
+ assert.equal(acceptsApprovedBrandText(en,old),false);
+ for(const wrong of [target.replace('12 支','36 支'),target.replace('MiraSWABS®）','MiraSWABS™）'),target.replace('清潔棉棒','擦拭布'),target+' MiraSWABS®'])assert.equal(acceptsApprovedBrandText(en,wrong),false);
+ assert.equal(acceptsApprovedBrandText(en,target),true);
+ assert.equal((await renderText('(3) QW-123 UltraSOLV® Wipers (12 wipers)',terms,noModel)).text,'(3) QW-123 無塵泡棉擦拭片（UltraSOLV® Wipers）（12 片）');
+ assert.equal(readSupplyLabel(en.replace('12 MiraSWABS®','12 MiraWIPES®'),terms),null);
+ assert.equal(readSupplyLabel(en.replace('12 MiraSWABS®','12 MiraSWABS™'),terms),null);
 });

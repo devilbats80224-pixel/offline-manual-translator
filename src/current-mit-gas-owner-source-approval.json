@@ -1,0 +1,31 @@
+{
+  "schema": "current-independent-mit-gas-owner-source-approval-v1",
+  "sourceOnly": true,
+  "paintAuthority": false,
+  "saveAuthority": false,
+  "automaticStore": false,
+  "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+  "page": 1,
+  "kind": "body",
+  "ordinal": 20,
+  "sourceSHA": "e05993064adc5028dd852cb959d0de806e526f5d9831ba8fb84b902b21fe20d2",
+  "targetSHA": "f7dd735324009cc9ec9a50f9e53299f38a4e7492ac4c52b5a91a9b2cb628a5ec",
+  "canonicalPairOrdinal": 3828,
+  "canonicalSourceKey": "006579b3e06374830883b977d9df6e2a5a92cec3402b17ee374b6e496ec2f6ec",
+  "rawNativeUnitSHA": "9dcf18abb45ffe264e69d838c6ea66187067b5f861feb9b1c40a56339f63caa2",
+  "nativeSourceRosterSHA": "0c5a50fc8143c05d3f007793579c3f58af4350efa4b0b31edf871ef22d564705",
+  "currentPageSHA": "d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846",
+  "currentReviewSHA": "4b66ee8df2c5653838d78c0147f74074523f505b38207995f28cdc7b0b9a1b2b",
+  "sourceProofSHA": "4132b4e30ad3ad2ceab735270604265652de0340655ec2c0cb1f5b258a304c1f",
+  "independentQualifiedSHA": "aabf6b06b2177bdf39bb90c35bfe9c4956016d3511bd139c8d013ea8a4fabe57",
+  "actualSaveReceiptSHA": "67b57a296d625fa20b5b405c6d033759f5633a7ae0761ea39f0656457b089b71",
+  "actualSavedReadbackCensusSHA": "bbfe8f1d575deaa2c6c095f4a763fcfab282c261d3f2705d373346b23cae5a2d",
+  "actualVisibleReviewSHA": "b8ac3c569c0c9966093f495678644801064c58e6ad6610a9096784b7685a761b",
+  "actualOriginalSHA": "554a7cbbe059ed265fa9894413a2c5ec87297ef26378b02adc4df4ca11e3a3ae",
+  "actualTranslatedSHA": "1618c83c55466f8b6d68176ec18fe093fae4cb2f74d4de24a877d1b25618617b",
+  "approvedCurrentMemberOrdinals": [
+    20
+  ],
+  "actualSearchable": true,
+  "evidenceSHA": "2944cd346741cbfe09ed2dd53b96bef73dbc3d20ae2cb2984776bf5898a9a102"
+}

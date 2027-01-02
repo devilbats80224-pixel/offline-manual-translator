@@ -46,12 +46,12 @@ async function unchangedContextualPage(origin,current,pageNumber,signal){
 // to. On later pages of a native-save chain, also re-open the actual current
 // page and demand its entire native source digest still agrees with original.
 export async function verifyNativeContextualWorkerTargets({source,sourceSha,original,edition,pageNumber,rows,open,OPS,signal}={}){
- if(signal?.aborted||!(source instanceof Uint8Array)||source.length>8*1024*1024||typeof open!=='function'||!OPS||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||!Array.isArray(rows)||!rows.length||rows.length>192)return null;
- const origin=original??source;if(!(origin instanceof Uint8Array)||origin.length>8*1024*1024||await sha(origin)!==edition||await sha(source)!==sourceSha||signal?.aborted)return null;
+ if(signal?.aborted||!(source instanceof Uint8Array)||typeof open!=='function'||!OPS||!Number.isSafeInteger(pageNumber)||pageNumber<1||!Array.isArray(rows)||!rows.length)return null;
+ const origin=original??source;if(!(origin instanceof Uint8Array)||await sha(origin)!==edition||await sha(source)!==sourceSha||signal?.aborted)return null;
  let a,b;
  const read=async(doc,p)=>{const pg=await doc.getPage(p);try{if(pg.rotate!==0)return null;const raw=await pg.getTextContent();if(raw.items.length>1500)return null;return (await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p,OPS}))?.section??null;}finally{pg.cleanup();}};
  try{
-  a=open(origin.slice());const old=await a.promise;if(old.numPages>24||pageNumber>old.numPages)return null;
+  a=open(origin.slice());const old=await a.promise;if(pageNumber>old.numPages)return null;
   const page=await read(old,pageNumber);if(!page)return null;const pageSha=await contextualPageDigest(page);if(!pageSha)return null;
   const sections=Array(old.numPages);sections[pageNumber-1]=page;
   if(rows.some(r=>r.rowIndex===0)&&pageNumber>1)sections[pageNumber-2]=await read(old,pageNumber-1);

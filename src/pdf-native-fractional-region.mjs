@@ -1,24 +1,24 @@
 import {nativeWorkerFractionalWire} from './pdf-native-worker-boundary.mjs';
-// Non-active raster transaction prototype. A trusted adapter must derive all
-// inputs independently from sealed PDF content/ops at the ACTUAL fractional
-// viewer transform. This comparison cannot authenticate caller-supplied ink
-// on its own; no UI or export path imports it.
+// A trusted producer derives all input planes independently from sealed PDF
+// content/ops at the ACTUAL fractional viewer transform. This comparison
+// cannot authenticate caller-supplied ink on its own; the native worker
+// receipt and independent actual display proof remain mandatory.
 const receipts=new WeakMap();
-// Seven input planes, one staged output, one source snapshot plus one
-// bounded writeback image, and 8,192 compact dirty runs stay below 8MiB.
-const maxPixels=200_000,maxRuns=8192;
+// Source/target buffers are the actual current viewport crop. No per-crop
+// pixel/dirty-run quota: retain only the exact two wire planes, and stream
+// the actual dirty runs directly from their pixels during writeback.
 // At smaller fractional viewports, group aligned rows into one readback
 // call without increasing the existing two-buffer 4096×32×4 byte cap.
 // Every original and target pixel still participates in all three scans.
-const fractionalReadRows=width=>Math.min(128,Math.max(32,Math.floor(4096/width)*32));
+const fractionalReadRows=width=>width>4096?Math.max(1,Math.floor(4096*32/width)):Math.min(128,Math.max(32,Math.floor(4096/width)*32));
 const hash=s=>typeof s==='string'&&/^[\da-f]{64}$/u.test(s);
 const ints=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isSafeInteger);
 const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
 function geometry(id){
  return id&&hash(id.sourceSha)&&hash(id.finalSha)&&id.sourceSha!==id.finalSha&&
-  [id.page,id.width,id.height].every(n=>Number.isSafeInteger(n)&&n>0)&&id.page<=24&&
-  id.width<=4096&&id.height<=4096&&id.width*id.height<=13_000_000&&
-  Array.isArray(id.transform)&&id.transform.length===6&&id.transform.every(v=>Number.isFinite(v)&&Math.abs(v)<=16384)&&
+  [id.page,id.width,id.height].every(n=>Number.isSafeInteger(n)&&n>0)&&
+  Number.isSafeInteger(id.width*id.height*4)&&
+  Array.isArray(id.transform)&&id.transform.length===6&&id.transform.every(Number.isFinite)&&
   id.transform[0]>0&&id.transform[3]===-id.transform[0]&&id.transform[1]===0&&id.transform[2]===0;
 }
 const within=(l,r)=>r[0]>=l[0]&&r[1]>=l[1]&&r[2]<=l[2]&&r[3]<=l[3]&&r[0]<r[2]&&r[1]<r[3];
@@ -33,13 +33,13 @@ export function stageFractionalNativeRegion({identity,scope,patchRect,host,origi
  const [left,top,right,bottom]=scope,w=right-left,h=bottom-top;
  const all=[host,original,owned,omitted,retained,freshInk,reopened];
  const size=w*h*4;
- if(w*h>maxPixels||all.some(x=>!std(x,size)))return null;
+ if(!Number.isSafeInteger(size)||all.some(x=>!std(x,size)))return null;
  // The source-omission and retained constructions must agree exactly.
  // The only allowed new strokes come from independently rendered, approved
  // ink on independently verified opaque paper. The reopened final crop is
  // only a cross-check, never the pixel source applied to the viewer.
- const out=new Uint8Array(size);
- const runs=[];let oldCount=0,newCount=0,pixels=0;
+ let out,hostCopy;try{out=new Uint8Array(size);hostCopy=new Uint8Array(host);}catch{return null;}
+ let runs=0,lastRow=-1,lastColumn=-2,oldCount=0,newCount=0,pixels=0;
  for(let i=0;i<size;i+=4){
   if(signal?.aborted||all.some(x=>x[i+3]!==255)||!eq(host,original,i)||!eq(omitted,retained,i))return null;
   const old=white(owned,i)?null:owned;
@@ -54,18 +54,15 @@ export function stageFractionalNativeRegion({identity,scope,patchRect,host,origi
   out.set(chosen.subarray(i,i+4),i);
   if(!eq(host,chosen,i)){
    pixels++;
-   const lx=x-left,ly=y-top,last=runs.length-3;
-   if(last>=0&&runs[last]===ly&&runs[last+1]+runs[last+2]===lx)runs[last+2]++;
-   else{
-    if(runs.length>=maxRuns*3)return null;
-    runs.push(ly,lx,1);
-   }
+   const lx=x-left,ly=y-top;
+   if(ly!==lastRow||lx!==lastColumn+1)runs++;
+   lastRow=ly;lastColumn=lx;
   }
  }
  if(!oldCount||!newCount||!pixels)return null;
  const result=Object.freeze({role:'fractional-native-region-only'});
  receipts.set(result,{sourceSha:identity.sourceSha,finalSha:identity.finalSha,page:identity.page,width:identity.width,height:identity.height,
-  transform:identity.transform.slice(),scope:scope.slice(),x:left,y:top,w,h,rgba:out,host:new Uint8Array(host),runs:Uint32Array.from(runs),pixels});
+  transform:identity.transform.slice(),scope:scope.slice(),x:left,y:top,w,h,rgba:out,host:hostCopy,runs,pixels});
  return result;
 }
 
@@ -99,21 +96,17 @@ export function importWorkerFractionalNativeRegion(workerReceipt){
  const wire=nativeWorkerFractionalWire(workerReceipt);
  if(!wire)return null;
  const {view,host,rgba}=wire,[x,y,right,bottom]=view.scope,w=right-x,h=bottom-y;
- const runs=[];let pixels=0;
+ let runs=0,pixels=0,lastRow=-1,lastColumn=-2;
  for(let i=0;i<rgba.length;i+=4){
   if(host[i+3]!==255||rgba[i+3]!==255)return null;
   if(eq(host,rgba,i))continue;
-  const row=Math.floor(i/(4*w)),column=i/4%w,last=runs.length-3;
-  pixels++;
-  if(last>=0&&runs[last]===row&&runs[last+1]+runs[last+2]===column)runs[last+2]++;
-  else{
-   if(runs.length>=maxRuns*3)return null;
-   runs.push(row,column,1);
-  }
+  const row=Math.floor(i/(4*w)),column=i/4%w;pixels++;
+  if(row!==lastRow||column!==lastColumn+1)runs++;
+  lastRow=row;lastColumn=column;
  }
  if(!pixels)return null;
  const token=Object.freeze({role:'source-bound-worker-fractional-region'});
- receipts.set(token,{...view,x,y,w,h,host,rgba,runs:Uint32Array.from(runs),pixels});
+ receipts.set(token,{...view,x,y,w,h,host,rgba,runs,pixels});
  return token;
 }
 
@@ -124,15 +117,27 @@ export function paintFractionalNativeRegion({receipt,view,context,signal,shouldS
  if(!witness||signal?.aborted||shouldStop?.()||context?.canvas?.width!==view.width||context.canvas.height!==view.height)return null;
  const {x,y,w,h,host,rgba,runs,pixels}=witness;
  try{
-  const existing=context.getImageData(x,y,w,h).data;
-  if(!std(existing,host.length)||!existing.every((v,i)=>host[i]===v)||signal?.aborted)return null;
-  const ink=context.createImageData(w,h);ink.data.set(rgba);
-  for(let i=0;i<runs.length;i+=3){
+  const rows=fractionalReadRows(w);
+  // Verify all live source stripes before any output paint. Allocation is
+  // determined by actual width; only current dirty rows are then written.
+  for(let top=0;top<h;top+=rows){
    if(signal?.aborted||shouldStop?.())return null;
-   const [row,column,count]=runs.subarray(i,i+3);
-   context.putImageData(ink,x,y,column,row,count,1);
+   const n=Math.min(rows,h-top),existing=context.getImageData(x,y+top,w,n).data,start=top*w*4,end=start+w*n*4;
+   if(!std(existing,end-start)||!existing.every((v,i)=>host[start+i]===v))return null;
   }
-  return signal?.aborted||shouldStop?.()?null:{pixels,runs:runs.length/3};
+  let written=0,writtenRuns=0;
+  for(let top=0;top<h;top+=rows){
+   if(signal?.aborted||shouldStop?.())return null;
+   const n=Math.min(rows,h-top),ink=context.createImageData(w,n);ink.data.set(rgba.subarray(top*w*4,(top+n)*w*4));
+   for(let row=0;row<n;row++)for(let column=0;column<w;){
+    const start=column;
+    while(column<w&&!eq(host,rgba,((top+row)*w+column)*4))column++;
+    if(column===start){column++;continue;}
+    if(signal?.aborted||shouldStop?.())return null;
+    context.putImageData(ink,x,y+top,start,row,column-start,1);written+=column-start;writtenRuns++;
+   }
+  }
+  return signal?.aborted||shouldStop?.()||written!==pixels||writtenRuns!==runs?null:{pixels,runs};
  }catch{return null;}
 }
 

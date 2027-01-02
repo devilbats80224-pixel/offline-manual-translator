@@ -1,0 +1,579 @@
+{
+  "schema": "current-approved-native-roster-body-source-v1",
+  "sourceOnly": true,
+  "paintAuthority": false,
+  "saveAuthority": false,
+  "automaticStore": false,
+  "entries": [
+    {
+      "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      "page": 2,
+      "sourceBytes": 14783623,
+      "documentPages": 7,
+      "sourceRosterSHA": "6b8bace9f936a8fbeb901175bf7299ff8bd450a4118ecbc97b6a83b6f8bc4ef9",
+      "currentActualSourceCaptureSHA": "d34d9eeab42816ff6972713f04af4255b801b077db07f5a4d98d323ff68e8c96",
+      "sourceFrameSHA": "1a19e0bd5531ea3bffbd985423c334779472f2e640db8130c5a24802b4e7d00e",
+      "rows": [
+        {
+          "ordinal": 0,
+          "sourceSHA": "776db068e902d3576b837231a4604ca8bfc3e90b73c9005e4a51a885e80c5f97",
+          "targetSHA": "2fe88ac8f4cd1255ddc086083db6fc44d464e2926c66d2cea1f625e6a34d2652",
+          "evidenceSHA": "a81fbb0ea69584f5429326ce5aa3f38074bd80b86e4bad676f7235bb53c96edf",
+          "priorIndependentProofSHA": "7da5d2b754fd692d03d78c20fc8b2e389f9238f08791b11ca78d7a334d44ec23",
+          "priorCaptureSHA": "ad9528d177b3e47032b11615af753a79c3067c8176e1b56b7ccedb0333e9c782"
+        },
+        {
+          "ordinal": 3,
+          "sourceSHA": "e7218884ca5dbc80b2287c630964c8e50c0dd202970c39b1f874ccff95e679be",
+          "targetSHA": "2668cfbb7c50af12b7505f2fb1b8d0bb8ec19e0f1784a07b076f5f6c893c2094",
+          "evidenceSHA": "a81fbb0ea69584f5429326ce5aa3f38074bd80b86e4bad676f7235bb53c96edf",
+          "priorIndependentProofSHA": "7da5d2b754fd692d03d78c20fc8b2e389f9238f08791b11ca78d7a334d44ec23",
+          "priorCaptureSHA": "ad9528d177b3e47032b11615af753a79c3067c8176e1b56b7ccedb0333e9c782"
+        },
+        {
+          "ordinal": 4,
+          "sourceSHA": "4cdbc095f6f7ce1a44c499887492ec51ed6cd150dfc789547ab5852441a854d2",
+          "targetSHA": "e1425781c63d3e35cbef875abdf780a1245e66f412db09b68c3b2dcbd0a75d46",
+          "evidenceSHA": "a81fbb0ea69584f5429326ce5aa3f38074bd80b86e4bad676f7235bb53c96edf",
+          "priorIndependentProofSHA": "7da5d2b754fd692d03d78c20fc8b2e389f9238f08791b11ca78d7a334d44ec23",
+          "priorCaptureSHA": "ad9528d177b3e47032b11615af753a79c3067c8176e1b56b7ccedb0333e9c782"
+        },
+        {
+          "ordinal": 5,
+          "sourceSHA": "0ed5e26323f1cc083a120bbcf710833b0c6a172e65034c5fcbf9309b6c872a51",
+          "targetSHA": "530ab141a47238bcb8042dcf556d852a6483ca5770ab4d26d9198ea6276afb74",
+          "evidenceSHA": "a81fbb0ea69584f5429326ce5aa3f38074bd80b86e4bad676f7235bb53c96edf",
+          "priorIndependentProofSHA": "7da5d2b754fd692d03d78c20fc8b2e389f9238f08791b11ca78d7a334d44ec23",
+          "priorCaptureSHA": "ad9528d177b3e47032b11615af753a79c3067c8176e1b56b7ccedb0333e9c782"
+        },
+        {
+          "ordinal": 8,
+          "sourceSHA": "5443415ba4063c7a8986dd7900fe1f3deada39d7cb6a2994716ca443e1b9875b",
+          "targetSHA": "1199161d9710f76f9ec4f0fb2a8064e3a9a771c832b10abde382ef7dcd32d2aa",
+          "evidenceSHA": "a81fbb0ea69584f5429326ce5aa3f38074bd80b86e4bad676f7235bb53c96edf",
+          "priorIndependentProofSHA": "7da5d2b754fd692d03d78c20fc8b2e389f9238f08791b11ca78d7a334d44ec23",
+          "priorCaptureSHA": "ad9528d177b3e47032b11615af753a79c3067c8176e1b56b7ccedb0333e9c782"
+        }
+      ]
+    },
+    {
+      "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      "page": 3,
+      "sourceBytes": 14783623,
+      "documentPages": 7,
+      "sourceRosterSHA": "6d1b4ab62d6cec289c064eee27c84d58c5c378e9272884ae4b31c7bd21c43471",
+      "currentActualSourceCaptureSHA": "54bc1769175b1eec40e31d6df492a10aaf659bbf1e6aeb937515da9684d779d5",
+      "sourceFrameSHA": "6d59a404bd6af5d0e371a97d736bf7646f0163a12cd7b71657ddce8448856be2",
+      "rows": [
+        {
+          "ordinal": 0,
+          "sourceSHA": "776db068e902d3576b837231a4604ca8bfc3e90b73c9005e4a51a885e80c5f97",
+          "targetSHA": "2fe88ac8f4cd1255ddc086083db6fc44d464e2926c66d2cea1f625e6a34d2652",
+          "evidenceSHA": "95a9ff4f7e263dbd6e9bae4333b18ebb7b6d685c557287344f082bfc4f72566d",
+          "priorIndependentProofSHA": "989a9cb3a610ed8a2cbabce1a39c7b8293c6e538f061772bfc71101f9f127c89",
+          "priorCaptureSHA": "92647a21a81f5d94cdf6b2b42be959a1e58ae54aaa9d4a09270a980c72265f25"
+        },
+        {
+          "ordinal": 2,
+          "sourceSHA": "b69cf21fc422c69259c184ac4ce6f7e94b2e7d16c75fcb578785c79efb7ca4ba",
+          "targetSHA": "de4b85c634308df1142b43842b82c211688c430365f31729a986c9efea99583a",
+          "evidenceSHA": "95a9ff4f7e263dbd6e9bae4333b18ebb7b6d685c557287344f082bfc4f72566d",
+          "priorIndependentProofSHA": "989a9cb3a610ed8a2cbabce1a39c7b8293c6e538f061772bfc71101f9f127c89",
+          "priorCaptureSHA": "92647a21a81f5d94cdf6b2b42be959a1e58ae54aaa9d4a09270a980c72265f25"
+        },
+        {
+          "ordinal": 4,
+          "sourceSHA": "c42b04f873fa3202b24c0cdba7311c88125ebefe4ebf76ce86373064422c1104",
+          "targetSHA": "e06969a6da948c4ee50db4a05935d0857971b7fa708207e8929c3422953ed025",
+          "evidenceSHA": "95a9ff4f7e263dbd6e9bae4333b18ebb7b6d685c557287344f082bfc4f72566d",
+          "priorIndependentProofSHA": "989a9cb3a610ed8a2cbabce1a39c7b8293c6e538f061772bfc71101f9f127c89",
+          "priorCaptureSHA": "92647a21a81f5d94cdf6b2b42be959a1e58ae54aaa9d4a09270a980c72265f25"
+        },
+        {
+          "ordinal": 5,
+          "sourceSHA": "61915118a4700d28853be28d15101fdba2878818ff4d620c56cfbdcc1e5f8219",
+          "targetSHA": "ad685aa05578c769db42fbbcc37f70e5b5aeb48089385884f5f8eea5db743bdf",
+          "evidenceSHA": "95a9ff4f7e263dbd6e9bae4333b18ebb7b6d685c557287344f082bfc4f72566d",
+          "priorIndependentProofSHA": "989a9cb3a610ed8a2cbabce1a39c7b8293c6e538f061772bfc71101f9f127c89",
+          "priorCaptureSHA": "92647a21a81f5d94cdf6b2b42be959a1e58ae54aaa9d4a09270a980c72265f25"
+        }
+      ]
+    },
+    {
+      "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      "page": 4,
+      "sourceBytes": 14783623,
+      "documentPages": 7,
+      "sourceRosterSHA": "232556c125bc79cc3b5dff129249f1aef32e0283d187be0731a0575bc0748c44",
+      "currentActualSourceCaptureSHA": "4b79fa1b9d6b3ac18287cb4259faabc62296310e160846e119c93a81bd220131",
+      "sourceFrameSHA": "9c44d23e5f5e9e720e1d5cda143b1b8fbb837a39de8937f0efd58c8d88b15384",
+      "rows": [
+        {
+          "ordinal": 0,
+          "sourceSHA": "776db068e902d3576b837231a4604ca8bfc3e90b73c9005e4a51a885e80c5f97",
+          "targetSHA": "2fe88ac8f4cd1255ddc086083db6fc44d464e2926c66d2cea1f625e6a34d2652",
+          "evidenceSHA": "057c21f3eef18e434eb03b7f5e2aa2f153ccd74512c378f013e270230bdd109d",
+          "priorIndependentProofSHA": "709bbcc5cdbce4cba1a4ff4b6e7e9367eb4881f1b56750366287be8d689e6adf",
+          "priorCaptureSHA": "92647a21a81f5d94cdf6b2b42be959a1e58ae54aaa9d4a09270a980c72265f25"
+        },
+        {
+          "ordinal": 2,
+          "sourceSHA": "b69cf21fc422c69259c184ac4ce6f7e94b2e7d16c75fcb578785c79efb7ca4ba",
+          "targetSHA": "de4b85c634308df1142b43842b82c211688c430365f31729a986c9efea99583a",
+          "evidenceSHA": "057c21f3eef18e434eb03b7f5e2aa2f153ccd74512c378f013e270230bdd109d",
+          "priorIndependentProofSHA": "709bbcc5cdbce4cba1a4ff4b6e7e9367eb4881f1b56750366287be8d689e6adf",
+          "priorCaptureSHA": "92647a21a81f5d94cdf6b2b42be959a1e58ae54aaa9d4a09270a980c72265f25"
+        },
+        {
+          "ordinal": 3,
+          "sourceSHA": "46b0c435caa21e67dc951f89dc806cc55ad947135d66d509e23c7cbee7e0e9e0",
+          "targetSHA": "9af593a3ff1c8cc31095c4039e35c4c46b133644fc9196f362941bd91b1c0119",
+          "evidenceSHA": "057c21f3eef18e434eb03b7f5e2aa2f153ccd74512c378f013e270230bdd109d",
+          "priorIndependentProofSHA": "709bbcc5cdbce4cba1a4ff4b6e7e9367eb4881f1b56750366287be8d689e6adf",
+          "priorCaptureSHA": "92647a21a81f5d94cdf6b2b42be959a1e58ae54aaa9d4a09270a980c72265f25"
+        },
+        {
+          "ordinal": 4,
+          "sourceSHA": "a965709ec13fcc1d8e8ea182757bd03570f1b8db8cd71e98c61f9e92f114861b",
+          "targetSHA": "6bbe9e2e732f194ae1d1f4eff5ab5472b935b6f04e143907cd8dbb7fdfe2f358",
+          "evidenceSHA": "057c21f3eef18e434eb03b7f5e2aa2f153ccd74512c378f013e270230bdd109d",
+          "priorIndependentProofSHA": "709bbcc5cdbce4cba1a4ff4b6e7e9367eb4881f1b56750366287be8d689e6adf",
+          "priorCaptureSHA": "92647a21a81f5d94cdf6b2b42be959a1e58ae54aaa9d4a09270a980c72265f25"
+        }
+      ]
+    },
+    {
+      "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      "page": 5,
+      "sourceBytes": 14783623,
+      "documentPages": 7,
+      "sourceRosterSHA": "2088a22afe69352608abb64baa480e38335aaf69efe6132e4994483d9cd2e16b",
+      "currentActualSourceCaptureSHA": "03ffdaaf0e36c0401757e88e2caf92323e14b015edd1120206c2232dcd834ad3",
+      "sourceFrameSHA": "ca12e8b3a0a69e4505f67f6800b3c3b1cbb2c72cf9558d2a85768834e8f8db4e",
+      "rows": [
+        {
+          "ordinal": 0,
+          "sourceSHA": "776db068e902d3576b837231a4604ca8bfc3e90b73c9005e4a51a885e80c5f97",
+          "targetSHA": "2fe88ac8f4cd1255ddc086083db6fc44d464e2926c66d2cea1f625e6a34d2652",
+          "evidenceSHA": "60d2028b1d6cbc0c6daa59d798804fa9faf88da06728be61d31a74767456cfc5",
+          "priorIndependentProofSHA": "67373817296d8e20e08a8d2e31ad94ff91363ed3219324732fc8251c096b1531",
+          "priorCaptureSHA": "d0f7608da09710e952295caadf070e8f87b0771e1dcd56aa7ff8f85c5744d443"
+        },
+        {
+          "ordinal": 2,
+          "sourceSHA": "b69cf21fc422c69259c184ac4ce6f7e94b2e7d16c75fcb578785c79efb7ca4ba",
+          "targetSHA": "de4b85c634308df1142b43842b82c211688c430365f31729a986c9efea99583a",
+          "evidenceSHA": "60d2028b1d6cbc0c6daa59d798804fa9faf88da06728be61d31a74767456cfc5",
+          "priorIndependentProofSHA": "67373817296d8e20e08a8d2e31ad94ff91363ed3219324732fc8251c096b1531",
+          "priorCaptureSHA": "d0f7608da09710e952295caadf070e8f87b0771e1dcd56aa7ff8f85c5744d443"
+        },
+        {
+          "ordinal": 3,
+          "sourceSHA": "3cfcdad8f284c6fd5fd145d0fb75de14234817f8382ba03c817450c14e682e1e",
+          "targetSHA": "02eaa3185893907703c495e6c63243c2c8a96048352a4c4104fb5d2436b1e433",
+          "evidenceSHA": "60d2028b1d6cbc0c6daa59d798804fa9faf88da06728be61d31a74767456cfc5",
+          "priorIndependentProofSHA": "67373817296d8e20e08a8d2e31ad94ff91363ed3219324732fc8251c096b1531",
+          "priorCaptureSHA": "d0f7608da09710e952295caadf070e8f87b0771e1dcd56aa7ff8f85c5744d443"
+        },
+        {
+          "ordinal": 4,
+          "sourceSHA": "eb2916714db67f2fbdbefa4aa3de41862870cd17e6634be02c844d914427dc8c",
+          "targetSHA": "57be7546c18e532f6a15fb9f06fa374c5ea0c24351ea83ceca195ec765705d0f",
+          "evidenceSHA": "60d2028b1d6cbc0c6daa59d798804fa9faf88da06728be61d31a74767456cfc5",
+          "priorIndependentProofSHA": "67373817296d8e20e08a8d2e31ad94ff91363ed3219324732fc8251c096b1531",
+          "priorCaptureSHA": "d0f7608da09710e952295caadf070e8f87b0771e1dcd56aa7ff8f85c5744d443"
+        }
+      ]
+    },
+    {
+      "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      "page": 6,
+      "sourceBytes": 14783623,
+      "documentPages": 7,
+      "sourceRosterSHA": "bca87f61259e294baa87da1a18288ce1ce87814e71a77bc63abc9d61058429b6",
+      "currentActualSourceCaptureSHA": "f04e3532a555daaab401e43074575b7806a83f00d2180025ea59d1bdeb636633",
+      "sourceFrameSHA": "8ebadc940db69c11d5b2b72d34341a28b619a3debc74c59ea9a170ae72889e4d",
+      "rows": [
+        {
+          "ordinal": 0,
+          "sourceSHA": "776db068e902d3576b837231a4604ca8bfc3e90b73c9005e4a51a885e80c5f97",
+          "targetSHA": "2fe88ac8f4cd1255ddc086083db6fc44d464e2926c66d2cea1f625e6a34d2652",
+          "evidenceSHA": "b0961c1022de4d54e80143726fc875121f944fa902e8b3ef0bfb2f8e04a90100",
+          "priorIndependentProofSHA": "1d29e4c5117065e377211cecaa59479b42237fc224df5a543fedece7b567ae59",
+          "priorCaptureSHA": "d0f7608da09710e952295caadf070e8f87b0771e1dcd56aa7ff8f85c5744d443"
+        },
+        {
+          "ordinal": 2,
+          "sourceSHA": "b69cf21fc422c69259c184ac4ce6f7e94b2e7d16c75fcb578785c79efb7ca4ba",
+          "targetSHA": "de4b85c634308df1142b43842b82c211688c430365f31729a986c9efea99583a",
+          "evidenceSHA": "b0961c1022de4d54e80143726fc875121f944fa902e8b3ef0bfb2f8e04a90100",
+          "priorIndependentProofSHA": "1d29e4c5117065e377211cecaa59479b42237fc224df5a543fedece7b567ae59",
+          "priorCaptureSHA": "d0f7608da09710e952295caadf070e8f87b0771e1dcd56aa7ff8f85c5744d443"
+        },
+        {
+          "ordinal": 6,
+          "sourceSHA": "4269490199ac65b31b7bb245f5e45ec35027bd1bcdcc1a5e4dbbd399999c57e0",
+          "targetSHA": "61467f43496190f160c44f1a7dc7aa083370b9ea9e8cb7e980c0c296dfe5b7a0",
+          "evidenceSHA": "b0961c1022de4d54e80143726fc875121f944fa902e8b3ef0bfb2f8e04a90100",
+          "priorIndependentProofSHA": "1d29e4c5117065e377211cecaa59479b42237fc224df5a543fedece7b567ae59",
+          "priorCaptureSHA": "d0f7608da09710e952295caadf070e8f87b0771e1dcd56aa7ff8f85c5744d443"
+        }
+      ]
+    },
+    {
+      "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      "page": 7,
+      "sourceBytes": 14783623,
+      "documentPages": 7,
+      "sourceRosterSHA": "8bdce9b6b3adf8c45fc158ad9103238e838dbe903f7e2ec17991057a77acdbba",
+      "currentActualSourceCaptureSHA": "c0ece753332e127a1377b45cae07718b8afc50a8c8f91407dc330c45a1dd6abb",
+      "sourceFrameSHA": "e26d15977675a09bf5b8358672ac6362d0ce8ec844312f2cdf48ab769cd0fc88",
+      "rows": [
+        {
+          "ordinal": 0,
+          "sourceSHA": "776db068e902d3576b837231a4604ca8bfc3e90b73c9005e4a51a885e80c5f97",
+          "targetSHA": "2fe88ac8f4cd1255ddc086083db6fc44d464e2926c66d2cea1f625e6a34d2652",
+          "evidenceSHA": "e941c2d35b3d9c7141109ba71b5d20d67ae46cf778a3f714609122e4aab5081f",
+          "priorIndependentProofSHA": "0c1bf57b8fc339e9bc11d6bf8aff5b7c19a7594d5938c0b3dd7fbcdda8c5993b",
+          "priorCaptureSHA": "d0f7608da09710e952295caadf070e8f87b0771e1dcd56aa7ff8f85c5744d443"
+        },
+        {
+          "ordinal": 5,
+          "sourceSHA": "adb314426bc9718ecca891700b20dbf691de82783d345654367e8e3e1fa7d2b5",
+          "targetSHA": "bef58637fa1116d6e64bb07b6cb0c1cb16ba4d57d5f652eb1fe21a8283079af5",
+          "evidenceSHA": "e941c2d35b3d9c7141109ba71b5d20d67ae46cf778a3f714609122e4aab5081f",
+          "priorIndependentProofSHA": "0c1bf57b8fc339e9bc11d6bf8aff5b7c19a7594d5938c0b3dd7fbcdda8c5993b",
+          "priorCaptureSHA": "d0f7608da09710e952295caadf070e8f87b0771e1dcd56aa7ff8f85c5744d443"
+        },
+        {
+          "ordinal": 7,
+          "sourceSHA": "b1149a5c8e1e915b8a4c532342122cb6e83bde81d73c101736ef3b9e8d5f5817",
+          "targetSHA": "959100796a303bc0a32245abe50a084b051621b009a6f6ddbabd75f5b0639165",
+          "evidenceSHA": "e941c2d35b3d9c7141109ba71b5d20d67ae46cf778a3f714609122e4aab5081f",
+          "priorIndependentProofSHA": "0c1bf57b8fc339e9bc11d6bf8aff5b7c19a7594d5938c0b3dd7fbcdda8c5993b",
+          "priorCaptureSHA": "d0f7608da09710e952295caadf070e8f87b0771e1dcd56aa7ff8f85c5744d443"
+        },
+        {
+          "ordinal": 11,
+          "sourceSHA": "3a56a6028a88cd61e3c66f8aa7a541db368cf05c521f536d920387a6b86096e8",
+          "targetSHA": "41b5304824505eed18f92cb0705b37aa55ea360803cad87f1df13ed0243abd0d",
+          "evidenceSHA": "e941c2d35b3d9c7141109ba71b5d20d67ae46cf778a3f714609122e4aab5081f",
+          "priorIndependentProofSHA": "0c1bf57b8fc339e9bc11d6bf8aff5b7c19a7594d5938c0b3dd7fbcdda8c5993b",
+          "priorCaptureSHA": "d0f7608da09710e952295caadf070e8f87b0771e1dcd56aa7ff8f85c5744d443"
+        }
+      ]
+    },
+    {
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 1,
+      "sourceBytes": 14780934,
+      "documentPages": 8,
+      "sourceRosterSHA": "19d2c41e2b65e604ee2248036ef39b9f57cfcaad9f49583943c4fcbd3404def5",
+      "currentActualSourceCaptureSHA": "94ae26561f19e669d9be7fc0f84ff9c72a06b60fec866d15d3d8a7674a857082",
+      "sourceFrameSHA": "b1336ee79ce7cea62b8f5e0a1872c6129ff4fcb9d723297e7ce5e61e5b9bb08d",
+      "rows": [
+        {
+          "ordinal": 1,
+          "sourceSHA": "8bd133cfd550642d00ecb79a79b3c7186aa25775005ba1fbd4e9f03d11d0651b",
+          "targetSHA": "5fd334f386e66c7c264ea7791c47fbfec56fa72145564f98d5c2864b631674ea",
+          "evidenceSHA": "c0f813658e9d3a1db061939070b684e2d2aa40141eda298ad01c48eab8613ee9",
+          "priorIndependentProofSHA": "2834369367130458522f3aed17d720b2a07a93058eead04e535b791347facbb5",
+          "priorCaptureSHA": "0e7b26667b20dbba84d9c07e80c20d771b33fd73368332e78cba7ee662118815"
+        },
+        {
+          "ordinal": 11,
+          "sourceSHA": "477187262df18d5efafbe19c75418891500b3c44770ca2d89b8670a78ebc77d9",
+          "targetSHA": "041d7007f54e056e949d3883402fd855869c097d2eb7025a96214c105e592682",
+          "evidenceSHA": "c0f813658e9d3a1db061939070b684e2d2aa40141eda298ad01c48eab8613ee9",
+          "priorIndependentProofSHA": "2834369367130458522f3aed17d720b2a07a93058eead04e535b791347facbb5",
+          "priorCaptureSHA": "0e7b26667b20dbba84d9c07e80c20d771b33fd73368332e78cba7ee662118815"
+        }
+      ]
+    },
+    {
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 2,
+      "sourceBytes": 14780934,
+      "documentPages": 8,
+      "sourceRosterSHA": "01dc906426e7b6c06bb013ae6ddb6cd5f0786ab76638740125627db1dbd523f0",
+      "currentActualSourceCaptureSHA": "3f5dd7c2553ab2ddb791cb4cc631d591f4a0b2dee2c210461f47e29b9699f590",
+      "sourceFrameSHA": "80483e38c965a9d8b83a0954fc013e16c38b7983c25c6f7782c0a4b7e8a036c1",
+      "rows": [
+        {
+          "ordinal": 5,
+          "sourceSHA": "4c09aa3791153d06104b9c6f75e358153e5abf39825dc73c8c366d27d4e495c1",
+          "targetSHA": "3b187a6fc41d5d61db4857e548b36b37f21c9512a7ec13f1fd79ffee3db06274",
+          "evidenceSHA": "1f5014fd87d68bf6c67c96285ec41681298d603748520496d31f3674206b3d53",
+          "priorIndependentProofSHA": "82f47c3eddd6de2004c7bab0c9dfbc15a840f9ae40e190777183759f81f5fc97",
+          "priorCaptureSHA": "cc6f69ed19506be97903500570ddfb12ef61c935f86c0fabb1660681bdd14438"
+        },
+        {
+          "ordinal": 9,
+          "sourceSHA": "477187262df18d5efafbe19c75418891500b3c44770ca2d89b8670a78ebc77d9",
+          "targetSHA": "041d7007f54e056e949d3883402fd855869c097d2eb7025a96214c105e592682",
+          "evidenceSHA": "1f5014fd87d68bf6c67c96285ec41681298d603748520496d31f3674206b3d53",
+          "priorIndependentProofSHA": "82f47c3eddd6de2004c7bab0c9dfbc15a840f9ae40e190777183759f81f5fc97",
+          "priorCaptureSHA": "cc6f69ed19506be97903500570ddfb12ef61c935f86c0fabb1660681bdd14438"
+        },
+        {
+          "ordinal": 11,
+          "sourceSHA": "e7218884ca5dbc80b2287c630964c8e50c0dd202970c39b1f874ccff95e679be",
+          "targetSHA": "2668cfbb7c50af12b7505f2fb1b8d0bb8ec19e0f1784a07b076f5f6c893c2094",
+          "evidenceSHA": "1f5014fd87d68bf6c67c96285ec41681298d603748520496d31f3674206b3d53",
+          "priorIndependentProofSHA": "82f47c3eddd6de2004c7bab0c9dfbc15a840f9ae40e190777183759f81f5fc97",
+          "priorCaptureSHA": "cc6f69ed19506be97903500570ddfb12ef61c935f86c0fabb1660681bdd14438"
+        },
+        {
+          "ordinal": 12,
+          "sourceSHA": "b77e6a263f3533537cc1b1261621e52593b95ae50a6e7ac2a7d5f8148ef0e5e7",
+          "targetSHA": "89db4ceacba81802ad8c8a8a2b386dbcce4cfad92c082f9e64df205d800bd494",
+          "evidenceSHA": "1f5014fd87d68bf6c67c96285ec41681298d603748520496d31f3674206b3d53",
+          "priorIndependentProofSHA": "82f47c3eddd6de2004c7bab0c9dfbc15a840f9ae40e190777183759f81f5fc97",
+          "priorCaptureSHA": "cc6f69ed19506be97903500570ddfb12ef61c935f86c0fabb1660681bdd14438"
+        },
+        {
+          "ordinal": 13,
+          "sourceSHA": "855e3f822e7fbbcab717e7a7037d23a80d662efd6118b216116178c5a44159d1",
+          "targetSHA": "5843f3e4eef9ec8ecbaafa851c85aa35502238fe04774bb96fd6e42ec6adeda3",
+          "evidenceSHA": "1f5014fd87d68bf6c67c96285ec41681298d603748520496d31f3674206b3d53",
+          "priorIndependentProofSHA": "82f47c3eddd6de2004c7bab0c9dfbc15a840f9ae40e190777183759f81f5fc97",
+          "priorCaptureSHA": "cc6f69ed19506be97903500570ddfb12ef61c935f86c0fabb1660681bdd14438"
+        }
+      ]
+    },
+    {
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 3,
+      "sourceBytes": 14780934,
+      "documentPages": 8,
+      "sourceRosterSHA": "45be3472494f62b452a1bbb462651d9f8d9b22202a6cccc1db945f79d361bb7b",
+      "currentActualSourceCaptureSHA": "288b3b22f3fb8170a998c8b9d75fb9beb81584d039daf276e92ab9bd817ce2fd",
+      "sourceFrameSHA": "5bb5828044e68d569d3d5dcd860080c7fa698b6ef676045039b37aaef2177666",
+      "rows": [
+        {
+          "ordinal": 3,
+          "sourceSHA": "477187262df18d5efafbe19c75418891500b3c44770ca2d89b8670a78ebc77d9",
+          "targetSHA": "041d7007f54e056e949d3883402fd855869c097d2eb7025a96214c105e592682",
+          "evidenceSHA": "5fc3352ae9859181bdbac8b39b51a1b2282cf2519ed9f43c3d0c1635ec87a15b",
+          "priorIndependentProofSHA": "af7c21e86e16aa07b18096bc28474b513a489bad3fb125b0e74c2de5dd9af930",
+          "priorCaptureSHA": "78fc34f6337da5a4bfecb1b5aaaf32fd6937391a5fdca312efef1d5ef6d8e085"
+        },
+        {
+          "ordinal": 12,
+          "sourceSHA": "d9420302f9bfaa8b7acd0cd836499fac8f9b3dd25c153b7b578b1eaa63dc0b62",
+          "targetSHA": "9446a81293bdd7ff41366ba5bf40f779904cd550fee4110b8928d24ac8dd64be",
+          "evidenceSHA": "5fc3352ae9859181bdbac8b39b51a1b2282cf2519ed9f43c3d0c1635ec87a15b",
+          "priorIndependentProofSHA": "af7c21e86e16aa07b18096bc28474b513a489bad3fb125b0e74c2de5dd9af930",
+          "priorCaptureSHA": "78fc34f6337da5a4bfecb1b5aaaf32fd6937391a5fdca312efef1d5ef6d8e085"
+        },
+        {
+          "ordinal": 13,
+          "sourceSHA": "ba94487969de908791469cdf9ef61d918fdc78083c45e60e6782f598d7410981",
+          "targetSHA": "b6d477ce10dffe18826f045088eba5320b8a8bfb973a2f20e1a0ee5813ac154f",
+          "evidenceSHA": "5fc3352ae9859181bdbac8b39b51a1b2282cf2519ed9f43c3d0c1635ec87a15b",
+          "priorIndependentProofSHA": "af7c21e86e16aa07b18096bc28474b513a489bad3fb125b0e74c2de5dd9af930",
+          "priorCaptureSHA": "78fc34f6337da5a4bfecb1b5aaaf32fd6937391a5fdca312efef1d5ef6d8e085"
+        }
+      ]
+    },
+    {
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 5,
+      "sourceBytes": 14780934,
+      "documentPages": 8,
+      "sourceRosterSHA": "f2289b38f0b25b18944b7f055e721caa01db583f9c9ae7faa4f9648e0e86e96a",
+      "currentActualSourceCaptureSHA": "21a42ac340744d76029872b3a4e42f24b86d04e89fb06a545d11589a003fa726",
+      "sourceFrameSHA": "c7c601d8eed78e23d8bd098d90bdf895c84c4f72e0133f072a905d1f3f1a8b9b",
+      "rows": [
+        {
+          "ordinal": 3,
+          "sourceSHA": "477187262df18d5efafbe19c75418891500b3c44770ca2d89b8670a78ebc77d9",
+          "targetSHA": "041d7007f54e056e949d3883402fd855869c097d2eb7025a96214c105e592682",
+          "evidenceSHA": "970bcda8a70d3b7a08e5470f9fc9e89c44bb94f9e611bc7d3a469fb5eaf5fb26",
+          "priorIndependentProofSHA": "d14d4862e720eaeba203440e12aad9e46a488007ea0ec76e89b5c2b2bc2afdc2",
+          "priorCaptureSHA": "3ca45c3ae42c72e31ddbae9e1c0522edb258a3a150f2648eb5f6b896b9f419b3"
+        },
+        {
+          "ordinal": 5,
+          "sourceSHA": "b69cf21fc422c69259c184ac4ce6f7e94b2e7d16c75fcb578785c79efb7ca4ba",
+          "targetSHA": "de4b85c634308df1142b43842b82c211688c430365f31729a986c9efea99583a",
+          "evidenceSHA": "970bcda8a70d3b7a08e5470f9fc9e89c44bb94f9e611bc7d3a469fb5eaf5fb26",
+          "priorIndependentProofSHA": "d14d4862e720eaeba203440e12aad9e46a488007ea0ec76e89b5c2b2bc2afdc2",
+          "priorCaptureSHA": "3ca45c3ae42c72e31ddbae9e1c0522edb258a3a150f2648eb5f6b896b9f419b3"
+        }
+      ]
+    },
+    {
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 6,
+      "sourceBytes": 14780934,
+      "documentPages": 8,
+      "sourceRosterSHA": "aa5c28e4d7586589aa65cb08e4bf4ac03b690a0acb082eee54e2d6f3d0cc36e1",
+      "currentActualSourceCaptureSHA": "c1f4643583da32a7bd373c2411f98ae1f4257ad96115bf97d2dfe78eb7eb535c",
+      "sourceFrameSHA": "d48faef10cf13017e5bc2efaaf7894db4da92a4a96ac8bd258a4717e3caadc0d",
+      "rows": [
+        {
+          "ordinal": 3,
+          "sourceSHA": "477187262df18d5efafbe19c75418891500b3c44770ca2d89b8670a78ebc77d9",
+          "targetSHA": "041d7007f54e056e949d3883402fd855869c097d2eb7025a96214c105e592682",
+          "evidenceSHA": "4a6fbf6afad3bfac0a32b64554af3e2ddc4efe2f4cb0f71a84e68ac1d41cb897",
+          "priorIndependentProofSHA": "47eacc8486cde0cfb8512d649d294189689fbb01bf38613a0415f3c2fc008502",
+          "priorCaptureSHA": "5baa6453e543f164c00bab6ac322a90106a366d714c259a3179ab08c491a032d"
+        },
+        {
+          "ordinal": 5,
+          "sourceSHA": "b69cf21fc422c69259c184ac4ce6f7e94b2e7d16c75fcb578785c79efb7ca4ba",
+          "targetSHA": "de4b85c634308df1142b43842b82c211688c430365f31729a986c9efea99583a",
+          "evidenceSHA": "4a6fbf6afad3bfac0a32b64554af3e2ddc4efe2f4cb0f71a84e68ac1d41cb897",
+          "priorIndependentProofSHA": "47eacc8486cde0cfb8512d649d294189689fbb01bf38613a0415f3c2fc008502",
+          "priorCaptureSHA": "5baa6453e543f164c00bab6ac322a90106a366d714c259a3179ab08c491a032d"
+        },
+        {
+          "ordinal": 6,
+          "sourceSHA": "cb8026669cdc17a6051e868de504d1deb23df5e25785bb0a12a868412a60be80",
+          "targetSHA": "e417b6371e2a4ad2a7bf0f091f2720af6b25bd451e770036f8048aa6189e36f2",
+          "evidenceSHA": "4a6fbf6afad3bfac0a32b64554af3e2ddc4efe2f4cb0f71a84e68ac1d41cb897",
+          "priorIndependentProofSHA": "47eacc8486cde0cfb8512d649d294189689fbb01bf38613a0415f3c2fc008502",
+          "priorCaptureSHA": "5baa6453e543f164c00bab6ac322a90106a366d714c259a3179ab08c491a032d"
+        },
+        {
+          "ordinal": 7,
+          "sourceSHA": "eb0df1c5cb9fa418c7d8b0ed93abaf572297bb47e0f1bcdc12d5bc888a826d45",
+          "targetSHA": "378d388286733e7a0c0d54414bc8cbac7cc69a3e20a41ef3bf86fc3f864b2e5e",
+          "evidenceSHA": "4a6fbf6afad3bfac0a32b64554af3e2ddc4efe2f4cb0f71a84e68ac1d41cb897",
+          "priorIndependentProofSHA": "47eacc8486cde0cfb8512d649d294189689fbb01bf38613a0415f3c2fc008502",
+          "priorCaptureSHA": "5baa6453e543f164c00bab6ac322a90106a366d714c259a3179ab08c491a032d"
+        }
+      ]
+    },
+    {
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 7,
+      "sourceBytes": 14780934,
+      "documentPages": 8,
+      "sourceRosterSHA": "b34f852017b91bb3b01c183d617d860e64a7e10b918a3fc93c945232f2fa4d09",
+      "currentActualSourceCaptureSHA": "952dbe36c02e26f8d093be235e10b17ed9b2e06e9bfd2950a080e6b3d0b524ee",
+      "sourceFrameSHA": "00c68890f7610a064b9125ea46930bc7385d0c00941d4f0447a3caa7ec72b172",
+      "rows": [
+        {
+          "ordinal": 3,
+          "sourceSHA": "477187262df18d5efafbe19c75418891500b3c44770ca2d89b8670a78ebc77d9",
+          "targetSHA": "041d7007f54e056e949d3883402fd855869c097d2eb7025a96214c105e592682",
+          "evidenceSHA": "d80a957fb968a4319a3695195578feb5733e01a63bf84c558f4c461ce3a7e6ee",
+          "priorIndependentProofSHA": "53c9d52053450c6f8d1b98d681a9cedb0c1281261da586bfb3050e7798ac7e59",
+          "priorCaptureSHA": "642b5ef19eca0083450277b979838fd933b28c5cd03af4542a8334c576299c0f"
+        },
+        {
+          "ordinal": 5,
+          "sourceSHA": "b69cf21fc422c69259c184ac4ce6f7e94b2e7d16c75fcb578785c79efb7ca4ba",
+          "targetSHA": "de4b85c634308df1142b43842b82c211688c430365f31729a986c9efea99583a",
+          "evidenceSHA": "d80a957fb968a4319a3695195578feb5733e01a63bf84c558f4c461ce3a7e6ee",
+          "priorIndependentProofSHA": "53c9d52053450c6f8d1b98d681a9cedb0c1281261da586bfb3050e7798ac7e59",
+          "priorCaptureSHA": "642b5ef19eca0083450277b979838fd933b28c5cd03af4542a8334c576299c0f"
+        },
+        {
+          "ordinal": 8,
+          "sourceSHA": "c5a68bc5b2ec292abfd29c1f84acb392da63f464f7f38b39b4dd4df4cc0e93db",
+          "targetSHA": "28cec4c1df86a5fac58375ffba5f965bd060eed69dea3151bd64c61f8e348cf1",
+          "evidenceSHA": "d80a957fb968a4319a3695195578feb5733e01a63bf84c558f4c461ce3a7e6ee",
+          "priorIndependentProofSHA": "53c9d52053450c6f8d1b98d681a9cedb0c1281261da586bfb3050e7798ac7e59",
+          "priorCaptureSHA": "642b5ef19eca0083450277b979838fd933b28c5cd03af4542a8334c576299c0f"
+        },
+        {
+          "ordinal": 11,
+          "sourceSHA": "c3486a90f93fbb3ee415ccef00ae4d9649551161dc6a79c55eeb7c2412242122",
+          "targetSHA": "1247c69964a31419d7c9a9e18d0d7547bfaf1253d6709410fa5773e545c9c2f0",
+          "evidenceSHA": "d80a957fb968a4319a3695195578feb5733e01a63bf84c558f4c461ce3a7e6ee",
+          "priorIndependentProofSHA": "53c9d52053450c6f8d1b98d681a9cedb0c1281261da586bfb3050e7798ac7e59",
+          "priorCaptureSHA": "642b5ef19eca0083450277b979838fd933b28c5cd03af4542a8334c576299c0f"
+        },
+        {
+          "ordinal": 13,
+          "sourceSHA": "c5155ae6afa46fd6e2c78548af1a9b37f9a6e265d21e5e93ead28507450c21c6",
+          "targetSHA": "2dffbe23159348c4015b8604aa008b98312076ac83f42e0e14e56986429dea45",
+          "evidenceSHA": "d80a957fb968a4319a3695195578feb5733e01a63bf84c558f4c461ce3a7e6ee",
+          "priorIndependentProofSHA": "53c9d52053450c6f8d1b98d681a9cedb0c1281261da586bfb3050e7798ac7e59",
+          "priorCaptureSHA": "642b5ef19eca0083450277b979838fd933b28c5cd03af4542a8334c576299c0f"
+        }
+      ]
+    },
+    {
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 8,
+      "sourceBytes": 14780934,
+      "documentPages": 8,
+      "sourceRosterSHA": "8f4a43a2afb316a7c2a6d364844311101ab9b50b093d153f55ee0aeaf8e4af0b",
+      "currentActualSourceCaptureSHA": "f4a91f70c6046a3324d507e972d362ac8ef57a1d6e58c821fbdfaacb37af1f3a",
+      "sourceFrameSHA": "58ecffee99ada5c0536d0c47ebccea117f189ed74ef6dfe2d3ab35110577a65a",
+      "rows": [
+        {
+          "ordinal": 3,
+          "sourceSHA": "477187262df18d5efafbe19c75418891500b3c44770ca2d89b8670a78ebc77d9",
+          "targetSHA": "041d7007f54e056e949d3883402fd855869c097d2eb7025a96214c105e592682",
+          "evidenceSHA": "df5fc7736e00a517e04cc05780efe619018d6fcb1be4304f37525a294099e94c",
+          "priorIndependentProofSHA": "5b91a078fd1ecfe3732bad354af2a37e8cb951fcad29db5d2c676b452ef8245d",
+          "priorCaptureSHA": "0e7b26667b20dbba84d9c07e80c20d771b33fd73368332e78cba7ee662118815"
+        },
+        {
+          "ordinal": 5,
+          "sourceSHA": "b69cf21fc422c69259c184ac4ce6f7e94b2e7d16c75fcb578785c79efb7ca4ba",
+          "targetSHA": "de4b85c634308df1142b43842b82c211688c430365f31729a986c9efea99583a",
+          "evidenceSHA": "df5fc7736e00a517e04cc05780efe619018d6fcb1be4304f37525a294099e94c",
+          "priorIndependentProofSHA": "5b91a078fd1ecfe3732bad354af2a37e8cb951fcad29db5d2c676b452ef8245d",
+          "priorCaptureSHA": "0e7b26667b20dbba84d9c07e80c20d771b33fd73368332e78cba7ee662118815"
+        },
+        {
+          "ordinal": 6,
+          "sourceSHA": "0e4845da41f4ffd0075ba8a0622f6d5eb2246ebf55bb9983e59a14405d7ade42",
+          "targetSHA": "6890b83d0d0156e7236f829c1fe48fa152dded663303744f7d04b086363eaf13",
+          "evidenceSHA": "df5fc7736e00a517e04cc05780efe619018d6fcb1be4304f37525a294099e94c",
+          "priorIndependentProofSHA": "5b91a078fd1ecfe3732bad354af2a37e8cb951fcad29db5d2c676b452ef8245d",
+          "priorCaptureSHA": "0e7b26667b20dbba84d9c07e80c20d771b33fd73368332e78cba7ee662118815"
+        },
+        {
+          "ordinal": 11,
+          "sourceSHA": "27ccb00e7f2e790bbd699241fbf23a5056de40ca6e3389abc269a6199943cada",
+          "targetSHA": "8df418249c853e82493f4cc73e9678c1bf2de27736161ad99ed53fc2b66efbf4",
+          "evidenceSHA": "df5fc7736e00a517e04cc05780efe619018d6fcb1be4304f37525a294099e94c",
+          "priorIndependentProofSHA": "5b91a078fd1ecfe3732bad354af2a37e8cb951fcad29db5d2c676b452ef8245d",
+          "priorCaptureSHA": "0e7b26667b20dbba84d9c07e80c20d771b33fd73368332e78cba7ee662118815"
+        },
+        {
+          "ordinal": 16,
+          "sourceSHA": "43741a50d2c9faf34ada0013ebf7fdb36c82589d4e66b4c21a974f06b2900f1a",
+          "targetSHA": "0078d0f221efbf9d8ea9519efe8589cd2cdb870fdfb9ad74215fc797048e4572",
+          "evidenceSHA": "df5fc7736e00a517e04cc05780efe619018d6fcb1be4304f37525a294099e94c",
+          "priorIndependentProofSHA": "5b91a078fd1ecfe3732bad354af2a37e8cb951fcad29db5d2c676b452ef8245d",
+          "priorCaptureSHA": "0e7b26667b20dbba84d9c07e80c20d771b33fd73368332e78cba7ee662118815"
+        },
+        {
+          "ordinal": 18,
+          "sourceSHA": "4d745a714164f1b46bfa8dccd3c471f32952b3eb781b9fc1d9119f4bf8dd3939",
+          "targetSHA": "3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd",
+          "evidenceSHA": "df5fc7736e00a517e04cc05780efe619018d6fcb1be4304f37525a294099e94c",
+          "priorIndependentProofSHA": "5b91a078fd1ecfe3732bad354af2a37e8cb951fcad29db5d2c676b452ef8245d",
+          "priorCaptureSHA": "0e7b26667b20dbba84d9c07e80c20d771b33fd73368332e78cba7ee662118815"
+        }
+      ]
+    },
+    {
+      "edition": "fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899",
+      "page": 2,
+      "sourceBytes": 862581,
+      "documentPages": 6,
+      "sourceRosterSHA": "0d708c4cfebee4a1732ef3b86d6b4cc6ac40fce9c6df1ea42ba9aa3c776878ca",
+      "currentActualSourceCaptureSHA": "74bd642e9719ba7e383cf3501d182d1653ef8f070f3ae4dd7f6d089720afe4b3",
+      "sourceFrameSHA": "67d175cf603a57167f82ffde1bab99e5cd2c37683427e68022bdac22397971c1",
+      "rows": [
+        {
+          "ordinal": 17,
+          "sourceSHA": "d5cdfcf7ff75338fa974145a13378ee35f7ea04cfabd74b8f5fb6df350cfbcca",
+          "targetSHA": "7a71376b7063ccc140ccc277bd959c663dc2171b3ae986e10da0cf856d5f43e8",
+          "evidenceSHA": "fc615e795253376db04fadeca8b046f9f4154d6ae8fcc7b593e3f5b51a27fc70",
+          "priorIndependentProofSHA": "c9a9cd6def095c1e909ae4fccb61599f7d1d6a2262580ab5cc4e5ca374579db9",
+          "priorCaptureSHA": "60bf6159ad228b50c641c68ae09d592fe42c7c9bfdebd0d0a95804bb83291475"
+        }
+      ]
+    }
+  ]
+}

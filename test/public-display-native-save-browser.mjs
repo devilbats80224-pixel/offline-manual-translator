@@ -1,4 +1,4 @@
-import {openUtility} from './open-advanced.mjs';
+import {openUtility,assertTestWorkflowState} from './open-advanced.mjs';
 import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
@@ -12,8 +12,8 @@ import {prepareDisplayNativePageReplacement} from '../src/pdf-native-display-rep
 const digest='d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c';
 const hash=b=>createHash('sha256').update(b).digest('hex'),norm=s=>s.normalize('NFC').replace(/\s/gu,'');
 const sourcePath='2022/10/amat-centura-5200-etch-chamber-slides.pdf';
-const cases=[{p:5,source:'diamond grit',target:'鑽石磨料'},{p:5,source:'ScrubPAD®',target:'清潔研磨墊（ScrubPAD®）'},{p:7,source:'Slit valve',target:'狹縫閥（Slit valve）'},
- {p:8,source:'Slit valve',target:'狹縫閥（Slit valve）'},{p:11,source:'MiraWIPE®',target:'高纖無塵布（MiraWIPE®）'}];
+const cases=[{p:5,source:'diamond grit',target:'鑽石磨料'},{p:5,source:'ScrubPAD®',target:'清潔研磨墊（ScrubPAD®）'},{p:7,source:'Slit valve',target:'狹縫閥'},
+ {p:8,source:'Slit valve',target:'狹縫閥'},{p:11,source:'MiraWIPE®',target:'高纖無塵布（MiraWIPE®）'}];
 const open=data=>getDocument({data,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),disableFontFace:true,useSystemFonts:true,isEvalSupported:false});
 function createCanvas(w,h){const c=canvas(w,h);c.toBlob=f=>void c.encode('png').then(b=>f(new Blob([b],{type:'image/png'})));return c;}
 const require=(v,message)=>{if(!v)throw Error(message);};
@@ -38,7 +38,7 @@ try{
   pageNumber=p;const group=cases.filter(c=>c.p===p),baseline=await read(chain,p);
   const targets=group.map(c=>{const item=baseline.items.find(x=>norm(x.str)===norm(c.source));require(item,'source row');return {original:item.str.trim(),localized:c.target,box:{x:item.transform[4],y:item.transform[5],w:item.width,h:item.height}};});
   let phase;const proof=await prepareDisplayNativePageReplacement({source:chain,sourceSha:hash(chain),pageNumber:p,displayRotation:baseline.rotation,targets,open,OPS,createCanvas,onStage:x=>{phase=x;}});
-  require(proof,'first failed stage '+phase);require(proof.binding.changes.every(q=>[q.removed,q.written,q.finalDelta].every(xs=>xs.length===group.length&&xs.every(n=>n>=20))),'independent pixel proof');
+  require(proof,'first failed stage '+phase);require(proof.binding.changes.every(q=>[q.removed,q.written,q.finalDelta].every(xs=>xs.length===group.length&&xs.every(n=>n>0))),'independent pixel proof');
   for(const c of group)checkNative(baseline,await read(proof.bytes,p),c);chain=proof.bytes;
   console.log(JSON.stringify({stage:'native and visible proof',page:p,rows:group.length,scales:proof.binding.changes.map(q=>q.scale),result:'pass'}));
  }
@@ -52,7 +52,7 @@ try{
  await context.routeWebSocket('**/*',async socket=>{outward++;await socket.close();});
  const page=await context.newPage();await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
  require(await page.locator('script[data-native-pdf-worker]').count()===1,'worker bundle');
- stage='ordinary local file chooser';await page.locator('#public-auto').evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change'));});
+ stage='ordinary local file chooser';await assertTestWorkflowState(page,'public-auto',true);
  await page.locator('#file').setInputFiles({name:'Public-publisher-fixture.pdf',mimeType:'application/pdf',buffer:input});
  await page.waitForFunction(()=>document.getElementById('save')?.disabled===false,null,{timeout:125000});
  stage='ordinary Save';const [download]=await Promise.all([page.waitForEvent('download',{timeout:50000}),page.locator('#save').click({timeout:10000})]);

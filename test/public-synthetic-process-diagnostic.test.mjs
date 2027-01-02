@@ -25,20 +25,38 @@ test('prelaunch failure diagnostics are fixed enums, not raw child log content',
 });
 
 
-test('actual synthetic scope revocation uses the real flat settings control and verifies stale output denial',async()=>{
+test('actual synthetic glossary revocation verifies stale output denial without a scope picker',async()=>{
  const shell=await readFile(new URL('../src/shell.html',import.meta.url),'utf8');
  const source=await readFile(new URL('./public-synthetic-semantic-paired-browser.mjs',import.meta.url),'utf8');
- // The real settings pane starts hidden. A direct selectOption on the
- // initially hidden profile is not a genuine visible user operation.
- assert.match(shell,/<button id="settings-open"[^>]*>設定<\/button>/u);
- const settings=shell.slice(shell.indexOf('<section data-utility="settings" id="settings-panel" hidden'),shell.indexOf('</article><article class="intake">'));
- assert.match(settings,/<label for="profile">[^<]+<select id="profile">/u);
- assert.doesNotMatch(shell,/<section data-utility="settings" id="settings-panel"(?! hidden)/u);
+ // Scope is automatic in ordinary use. The stale authorization test
+ // intentionally changes the private profile input, not a visible selector.
+ assert.match(shell,/<button id="settings-open"[^>]*data-open-utility="storage"[^>]*>設定<\/button>/u);
+ assert.match(shell,/<div id="workflow-state" hidden inert/u);assert.doesNotMatch(shell,/<input[^>]*id="profile"/u);
+ assert.doesNotMatch(shell,/<select id="profile"/u);
  const section=source.slice(source.indexOf("stage='actual-parent-revocation-disclosure'"),source.indexOf("console.log(JSON.stringify({stage:'actual-public-invented-semantic-pair'"));
- assert.match(section,/profile\.isVisible\(\),false[\s\S]*openUtility\(p,'settings'\)[\s\S]*profile\.waitFor\(\{state:'visible'[\s\S]*profile\.isEnabled\(\)[\s\S]*profile\.selectOption/u);
+ assert.match(section,/#profile'\)\.count\(\),0[\s\S]*setFixtureGlossary\(p,/u);
  assert.match(section,/public-synthetic-frame[^\n]*state:'detached'/u);
  assert.match(section,/public-synthetic-bitmap'\)\.count\(\),0/u);
  assert.match(section,/#save'\)\.isDisabled\(\)[\s\S]*#pdf-compare-open'\)\.isDisabled\(\)/u);
  assert.match(section,/#public-synthetic-full'\)\.click\(\)[\s\S]*#public-synthetic-frame'\)\.count\(\),0[\s\S]*prompts,5/u);
  assert.doesNotMatch(section,/dispatchEvent|evaluate\(.*disabled/u);
+});
+
+test('paired browser records exact setup phase and only bounded exception categories',async()=>{
+ const {classifySyntheticPairFailure}=await import('./public-synthetic-process-diagnostic.mjs');
+ const browser=await readFile(new URL('./public-synthetic-semantic-paired-browser.mjs',import.meta.url),'utf8');
+ const parent=await readFile(new URL('./run-public-synthetic-semantic-paired.mjs',import.meta.url),'utf8');
+ assert.equal(classifySyntheticPairFailure({name:'TimeoutError',message:'private path'}),'timeout');
+ assert.equal(classifySyntheticPairFailure({name:'Error',message:'Target page, context or browser has been closed: private path'}),'browser-closed');
+ assert.equal(classifySyntheticPairFailure({name:'TypeError',message:'private'}),'type-error');
+ assert.equal(classifySyntheticPairFailure({name:'unknown private detail'}),'other');
+ for(const phase of ['actual-launch-context','actual-launch-routes','actual-launch-init','actual-launch-page','actual-launch-navigation'])assert.ok(browser.includes("stage='"+phase+"'"));
+ assert.match(parent,/pairFailureKinds\.has\(o\.failureKind\)/u);
+});
+
+test('typed HTTP startup phases survive the parent receipt without arbitrary log content',async()=>{
+ const {filterSyntheticPairTrace}=await import('./public-synthetic-process-diagnostic.mjs');
+ const phases=['parent-http-request','parent-http-response-finished','response-committed','callable-ready','child-http-request','child-http-response-finished'];
+ assert.equal(typeof filterSyntheticPairTrace,'function');
+ assert.deepEqual(filterSyntheticPairTrace([...phases,'private URL http://localhost/token','parent-http-request-private']),phases);
 });

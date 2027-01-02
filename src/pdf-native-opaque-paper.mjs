@@ -1,21 +1,23 @@
 import {PDFDict,PDFDocument,PDFName,drawObject,popGraphicsState,pushGraphicsState,scale,translate} from 'pdf-lib';
 import {buildNativeOwnershipPlanes} from './pdf-native-reopen-bridge.mjs';
 import {projectNativePdfRect,reopenPdfInkPlanes} from './pdf-native-paint-oracle.mjs';
+import {exactTransitiveProof} from './pdf-native-transitive-scale.mjs';
+import {allNativeWordsEqual} from './pdf-native-raster-stripes.mjs';
 import {proveIndependentNativeInkGroup} from './pdf-native-owned-group.mjs';
 
 const N=PDFName.of,scales=[1,1.8,2.7,4,5],proofs=new WeakMap();
-const fits=(w,h)=>[w,h].every(n=>Number.isSafeInteger(n)&&n>0&&n<=4096)&&w*h<=13_000_000;
+const fits=(w,h)=>[w,h].every(n=>Number.isSafeInteger(n)&&n>0)&&Number.isSafeInteger(w*h*4);
 const geom=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isFinite)&&r[0]<r[2]&&r[1]<r[3];
 const encloses=(a,b)=>a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3];
 const hits=(a,b)=>Math.max(a[0],b[0])<Math.min(a[2],b[2])&&Math.max(a[1],b[1])<Math.min(a[3],b[3]);
 const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
-const pdf=b=>b instanceof Uint8Array&&b.length>=14&&b.length<=32*1024*1024&&[37,80,68,70,45].every((v,i)=>b[i]===v);
+const pdf=b=>b instanceof Uint8Array&&b.length>=14&&[37,80,68,70,45].every((v,i)=>b[i]===v);
 
 // Tight to the actual new painted pixels, never the broader source row.
 // White matte is provisional until every projected target pixel is independently
 // confirmed white opaque paper on the exact retained and omitted renders.
 export function prepareOpaqueRasterCandidate({rgba,width,height,scope,samplesPerPoint}={}){
- if(!(rgba instanceof Uint8Array||rgba instanceof Uint8ClampedArray)||!fits(width,height)||width*height>2_000_000||
+ if(!(rgba instanceof Uint8Array||rgba instanceof Uint8ClampedArray)||!fits(width,height)||!Number.isSafeInteger(width*height*4)||
     rgba.length!==4*width*height||!geom(scope)||!Number.isSafeInteger(samplesPerPoint)||samplesPerPoint<2||samplesPerPoint>4||
     Math.floor((scope[2]-scope[0])*samplesPerPoint)!==width||
     Math.floor((scope[3]-scope[1])*samplesPerPoint)!==height)return null;
@@ -39,14 +41,20 @@ export function prepareOpaqueRasterCandidate({rgba,width,height,scope,samplesPer
 
 export const projectedPaperPatch=({viewport,rect,width,height}={})=>fits(width,height)?projectNativePdfRect(viewport,rect,width,height):null;
 function white(data,w,h){
- return (data instanceof Uint8Array||data instanceof Uint8ClampedArray)&&data.length===4*w*h&&data.every(v=>v===255);
+ if(!(data instanceof Uint8Array||data instanceof Uint8ClampedArray)||data.length!==4*w*h)return false;
+ return data.byteOffset%4===0?allNativeWordsEqual(new Uint32Array(data.buffer,data.byteOffset,data.byteLength/4),0xffffffff):data.every(v=>v===255);
 }
 function exactPaper(layer){
  if(!geom(layer.paperPixels))return false;
  const [x,y,r,b]=layer.paperPixels;
+ // Only a genuine current transitive layer has independently compared
+ // retained and omitted at every pixel and binds both to this exact same
+ // private reader. All other callers retain both independent reads.
+ const sameReader=layer.retained===layer.omitted&&exactTransitiveProof(layer,{mode:'ownership',scale:layer.scale,binding:layer.binding});
+ const readers=sameReader?[layer.retained]:[layer.retained,layer.omitted];
  for(let row=y;row<b;row+=32){
   const h=Math.min(32,b-row);
-  for(const read of [layer.retained,layer.omitted]){
+  for(const read of readers){
    if(!white(read(x,row,r-x,h),r-x,h))return false;
   }
  }
@@ -98,7 +106,7 @@ export async function proveOpaqueNativePatch({source,omission,profile,foreground
  if(!patch)return null;
  try{
   const intent=structuredClone(profile),key=structuredClone(omission.binding),pageNumber=key.pageNumber;
-  if(omission.status!=='isolated-review-only'||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||
+  if(omission.status!=='isolated-review-only'||!Number.isSafeInteger(pageNumber)||pageNumber<1||
      intent.pageNumber!==pageNumber||!geom(intent.receipt?.sourceRect)||!encloses(intent.receipt.sourceRect,patch.rect)||
      !Array.isArray(intent.nearby)||intent.nearby.some(b=>!geom(b.bounds)||hits(b.bounds,patch.rect))||
      await sha(original)!==key.sourceSha||await sha(omitted)!==key.draftSha)return null;

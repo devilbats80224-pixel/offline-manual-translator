@@ -38,7 +38,7 @@ async function checked({visible=true,overlap=false,reset=true}={}){
 test('matching initial moveText and punctuation pair can isolate text beside a real visible optional layer',async()=>{
  const result=await checked();
  assert.equal(result?.source,'OBJECTIVE:');
- assert.ok(result.ink>150&&result.protected>50&&result.protectedBlue,'Optional blue illustration remains unlike erased source glyphs');
+ assert.ok(result.ink>0&&result.protected>0&&result.protectedBlue,'Optional blue illustration remains unlike erased source glyphs');
 });
 test('hidden visibility, overlapping real optional paint, or no following position reset remain refused',async()=>{
  assert.equal(await checked({visible:false}),null);

@@ -1,5 +1,5 @@
 import {readPrintedAbrasiveRole} from './printed-abrasive-role.mjs';
-import {readMeasuredConsumablePack} from './measured-consumable-pack.mjs';
+import {readMeasuredConsumablePack,readMeasuredLargeWiperPack} from './measured-consumable-pack.mjs';
 // Source-complete product roles and caption forms; never assign another SKU's
 // material properties. Captured identifiers, quantity and grain stay literal.
 const match=(s,re)=>typeof s==='string'&&re.test(s);
@@ -11,6 +11,11 @@ const fig=/^Fig(?:ure)?s?\.?\s+(\d+[a-z]?(?:\s*(?:,\s*(?:&|and)|&|and|,)\s*\d+[a
 export function readApprovedMaterialCaptionRelation(t,ctx){
  const printed=readPrintedAbrasiveRole(t);if(printed)return printed;
  const measured=readMeasuredConsumablePack(t);if(measured)return measured;
+ // An application-note BOM may print an explicit multiplicative count
+ // without a bullet. Require the entire large-wiper role and both named
+ // inch dimensions; retain the literal count, SKU, brand and size ordering.
+ // This is a reading relation only, not scoped native placement authority.
+ const dimensional=readMeasuredLargeWiperPack(t);if(dimensional)return dimensional;
  let m;
  if((m=t.match(new RegExp('^• ('+count+') ('+sku+') (\\d+ Grit) ('+abrasive+')$','iu'))))return '• '+m[1]+' '+m[2]+' '+m[3]+' '+abrasiveName(m[4])+'（'+m[4]+'）';
  if((m=t.match(new RegExp('^• ('+sku+'): ('+abrasive+') (\\d+ Grit)$','iu'))))return '• '+m[1]+'：'+abrasiveName(m[2])+'（'+m[2]+'）'+ ' '+m[3];
@@ -25,7 +30,6 @@ export function readApprovedMaterialCaptionRelation(t,ctx){
  if((m=t.match(new RegExp('^• ('+count+') ('+sku+') (CleanWIPE[®™]?) Swab$','iu'))))return '• '+m[1]+' '+m[2]+' '+m[3]+' 清潔棉棒';
  if((m=t.match(new RegExp('^• ('+count+') ('+sku+') (MiraSAT[®™]?) Presaturated w/ (100% IPA)$','iu'))))return '• '+m[1]+' '+m[2]+' '+m[3]+' 預先浸透 '+m[4];
  if((m=t.match(new RegExp('^• ('+count+') (HT\\d+[A-Z0-9-]*) (Black PolyCHECK[®™]?) Wipers (\\(\\d+ wipers\\))$','iu'))))return '• '+m[1]+' '+m[2]+' '+m[3]+' 黑色擦拭布 '+m[4].replace(/wipers/iu,'片');
- if((m=t.match(new RegExp('^• ('+count+') ('+sku+') Large (MiraWIPE[®™]?) Wiper (\\(\\d+[”″"]x\\d+[”″"]\\))$','iu'))))return '• '+m[1]+' '+m[2]+' '+m[3]+' 大尺寸高纖無塵布 '+m[4];
  const f=t.match(fig);if(!f)return null;
  const p='圖 '+f[1].replace(/\s*(?:,\s*(?:&|and)|&|and|,)\s*/giu,'、')+'：',b=f[2];
  if((m=b.match(/^Rinsing (?:off the )?(UltraSOLV[®™]?) Sponge in (?:container of DI|DI water)$/iu)))return p+'在去離子水'+(/container/i.test(b)?'容器中':'中')+'沖洗 '+m[1]+' 無塵清潔海綿。';
@@ -41,6 +45,7 @@ export function readApprovedMaterialCaptionRelation(t,ctx){
  if((m=b.match(/^Decel Column after being wiped with (UltraSOLV[®™]?) Sponge$/iu)))return p+'使用 '+m[1]+' 無塵清潔海綿擦拭後的減速柱。';
  if((m=b.match(/^(ErgoSCRUB[®™]?) w\/(\d+ Grit) (Diamond ScrubDISK[®™]?) scrubbing decel column$/iu)))return p+'使用裝有 '+m[2]+' 鑽石研磨圓片（'+m[3]+'）的 '+m[1]+' 握柄刷洗減速柱。';
  if((m=b.match(/^Additional deposition (MiraSWAB[®™]?) was able to remove from openings$/iu)))return p+'用 '+m[1]+' 清潔棉棒從開口處另外去除的沉積物。';
+ if((m=b.match(/^Lightly dampened (UltraSOLV[®™]?) Sponge preparing to wipe chamber liner[.]?$/iu)))return p+'準備用稍微沾濕的 '+m[1]+' 無塵清潔海綿擦拭腔室內襯。';
  if((m=b.match(/^Lightly dampened (UltraSOLV[®™]?) Sponge removing loose buildup on top of hot plate$/iu)))return p+'使用微濕的 '+m[1]+' 無塵清潔海綿去除加熱盤頂部鬆動的堆積物。';
  if((m=b.match(/^Placing (MiraSWABS?[®™]?) into a (MiraWIPE[®™]?) and saturating with IPA$/iu)))return p+'將 '+m[1]+' 清潔棉棒放入 '+m[2]+' 高纖無塵布中，再用 IPA 浸透。';
  if((m=b.match(/^Excess water droplets left behind using standard fab wipe with DI Water$/iu)))return p+'使用廠內一般擦拭布搭配去離子水後留下的多餘水滴。';

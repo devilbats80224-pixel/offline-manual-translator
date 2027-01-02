@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from'node:assert/strict';import{localFullSopBundle,localSopBundle}from'../scripts/stage-pages.mjs';import{localFullSopByteBridge,localPdfSopByteBridge,packagedNativeWorker,sendExactPackageBody}from'./local-sop-byte-bridge.mjs';
+const head='<!doctype html><html lang="zh-Hant"><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; connect-src blob: https://example.invalid/; object-src \'none\'">',tail='<title>原文測試</title><script>/* <html ignored inside runtime; connect-src example; */</script>';
+test('bounded byte SOP wrapper exactly matches prior local-only policy and shares every runtime tail byte',()=>{const input=Buffer.from(head+tail),options={verifiedHostPreview:true},r=localFullSopByteBridge(input,options);assert.equal(Buffer.concat([r.prefix,r.tail]).toString('utf8'),localFullSopBundle(head+tail,options));assert.equal(r.tail.buffer,input.buffer);assert.equal(r.tail.byteOffset,input.byteOffset+Buffer.byteLength(head));assert.equal(r.bytes,r.prefix.length+r.tail.length);assert.ok(r.prefix.includes('data-sop-native-host-preview="verified-v1"'));assert.ok(r.prefix.includes('connect-src blob: data:;'));assert.ok(!r.prefix.includes('https://example.invalid/'));for(const raw of ['<html lang="zh">'+tail,head.replace('Content-Security-Policy','Wrong')+tail,head.replace('connect-src blob: https://example.invalid/;','')+tail,head+head+tail])assert.throws(()=>localFullSopByteBridge(Buffer.from(raw),options));});
+
+test('PDF and full bridge share exact body and native worker extraction is bounded to its own tag',()=>{
+ const version='a'.repeat(64),worker='/* 繁體 */ self.onmessage=()=>{};',native='<script type="application/octet-stream" data-native-pdf-worker="'+version+'">'+worker+'</script>';
+ const input=Buffer.from(head+native+tail),pdf=localPdfSopByteBridge(input);
+ assert.equal(pdf.tail.buffer,input.buffer);assert.equal(Buffer.concat([pdf.prefix,pdf.tail]).toString('utf8'),localSopBundle(head+native+tail));
+ const found=packagedNativeWorker(input);assert.equal(found.version,version);assert.equal(found.worker.buffer,input.buffer);assert.equal(found.worker.toString(),worker);
+ const writes=[];sendExactPackageBody({write:b=>writes.push(b),end:b=>writes.push(b)},pdf);assert.deepEqual(writes,[pdf.prefix,pdf.tail]);
+ for(const bad of [head+tail,head+native.replace(version,'g'.repeat(64))+tail,head+native.replace('</script>','')])assert.throws(()=>packagedNativeWorker(Buffer.from(bad)),/worker/i);
+});

@@ -11,8 +11,9 @@ const make=(edition='288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723e
 };
 test('closed URL wire shape does not prove text or source edition',async()=>{
  const a=make();assert.ok(boundedScopedSaveWorkerRequest(a,version));assert.equal(await verifyPublicTrailingUrlWireText(edition,a.scopedPage.rows),false);
- const cases=[a=>a.scopedPage.rows[0].ownerApproved=true,a=>a.scopedPage.rows[0].boxes[0].privileged=true,a=>a.scopedPage.rows[0].kind='display',a=>a.scopedPage.rows[0].rowIndex++,a=>a.scopedPage.rows[0].current='不同',a=>a.scopedPage.trailingUrl.edition='b'.repeat(64),a=>a.scopedPage.trailingUrl.layoutSHA='bad',a=>delete a.trailingUrlOriginal,a=>a.scopedPage.pageNumber=1,a=>a.scopedPage.displayRotation=90,a=>a.scopedPage.trailingUrl.owner=true,a=>a.scopedPage.rows.push(a.scopedPage.rows[0]),a=>a.contextualEdition=edition,a=>a.scopedPage.rows[0].original='x'.repeat(300000),a=>a.scopedPage.rows[0].original='',a=>a.scopedPage.rows[0].original='x'.repeat(241),a=>{a.scopedPage.rows[0].localized='中'.repeat(97);a.scopedPage.rows[0].current=a.scopedPage.rows[0].localized;},a=>{a.scopedPage.rows[0].localized=' ';a.scopedPage.rows[0].current=' ';}];
+ const cases=[a=>a.scopedPage.rows[0].ownerApproved=true,a=>a.scopedPage.rows[0].boxes[0].privileged=true,a=>a.scopedPage.rows[0].kind='display',a=>a.scopedPage.rows[0].rowIndex=-1,a=>a.scopedPage.rows[0].current='不同',a=>a.scopedPage.trailingUrl.edition='b'.repeat(64),a=>a.scopedPage.trailingUrl.layoutSHA='bad',a=>delete a.trailingUrlOriginal,a=>a.scopedPage.pageNumber=1,a=>a.scopedPage.displayRotation=90,a=>a.scopedPage.trailingUrl.owner=true,a=>a.scopedPage.rows.push(a.scopedPage.rows[0]),a=>a.contextualEdition=edition,a=>a.scopedPage.rows[0].original='x'.repeat(300000),a=>a.scopedPage.rows[0].original='',a=>a.scopedPage.rows[0].original='x'.repeat(241),a=>{a.scopedPage.rows[0].localized='中'.repeat(2049);a.scopedPage.rows[0].current=a.scopedPage.rows[0].localized;},a=>{a.scopedPage.rows[0].localized=' ';a.scopedPage.rows[0].current=' ';}];
  for(const m of cases){const b=make();m(b);assert.equal(boundedScopedSaveWorkerRequest(b,version),null);}
+ const long=make();long.scopedPage.rows[0].localized=long.scopedPage.rows[0].current='中'.repeat(97);assert.ok(boundedScopedSaveWorkerRequest(long,version));assert.equal(await verifyPublicTrailingUrlWireText(edition,long.scopedPage.rows),false,'wire length alone is not a quality gate; wrong content still rejected');
  let calls=0;const b=make();Object.defineProperty(b.scopedPage.rows[0],'kind',{enumerable:true,get(){calls++;return 'trailing-url-prefix';}});assert.equal(exactPublicTrailingUrlWireRows(edition,b.scopedPage.rows),false);assert.equal(calls,0);
 });
 test('private worker receipt structurally requires exact full-row protection, nonce/version/revision/target and one transaction',async()=>{
@@ -46,7 +47,8 @@ test('auth-bound mixed no-op typed count diagnostic cannot mint receipt or inclu
  async function run(mutate,mixed=true){const a=make(mixed?'5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630':edition);const got=[];a.onStage=(stage,detail)=>got.push({stage,detail});const client=createNativePdfWorkerClient({version,newChannel:()=>new MessageChannel(),deadline:2000,start(){return {terminate(){},postMessage(m){const d={kind:'scoped-no-op',version,nonce:m.nonce,sourceSha:m.sourceSha,pageNumber:2,stage:'mixed-joint-pixels',urlPixelFailure:structuredClone(pixel)};mutate?.(d);m.replyPort.postMessage(d);m.replyPort.close();}};}});assert.equal(await client(a),null);return got[0];}
  const valid=await run();assert.deepEqual(valid,{stage:'mixed-joint-pixels',detail:pixel});
  const base={page:2,expected:2,intent:2,enabled:true,stage:'worker-held',placed:0,fallback:false,workerStage:valid.stage,workerPixel:valid.detail};assert.deepEqual(publicTrailingUrlDiagnostic(base).workerPixel,pixel);
- for(const m of [d=>d.nonce='f'.repeat(32),d=>d.urlPixelFailure.raw='secret',d=>d.urlPixelFailure.counts.nonWhiteClean=2_000_001,d=>d.urlPixelFailure.rows=1,d=>d.stage='source-page'])assert.equal((await run(m)).detail,null);
+ for(const m of [d=>d.nonce='f'.repeat(32),d=>d.urlPixelFailure.raw='secret',d=>d.urlPixelFailure.counts.nonWhiteClean=-1,d=>d.urlPixelFailure.rows=1,d=>d.stage='source-page'])assert.equal((await run(m)).detail,null);
+ const larger=await run(d=>d.urlPixelFailure.counts.nonWhiteClean=2_000_001);assert.equal(larger.detail?.counts.nonWhiteClean,2_000_001);
  assert.equal(publicTrailingUrlDiagnostic({...base,workerPixel:{...pixel,raw:'secret'}}).workerPixel,undefined);
  const structural={reason:'rows-shape',scale:null,rows:0,counts:null,delta:null};
  const empty={reason:'ink-count',scale:1,rows:0,counts:Object.fromEntries(Object.keys(pixel.counts).map(k=>[k,0])),delta:Object.fromEntries(Object.keys(pixel.delta).map(k=>[k,[]]))};
@@ -87,4 +89,18 @@ test('exact mixed URL direct preview tiles explain only measured alpha baseline 
  assert.equal(composeTrailingUrlDefaultTiles({...callbackStale,current:()=>live,onDiagnostic:d=>{if(d.reason==='composed')live=false;}}),null);assert.equal(callbackStale.after.state.writes,0);assert.deepEqual(callbackStale.after.pixels,callbackCandidate);
 
  const d=reports[0];assert.equal(readTrailingUrlHostTileDiagnostic({...d,foreignOutside:1},2),null);assert.equal(publicTrailingUrlDiagnostic({page:2,expected:2,intent:2,enabled:true,stage:'worker-verified',placed:2,fallback:false,hostTile:d}).hostTile.reason,'composed');
+});
+
+test('same-page current URL owner stays independent of legacy Save bytes and only enters mounted Preview after actual source/host proof',async()=>{
+ const {readFile}=await import('node:fs/promises'),src=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const from=src.indexOf('async function attachIndependentUrl('),to=src.indexOf('if(prior?.scoped||prior?.review)',from);assert.ok(from>=0&&to>from);
+ const wire=src.slice(from,to);
+ assert.match(wire,/!independentPreview/);assert.match(wire,/new Uint8Array\(documentBuffer.slice\(0\)\)/);
+ assert.match(wire,/source:original,sourceSha:contextualEdition/);
+ assert.match(wire,/isNativeWorkerReceipt\(receipt\)/);assert.match(wire,/saveVerified:false/);
+ assert.doesNotMatch(wire,/current=receipt.read\(\)/);
+ assert.match(src,/const combined=await composeUrl\(\)/);
+ assert.match(src,/combined.previewOnly===true&&combined.saveVerified===false&&combined.check\(\)/);
+ assert.match(src,/owners:\[primary,secondary\]/);
+ assert.match(src,/legacySingleStart,legacyMultiStart,direct&&scopedPreview,joinedFo13\)/);
 });

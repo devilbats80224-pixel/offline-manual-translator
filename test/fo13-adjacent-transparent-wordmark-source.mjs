@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {createHash} from 'node:crypto';
+import {PDFDocument,PDFRawStream,PDFRef} from 'pdf-lib';import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {namedUprightRasterPlacements,rasterBounds} from '../src/pdf-image-bounds.mjs';import {bindAdjacentWordmarkArtwork} from '../src/reviewed-adjacent-wordmark.mjs';
+const bytes=await readFile(process.argv[2]),source=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),sha=x=>createHash('sha256').update(x).digest('hex');assert.equal(sha(bytes),'fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899');
+const task=getDocument({data:new Uint8Array(source.slice(0)),disableFontFace:false,fontExtraProperties:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS});
+try{const pdf=await task.promise,page=await pdf.getPage(1),list=await page.getOperatorList(),placement=namedUprightRasterPlacements(list,OPS).find(x=>x.width===703&&x.height===347);assert.ok(placement);const rawImage=await new Promise(r=>(placement.name.startsWith('g_')?page.commonObjs:page.objs).get(placement.name,r));assert.equal(rawImage.ref,'651R');
+ const raster=rasterBounds(list,OPS);let current=true;const args={source,page:1,placement,rawImage,raster,occupied:raster,current:()=>current};const proof=await bindAdjacentWordmarkArtwork(args);assert.ok(proof?.current());assert.deepEqual(proof.rows.map(r=>r.translation),['豐美國際','Wilshire 污染管制部','清潔關鍵表面']);
+ for(const [ref,digest]of [[650,'25c9debc7a1807167495c9c15019265041f0121eaf28c5bcde68eb3d21d3c20a'],[645,'21aa9138535c68566d34264945ec276756598d577e3c98993bfb4b62503a5287']]){
+  const doc=await PDFDocument.load(source,{updateMetadata:false}),id=PDFRef.of(ref),stream=doc.context.lookup(id);assert.ok(stream instanceof PDFRawStream);const changed=stream.getContents().slice();assert.equal(sha(changed),digest);changed[0]^=1;doc.context.assign(id,PDFRawStream.of(stream.dict,changed));const encoded=await doc.save({useObjectStreams:false});assert.equal(await bindAdjacentWordmarkArtwork({...args,source:encoded.buffer.slice(encoded.byteOffset,encoded.byteOffset+encoded.byteLength)}),null,'actual changed source alpha/palette is rejected');
+ }
+ assert.equal(await bindAdjacentWordmarkArtwork({...args,rawImage:{...rawImage,ref:'653R'}}),null);current=false;assert.equal(proof.current(),false);
+ console.log(JSON.stringify({edition:sha(bytes),sourceOnly:true,sourceRenders:0,rows:3,alphaMutationRejected:true,paletteMutationRejected:true,foreignRejected:true,staleRejected:true}));
+}finally{await task.destroy();}

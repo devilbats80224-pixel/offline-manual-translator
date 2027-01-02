@@ -11,7 +11,7 @@ const bath=/^(?:(?<grit>\d{1,4}) grit )?diamond ScrubPAD[®™]? (?:&|and) (?:Ul
 // substrings matching a required SKU, part quantity or measurement.
 export function readScopedNativePlan({kind,source,localized}={}){
  const original=normalize(source),target=normalize(localized);
- if(!original||original.length>300||!target||target.length>96)return null;
+ if(!original||!target)return null;
  if(kind==='material'){
   const row=material.exec(original)?.groups??foam.exec(original)?.groups;
   const canonical=row&&readSupplyLabel(original);

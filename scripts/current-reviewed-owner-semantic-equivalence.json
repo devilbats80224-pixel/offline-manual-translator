@@ -1,0 +1,72 @@
+[
+  {
+    "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+    "page": 2,
+    "kind": "image",
+    "actualObservedOrdinal": 15,
+    "sourceSHA": "35ac486d693e07dbe3183e06d123adec47125cdbbc152d6689c69cad2ff96d7e",
+    "observedTargetSHA": "e5575c0f196f903a8d7ccca182d5d77945f93d908eb94bce5c493655d5a913a1",
+    "approvedTargetSHA": "4fe53c1ca534480c13baaebf8281831896b90165431f326f4e2bf845f849924f",
+    "approvedEvidenceSHA": "dd6a0dc2eea7d222f762b11867f52d8fd2880c05bb4c9c71b48bb0c613002a71",
+    "scopeSemanticReason": "contact scan stylus tip: tactile probe; same figure ID and component role",
+    "semanticOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false
+  },
+  {
+    "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+    "page": 2,
+    "kind": "image",
+    "actualObservedOrdinal": 19,
+    "sourceSHA": "25139cecc8a63fe4896c448fb7961aa157f7aeb59a1876023c73962cd2b25882",
+    "observedTargetSHA": "fc46bf28a517e508e1057c8fa306a5d699684e2540c6422af7dbf4239fab1d76",
+    "approvedTargetSHA": "cf378b213850318e2256be87627a6f5ffefab143eb106bf5fa592c754abecc78",
+    "approvedEvidenceSHA": "dd6a0dc2eea7d222f762b11867f52d8fd2880c05bb4c9c71b48bb0c613002a71",
+    "scopeSemanticReason": "same conditional damage warning, step-height and bevel-height comparison",
+    "semanticOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false
+  },
+  {
+    "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+    "page": 4,
+    "kind": "image",
+    "actualObservedOrdinal": 2,
+    "sourceSHA": "d5b7704647f31dd733822d86c869b5b473bd83a8fb6e1ea51e43fd5c65960c18",
+    "observedTargetSHA": "0b8175f4e8f81d7ba071d25bc5a3c948c718c3914929af38260b0d715da31098",
+    "approvedTargetSHA": "969da0427bdadc2bacf469dd419eb1b805ab8eb0b775e755712d03232889f195",
+    "approvedEvidenceSHA": "057c21f3eef18e434eb03b7f5e2aa2f153ccd74512c378f013e270230bdd109d",
+    "scopeSemanticReason": "same named branded cleaning abrasive pad, retained original product title",
+    "semanticOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false
+  },
+  {
+    "edition": "762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3",
+    "page": 7,
+    "kind": "image",
+    "actualObservedOrdinal": 13,
+    "sourceSHA": "d81674b2bdd5e6040532eea9bf30c4e1813f87db874078284dd00cfa198e47fc",
+    "observedTargetSHA": "1005094509f86c4bc025f31b1ffdb53bea6a283982193506c3d47b55b1de2575",
+    "approvedTargetSHA": "ac6fe7c353ddb0b3ec4e344ab2ad4ea72e9a5efffb0691626a874327920449ec",
+    "approvedEvidenceSHA": "7bf7e27edfe4733486c6ae4ea8d9b9abdf83aca1a4f485abbd37c79f7526ac68",
+    "scopeSemanticReason": "same translated UI control plus original exact label",
+    "semanticOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false
+  },
+  {
+    "edition": "762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3",
+    "page": 7,
+    "kind": "image",
+    "actualObservedOrdinal": 14,
+    "sourceSHA": "d05e492820f48cdfc3768ed85bd1171068fbb6fb40bb205d5f2cab0f354d0f06",
+    "observedTargetSHA": "2e4ac1b22e4ebbab1ed0ebaf9de45ad2d56abb17870b00be2f0a62c2939db4aa",
+    "approvedTargetSHA": "beb8f56ae090386db31157af912b6b3c79131a7c44c64fb8c0f8f69d0aa72488",
+    "approvedEvidenceSHA": "7bf7e27edfe4733486c6ae4ea8d9b9abdf83aca1a4f485abbd37c79f7526ac68",
+    "scopeSemanticReason": "same translated UI control plus original exact label",
+    "semanticOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false
+  }
+]

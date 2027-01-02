@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {approvedChemicalIds,lookupChemicalIdentity,cleanChemicalIdentities,applyVerifiedChemicalTerms} from '../src/public-chemical-identity.mjs';
+import {approvedChemicalIds,failedChemicalBindings,currentFailedChemicalBinding,lookupChemicalIdentity,cleanChemicalIdentities,applyVerifiedChemicalTerms} from '../src/public-chemical-identity.mjs';
 const document=(...lines)=>[{units:lines.map(text=>({text}))}];
 const waterline='Tool serial 67-63-0. private-id=PRIVATE-U90, file=secret.pdf';
 const verified={CID:3776,MolecularFormula:'C3H8O',Title:'Isopropanol'};
@@ -28,4 +28,18 @@ test('mismatched, ambiguous, unconfirmed or changed identity provides no reusabl
  assert.equal(applyVerifiedChemicalTerms(document('CAS 67-63-0'),[right]).get('isopropyl alcohol'),'異丙醇');
  assert.equal(applyVerifiedChemicalTerms(document('CAS 67-63-0'),[right]).has('ipa'),false);
  assert.equal(applyVerifiedChemicalTerms(document(waterline),[right]).size,0);
+});
+test('automatic CAS lookup requires failed current owner and exact same-section public identity',()=>{
+ const doc=document('CAS 141-43-5','Monoethanolamine','Unrelated unknown material');
+ const [cas,alias,foreign]=doc[0].units;
+ assert.deepEqual(failedChemicalBindings(doc,[]),[]);
+ assert.deepEqual(failedChemicalBindings(doc,[foreign]),[]);
+ assert.deepEqual(failedChemicalBindings(doc,[{text:alias.text}]),[]);
+ const [binding]=failedChemicalBindings(doc,[alias]);
+ assert.equal(binding.cas,'141-43-5');
+ assert.equal(currentFailedChemicalBinding(doc,binding),true);
+ assert.deepEqual(failedChemicalBindings(doc,[alias],['141-43-5']),[]);
+ assert.deepEqual(failedChemicalBindings([{units:[cas]},{units:[alias]}],[alias]),[]);
+ alias.text='Different chemical';
+ assert.equal(currentFailedChemicalBinding(doc,binding),false);
 });

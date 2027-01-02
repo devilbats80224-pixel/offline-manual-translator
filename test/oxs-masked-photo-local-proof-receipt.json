@@ -1,0 +1,84 @@
+[
+  {
+    "page": 3,
+    "changed": 1964,
+    "outside": 0,
+    "photoChanged": 0,
+    "labels": [
+      {
+        "id": "oxs:p3:alcohol-814",
+        "box": [
+          60,
+          376,
+          159,
+          403
+        ],
+        "owner": [
+          165,
+          302,
+          295,
+          475
+        ],
+        "lines": [
+          "異丙醇（IPA）"
+        ]
+      },
+      {
+        "id": "oxs:p3:lockout-807",
+        "box": [
+          577,
+          364,
+          711,
+          410
+        ],
+        "owner": [
+          442,
+          302,
+          571,
+          475
+        ],
+        "lines": [
+          "原標籤：設備已上鎖",
+          "請看另一側"
+        ]
+      }
+    ],
+    "correctedSHA": "7ddfd975c4627feccc87ffd6143c7df054d68333fe19d02dedce6db4fa9769af",
+    "pageRenders": 0,
+    "ocr": 0,
+    "model": 0,
+    "saveAuthority": false
+  },
+  {
+    "page": 4,
+    "changed": 1788,
+    "outside": 0,
+    "photoChanged": 0,
+    "labels": [
+      {
+        "id": "oxs:p4:scrubpad-752",
+        "box": [
+          6,
+          706,
+          158,
+          750
+        ],
+        "owner": [
+          164,
+          631,
+          310,
+          825
+        ],
+        "lines": [
+          "UltraSOLV® 研磨墊",
+          "豐美國際｜清潔關鍵表面"
+        ]
+      }
+    ],
+    "correctedSHA": "e59999afd4d5a85c09847a804df46482124b8ffeff3e48806aeb05284c21d2d7",
+    "pageRenders": 0,
+    "ocr": 0,
+    "model": 0,
+    "saveAuthority": false
+  }
+]

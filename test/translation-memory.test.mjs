@@ -102,3 +102,53 @@ test('only a potentially applicable verified scope can block prepared previews',
  assert.equal(hasScopedCorrections(memory,'fab:amat-endura-degas'),true);
  assert.equal(hasScopedCorrections(memory,'fab:amat-endura-preclean'),false);
 });
+
+test('actual explicit correction editors distinguish verified durable approval from a rejected or busy save',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const source=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const functions=source.slice(source.indexOf('async function saveCorrections('),source.indexOf("$('memory-clear').onclick="));
+ const region=source.slice(source.indexOf("$('region-remember').onclick="),source.indexOf("$('region-save').onclick="));
+ const entry={scope:'fab:document-'+'a'.repeat(64),source:en,translation:zh};
+ const simulate=({checked,pending=false,reject=false})=>{
+  const memoryOption={checkbox:{checked}},nodes={'region-source':{value:en},'region-translation':{value:zh},'region-status':{},'region-remember':{}};
+  const env={memoryOption,rememberCorrection,serializeCorrections,fullSopOffline:false,memoryPending:pending,activeBatch:false,refreshReviewedCrossPageCards(){},localCache:new Map(),refreshMemory(){},queueFolderBackup(){},loadVettedMemory:async()=>{},vettedMemory:{async save(data){if(reject)throw new DOMException('Rejected','InvalidStateError');return {data};}},repairDraft:{j:{}},regionBusy:false,memoryScopeFor:()=>entry.scope,$:id=>nodes[id]};
+  return new Function(...Object.keys(env),`
+   let corrections=[],ocrConfirmationRevision=0,automaticMemoryBasis=null;
+   ${functions}
+   ${region}
+   return {save:async()=>{await $('region-remember').onclick();return $('region-status').textContent;},active:()=>corrections};
+  `)(...Object.values(env));
+ };
+ const off=simulate({checked:false});
+ assert.match(await off.save(),/未保存到瀏覽器；請重新核對/u);
+ assert.deepEqual(off.active(),[entry]);
+ const busy=simulate({checked:false,pending:true});
+ assert.match(await busy.save(),/請重新核對/u);
+ assert.deepEqual(busy.active(),[]);
+ const denied=simulate({checked:true,reject:true});assert.match(await denied.save(),/請重新核對/u);
+ const durable=simulate({checked:true});assert.match(await durable.save(),/已記住這個原句和修正/u);
+ assert.match(source,/hint\.textContent=await explicitCorrectionMessage\(/u);
+ assert.match(source,/\$\('region-status'\)\.textContent=await explicitCorrectionMessage\(/u);
+});
+
+test('verified explicit corrections retain more than the previous 500 rows without dropping conflicting source identity',async()=>{
+ const {readCorrections,serializeCorrections,rememberCorrection}=await import('../src/translation-memory.mjs');
+ const rows=Array.from({length:501},(_,i)=>({scope:'fab',source:'Inspect the shield and chamber in sample '+i,translation:'檢查樣品 '+i+' 的護罩與腔室。'}));
+ const restored=readCorrections(serializeCorrections(rows));assert.equal(restored.length,501);assert.deepEqual(restored,rows);
+ const next=rememberCorrection(restored,{...rows[0],translation:'檢查樣品 0 的腔室與護罩。'});assert.equal(next.length,501);assert.equal(next[0].translation,'檢查樣品 0 的腔室與護罩。');
+ assert.throws(()=>rememberCorrection(restored,{...rows[0],translation:'檢查樣品 99 的護罩與腔室。'}),/核對/);
+});
+
+test('named correction scope considers every parsed source heading, not the first pages or rows',async()=>{
+ const {detectCorrectionScope,fileCorrectionScope,findScopedCorrection}=await import('../src/translation-memory.mjs');
+ const page=(...lines)=>({units:lines.map(text=>({text}))});
+ const degas='AMAT Endura Degas Chamber PM Procedure',preclean='AMAT Endura Preclean Chamber PM Procedure';
+ const neutral=()=>page('Follow the referenced document.');
+ const learned=rememberCorrection([],{scope:'fab:amat-endura-degas',source:en,translation:zh});
+ for(const sections of [[page(degas),neutral(),neutral(),page(preclean)],[page(degas,...Array(34).fill('Ordinary text.'),preclean)]]){
+  const scope=detectCorrectionScope(sections,'fab');
+  assert.equal(scope,'fab');
+  assert.equal(findScopedCorrection(learned,fileCorrectionScope(scope,'a'.repeat(64)),en),null);
+ }
+ assert.equal(detectCorrectionScope([neutral(),neutral(),neutral(),page(preclean)],'fab'),'fab:amat-endura-preclean');
+});

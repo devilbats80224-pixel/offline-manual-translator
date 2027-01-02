@@ -1,6 +1,8 @@
 import {renderText,splitLong} from './core.mjs';
 import {translationIssues} from './translation-quality.mjs';
 import {cleaningTool,readPrintedAbrasiveRole} from './supply-labels.mjs';
+import {resolveClosedPrintedRole,reconstructedPrintedRoleScreen} from './reconstructed-printed-role.mjs';
+import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {artworkLiteralsMatch} from './native-artwork-source.mjs';
 // A disputed lookup is not a disputed source sentence. Remove that mapping
 // from inference, retain the original code/number, and translate its printed
@@ -34,6 +36,19 @@ export function admitSourceConflictCandidate(source,result,context={}){
 }
 export async function resolveSourceConflictDraft(source,terms,conflicts,translate,context={}){
  if(codeOnly.test(source.trim()))return admitSourceConflictCandidate(source,{text:source,caution:false},context);
+ // A pure printed Part Number field asserts no consumable type or use.
+ // Preserve its exact printed ID independently of the disputed catalogue,
+ // but never bypass a private heading/ID/whole-row override or grant
+ // approval, reusable association, or new painting authority.
+ const role=resolveClosedPrintedRole(source,terms);
+ if(role?.role==='part-number-field-v1'){
+  const id=source.trim().match(/[:：]\s*([A-Z][A-Z0-9-]{1,24})$/iu)?.[1];
+  const privateID=id&&terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>String(k).trim().toLowerCase()===id.toLowerCase());
+  const held={text:source,caution:false,review:true,untranslated:true,sourceConflict:true,verifiedProcedure:false,issue:'source-conflict-part-number-held'};
+  if(context.partNumberOverride===true||privateID||!role.text||!reconstructedPrintedRoleScreen(source,role.text)?.accepted||!printedNumericInvariant(source,role.text).exact)return held;
+  const exact=admitSourceConflictCandidate(source,{text:role.text,caution:false,verifiedProcedure:false},context);
+  return exact?{...exact,issue:'source-conflict-literal'}:held;
+ }
  const safe=withoutDisputedTerms(terms,conflicts);
  const printed=printedConsumable(source);
  const exact=printed&&admitSourceConflictCandidate(source,{text:printed,caution:false},context);

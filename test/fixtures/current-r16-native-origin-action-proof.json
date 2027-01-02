@@ -1,0 +1,1038 @@
+{
+  "nativeIndexSHA": "bb424c70e583aac915f2496e3d873c496dbf91ef2d6fefdfcf4192b64879671f",
+  "priorWorkerCaseSHA": "281e8bc1f5db24a81aef4ad6d24add7c5acf13e2a4b1a71893c28a300757e5b2",
+  "cases": [
+    {
+      "pairOrdinal": 3892,
+      "scope": {
+        "kind": "verified-source-origin",
+        "profile": "fab",
+        "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+        "page": 5,
+        "role": "body",
+        "evidenceSHA": "6ed051a4e85b57075e8f0146ab5bc0b36c5f08995172eb6c8689fd3661e9e828"
+      },
+      "sourceSHA": "52b5620576dab9f1c3c21e7fa561fde0d72650780b9477fa00359b01a00dd7f6",
+      "targetSHA": "440b1af7940abbc69c1959b9c37e268295ea7832ed8bb29eb5d038835932c504",
+      "native": {
+        "ids": [
+          28750,
+          276,
+          11965,
+          14904,
+          295,
+          276,
+          6707,
+          18780,
+          1247,
+          212,
+          192,
+          22143,
+          612,
+          276,
+          20537,
+          696,
+          274,
+          491,
+          276,
+          26200,
+          2300,
+          9013,
+          355,
+          295,
+          696,
+          22145,
+          5710,
+          3151,
+          296,
+          357,
+          284,
+          276,
+          14765,
+          663,
+          304,
+          8029,
+          20391,
+          278,
+          289,
+          287,
+          465,
+          278,
+          289,
+          289,
+          315
+        ],
+        "spans": [
+          {
+            "id": 28750,
+            "start": 0,
+            "end": 4
+          },
+          {
+            "id": 276,
+            "start": 4,
+            "end": 8
+          },
+          {
+            "id": 11965,
+            "start": 8,
+            "end": 16
+          },
+          {
+            "id": 14904,
+            "start": 16,
+            "end": 29
+          },
+          {
+            "id": 295,
+            "start": 29,
+            "end": 34
+          },
+          {
+            "id": 276,
+            "start": 34,
+            "end": 38
+          },
+          {
+            "id": 6707,
+            "start": 38,
+            "end": 44
+          },
+          {
+            "id": 18780,
+            "start": 44,
+            "end": 47
+          },
+          {
+            "id": 1247,
+            "start": 47,
+            "end": 48
+          },
+          {
+            "id": 212,
+            "start": 48,
+            "end": 48
+          },
+          {
+            "id": 192,
+            "start": 48,
+            "end": 50
+          },
+          {
+            "id": 22143,
+            "start": 50,
+            "end": 57
+          },
+          {
+            "id": 612,
+            "start": 57,
+            "end": 64
+          },
+          {
+            "id": 276,
+            "start": 64,
+            "end": 68
+          },
+          {
+            "id": 20537,
+            "start": 68,
+            "end": 74
+          },
+          {
+            "id": 696,
+            "start": 74,
+            "end": 82
+          },
+          {
+            "id": 274,
+            "start": 82,
+            "end": 83
+          },
+          {
+            "id": 491,
+            "start": 83,
+            "end": 88
+          },
+          {
+            "id": 276,
+            "start": 88,
+            "end": 92
+          },
+          {
+            "id": 26200,
+            "start": 92,
+            "end": 99
+          },
+          {
+            "id": 2300,
+            "start": 99,
+            "end": 107
+          },
+          {
+            "id": 9013,
+            "start": 107,
+            "end": 114
+          },
+          {
+            "id": 355,
+            "start": 114,
+            "end": 117
+          },
+          {
+            "id": 295,
+            "start": 117,
+            "end": 122
+          },
+          {
+            "id": 696,
+            "start": 122,
+            "end": 130
+          },
+          {
+            "id": 22145,
+            "start": 130,
+            "end": 138
+          },
+          {
+            "id": 5710,
+            "start": 138,
+            "end": 140
+          },
+          {
+            "id": 3151,
+            "start": 140,
+            "end": 144
+          },
+          {
+            "id": 296,
+            "start": 144,
+            "end": 147
+          },
+          {
+            "id": 357,
+            "start": 147,
+            "end": 151
+          },
+          {
+            "id": 284,
+            "start": 151,
+            "end": 154
+          },
+          {
+            "id": 276,
+            "start": 154,
+            "end": 158
+          },
+          {
+            "id": 14765,
+            "start": 158,
+            "end": 161
+          },
+          {
+            "id": 663,
+            "start": 161,
+            "end": 167
+          },
+          {
+            "id": 304,
+            "start": 167,
+            "end": 169
+          },
+          {
+            "id": 8029,
+            "start": 169,
+            "end": 172
+          },
+          {
+            "id": 20391,
+            "start": 172,
+            "end": 176
+          },
+          {
+            "id": 278,
+            "start": 176,
+            "end": 177
+          },
+          {
+            "id": 289,
+            "start": 177,
+            "end": 178
+          },
+          {
+            "id": 287,
+            "start": 178,
+            "end": 179
+          },
+          {
+            "id": 465,
+            "start": 179,
+            "end": 181
+          },
+          {
+            "id": 278,
+            "start": 181,
+            "end": 182
+          },
+          {
+            "id": 289,
+            "start": 182,
+            "end": 183
+          },
+          {
+            "id": 289,
+            "start": 183,
+            "end": 184
+          },
+          {
+            "id": 315,
+            "start": 184,
+            "end": 185
+          }
+        ]
+      },
+      "sourceScopeRequired": true,
+      "expectedNativeTargetIds": [
+        274,
+        7701,
+        2321,
+        935,
+        2657,
+        330,
+        19128,
+        30012,
+        839,
+        1509,
+        274,
+        542,
+        7731,
+        2943,
+        30706,
+        6349,
+        31689,
+        16843,
+        1755,
+        276,
+        529,
+        30706,
+        419,
+        5117,
+        1829,
+        13828,
+        23910,
+        1145,
+        322,
+        275,
+        285,
+        357,
+        16237,
+        10464,
+        31375,
+        7088,
+        30706,
+        275,
+        5321,
+        11969,
+        4637,
+        277,
+        23910,
+        1145,
+        276,
+        289,
+        1075,
+        947,
+        274,
+        279,
+        278,
+        815,
+        274,
+        279,
+        279,
+        284
+      ]
+    },
+    {
+      "pairOrdinal": 3747,
+      "scope": {
+        "kind": "verified-source-origin",
+        "profile": "fab",
+        "edition": "762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3",
+        "page": 7,
+        "role": "image",
+        "evidenceSHA": "7bf7e27edfe4733486c6ae4ea8d9b9abdf83aca1a4f485abbd37c79f7526ac68"
+      },
+      "sourceSHA": "1709305c9fa966d14f56f0da3c3614bbc10adcf53d72f90341bb96d24afcfca3",
+      "targetSHA": "968dd036cbb1eb2b073ae010d7f1712864a1574aac3e7b9f0481c24f262e9713",
+      "native": {
+        "ids": [
+          4221
+        ],
+        "spans": [
+          {
+            "id": 4221,
+            "start": 0,
+            "end": 5
+          }
+        ]
+      },
+      "sourceScopeRequired": true,
+      "expectedNativeTargetIds": [
+        274,
+        2615
+      ]
+    },
+    {
+      "pairOrdinal": 2700,
+      "scope": {
+        "kind": "verified-source-origin",
+        "profile": "litho",
+        "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+        "page": 2,
+        "role": "image",
+        "evidenceSHA": "7aee23d5ed758f5669f4cb81d0936eaa2f9cfa4f060b8b5340dd2781e5f640ab"
+      },
+      "sourceSHA": "7fdd71ff5110d0a7c08a7d00427d13a64a0b883c588006d7af3cab01797a9a95",
+      "targetSHA": "bc6adc113e030a8f34765967fa6f4d1df875c5d81381fd0e3268e8e2a0dbae4f",
+      "native": {
+        "ids": [
+          7110,
+          3996,
+          22669
+        ],
+        "spans": [
+          {
+            "id": 7110,
+            "start": 0,
+            "end": 2
+          },
+          {
+            "id": 3996,
+            "start": 2,
+            "end": 5
+          },
+          {
+            "id": 22669,
+            "start": 5,
+            "end": 12
+          }
+        ]
+      },
+      "sourceScopeRequired": true,
+      "expectedNativeTargetIds": [
+        274,
+        12317,
+        3882,
+        3096
+      ]
+    },
+    {
+      "pairOrdinal": 2753,
+      "scope": {
+        "kind": "verified-source-origin",
+        "profile": "litho",
+        "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+        "page": 5,
+        "role": "image",
+        "evidenceSHA": "4012d3a84056256a2b44ad50154fec1bf9e4b2a2e82b2c3f2b18681dbd4edaaa"
+      },
+      "sourceSHA": "ca4067071fcf618543805e3d94af63144b21f4fae9eade2408f1c24f7e5214e9",
+      "targetSHA": "583a950868b96a5cf80f8a8b304bd70811591461ff43fe7fd3e959b4b95949dc",
+      "native": {
+        "ids": [
+          11112
+        ],
+        "spans": [
+          {
+            "id": 11112,
+            "start": 0,
+            "end": 9
+          }
+        ]
+      },
+      "sourceScopeRequired": true,
+      "expectedNativeTargetIds": [
+        274,
+        3327
+      ]
+    },
+    {
+      "pairOrdinal": 2771,
+      "scope": {
+        "kind": "verified-source-origin",
+        "profile": "litho",
+        "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+        "page": 14,
+        "role": "image",
+        "evidenceSHA": "d673aad20836c13edd5266ac7a981aeb5bcb805759f30b312bca243a8a354687"
+      },
+      "sourceSHA": "dd02165c07f3db8004c4c4ae2f034fe4a5d4f6f155594b62d3f9271f08cffeda",
+      "targetSHA": "1f35fe6d6d4d37324c6749cf1ed520f3c075596707668fb1440fe30404f65a79",
+      "native": {
+        "ids": [
+          1235,
+          297,
+          19469,
+          1295
+        ],
+        "spans": [
+          {
+            "id": 1235,
+            "start": 0,
+            "end": 2
+          },
+          {
+            "id": 297,
+            "start": 2,
+            "end": 3
+          },
+          {
+            "id": 19469,
+            "start": 3,
+            "end": 7
+          },
+          {
+            "id": 1295,
+            "start": 7,
+            "end": 12
+          }
+        ]
+      },
+      "sourceScopeRequired": true,
+      "expectedNativeTargetIds": [
+        274,
+        702,
+        9528,
+        463
+      ]
+    },
+    {
+      "pairOrdinal": 2800,
+      "scope": {
+        "kind": "verified-source-origin",
+        "profile": "litho",
+        "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+        "page": 13,
+        "role": "image",
+        "evidenceSHA": "e3b35ffa06638de4220471efc529895e0f3563a9b490b736ae638b368ba54393"
+      },
+      "sourceSHA": "ca4067071fcf618543805e3d94af63144b21f4fae9eade2408f1c24f7e5214e9",
+      "targetSHA": "a50371cbc2410337cb94cc0a1a9efa1656dd53ccf1415344ae6587d583497d64",
+      "native": {
+        "ids": [
+          11112
+        ],
+        "spans": [
+          {
+            "id": 11112,
+            "start": 0,
+            "end": 9
+          }
+        ]
+      },
+      "sourceScopeRequired": true,
+      "expectedNativeTargetIds": [
+        4843
+      ]
+    },
+    {
+      "pairOrdinal": 3300,
+      "scope": {
+        "kind": "verified-source-origin",
+        "profile": "litho",
+        "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+        "page": 3,
+        "role": "image",
+        "evidenceSHA": "428cb8f76afa2c2aa95a7544f5732c34cacda5de38d4f98ba969339e694a4333"
+      },
+      "sourceSHA": "e4bb9f1ece9af9264a3b9e3913bbdb2cf497457167b14ced5f85688bfde74644",
+      "targetSHA": "bf7b9cbc809bac7204dca77a6570e054940be1055ea8a18f87608afd45ee94b0",
+      "native": {
+        "ids": [
+          2091
+        ],
+        "spans": [
+          {
+            "id": 2091,
+            "start": 0,
+            "end": 5
+          }
+        ]
+      },
+      "sourceScopeRequired": true,
+      "expectedNativeTargetIds": [
+        274,
+        13028
+      ]
+    }
+  ],
+  "nativeActionSubset": {
+    "schema": "trained-mozilla-product-native-ref-index-v1",
+    "negativeChoicesEncoded": 0,
+    "final35Unused": true,
+    "directExactSourceMap": {
+      "24afde099d82405a5d0904eeff185d8a6fc2b527f449dd4a78c19fd11be96bdb": {
+        "kind": "approved-scoped-source",
+        "ordinal": 4211,
+        "sourceTokenIds": [
+          14769,
+          278,
+          22280,
+          1525,
+          3862,
+          303,
+          282,
+          7505,
+          292,
+          1148,
+          314,
+          287,
+          287,
+          287,
+          292,
+          10517,
+          292,
+          2062,
+          2625,
+          274,
+          2091
+        ],
+        "nativeTargetTokenIds": [
+          274,
+          1750
+        ],
+        "glossaryProfiles": [],
+        "baseSourceSHA": "e4bb9f1ece9af9264a3b9e3913bbdb2cf497457167b14ced5f85688bfde74644",
+        "baseSourceTokenIds": [
+          2091
+        ],
+        "targetSHA": "b9a3e0cf4dfadbaa190e741e1a9f9f511e63c3fab12e191d27d344ce703c1205",
+        "targetRef": {
+          "kind": "pair",
+          "pairOrdinal": 3606,
+          "sourceSHA": "e4bb9f1ece9af9264a3b9e3913bbdb2cf497457167b14ced5f85688bfde74644",
+          "targetSHA": "b9a3e0cf4dfadbaa190e741e1a9f9f511e63c3fab12e191d27d344ce703c1205",
+          "scopeRequired": true
+        },
+        "sourceEvidenceRefs": [
+          {
+            "edition": "5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+            "page": 3,
+            "kind": "body",
+            "evidenceSHA": "04a0ca6635cb43062e7680467971598e327f1b07c2636900a0bba2854c0490ea"
+          }
+        ]
+      }
+    },
+    "additionalCanonicalPairActions": [
+      {
+        "kind": "approved-scoped-source",
+        "ordinal": 3892,
+        "sourceTokenIds": [
+          28750,
+          276,
+          11965,
+          14904,
+          295,
+          276,
+          6707,
+          18780,
+          1247,
+          212,
+          192,
+          22143,
+          612,
+          276,
+          20537,
+          696,
+          274,
+          491,
+          276,
+          26200,
+          2300,
+          9013,
+          355,
+          295,
+          696,
+          22145,
+          5710,
+          3151,
+          296,
+          357,
+          284,
+          276,
+          14765,
+          663,
+          304,
+          8029,
+          20391,
+          278,
+          289,
+          287,
+          465,
+          278,
+          289,
+          289,
+          315
+        ],
+        "nativeTargetTokenIds": [
+          274,
+          7701,
+          2321,
+          935,
+          2657,
+          330,
+          19128,
+          30012,
+          839,
+          1509,
+          274,
+          542,
+          7731,
+          2943,
+          30706,
+          6349,
+          31689,
+          16843,
+          1755,
+          276,
+          529,
+          30706,
+          419,
+          5117,
+          1829,
+          13828,
+          23910,
+          1145,
+          322,
+          275,
+          285,
+          357,
+          16237,
+          10464,
+          31375,
+          7088,
+          30706,
+          275,
+          5321,
+          11969,
+          4637,
+          277,
+          23910,
+          1145,
+          276,
+          289,
+          1075,
+          947,
+          274,
+          279,
+          278,
+          815,
+          274,
+          279,
+          279,
+          284
+        ],
+        "baseSourceSHA": "52b5620576dab9f1c3c21e7fa561fde0d72650780b9477fa00359b01a00dd7f6",
+        "baseSourceTokenIds": [
+          28750,
+          276,
+          11965,
+          14904,
+          295,
+          276,
+          6707,
+          18780,
+          1247,
+          212,
+          192,
+          22143,
+          612,
+          276,
+          20537,
+          696,
+          274,
+          491,
+          276,
+          26200,
+          2300,
+          9013,
+          355,
+          295,
+          696,
+          22145,
+          5710,
+          3151,
+          296,
+          357,
+          284,
+          276,
+          14765,
+          663,
+          304,
+          8029,
+          20391,
+          278,
+          289,
+          287,
+          465,
+          278,
+          289,
+          289,
+          315
+        ],
+        "targetSHA": "440b1af7940abbc69c1959b9c37e268295ea7832ed8bb29eb5d038835932c504",
+        "targetRef": {
+          "kind": "pair",
+          "pairOrdinal": 3892,
+          "sourceSHA": "52b5620576dab9f1c3c21e7fa561fde0d72650780b9477fa00359b01a00dd7f6",
+          "targetSHA": "440b1af7940abbc69c1959b9c37e268295ea7832ed8bb29eb5d038835932c504",
+          "scopeRequired": true
+        },
+        "sourceEvidenceRefs": [
+          {
+            "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+            "page": 5,
+            "kind": "body",
+            "evidenceSHA": "6ed051a4e85b57075e8f0146ab5bc0b36c5f08995172eb6c8689fd3661e9e828"
+          }
+        ],
+        "glossaryProfiles": []
+      },
+      {
+        "kind": "approved-scoped-source",
+        "ordinal": 3747,
+        "sourceTokenIds": [
+          4221
+        ],
+        "nativeTargetTokenIds": [
+          274,
+          2615
+        ],
+        "baseSourceSHA": "1709305c9fa966d14f56f0da3c3614bbc10adcf53d72f90341bb96d24afcfca3",
+        "baseSourceTokenIds": [
+          4221
+        ],
+        "targetSHA": "968dd036cbb1eb2b073ae010d7f1712864a1574aac3e7b9f0481c24f262e9713",
+        "targetRef": {
+          "kind": "pair",
+          "pairOrdinal": 3747,
+          "sourceSHA": "1709305c9fa966d14f56f0da3c3614bbc10adcf53d72f90341bb96d24afcfca3",
+          "targetSHA": "968dd036cbb1eb2b073ae010d7f1712864a1574aac3e7b9f0481c24f262e9713",
+          "scopeRequired": true
+        },
+        "sourceEvidenceRefs": [
+          {
+            "edition": "762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3",
+            "page": 7,
+            "kind": "image",
+            "evidenceSHA": "7bf7e27edfe4733486c6ae4ea8d9b9abdf83aca1a4f485abbd37c79f7526ac68"
+          }
+        ],
+        "glossaryProfiles": []
+      },
+      {
+        "kind": "approved-scoped-source",
+        "ordinal": 2700,
+        "sourceTokenIds": [
+          7110,
+          3996,
+          22669
+        ],
+        "nativeTargetTokenIds": [
+          274,
+          12317,
+          3882,
+          3096
+        ],
+        "baseSourceSHA": "7fdd71ff5110d0a7c08a7d00427d13a64a0b883c588006d7af3cab01797a9a95",
+        "baseSourceTokenIds": [
+          7110,
+          3996,
+          22669
+        ],
+        "targetSHA": "bc6adc113e030a8f34765967fa6f4d1df875c5d81381fd0e3268e8e2a0dbae4f",
+        "targetRef": {
+          "kind": "pair",
+          "pairOrdinal": 2700,
+          "sourceSHA": "7fdd71ff5110d0a7c08a7d00427d13a64a0b883c588006d7af3cab01797a9a95",
+          "targetSHA": "bc6adc113e030a8f34765967fa6f4d1df875c5d81381fd0e3268e8e2a0dbae4f",
+          "scopeRequired": true
+        },
+        "sourceEvidenceRefs": [
+          {
+            "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+            "page": 2,
+            "kind": "image",
+            "evidenceSHA": "7aee23d5ed758f5669f4cb81d0936eaa2f9cfa4f060b8b5340dd2781e5f640ab"
+          }
+        ],
+        "glossaryProfiles": []
+      },
+      {
+        "kind": "approved-scoped-source",
+        "ordinal": 2753,
+        "sourceTokenIds": [
+          11112
+        ],
+        "nativeTargetTokenIds": [
+          274,
+          3327
+        ],
+        "baseSourceSHA": "ca4067071fcf618543805e3d94af63144b21f4fae9eade2408f1c24f7e5214e9",
+        "baseSourceTokenIds": [
+          11112
+        ],
+        "targetSHA": "583a950868b96a5cf80f8a8b304bd70811591461ff43fe7fd3e959b4b95949dc",
+        "targetRef": {
+          "kind": "pair",
+          "pairOrdinal": 2753,
+          "sourceSHA": "ca4067071fcf618543805e3d94af63144b21f4fae9eade2408f1c24f7e5214e9",
+          "targetSHA": "583a950868b96a5cf80f8a8b304bd70811591461ff43fe7fd3e959b4b95949dc",
+          "scopeRequired": true
+        },
+        "sourceEvidenceRefs": [
+          {
+            "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+            "page": 5,
+            "kind": "image",
+            "evidenceSHA": "4012d3a84056256a2b44ad50154fec1bf9e4b2a2e82b2c3f2b18681dbd4edaaa"
+          }
+        ],
+        "glossaryProfiles": []
+      },
+      {
+        "kind": "approved-scoped-source",
+        "ordinal": 2771,
+        "sourceTokenIds": [
+          1235,
+          297,
+          19469,
+          1295
+        ],
+        "nativeTargetTokenIds": [
+          274,
+          702,
+          9528,
+          463
+        ],
+        "baseSourceSHA": "dd02165c07f3db8004c4c4ae2f034fe4a5d4f6f155594b62d3f9271f08cffeda",
+        "baseSourceTokenIds": [
+          1235,
+          297,
+          19469,
+          1295
+        ],
+        "targetSHA": "1f35fe6d6d4d37324c6749cf1ed520f3c075596707668fb1440fe30404f65a79",
+        "targetRef": {
+          "kind": "pair",
+          "pairOrdinal": 2771,
+          "sourceSHA": "dd02165c07f3db8004c4c4ae2f034fe4a5d4f6f155594b62d3f9271f08cffeda",
+          "targetSHA": "1f35fe6d6d4d37324c6749cf1ed520f3c075596707668fb1440fe30404f65a79",
+          "scopeRequired": true
+        },
+        "sourceEvidenceRefs": [
+          {
+            "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+            "page": 14,
+            "kind": "image",
+            "evidenceSHA": "d673aad20836c13edd5266ac7a981aeb5bcb805759f30b312bca243a8a354687"
+          }
+        ],
+        "glossaryProfiles": []
+      },
+      {
+        "kind": "approved-scoped-source",
+        "ordinal": 2800,
+        "sourceTokenIds": [
+          11112
+        ],
+        "nativeTargetTokenIds": [
+          4843
+        ],
+        "baseSourceSHA": "ca4067071fcf618543805e3d94af63144b21f4fae9eade2408f1c24f7e5214e9",
+        "baseSourceTokenIds": [
+          11112
+        ],
+        "targetSHA": "a50371cbc2410337cb94cc0a1a9efa1656dd53ccf1415344ae6587d583497d64",
+        "targetRef": {
+          "kind": "pair",
+          "pairOrdinal": 2800,
+          "sourceSHA": "ca4067071fcf618543805e3d94af63144b21f4fae9eade2408f1c24f7e5214e9",
+          "targetSHA": "a50371cbc2410337cb94cc0a1a9efa1656dd53ccf1415344ae6587d583497d64",
+          "scopeRequired": true
+        },
+        "sourceEvidenceRefs": [
+          {
+            "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+            "page": 13,
+            "kind": "image",
+            "evidenceSHA": "e3b35ffa06638de4220471efc529895e0f3563a9b490b736ae638b368ba54393"
+          }
+        ],
+        "glossaryProfiles": []
+      },
+      {
+        "kind": "approved-scoped-source",
+        "ordinal": 3300,
+        "sourceTokenIds": [
+          2091
+        ],
+        "nativeTargetTokenIds": [
+          274,
+          13028
+        ],
+        "baseSourceSHA": "e4bb9f1ece9af9264a3b9e3913bbdb2cf497457167b14ced5f85688bfde74644",
+        "baseSourceTokenIds": [
+          2091
+        ],
+        "targetSHA": "bf7b9cbc809bac7204dca77a6570e054940be1055ea8a18f87608afd45ee94b0",
+        "targetRef": {
+          "kind": "pair",
+          "pairOrdinal": 3300,
+          "sourceSHA": "e4bb9f1ece9af9264a3b9e3913bbdb2cf497457167b14ced5f85688bfde74644",
+          "targetSHA": "bf7b9cbc809bac7204dca77a6570e054940be1055ea8a18f87608afd45ee94b0",
+          "scopeRequired": true
+        },
+        "sourceEvidenceRefs": [
+          {
+            "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+            "page": 3,
+            "kind": "image",
+            "evidenceSHA": "428cb8f76afa2c2aa95a7544f5732c34cacda5de38d4f98ba969339e694a4333"
+          }
+        ],
+        "glossaryProfiles": []
+      }
+    ],
+    "canonicalOriginExtensions": [],
+    "recoveredCanonicalPairActions": [],
+    "standaloneApprovedTermContextActions": [],
+    "v16ContextualPositiveActions": [],
+    "v16EscContextWitnesses": [],
+    "effectiveCanonicalAuthority": {
+      "schema": "current-effective-canonical-native-positive-v1",
+      "associationFileSHA": "a647be95774e271590349c2acc49321ac7d9335abdd12d01a4d801579ec0e3ea",
+      "positiveIndexSHA": "ed299920c259566e51c91b96c47d71bd888059bb572938d029340605b0b27dfe",
+      "usablePairs": 8,
+      "eligiblePairs": 8,
+      "heldDamagedPairs": 0,
+      "priorNativePairPathCount": 1,
+      "newNativePairPathCount": 7,
+      "recoveredPairs": 0,
+      "recoveredOrigins": 0,
+      "sourceScopeRequiredOrdinals": [
+        3892,
+        3747,
+        2700,
+        2753,
+        2771,
+        2800,
+        3300,
+        3606
+      ],
+      "heldDamagedSourceHashes": [],
+      "retiredOrPendingSourceHashes": [],
+      "retiredOrPendingCanonicalHashes": [],
+      "retiredSemanticTargetHashes": []
+    }
+  }
+}

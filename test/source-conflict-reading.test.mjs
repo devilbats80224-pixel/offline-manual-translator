@@ -86,12 +86,49 @@ test('all five known disputed manufacturer rows and adjacent overview continuati
 });
 test('full, restored, partial, OCR, saved OCR and manual region call the source-conflict route; old hard-English shortcut is absent',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
- for(const [a,b] of [['const contradicted=sourceConflictFor','else if(restoredRow.unresolved'],['const conflict=sourceConflictFor(u.text,j.docConsumables,terms);','revisedResults[k]=result'],['async function refreshConflictImageSection','function documentMaintenanceFor'],['const conflict=sourceConflictFor(u.text,catalog,terms);','const cacheKey=JSON.stringify'],['const rawDraft=x.kind','if(!tr.sourceConflict'],['async function renderPatch','async function recognizeRegion']]){
-  const first=app.indexOf(a),last=app.indexOf(b,first);assert.ok(first>=0&&last>first);assert.match(app.slice(first,last),/readPrintedConflict\(/u);
+ for(const [a,b] of [['const contradicted=sourceConflictFor','const target=restoredRow.result[k];'],['const conflict=sourceConflictFor(u.text,j.docConsumables,terms);','revisedResults[k]=result'],['async function refreshConflictImageSection','function documentMaintenanceFor'],['const conflict=sourceConflictFor(u.text,catalog,terms);','const cacheKey=JSON.stringify'],['const rawDraft=x.kind','finishRawFigureCandidate(rawFigureAttempt'],['async function renderPatch','async function recognizeRegion']]){
+  const first=app.indexOf(a),last=app.indexOf(b,first);assert.ok(first>=0&&last>first,a+' → '+b);assert.match(app.slice(first,last),/readPrintedConflict\(/u,a+' → '+b);
  }
  assert.doesNotMatch(app,/conflict\?\{text:(?:u|x)\.text,.*untranslated:true/u);
- assert.match(app,/!a\.privateReviewedSlot&&!a\.publicTechnicalToken&&!a\.sourceConflict&&!a\.sourceFilenameFooter&&\$\('learning-collect'\)\.checked/u);
- assert.match(app,/let tr=guardDomainSenseDraft\(x\.text,rawDraft\)/u);
+ // Historical pending collection is retired; live association admission still
+ // requires current verified semantics, no source conflict and genuine commit.
+ assert.doesNotMatch(app,/\$\('learning-collect'\)\.checked/u);
+ assert.doesNotMatch(app,/appendLearning(?:Hint|Queue)\(/u);
+ const offer=app.match(/if\((!isOfficeSourceDocument\(j\.doc\)&&a\.verifiedProcedure===true&&!a\.pageBoundRecovery&&!a\.review&&!a\.issue&&remembered===null&&builtinText===null&&autoHit===null&&\s*j\.automaticScope&&memoryOption\.checkbox\.checked)\)\s*offerAutomaticProposal/u);
+ assert.ok(offer,'current automatic association starts only with verified current ordinary target');
+ const mayOffer=new Function('j','a','remembered','builtinText','autoHit','memoryOption','isOfficeSourceDocument','return '+offer[1]);
+ const invoke=(a,remembered=null)=>mayOffer({doc:{},automaticScope:'scope'},a,remembered,null,null,{checkbox:{checked:true}},()=>false);
+ assert.equal(invoke({verifiedProcedure:true}),true);
+ assert.equal(invoke({verifiedProcedure:true,review:true,sourceConflict:true,issue:'source-role-disagreement'}),false);
+ assert.equal(invoke({verifiedProcedure:true,pageBoundRecovery:true}),false);
+ assert.equal(invoke({verifiedProcedure:true},'existing'),false);
+ assert.match(app,/a\.sourceConflict===true&&a\.review===true&&a\.verifiedProcedure===true&&a\.issue==='source-role-disagreement'&&!a\.untranslated&&reviewedConflictAssociation\?\.receipt\.text===a\.text/u);
+ assert.match(app,/let tr=figureNumericDraftCurrent\(x\.text,guardDomainSenseDraft\(x\.text,rawDraft\)\)/u);
  assert.match(app,/!tr\.sourceConflict&&/u);
  assert.match(app,/!sourceConflictFor\(x\.source,job\.docConsumables,terms\)/u);
+});
+
+test('exact retained Fo18 and Fo28 conflicts only affect three printed roles, not whole installed manuals',async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}});
+ const {detectDocumentProfile}=await import('../src/document-profile.mjs'),{applyCatalogFacts}=await import('../src/public-catalog.mjs'),{reviewedCorpusTerms}=await import('../src/verified-corpus-terms.mjs'),{verifiedPublicSource}=await import('../src/verified-public-query.mjs');
+ const expected=new Map([['foamtec-18:1:26','• (1) HT179080 800 Grit 鑽石研磨頭（Diamond ScrubTIP®）'],['foamtec-28:1:19','• (1) HT4580D 800 Grit 鑽石研磨墊（Diamond ScrubPAD）'],['foamtec-28:1:23','• (1) HT4580DW-5 800 Grit 鑽石研磨帶（Diamond ScrubBelt®）']]);
+ const found=new Map();
+ for(const p of packs.filter(p=>['foamtec-18','foamtec-28'].includes(p.id))){
+  const sections=p.nativeSkeleton.map(s=>({...s,units:s.units.map(u=>({...u,text:u.orig}))})),profile=detectDocumentProfile(sections),defaults=parseGlossary(defaultTerms(profile)),catalogue=applyCatalogFacts(deriveConsumableTerms(sections),sections,[]),r=resolveScopedLexicalTerms({defaults,current:defaults,catalogue,reviewed:reviewedCorpusTerms(sections,p.rawSHA),reviewedAuthoritative:!!verifiedPublicSource(p.rawSHA)}),conflicts=new Set([...catalogue.conflicts,...r.conflicts]);
+  for(const [i,s] of sections.entries())for(const [n,u] of s.units.entries())if(catalogConflict(u.text,catalogue)||scopedLexicalConflict(u.text,r)){
+   const result=await resolveSourceConflictDraft(u.text,r.terms,conflicts,noModel,{...context,nativePageLines:s.units.map(u=>u.text)});
+   assert.ok(!result.untranslated&&result.sourceConflict&&result.review);found.set(p.id+':'+(i+1)+':'+n,result.text);
+  }
+ }
+ const corrected=expected.get('foamtec-28:1:19'),p=packs.find(p=>p.id==='foamtec-28'),source=p.nativeSkeleton[0].units[19].orig,lines=p.nativeSkeleton[0].units.map(u=>u.orig);
+ const {readAcceptedPageAssociation}=await import('../src/reviewed-accepted-page-associations.mjs'),{readApprovedDomainRelation}=await import('../src/approved-domain-relations.mjs');
+ assert.equal(readAcceptedPageAssociation({edition:p.rawSHA,page:1,kind:'body',source})?.translation,corrected);
+ assert.equal(readApprovedDomainRelation(source,lines,{documentDigest:p.rawSHA,sourcePage:1,sourceOrdinal:19}),corrected);
+ assert.equal(p.body[0].result[19],corrected);
+ assert.equal(found.has('foamtec-28:1:19'),false,'retired contradictory lexical candidate no longer triggers a false conflict');
+ expected.delete('foamtec-28:1:19');assert.deepEqual(found,expected);
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),restore=app.slice(app.indexOf('async function restoreBundledDraftReading'),app.indexOf('async function prepareLazyDraftPage'));
+ assert.doesNotMatch(restore,/return held\('(body|figure)-override'\)/u);
+ assert.match(restore,/if\(!change&&sourceConflictFor\(u\.text,catalog,termMap\)\)\{\s*const fresh=await readPrintedConflict/u);
+ assert.match(restore,/if\(!change&&sourceConflictFor\(line,catalog,termMap\)\)\{[\s\S]*?const fresh=await readPrintedConflict/u);
 });

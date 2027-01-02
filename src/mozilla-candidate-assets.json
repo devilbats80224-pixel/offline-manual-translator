@@ -1,0 +1,66 @@
+{
+  "schema": "mozilla-offline-zh-hant-candidate-v1",
+  "license": "MPL-2.0",
+  "sourceLanguage": "en",
+  "targetLanguage": "zh-Hant",
+  "engineRelease": "v0.6.0",
+  "engineRevision": "1de4a085d3a7afb625c51a60aabb5ad298e4059f",
+  "firefoxCommit": "2c8de06acae0a9edcbd1e0e49f951a0cbfe427a2",
+  "modelVersion": "3.0",
+  "architecture": "base-memory",
+  "registry": "https://firefox.settings.services.mozilla.com/v1/buckets/main/collections/translations-models-v2/records?sourceLanguage=en&targetLanguage=zh-Hant",
+  "assets": {
+    "mozilla-lex": {
+      "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/2fbf2d3e-9917-4564-8348-0bc0356de46c.zst",
+      "wireBytes": 1726096,
+      "wireSHA256": "efbff0226db207c2b698b711025e8a11c19ea66fc1cea816a6d182d2d3efff9d",
+      "bytes": 4057188,
+      "sha256": "d891404d1436a7334df12539fe30a26f9e9f2b80bd42fdb8b5f8849e8a1e942b"
+    },
+    "mozilla-model": {
+      "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/c21ec952-90bb-42dc-b245-7b73e90df282.zst",
+      "wireBytes": 32758465,
+      "wireSHA256": "8563ada56a7a07323979057d9185e69eec530f70dbc06c1001089cb3f4c01c9f",
+      "bytes": 43849787,
+      "sha256": "559ab90d723a58c1f1e2ab7cc12137bc667af5ba3e325e3eb30b5cdc930db520"
+    },
+    "mozilla-srcvocab": {
+      "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/103d9764-f969-4c25-9ac9-ac08bc628e07.zst",
+      "wireBytes": 346110,
+      "wireSHA256": "00736ec54a77532dd7c3f0c1473ed71503260465d67dc5c10d8096317ba932e4",
+      "bytes": 803694,
+      "sha256": "2266df70492162a249ab1c0154f929bd6098b246544c666c1a0d5a24dde7d2ea"
+    },
+    "mozilla-trgvocab": {
+      "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/349beae6-80c3-4e87-bfcb-4963d8f58882.zst",
+      "wireBytes": 350477,
+      "wireSHA256": "41c1ce6c9e1fa4eb330dcef5abe718d2c32574d4c6a43dd37b2f22ad9907154b",
+      "bytes": 751671,
+      "sha256": "22b91a4436d70b91ab8777c677252ab5fae2bc284d71f977df5206c110e3444c"
+    },
+    "mozilla-wasm": {
+      "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-wasm-v2/a76f9efe-b185-4a7f-9c3b-5f5d216d12e6.zst",
+      "wireBytes": 1211955,
+      "wireSHA256": "327fcfc7b7e9d95f6fa0844ebf899cfc05469872ef02d3aef5783182839a6255",
+      "bytes": 4960506,
+      "sha256": "f38ef807636a7c994afedaab7ff8ffe0d590d21897f05139f747b80fd7bbe926"
+    }
+  },
+  "code": {
+    "glue": {
+      "url": "https://raw.githubusercontent.com/mozilla-firefox/firefox/2c8de06acae0a9edcbd1e0e49f951a0cbfe427a2/toolkit/components/translations/bergamot-translator/bergamot-translator.js",
+      "bytes": 99827,
+      "sha256": "972fa0450146fe06f4006a2ba56e8c4834403e27873cfe47fb3ba85aa7b9b082"
+    },
+    "worker": {
+      "url": "https://raw.githubusercontent.com/mozilla-firefox/firefox/2c8de06acae0a9edcbd1e0e49f951a0cbfe427a2/toolkit/components/translations/content/translations-engine.worker.js",
+      "bytes": 27584,
+      "sha256": "e6f898653b6bbc1b3626251a03e037dec65465c17288b08882352320068bdd79"
+    },
+    "license": {
+      "url": "https://raw.githubusercontent.com/mozilla-firefox/firefox/2c8de06acae0a9edcbd1e0e49f951a0cbfe427a2/toolkit/components/translations/bergamot-translator/LICENSE",
+      "bytes": 16725,
+      "sha256": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5"
+    }
+  }
+}

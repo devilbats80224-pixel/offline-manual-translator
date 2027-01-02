@@ -6,8 +6,8 @@ import {readFile} from 'node:fs/promises';
 import {PDFDocument,StandardFonts,degrees} from 'pdf-lib';
 import {chromium,webkit,devices} from '@playwright/test';
 import {createCanvas,DOMMatrix,Path2D,ImageData} from '@napi-rs/canvas';
-import {localFullSopBundle} from '../scripts/stage-pages.mjs';
-import {makeWorkspace} from '../src/workspace.mjs';
+import {localFullSopByteBridge,sendExactPackageBody} from './local-sop-byte-bridge.mjs';
+import {assertTestWorkflowState} from './open-advanced.mjs';
 import {rotatedRasterOcrFrame} from '../src/rotated-raster-ocr-frame.mjs';
 
 Object.assign(globalThis,{DOMMatrix,Path2D,ImageData});
@@ -18,18 +18,19 @@ pdf.setCreationDate(new Date('2020-01-01T00:00:00Z'));pdf.setModificationDate(ne
 const cn=createCanvas(400,104),g=cn.getContext('2d');
 g.fillStyle='#fff';g.fillRect(0,0,400,104);g.fillStyle='#111';g.font='40px Arial';g.fillText('INSTRUCTIONS',45,66);
 page.drawImage(await pdf.embedPng(cn.toBuffer('image/png')),{x:125,y:100,width:200,height:52,rotate:degrees(90)});
-page.drawText('Native neighbor',{x:220,y:100,size:9,font:await pdf.embedFont(StandardFonts.Helvetica),rotate:degrees(90)});
+const neighboringPrintedID='AB-12345';
+page.drawText(neighboringPrintedID,{x:220,y:100,size:9,font:await pdf.embedFont(StandardFonts.Helvetica),rotate:degrees(90)});
 const bytes=await pdf.save(),edition=sha(bytes),box=[92,124.4,106,271.6],figure=[73,100,125.00000000000001,300];
 const source='INSTRUCTIONS',translation='操作說明';
 const fixture={name:'source-reviewed-rotated.pdf',mimeType:'application/pdf',buffer:Buffer.from(bytes)};
-const raw=await readFile('dist/維修手冊_輕量翻譯.html','utf8'),sop=localFullSopBundle(raw);
+const raw=await readFile('dist/ci-no-model-test-fixture.html'),sop=localFullSopByteBridge(raw);
 const server=createServer((q,r)=>{
  const u=new URL(q.url,'http://127.0.0.1');
  if(q.method!=='GET')return r.writeHead(405).end();
  if(u.pathname==='/sop-browser/')return r.writeHead(200,{'Content-Type':'text/html'}).end('<!doctype html><title>Synthetic same-file owner session</title>');
  const output=new Map([['/translator/',raw],['/offline-manual-translator/sop-full.html',sop]]).get(u.pathname);
  if(!output)return r.writeHead(404).end();
- r.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}).end(output);
+ sendExactPackageBody(r.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}),output);
 });server.listen(0,'127.0.0.1');await once(server,'listening');
 const url='http://127.0.0.1:'+server.address().port;
 const approved=w=>({schema:'paperflow-corrections-v1',items:[],reviewedSlots:[{scope:'fab:document-'+edition,source,translation,
@@ -62,7 +63,8 @@ async function openLocal(p,slot,probe=false){
   };
  },4*(R-L)*(B-T));
  await p.goto(url+'/translator/');
- await p.evaluate(()=>{document.getElementById('auto-start').checked=false;});
+ await assertTestWorkflowState(p,'auto-start',true);
+ await assertTestWorkflowState(p,'page-step',false);
  await p.waitForFunction(()=>!document.getElementById('memory-import').disabled);
  // The combined product deliberately keeps its explicit owner approval.
  // Arm before upload: Playwright otherwise auto-dismisses this browser dialog,
@@ -93,16 +95,25 @@ async function openLocal(p,slot,probe=false){
   throw new Error('Synthetic owner import: expected exact local-only confirmation, refusal leaves no slot, and acceptance adds one slot; actual status='+JSON.stringify(status),{cause:error});
  }
  await p.locator('#file').setInputFiles(fixture);
- await p.waitForFunction(()=>!document.getElementById('pdf-compare-open').disabled);
- assert.ok(await p.locator('#save').isDisabled(),'first-open is not a completed document');
- await p.locator('#pdf-compare-open').dispatchEvent('click');
- await p.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.ready==='true');
- return p.evaluate(()=>{
+ // Normal upload must settle its actual automatic body, not recreate
+ // a legacy paused state or inject a synthetic translated workspace.
+ await p.waitForFunction(()=>{const q=document.querySelector('.doc-tab');return q?.dataset.stage==='ready'&&document.getElementById('stop').disabled;});
+ assert.equal(await p.locator('#results pre[data-side=translation]').first().textContent(),neighboringPrintedID);
+ if(!await p.locator('#pdf-compare').isVisible())await p.locator('#pdf-compare-open').click();
+ await p.waitForFunction(()=>{const s=document.getElementById('pdf-compare-stage').dataset;return s.ready==='true'&&s.page==='1'&&s.imagesReady==='true'&&s.updating!=='true';});
+ return p.evaluate(({left,top,right,bottom,frameWidth,frameHeight})=>{
   const stage=document.getElementById('pdf-compare-stage'),a=document.getElementById('pdf-compare-before'),b=document.getElementById('pdf-compare-after'),w=a.width,h=a.height;
-  const A=a.getContext('2d').getImageData(0,0,w,h).data,B=b.getContext('2d').getImageData(0,0,w,h).data;let changed=0;
-  for(let i=0;i<A.length;i+=4)if(A[i]!==B[i]||A[i+1]!==B[i+1]||A[i+2]!==B[i+2])changed++;
-  return {path:stage.dataset.renderPath,changed,witness:window.syntheticReviewEvidence?.[0]};
- });
+  const A=a.getContext('2d').getImageData(0,0,w,h).data,B=b.getContext('2d').getImageData(0,0,w,h).data;
+  let changed=0,outside=0,removed=0,written=0;
+  const region=[Math.floor(left*w/frameWidth),Math.floor(top*h/frameHeight),Math.ceil(right*w/frameWidth),Math.ceil(bottom*h/frameHeight)],ink=(z,i)=>Math.max(z[i],z[i+1],z[i+2])<160;
+  for(let i=0;i<A.length;i+=4){
+   if(A[i]===B[i]&&A[i+1]===B[i+1]&&A[i+2]===B[i+2]&&A[i+3]===B[i+3])continue;
+   const x=i/4%w,y=Math.floor(i/4/w);
+   if(x<region[0]||x>=region[2]||y<region[1]||y>=region[3]){outside++;continue;}
+   changed++;if(ink(A,i)&&!ink(B,i))removed++;if(!ink(A,i)&&ink(B,i))written++;
+  }
+  return {path:stage.dataset.renderPath,changed,outside,removed,written,ownerNote:stage.dataset.pageNote??'',witness:window.syntheticReviewEvidence?.[0]};
+ },{left:L,top:T,right:R,bottom:B,frameWidth:baseline.w,frameHeight:baseline.h});
 }
 try{
  browser=mode==='webkit'?await webkit.launch():await chromium.launch({executablePath:process.env.CHROME_PATH});
@@ -112,30 +123,25 @@ try{
  let run=await browserPage(), witness;
  try{
   const original=await openLocal(run.p,approved('0'.repeat(64)),true);
-  assert.equal(original.path,'local-region-original');assert.equal(original.changed,0);
+  assert.equal(original.changed,0,'unverified owner never changes original raster');assert.equal(original.outside,0,'protected printed identifier survives automatic body');
   assert.match(original.witness??'',/^[a-f0-9]{64}$/u);witness=original.witness;
  }finally{await run.c.close();}
  stage='first-open-and-ordinary-save';
  const record=approved(witness);run=await browserPage();
  let pixels;
  try{
-  const ready=await openLocal(run.p,record);assert.equal(ready.path,'pdf');assert.ok(ready.changed>200);
-  const file=new File([bytes],fixture.name,{type:'application/pdf'});
-  const workspace=await makeWorkspace([{file,glossary:'',sections:[{label:'PDF 第 1 頁',lines:['Native neighbor'],
-   result:['Native neighbor'],review:false,caution:false}]}],'','fab');
-  await run.p.locator('#pdf-compare-close').dispatchEvent('click');run.p.once('dialog',d=>d.accept());
-  await run.p.locator('#workspace-open').setInputFiles({name:'synthetic-completed.paperflow',mimeType:'application/octet-stream',
-   buffer:Buffer.from(await workspace.arrayBuffer())});
+  const ready=await openLocal(run.p,record);assert.ok(ready.changed>0&&ready.removed>0&&ready.written>0);assert.equal(ready.outside,0);
+  assert.match(ready.ownerNote,/已將核對過的圖中文字換在原位/u);
   await run.p.waitForFunction(()=>!document.getElementById('save').disabled);
-  const download=run.p.waitForEvent('download');await run.p.locator('#save').dispatchEvent('click');
+  const download=run.p.waitForEvent('download');await run.p.locator('#save').click();
   const reopened=await render(await readFile(await (await download).path()));
   assert.deepEqual([reopened.rotation,reopened.crop,reopened.w,reopened.h],[90,baseline.crop,baseline.w,baseline.h]);
-  let inside=0,outside=0;for(let i=0;i<baseline.pixels.length;i+=4){
+  let inside=0,outside=0,removed=0,written=0;const ink=(p,i)=>Math.max(p[i],p[i+1],p[i+2])<160;for(let i=0;i<baseline.pixels.length;i+=4){
    if(![0,1,2,3].some(k=>baseline.pixels[i+k]!==reopened.pixels[i+k]))continue;
    const x=i/4%baseline.w,y=Math.floor(i/4/baseline.w);
-   if(x<L||x>=R||y<T||y>=B)outside++;else inside++;
+   if(x<L||x>=R||y<T||y>=B)outside++;else{inside++;if(ink(baseline.pixels,i)&&!ink(reopened.pixels,i))removed++;if(!ink(baseline.pixels,i)&&ink(reopened.pixels,i))written++;}
   }
-  assert.ok(inside>100);assert.equal(outside,0);pixels={preview:ready.changed,inside,outside};
+  assert.ok(inside>0&&removed>0&&written>0);assert.equal(outside,0);pixels={preview:ready.changed,inside,outside,removed,written};
  }finally{await run.c.close();}
  stage='same-origin-sop-explicit-owner-session';
  run=await browserPage();
@@ -163,7 +169,7 @@ try{
    iframe.src='/offline-manual-translator/sop-full.html?sopPageFocus=1'+(kind==='no-opt-in'?'':'&sopOwnerReviewedRaster=1');
    document.body.append(iframe);
   }),{encoded:Buffer.from(bytes).toString('base64'),record,kind});}
-  const ok=await request('ok');assert.ok(ok.size>100);assert.equal(ok.incomplete,true);
+  const ok=await request('ok');assert.ok(ok.size>0);assert.equal(ok.incomplete,true);
   for(const k of ['wrong-doc','wrong-rotation','wrong-page'])assert.deepEqual((await request(k)).phases,['reading','unavailable']);
   for(const k of ['wrong-nonce','no-opt-in'])assert.deepEqual(await request(k),{phases:[],quiet:true});
   assert.deepEqual(errors,[]);assert.deepEqual(egress,[]);

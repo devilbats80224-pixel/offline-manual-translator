@@ -38,3 +38,18 @@ test('reviewed cover geometry does not bypass OCR after a change or ambiguity',a
  assert.equal((await get(r.proof,[[0,0,60,80]])).wordmarks.size,0);
  assert.equal((await get([h('a'),...r.proof.slice(1)],[asset.anchor])).wordmarks.size,0);
 });
+
+test('exact retained Fo08 raw manifest reuses already proved 18-page drawing graph without new OCR or decoding',async()=>{
+ const {publishedPhotoScopes,exactReviewedRawPhotoProof,reviewedFigurePlan,reviewedWordmarkPageMaySkipScan}=await import('../src/reviewed-figure-scope.mjs');const r=publishedPhotoScopes.find(x=>x.id==='foamtec-08'),source={id:r.id,key:r.edition},origin=(await import('../src/verified-public-query.mjs')).verifiedCanonicalPublicSourceOrigin(r.rawSHA,r.rawBytes,18);const proof=exactReviewedRawPhotoProof({source,origin});assert.deepEqual(proof,r.proof);assert.ok(Object.isFrozen(proof));for(const bad of [{...origin,sha256:'f'.repeat(64)},{...origin,bytes:origin.bytes+1},{...origin,pages:17},{...origin,id:'other'}])assert.equal(exactReviewedRawPhotoProof({source,origin:bad}),null);assert.equal(exactReviewedRawPhotoProof({source:{...source,key:'a'.repeat(64)},origin}),null);
+ const plan=await reviewedFigurePlan({source,prove:()=>proof,rasterAt:()=>[r.reviewedWordmarks[0].anchor,[0,0,10,10]]});assert.equal(plan.photos.size,16);assert.equal(plan.photos.has(1),false);assert.equal(plan.photos.has(11),false);assert.equal(plan.wordmarks.size,1);assert.equal(reviewedWordmarkPageMaySkipScan(plan.wordmarks.get(1),{rasterCount:2}),false,'extra image must remain discoverable');
+});
+
+test('only exact same reviewed wordmark owner removes the second Wilshire paint box',async()=>{
+ const {dedupeReviewedWordmarkPaint}=await import('../src/reviewed-figure-scope.mjs'),{vendorWordmarkCaption}=await import('../src/supply-labels.mjs');
+ const anchor=[220.0800018,636.1199951,389.7340088,718.6199951],box=[220.1333333,658.2666666,388.2666666,665.4666666];
+ const part={i:1,box,figure:anchor},other={i:2,box:[400,650,410,660],figure:[400,640,450,690]},section={imageAnchor:anchor,lines:[vendorWordmarkCaption.source,'Wilshire Contamination Control Division','Wilshire Contamination Control Division','unknown'],result:['previous caption','Wilshire 污染管制部','Wilshire 污染管制部','unknown'],labelBoxes:[part,other],publicImageOcrObservations:[3]};
+ const out=dedupeReviewedWordmarkPaint(section,{anchor},vendorWordmarkCaption);
+ assert.deepEqual(out.labelBoxes,[other]);assert.equal(out.result[0],vendorWordmarkCaption.translation);assert.deepEqual(out.lines,section.lines);assert.deepEqual(out.publicImageOcrObservations,[3]);
+ assert.equal(dedupeReviewedWordmarkPaint(section,{anchor:[0,0,1,1]},vendorWordmarkCaption),section);
+ assert.equal(dedupeReviewedWordmarkPaint({...section,imageAnchor:[0,0,1,1]},{anchor},vendorWordmarkCaption).labelBoxes.length,2);
+});

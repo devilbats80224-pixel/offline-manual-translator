@@ -15,7 +15,7 @@ test('both factory profiles cover cross-process terms without giving bare ambigu
   const m=parseGlossary(defaultTerms(profile));
   for(const [english,chinese] of contexts){
    assert.equal(m.get(english.toLowerCase()),chinese);
-   assert.ok(tokens('Term: '+english+'.',m).some(x=>x.old===english&&x.value===chinese+'（'+english+'）'));
+   assert.ok(tokens('Term: '+english+'.',m).some(x=>x.old===english&&x.value===chinese));
   }
   assert.equal(m.has('sort'),false);
   assert.equal(m.has('beam'),false);

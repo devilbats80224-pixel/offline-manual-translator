@@ -99,7 +99,13 @@ test('known cleaning grammar applies to unseen manuals without a model-name matc
 
 test('coordinated cleaning actions translate all roles and preserve the repeat range and grit levels',async()=>{
  const done=async s=>(await renderText(s,new Map(),async()=>null,{documentMaintenanceContext:true})).text;
- assert.match(await done('After scrubbing entire front side of the graphite electrode with the 180 Grit Diamond ScrubPAD, using the same technique described above, repeat steps 5 – 9 using the 400 Grit Diamond ScrubPAD'),/180 號.*正面.*400 號.*步驟 5～9/u);
+ const source='After scrubbing entire front side of the graphite electrode with the 180 Grit Diamond ScrubPAD, using the same technique described above, repeat steps 5 – 9 using the 400 Grit Diamond ScrubPAD';
+ const rendered=await renderText(source,new Map(),async()=>{throw Error('closed grade and repeated steps cannot infer');},{documentMaintenanceContext:true});
+ const {printedNumericInvariant}=await import('../src/printed-literal-policy.mjs');
+ assert.match(rendered.text,/180 Grit 鑽石研磨墊（Diamond ScrubPAD）.*石墨電極.*正面.*步驟 5 – 9.*400 Grit 鑽石研磨墊（Diamond ScrubPAD）/u);
+ assert.match(rendered.text,/\bGrit\b/u);assert.equal(printedNumericInvariant(source,rendered.text.replace(/\bGrit\b/gu,'號')).exact,false);assert.equal(printedNumericInvariant(source,rendered.text).exact,true);
+ assert.equal(printedNumericInvariant(source,rendered.text.replace('5 – 9','9 – 5')).exact,false);
+ assert.equal(printedNumericInvariant(source,rendered.text.replace('400 Grit','401 Grit')).exact,false);
  assert.match(await done('In conjunction with using the Grit Diamond ScrubPAD, continue to rinse off the outer electrode with DI water (See Fig 17)'),/研磨墊刷洗時.*去離子水沖洗外電極.*17/u);
  assert.match(await done('Fig 2: Pulling the UltraSOLV® Foam Wiper across the electrode'),/圖 2.*UltraSOLV.*擦過電極/u);
  const wrong='After scrubbing entire front side of the graphite electrode with the 180 Grit Diamond ScrubPAD, using the same technique described above, repeat steps 5 – 9 using the 400 Grit Diamond ScrubPAD unless the shield is loose';
@@ -157,7 +163,7 @@ test('reviewed photo-only skips require the exact drawing edition and never incl
 test('clear workshop wording preserves a wetting step and does not invent ultrasonic equipment',async()=>{
  const ctx={documentMaintenanceContext:true};
  const wet=await renderText('Take 220 Grit Diamond ScrubPAD and moisten with DI water',new Map(),async()=>null,ctx);
- assert.match(wet.text,/取 220 號鑽石研磨墊.*去離子水沾濕/u);
+ assert.match(wet.text,/取 220 Grit 鑽石研磨墊.*去離子水沾濕/u);
  const tool=await renderText('Place the outer electrode in Ultrasonic Sink to help rinse the part effectively (See Fig 19)',new Map(),async()=>null,ctx);
  assert.match(tool.text,/外電極放進超音波清洗槽.*19/u);
  const picture=await renderText('Fig 21: Particles removed by UltraSOLV® Foam Wiper AFTER soaking in Ultrasonic Sink',new Map(),async()=>null,ctx);

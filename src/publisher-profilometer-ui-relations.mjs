@@ -1,3 +1,4 @@
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 // Printed profilometer controls, motion order, measurement and safety.
 // Names of missing icon-only buttons are never inferred from nearby text.
 const controls=new Map([
@@ -9,6 +10,48 @@ const controls=new Map([
 const label=x=>controls.has(x)?controls.get(x)+'（'+x+'）':null;
 export function readPublisherProfilometerUi(t,ctx){
  if(!ctx)return null;let m;
+ // Printed setup/analysis context distinguishes the tool's profile file
+ // from a user's personal profile and its Stage Control button from its
+ // control-stage destination screen. Do not invent an icon label.
+ const profile='a. Right-click on your profile in the analysis workflow (right-side window) to save',plain='plaintext data.';
+ if(t===profile&&ctx.prev==='to load your data in the Apex Analysis Suite.'&&ctx.next===plain&&ctx.next2==='Finishing up:')
+  return 'a. 在分析工作流程（右側視窗）中，以滑鼠右鍵按一下你的設定檔以儲存';
+ if(t===plain&&ctx.prev===profile&&ctx.prev2==='to load your data in the Apex Analysis Suite.'&&ctx.next==='Finishing up:')return '純文字資料。';
+ if(t==='2. Navigate to the Control Stage screen by pressing “Stage Control ( )" button.'&&ctx.prev==='right corner.'&&ctx.prev2==='1. Save the data as desired, then exit the Analysis screen by clicking the X button in the top'&&ctx.next==='3. Press "MAN LOAD (')
+  return '2. 按下平台控制（Stage Control）鍵，進入控制平台畫面。';
+
+ // The recipe editor's four separately printed cells straddle the
+ // original icons. This exact contextual sequence is not a user profile,
+ // food recipe or stage of a process. Never name the unprinted icons.
+ const profileRows=['KLA P-7 Contact Profiler SOP','i. Profile Type: Determines whether the recipe is for peaks (','), valleys (','), or','both (','5. Once the scanning parameters are determined, press the "Stage Control ( )" button to return to the stage control screen.','Loading the sample:','1. Check if the the stage is in the sample-loading position. If the stage is not in the loading position, press "MAN LOAD ('];
+ const profileTargets=['i. 輪廓類型：決定配方適用於凸峰（','）、凹谷（','）或','兩者（','5. 確定掃描參數後，按下「Stage Control（載台控制）」（）按鈕，回到載台控制畫面。'];
+ const profileIndex=profileRows.indexOf(t);
+ if(profileIndex>=1&&profileIndex<=5){
+  const available=[ctx.prev3,ctx.prev2,ctx.prev,t,ctx.next,ctx.next2,ctx.next3];
+  if(available.every((v,j)=>{const expected=profileRows[profileIndex+j-3];return expected===undefined||v===expected;}))return profileTargets[profileIndex-1];
+ }
+
+ // Native text around two independently printed inline controls. Only
+ // the visible text pieces are translated here: the image lane owns each
+ // actual button and its reading. Never supply an inferred button label.
+ const levelText='1. Before performing analysis, level the data.',levelA='a. Press the',levelButton='button.',levelDrag='b. Drag the level cursors to two points you know are level.',levelC='c. Press',levelSave='again to save the tilt position.';
+ if(t===levelText&&ctx.prev==='Analyzing the data:'&&ctx.next===levelA&&ctx.next2===levelButton&&ctx.next3===levelDrag)
+  return '1. 進行分析前，先對資料進行水平校正。';
+ if(t===levelA&&ctx.prev===levelText&&ctx.next===levelButton&&ctx.next2===levelDrag)return 'a. 按下';
+ if(t===levelButton&&ctx.prev===levelA&&ctx.prev2===levelText&&ctx.next===levelDrag)return '按鈕。';
+ if(t===levelDrag&&ctx.prev===levelButton&&ctx.prev2===levelA&&ctx.next===levelC&&ctx.next2===levelSave)
+  return 'b. 將水平校正游標拖曳到兩個已知為同一水平高度的點。';
+ if(t===levelC&&ctx.prev===levelDrag&&ctx.prev2===levelButton&&ctx.next===levelSave)return 'c. 再次按下';
+ if(t===levelSave&&ctx.prev===levelC&&ctx.prev2===levelDrag&&/^2\. Analyze data by dragging the measurement cursors\b/u.test(ctx.next??''))
+  return '以儲存傾斜位置。';
+
+ // Actual native save vs plaintext export are different file roles.
+ // Preserve non-plaintext readability and future analysis without
+ // inventing encryption or a new export step, and bind the next action.
+ if((m=t.match(/^(\d+)\. To save your data, use the “File” menu to save the scan to the computer\. The file cannot be read plaintext but will be available for future analysis\.$/u))&&
+    ctx.next===String(Number(m[1])+1)+'. To save data plaintext, press'&&
+    /\b(?:STATS|scan data|measurement|cursors)\b/iu.test(ctx.prev??''))
+  return m[1]+'. 若要儲存資料，使用「檔案（File）」選單將掃描結果儲存到電腦。檔案無法以純文字讀取，但可供日後分析。';
  if((m=t.match(/^(\d+\.) Click on “(Scan Recipe|XY)”$/u)))return m[1]+' 點選 '+label(m[2])+'。';
  if((m=t.match(/^(\d+\.) Click on “(Man Load)” to move the stage to the load\/unload position$/u)))return m[1]+' 點選 '+label(m[2])+'，將載台移至裝載／卸載位置。';
  if((m=t.match(/^(\d+\.) Click on “(Man Load)” again to move the sample to the scan position\.\\?$/u)))return m[1]+' 再次點選 '+label(m[2])+'，將樣品移至掃描位置。';
@@ -73,4 +116,39 @@ export function readPublisherProfilometerUi(t,ctx){
  if(t===level[1]&&ctx.prev===level[0]&&ctx.next===level[2])return '使其位於兩個等高的區域上方，視需要擴大游標的測量範圍，並';
  if(t===level[2]&&ctx.prev===level[1]&&ctx.prev2===level[0])return '再次點選 '+label('Level')+'。';
  return null;
+}
+
+// The two independently reviewed KLA source editions have this same
+// split reference to Table 1 (the following owner is "Parameters."). The
+// full exact current page digest distinguishes it from an unrelated recipe
+// or a guessed table/control caption; no native paint authority is issued.
+const defaultRecipeReferenceSources=new Map([
+ ['f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793',{page:3,sha:'6aab143bf291f72f7742aeee93091ab0561afee4c1e630936ce15143b58b60dd',target:'6.2.3.3 依特徵大小及深度設定參數。參見表 1，預設配方',targetSpan:'表 1，預設配方'}],
+ ['762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3',{page:4,sha:'433aa9fad6ca9e8ccbe136ccbcee479141f29e3a95bbffd1efe0138476f83b0c',target:'6.2.3.3 依特徵尺寸／深度設定參數。參見表 1：預設配方',targetSpan:'表 1：預設配方'}]
+]);
+export const defaultRecipeReferenceSource='6.2.3.3 Set the parameters according to feature size/depth. See Table 1, Default Recipe';
+export function readCurrentProfilometerDefaultRecipeReference(source,lines,{edition,page}={}){
+ if(source!==defaultRecipeReferenceSource||!Array.isArray(lines)||!lines.every(v=>typeof v==='string'))return null;
+ const i=lines.indexOf(source);
+ if(i<2||lines.lastIndexOf(source)!==i||lines[i-2]!=='6.2.3.1 Go to the Recipe menu.'||lines[i-1]!=='6.2.3.2 Select New.'||lines[i+1]!=='Parameters.'||lines[i+2]!=='6.2.3.4 Go to the Recipe menu.'||lines[i+3]!=='6.2.3.5 Select Save As to save your new recipe.')return null;
+ const sha=boundedSourceSHA256(JSON.stringify(lines)),pins=edition===undefined?[...defaultRecipeReferenceSources.values()]:[defaultRecipeReferenceSources.get(edition)];
+ const pin=pins.find(p=>p?.sha===sha&&(page===undefined||page===p.page));if(!pin)return null;
+ return Object.freeze({source,target:pin.target,sourceSpan:'Table 1, Default Recipe',targetSpan:pin.targetSpan});
+}
+
+// Exact reviewed source-page reading at the authored three-toolbar-icon
+// gap. Its two native owners are a contextual pair, not standalone global
+// translations. Preserve authored opening/closing punctuation around the
+// independently retained original icons; no inferred icon labels.
+const toolbarRecipeScope=Object.freeze({
+ edition:'74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c',page:3,
+ sha:'85f071f741e947c2dbd8216832f190e2db8184ea97a436c2076f9304f06ce0b4',
+ sources:Object.freeze(['3. On the toolbar, you can find buttons to create a new recipe or to load/save the recipe (','). You may load the previously made scan recipe or create your own.']),
+ targets:Object.freeze(['3. 工具列上有建立新配方、載入／儲存配方的按鈕（','）。可載入先前建立的掃描配方，或自行建立。'])
+});
+export function readCurrentProfilometerToolbarRecipe(source,lines,{edition,page}={}){
+ if(edition!==toolbarRecipeScope.edition||page!==toolbarRecipeScope.page||!Array.isArray(lines)||!lines.every(v=>typeof v==='string')||boundedSourceSHA256(JSON.stringify(lines))!==toolbarRecipeScope.sha)return null;
+ const at=toolbarRecipeScope.sources.indexOf(source);
+ if(at<0||lines[10+at]!==source||lines.lastIndexOf(source)!==10+at)return null;
+ return Object.freeze({source,target:toolbarRecipeScope.targets[at],sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
 }

@@ -6,15 +6,28 @@ import {tmpdir} from 'node:os';
 import {randomUUID,createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
+import {build} from 'esbuild';
 const token=randomUUID(),dir=await mkdtemp(join(tmpdir(),'paperflow-physical-fixture-'));
 const profile=await mkdtemp(join(tmpdir(),'paperflow-browser-fixture-'));
 const source=resolve('src');
+// Real production modules now share the ordinary source-proof archive
+// dependency graph (including bare pdf-lib). The test-only loopback page
+// cannot resolve Node package specifiers. Bundle exactly these actual
+// entrypoints once, using the same browser module graph and singleton
+// identities instead of introducing a mock or bypassing a source guard.
+const sourceProof=(await build({stdin:{contents:`export {openDocumentHistory} from './src/document-history.mjs';
+export {makeLocalBackup,selectBackupRestore,flushFolderRemovals} from './src/local-document-backup.mjs';
+export {createDurableMemory,indexedMemoryIO} from './src/local-durable-memory.mjs';
+export {readCorrections,serializeCorrections} from './src/translation-memory.mjs';`,resolveDir:process.cwd()},bundle:true,format:'esm',platform:'browser',write:false,logLevel:'silent'})).outputFiles[0].contents;
+const {frameSourceAssets}=await import('../src/public-draft-first-preview.mjs');
+const assets=['approved-native-group-source-extent.json','approved-native-compact-group-source-extent.json','current-fo13-p3-original-photo-source.json','compact-approved-separate-whole-members.json','compact-pecvd-original-adjacent-source.json','compact-reviewed-ui-original-source.json','compact-reviewed-vector-wordmark-source.json','compact-reviewed-original-graphic-rosters.json','compact-original-photo-closures.json','compact-original-source-catalogue-proof.json','public-local-photo-labels.json','az-pecvd-p2-lower-source-roster.json','az-pecvd-p2-toolbar-source-roster.json','current-photo-source-reading-a1-second.json','current-photo-source-reading-a1-third.json','current-photo-source-reading-a1.json','fo04-orthogonal-original-source-review.json','fo10-tiled-cover-logical-source.json','fo13-exact-original-graphic-archive.json','fo13-partial-original-photo-source.json','foamtec-09-original-graphic-source-evidence.json','retrospective-photo-reading-fo21.json','retrospective-photo-reading-fo25-33.json','retrospective-photo-reading-fo28-remaining.json','compact-uic-current-ui-source.json','compact-wordmark-original-role.json','az-pecvd-p3-original-ui-source-roster.json','current-camera-source-corrections.json','current-photo-native-contamination-corrections.json','current-photo-source-reading-sole.json','current-zero-raster-vector-reading.json','legacy-office-pins.json','exact-authored-clock-source-pin.json','exact-authored-outline-source-pin.json','exact-authored-rit-outline-source-pins.json','exact-authored-supplier-source-pins.json','exact-authored-temperature-range-pins.json','public-embedded-image-draft-catalog.json','recovered-vector-source-review.json','retained-local-terminology-corrections.json','retained-visible-outline-prefix-rebind.json','public-technical-phrase-pack.json','public-reconstructed-body-catalog.json','native-filename-footer-catalog.json','native-connective-outlines.json','reviewed-complete-native-source-groups.json','public-manual-source-manifest.json','reviewed-recovered-native-target.json','reviewed-accepted-page-associations.json','positive-approved-semantic-reference-index.json','reviewed-adjacent-graphic-label-pins.json','reviewed-current-closed-label-aliases.json','current-reviewed-cover-graphic-source.json','reviewed-public-contextual-seed.json','verified-contextual-backfill.json','retired-bundled-contextual-memory-keys.json',...frameSourceAssets,'public-draft-result-pack.json','public-historical-draft-catalog.json','public-retained-reading-alignment.json','public-local-native-group-reading.json','public-local-direct-image-labels.json','public-reviewed-ui-text-backing.json','public-reviewed-ui-legend-layout.json','public-reviewed-ui-blank-panels.json','known-recovered-retained-reading-catalog.json','public-oxs-retained-combined-proof.json','public-accepted-callback-archive-proof.json','public-accepted-callback-batch-proof.json','public-retained-searchable-frame-proof.json','public-qualified-frame-supersession-proof.json','public-retained-graphic-search-proof.json','public-oxs-retained-search-positions.json','raster-wordmark-allowlist.json','public-graphic-fragment-catalog.json','retrospective-photo-reading-next.json','retrospective-photo-reading-tel-lithius.json','reviewed-current-context-successors.json'];
 const names=new Set(['paperflow-local-backup-v1.json','paperflow-data-a.v1.json','paperflow-data-b.v1.json']);
 const server=createServer(async(req,res)=>{
  try{
   const u=new URL(req.url,'http://localhost');
   if(req.method==='GET'&&u.pathname==='/')return res.writeHead(200,{'content-type':'text/html'}).end('<title>Synthetic full origin clear proof</title>');
-  if(req.method==='GET'&&['/src/public-technical-phrase-pack.json','/src/public-reconstructed-body-catalog.json','/src/native-filename-footer-catalog.json'].includes(u.pathname))return res.writeHead(200,{'content-type':'application/json'}).end(await readFile(join(source,u.pathname.slice('/src/'.length))));
+  if(req.method==='GET'&&u.pathname==='/src/full-origin-proof.mjs')return res.writeHead(200,{'content-type':'text/javascript'}).end(Buffer.from(sourceProof));
+  if(req.method==='GET'&&assets.some(asset=>u.pathname==='/src/'+asset))return res.writeHead(200,{'content-type':'application/json'}).end(await readFile(join(source,u.pathname.slice('/src/'.length))));
   const m=u.pathname.match(/^\/src\/([a-z-]+\.mjs)$/);
   if(m&&req.method==='GET')return res.writeHead(200,{'content-type':'text/javascript'}).end(await readFile(join(source,m[1])));
   const path=u.pathname.split('/'),name=path[4];
@@ -38,10 +51,7 @@ async function launch(){
  page=ctx.pages()[0]??await ctx.newPage();await page.goto(origin);
 }
 async function phase(mode,op){return page.evaluate(async ({token,mode,op})=>{
- const {openDocumentHistory}=await import('/src/document-history.mjs');
- const {makeLocalBackup,selectBackupRestore,flushFolderRemovals}=await import('/src/local-document-backup.mjs');
- const {createDurableMemory,indexedMemoryIO}=await import('/src/local-durable-memory.mjs');
- const {readCorrections,serializeCorrections}=await import('/src/translation-memory.mjs');
+ const {openDocumentHistory,makeLocalBackup,selectBackupRestore,flushFolderRemovals,createDurableMemory,indexedMemoryIO,readCorrections,serializeCorrections}=await import('/src/full-origin-proof.mjs');
  const makeMemory=()=>createDurableMemory({move:indexedMemoryIO(indexedDB),seed:()=>({}),validate:x=>({
   automatic:'',glossary:'',corrections:x?.corrections?serializeCorrections(readCorrections(x.corrections)):''})});
  const h=await openDocumentHistory({dbName:'paperflow-proof-'+mode}),key=n=>n.toString(16).padStart(64,'0');
@@ -107,8 +117,8 @@ async function phase(mode,op){return page.evaluate(async ({token,mode,op})=>{
  }finally{h.close();}
 },{token,mode,op});}
 try{
- // Only the two exact transitive public JSON imports may be served.
- for(const asset of ['public-technical-phrase-pack.json','public-reconstructed-body-catalog.json']){
+ // Only the exact transitive public JSON imports may be served.
+ for(const asset of assets){
   const pack=await fetch(origin+'/src/'+asset);
   assert.equal(pack.status,200);assert.equal(pack.headers.get('content-type'),'application/json');
   assert.deepEqual(Buffer.from(await pack.arrayBuffer()),await readFile(join(source,asset)));

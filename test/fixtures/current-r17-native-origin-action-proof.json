@@ -1,0 +1,102 @@
+{
+  "nativeIndexSHA": "102660c23fdc072397bea24bd70df0f32f62a7bcebf9b13804f3e5a062ee918f",
+  "priorWorkerCaseSHA": "7b1ab75d4572f85c257b7d79ac443298bde314966c7f25f14d3b4ea25a580b7e",
+  "cases": [
+    {
+      "source": "Top",
+      "target": "頂部",
+      "native": {
+        "ids": [
+          1538
+        ],
+        "spans": [
+          {
+            "id": 1538,
+            "start": 0,
+            "end": 3
+          }
+        ]
+      },
+      "scope": {
+        "kind": "verified-source-origin",
+        "profile": "fab",
+        "edition": "fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899",
+        "page": 2,
+        "role": "body",
+        "evidenceSHA": "fc615e795253376db04fadeca8b046f9f4154d6ae8fcc7b593e3f5b51a27fc70"
+      },
+      "pairOrdinal": 420,
+      "sourceSHA": "d5cdfcf7ff75338fa974145a13378ee35f7ea04cfabd74b8f5fb6df350cfbcca",
+      "targetSHA": "7a71376b7063ccc140ccc277bd959c663dc2171b3ae986e10da0cf856d5f43e8",
+      "sourceScopeRequired": true,
+      "expectedNativeTargetIds": [
+        274,
+        14964
+      ]
+    }
+  ],
+  "nativeActionSubset": {
+    "schema": "trained-mozilla-product-native-ref-index-v1",
+    "negativeChoicesEncoded": 0,
+    "final35Unused": true,
+    "directExactSourceMap": {},
+    "additionalCanonicalPairActions": [
+      {
+        "kind": "approved-scoped-source",
+        "ordinal": 420,
+        "sourceTokenIds": [
+          1538
+        ],
+        "nativeTargetTokenIds": [
+          274,
+          14964
+        ],
+        "baseSourceSHA": "d5cdfcf7ff75338fa974145a13378ee35f7ea04cfabd74b8f5fb6df350cfbcca",
+        "baseSourceTokenIds": [
+          1538
+        ],
+        "targetSHA": "7a71376b7063ccc140ccc277bd959c663dc2171b3ae986e10da0cf856d5f43e8",
+        "targetRef": {
+          "kind": "pair",
+          "pairOrdinal": 420,
+          "sourceSHA": "d5cdfcf7ff75338fa974145a13378ee35f7ea04cfabd74b8f5fb6df350cfbcca",
+          "targetSHA": "7a71376b7063ccc140ccc277bd959c663dc2171b3ae986e10da0cf856d5f43e8",
+          "scopeRequired": true
+        },
+        "sourceEvidenceRefs": [
+          {
+            "edition": "fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899",
+            "page": 2,
+            "kind": "body",
+            "evidenceSHA": "fc615e795253376db04fadeca8b046f9f4154d6ae8fcc7b593e3f5b51a27fc70"
+          }
+        ],
+        "glossaryProfiles": []
+      }
+    ],
+    "canonicalOriginExtensions": [],
+    "recoveredCanonicalPairActions": [],
+    "standaloneApprovedTermContextActions": [],
+    "v16ContextualPositiveActions": [],
+    "v16EscContextWitnesses": [],
+    "effectiveCanonicalAuthority": {
+      "schema": "current-effective-canonical-native-positive-v1",
+      "associationFileSHA": "a647be95774e271590349c2acc49321ac7d9335abdd12d01a4d801579ec0e3ea",
+      "positiveIndexSHA": "d6a833bc2759b3a63e63769e3bc7a0c37959ef3c9493e7ed0cd0981b9434b46a",
+      "usablePairs": 1,
+      "eligiblePairs": 1,
+      "heldDamagedPairs": 0,
+      "priorNativePairPathCount": 0,
+      "newNativePairPathCount": 1,
+      "recoveredPairs": 0,
+      "recoveredOrigins": 0,
+      "sourceScopeRequiredOrdinals": [
+        420
+      ],
+      "heldDamagedSourceHashes": [],
+      "retiredOrPendingSourceHashes": [],
+      "retiredOrPendingCanonicalHashes": [],
+      "retiredSemanticTargetHashes": []
+    }
+  }
+}

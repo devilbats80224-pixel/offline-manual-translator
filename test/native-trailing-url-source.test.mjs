@@ -37,3 +37,10 @@ test('all duplicate source directions and oversized reset gaps refuse even if me
  const y=sample();y.list.argsArray[7][0].at(-1).width+=10000;y.list.argsArray[9][0]+=100;y.items[0].width+=100;
  assert.equal(frames.uprightTrailingUrlSourcePlan(y),null);
 });
+test('actual adjoining terminal space may have a wider glyph with authored spacing, preserving exact prefix and URL owner',()=>{
+ const x=sample();x.list.argsArray[7][0].at(-1).width=1200;
+ x.list.argsArray[6][0]=-4; // Two actual spaces, including trailing.
+ x.list.argsArray[9][0]-=1;x.items[0].width-=1;
+ const p=frames.uprightTrailingUrlSourcePlan(x);assert.ok(p);assert.equal(p.gap,8);assert.equal(p.paintAuthority,false);
+ x.list.argsArray[9][0]+=2;assert.equal(frames.uprightTrailingUrlSourcePlan(x),null);
+});

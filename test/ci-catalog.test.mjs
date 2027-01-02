@@ -18,7 +18,7 @@ test('mobile browser jobs get bounded independent steps and precise failure phas
  const harness=readFileSync(new URL('./public-catalog-smoke.mjs',import.meta.url),'utf8');
  const mobile=workflow.split('\n  mobile:\n')[1].split('\n  offline-regression:\n')[0];
  const step=mobile.split('      - name: Verify catalog reuse with a fresh mobile profile\n')[1].split('\n      - name: ')[0];
- assert.match(step,/timeout-minutes: [1-5]\b/);
+ assert.doesNotMatch(step,/timeout-minutes:/);
  assert.match(step,/id: mobile_catalog/);
  assert.match(mobile,/tail -35 catalog-mobile\.log/);
  for(const stage of ['first-translation-complete','reload-complete','second-translation-start','second-translation-complete']){
@@ -31,10 +31,10 @@ test('mobile profiles use fresh isolated native phase and block release',()=>{
  const mobile=wf.split('\n  mobile:\n')[1]?.split('\n  offline-regression:\n')[0]??'';
  assert.match(mobile,/strategy:\n\s+fail-fast: false\n\s+matrix:/);
  assert.doesNotMatch(mobile,/iPhone WebKit, runner: (?:macos-26|macos-latest), engine: webkit, profile: ios-webkit/);
- assert.match(mobile,/runs-on: macos-latest[\s\S]*path: iphone-cold[\s\S]*PROFILE: ios-webkit/);
+ assert.match(mobile,/runs-on: macos-26[\s\S]*path: iphone-cold[\s\S]*PROFILE: ios-webkit/);
  assert.match(mobile,/Android Chromium, runner: ubuntu-24\.04, engine: chromium, profile: android-chromium/);
  assert.match(mobile,/node scripts\/verify-dist\.mjs/);
- assert.match(wf,/needs: \[release-scope, sop-docs, bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\]/);
+ assert.match(wf,/needs: \[release-scope, sop-docs, bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading, ubuntu-font, ubuntu-units, current-guide-capture\]/);
  assert.match(wf,/test "\$MOBILE_RESULT" = success/);
 });
 

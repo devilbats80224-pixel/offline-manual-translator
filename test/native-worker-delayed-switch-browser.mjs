@@ -1,3 +1,5 @@
+import {assertTestWorkflowState} from './open-advanced.mjs';
+import {packagedNativeWorker} from './local-sop-byte-bridge.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createReadStream} from 'node:fs';
@@ -14,8 +16,7 @@ import {normalSavePhaseTag,readNormalSavePhase,normalSaveDispatchPhases,normalSa
 const html=process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html';
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const blob=await readFile(html);
-assert.match(blob.toString(),/application\/octet-stream" data-native-pdf-worker="[0-9a-f]{64}"/u,
- 'Require the exact normal full package with the bounded native reviewer.');
+assert.ok(packagedNativeWorker(blob).version,'Require the exact normal full package with the bounded native reviewer.');
 const files=await Promise.all(['A','B'].map(makeNativeWorkerBrowserFixture));
 const temp=await mkdtemp(join(tmpdir(),'paperflow-worker-switch-'));
 const server=createServer((q,s)=>{
@@ -38,7 +39,7 @@ try{
  page=await context.newPage();
  page.on('console',message=>{
   const raw=message.text(),prefix=normalSavePhaseTag+' ',scalePrefix=normalSaveScaleTag+' ';
-  if(raw.startsWith(scalePrefix)&&raw.length<=240){try{const metric=readNormalSaveScaleTiming(JSON.parse(raw.slice(scalePrefix.length)));if(metric)scaleRows.set(metric.phase+':'+metric.scale,metric);}catch{}return;}
+  if(raw.startsWith(scalePrefix)&&raw.length<=320){try{const metric=readNormalSaveScaleTiming(JSON.parse(raw.slice(scalePrefix.length)));if(metric)scaleRows.set(metric.phase+':'+metric.scale,metric);}catch{}return;}
   if(!raw.startsWith(prefix)||raw.length>120)return;
   try{const row=readNormalSavePhase(JSON.parse(raw.slice(prefix.length)));if(row&&!phaseRows.has(row.phase))phaseRows.set(row.phase,row);}catch{}
  });
@@ -92,7 +93,7 @@ try{
   Worker.prototype.terminate=function(...a){state.terminations++;if(matchedWorkers.has(this))state.matchedTerminatedAt??=now();return w.apply(this,a);};
  },sha(files[0]));
  phase='starting page';await page.goto(url,{timeout:40_000,waitUntil:'domcontentloaded'});
- await page.locator('#public-auto').evaluate(x=>{x.checked=false;x.dispatchEvent(new Event('change'));});
+ await assertTestWorkflowState(page,'public-auto',true);
  const count=page.locator('#count'),save=page.locator('#save');
  async function add(name,buffer){
   await page.locator('#file').setInputFiles({name,mimeType:'application/pdf',buffer});

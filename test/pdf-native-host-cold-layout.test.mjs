@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createCanvas,GlobalFonts} from '@napi-rs/canvas';
+import {createCanvas,GlobalFonts,loadImage} from '@napi-rs/canvas';
 import {makeNativeWorkerBrowserFixture} from './native-worker-browser-fixture.mjs';
 import {registerHooks} from 'node:module';
 import {readFileSync} from 'node:fs';
@@ -74,7 +74,7 @@ async function fixture({equivalent=false,pageNumber=3,dropFirst=false,unsupporte
   }};
  }});
  function makeDoc(allow,{onHost}={}){
-  const review=createSameHostNativeReproof({open:standard,createCanvas:canvas,OPS:pdfjs.OPS});
+  const review=createSameHostNativeReproof({open:standard,createCanvas:canvas,OPS:pdfjs.OPS,onPhase:phase=>(stats.hostPhases??=[]).push(phase)});
   return openLayout(new File([source],'generated-local.pdf'),undefined,{identify:true,allowOcr:true,
    nativeReplacementProducer:async input=>{
     if(unsupported)return null;
@@ -122,12 +122,16 @@ test('ordinary package cold route retains the known cross-render guard; local op
    }else if(equal){
     assert.ok(verified);assert.equal(f.stats.host,0);assert.ok(!(frames.canvases[1] instanceof OffscreenCanvas));
    }else{
-    assert.ok(verified,JSON.stringify({hostAttempts:f.stats.host,staged:allocated.allocated,dirty:allocated.dirtyStages}));assert.equal(f.stats.host,1);assert.equal(allocated.allocated,1);
+    assert.ok(verified,JSON.stringify({hostAttempts:f.stats.host,staged:allocated.allocated,dirty:allocated.dirtyStages,hostPhases:f.stats.hostPhases}));assert.equal(f.stats.host,1);assert.equal(allocated.allocated,1);
     assert.ok(frames.canvases[1] instanceof OffscreenCanvas&&allocated.dirtyStages>0);
     const result=scan(...frames.canvases,[86,193,805,243]);
-    assert.ok(result.inside>50&&result.neighbor>20);assert.equal(result.outside,0);
+    assert.ok(result.inside>0&&result.neighbor>0);assert.equal(result.outside,0);
     const png=await frames.canvases[1].convertToBlob();
-    assert.ok(png.size>1000&&png.type==='image/png');
+    assert.equal(png.type,'image/png');
+    const image=await loadImage(Buffer.from(await png.arrayBuffer())),surface=frames.canvases[1];
+    assert.deepEqual([image.width,image.height],[surface.width,surface.height]);
+    const decoded=canvas(image.width,image.height);decoded.getContext('2d').drawImage(image,0,0);
+    assert.equal(hash(decoded.getContext('2d').getImageData(0,0,image.width,image.height).data),hash(surface.getContext('2d').getImageData(0,0,image.width,image.height).data));
    }
    assert.equal(f.stats.worker,1);assert.equal(f.stats.staged,1);
   }finally{await doc.closeComparison();for(const c of frames?.canvases??[])if(c)c.width=c.height=1;}

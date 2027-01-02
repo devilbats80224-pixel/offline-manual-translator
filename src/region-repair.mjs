@@ -1,20 +1,21 @@
 const clamp=n=>Math.max(0,Math.min(1,n));
 export function boxFromPoints(r,a,b){
- if(!r||r.width<1||r.height<1||![...a,...b].every(Number.isFinite))return null;
+ if(!r||![r.left,r.top,r.width,r.height,...a,...b].every(Number.isFinite)||r.width<=0||r.height<=0)return null;
  const x1=clamp((a[0]-r.left)/r.width),x2=clamp((b[0]-r.left)/r.width);
  const y1=clamp((a[1]-r.top)/r.height),y2=clamp((b[1]-r.top)/r.height);
  const x=Math.min(x1,x2),y=Math.min(y1,y2),w=Math.abs(x1-x2),h=Math.abs(y1-y2);
- return w*r.width>=7&&h*r.height>=7?{x,y,w,h}:null;
+ return w>0&&h>0?{x,y,w,h}:null;
 }
-export function repairNotes(rows,maxPage=400){
- if(!Array.isArray(rows)||rows.length>200)throw Error('補譯最多存 200 處。');
+export function repairNotes(rows,maxPage){
+ if(!Array.isArray(rows))throw Error('補譯紀錄格式不符。');
+ if(maxPage!==undefined&&(!Number.isSafeInteger(maxPage)||maxPage<0))throw Error('補譯頁碼不在文件內。');
  return rows.map(({page,box,source,translation})=>{
-   if(!Number.isInteger(page)||page<1||page>maxPage)throw Error('補譯頁碼不在文件內。');
+   if(!Number.isSafeInteger(page)||page<1||maxPage!==undefined&&page>maxPage)throw Error('補譯頁碼不在文件內。');
    const {x,y,w,h}=box??{};
    if(![x,y,w,h].every(Number.isFinite)||x<0||y<0||w<=0||h<=0||x+w>1.000001||y+h>1.000001)
      throw Error('補譯框選範圍不在頁面內。');
-   if(typeof source!=='string'||typeof translation!=='string'||!source.trim()||!translation.trim()||source.length>1400||translation.length>2200)
-     throw Error('補譯原文或譯文空白或太長。');
+   if(typeof source!=='string'||typeof translation!=='string'||!source.trim()||!translation.trim())
+     throw Error('補譯原文或譯文空白或格式不符。');
    return {page,box:{x,y,w,h},source,translation};
  });
 }
@@ -37,7 +38,7 @@ export function pdfRepairRegion(note,viewport,figures){
  const b=viewport.convertToPdfPoint((x+w)*viewport.width,(y+h)*viewport.height);
  const sourceBox=[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];
  const total=area(sourceBox);
- if(total<2)return {sourceBox,figure:null};
+ if(!Number.isFinite(total)||total<=0)return {sourceBox,figure:null};
  // Match a small hand-selection to a single physical image. Do not guess
  // between adjacent/overlapping figures or treat a whole background as text.
  const matches=figures.filter(f=>repairIntersection(f,sourceBox)>=total*.92);

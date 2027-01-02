@@ -1,0 +1,679 @@
+diff --git a/inference/marian-fork/src/data/corpus_base.h b/inference/marian-fork/src/data/corpus_base.h
+index d1f5144..b48939f 100644
+--- a/inference/marian-fork/src/data/corpus_base.h
++++ b/inference/marian-fork/src/data/corpus_base.h
+@@ -11,6 +11,8 @@
+ #include "data/rng_engine.h"
+ #include "data/vocab.h"
+
++#include "translator/source_slot_action.h"
++
+ namespace marian {
+ namespace data {
+
+@@ -238,8 +240,23 @@ protected:
+   std::vector<Ptr<SubBatch>> subBatches_;
+   std::vector<float> guidedAlignment_; // [max source len, batch size, max target len] flattened
+   std::vector<float> dataWeights_;
++  // Source-owner action selection, supplied only after exact source token
++  // identity and the approved target semantics were validated by search.
++  std::vector<size_t> closedSemanticSourceIndices_;
++  std::vector<WordIndex> mandatoryActionTargetIds_;
++  std::vector<SourceSlotPlan> sourceSlotPlans_;
++  std::vector<SourceActionReceipt> sourceActionReceipts_;
+
+ public:
++  void setSourceSlotPlans(const std::vector<SourceSlotPlan>& plans) {sourceSlotPlans_=plans;sourceActionReceipts_.assign(plans.size(),SourceActionReceipt{});}
++  const std::vector<SourceSlotPlan>& sourceSlotPlans()const{return sourceSlotPlans_;}
++  std::vector<SourceActionReceipt>& sourceActionReceipts(){return sourceActionReceipts_;}
++  void setClosedSemanticActions(std::vector<size_t> sourceIndices, std::vector<WordIndex> targetIds) {
++    closedSemanticSourceIndices_ = std::move(sourceIndices);
++    mandatoryActionTargetIds_ = std::move(targetIds);
++  }
++  const std::vector<size_t>& closedSemanticSourceIndices() const { return closedSemanticSourceIndices_; }
++  const std::vector<WordIndex>& mandatoryActionTargetIds() const { return mandatoryActionTargetIds_; }
+   CorpusBatch(const std::vector<Ptr<SubBatch>>& subBatches)
+     : subBatches_(subBatches) {}
+
+diff --git a/inference/marian-fork/src/data/shortlist.cpp b/inference/marian-fork/src/data/shortlist.cpp
+index 273350a..c92a562 100644
+--- a/inference/marian-fork/src/data/shortlist.cpp
++++ b/inference/marian-fork/src/data/shortlist.cpp
+@@ -270,7 +270,14 @@ Ptr<Shortlist> BinaryShortlistGenerator::generate(Ptr<data::CorpusBatch> batch)
+
+   // collect unique words from source
+   // add aligned target words: mark trgTruthTable[word] to 1
++  const auto& closed = batch->closedSemanticSourceIndices();
++  const auto& required = batch->mandatoryActionTargetIds();
++  size_t sourceOccurrence = 0;
+   for(auto word : srcBatch->data()) {
++    const size_t occurrence = sourceOccurrence++;
++    // This source occurrence no longer proposes its generic lexical senses.
++    // Identical tokens in unrelated source occurrences retain their own list.
++    if(std::find(closed.begin(),closed.end(),occurrence)!=closed.end()) continue;
+     WordIndex srcIndex = word.toWordIndex();
+     if(shared_)
+       trgTruthTable[srcIndex] = 1;
+@@ -282,6 +289,17 @@ Ptr<Shortlist> BinaryShortlistGenerator::generate(Ptr<data::CorpusBatch> batch)
+     }
+   }
+
++  // Admit every exact approved native action token before logits are built.
++  // This is a source-local positive set; no alternative sense from a closed
++  // source occurrence was contributed to the ordinary shortlist.
++  std::vector<WordIndex> actionOnly;
++  for(auto id : required) {
++    ABORT_IF(id >= trgVocabSize, "Approved native action token outside target vocabulary");
++    if(!trgTruthTable[id]) actionOnly.push_back(id);
++    trgTruthTable[id] = 1;
++  }
++  std::sort(actionOnly.begin(),actionOnly.end());
++
+   // Due to the 'multiple-of-eight' issue, the following O(N) patch is inserted
+   size_t trgTruthTableOnes = 0;   // counter for no. of selected target words
+   for (size_t i = 0; i < trgVocabSize; i++) {
+@@ -305,7 +323,7 @@ Ptr<Shortlist> BinaryShortlistGenerator::generate(Ptr<data::CorpusBatch> batch)
+       indices.push_back(i);
+   }
+
+-  return New<Shortlist>(indices);
++  return New<Shortlist>(indices,actionOnly);
+ }
+
+ void BinaryShortlistGenerator::dump(const std::string& fileName) const {
+diff --git a/inference/marian-fork/src/data/shortlist.h b/inference/marian-fork/src/data/shortlist.h
+index b50c0cd..244ed95 100644
+--- a/inference/marian-fork/src/data/shortlist.h
++++ b/inference/marian-fork/src/data/shortlist.h
+@@ -25,10 +25,17 @@ bool isBinaryShortlist(const std::string& fileName);
+ class Shortlist {
+ private:
+   std::vector<WordIndex> indices_;    // // [packed shortlist index] -> word index, used to select columns from output embeddings
++  std::vector<WordIndex> actionOnly_;
+
+ public:
+-  Shortlist(const std::vector<WordIndex>& indices)
+-    : indices_(indices) {}
++  Shortlist(const std::vector<WordIndex>& indices, const std::vector<WordIndex>& actionOnly = {})
++    : indices_(indices), actionOnly_(actionOnly) {}
++
++  // An approved action token is not a newly available ordinary translation
++  // choice unless another source occurrence independently contributed it.
++  bool isActionOnly(WordIndex id) const {
++    return std::binary_search(actionOnly_.begin(), actionOnly_.end(), id);
++  }
+
+   const std::vector<WordIndex>& indices() const { return indices_; }
+   WordIndex reverseMap(int idx) { return indices_[idx]; }
+diff --git a/inference/marian-fork/src/tensors/cpu/prod.cpp b/inference/marian-fork/src/tensors/cpu/prod.cpp
+index 057b0b9..732d1e6 100755
+--- a/inference/marian-fork/src/tensors/cpu/prod.cpp
++++ b/inference/marian-fork/src/tensors/cpu/prod.cpp
+@@ -30,7 +30,7 @@ void Prod(marian::Tensor C,
+           bool transB,
+           float beta,
+           float scalar) {
+-#if BLAS_FOUND || USE_RUY_SGEMM
++#if BLAS_FOUND || USE_RUY_SGEMM || USE_ONNX_SGEMM
+   float alpha = scalar;
+
+   int m = A->shape().elements() / A->shape()[-1];
+diff --git a/inference/marian-fork/src/translator/beam_search.cpp b/inference/marian-fork/src/translator/beam_search.cpp
+index 9335c55..c617918 100755
+--- a/inference/marian-fork/src/translator/beam_search.cpp
++++ b/inference/marian-fork/src/translator/beam_search.cpp
+@@ -4,6 +4,9 @@
+ #include "translator/helpers.h"
+ #include "translator/nth_element.h"
+ #include "data/shortlist.h"
++#include "translator/source_slot_action.h"
++#include "translator/source_coverage_action.h"
++#include <iostream>
+
+ namespace marian {
+
+@@ -259,7 +262,71 @@ Histories BeamSearch::search(Ptr<ExpressionGraph> graph, Ptr<data::CorpusBatch>
+   const int origDimBatch = (int)batch->size();
+   const auto trgEosId = trgVocab_->getEosId();
+   const auto trgUnkId = trgVocab_->getUnkId();
++  const auto& sourceSlotPlans = batch->sourceSlotPlans();
++  const bool sourceSlotMode = !sourceSlotPlans.empty();
++  std::vector<std::vector<SourceSlotAction>> sourceActions(origDimBatch);
++  std::vector<SourceSlotState> sourceActionStates(origDimBatch);
++  std::vector<bool> sourceActionAligned(origDimBatch, false), sourceActionForced(origDimBatch, false), sourceFullyClosed(origDimBatch,false);
++  if(sourceSlotMode) {
++    ABORT_IF(graph->getDeviceId().type != DeviceType::cpu || factoredVocab || beamSize_ != 1 || !options_->hasAndNotEmpty("alignment"),
++             "Source slot action requires CPU, beam one and native alignment");
++    ABORT_IF(sourceSlotPlans.size()!=origDimBatch, "Source-owned request extent differs from native batch");
++    auto src = batch->front();
++    std::vector<size_t> allClosedSourceIndices;
++    std::vector<WordIndex> allMandatoryIds;
++    for(int row = 0; row < origDimBatch; ++row) {
++      const auto& entry = sourceSlotPlans[row];
++      std::vector<size_t> sourceIds;
++      for(size_t pos = 0; pos < src->batchWidth(); ++pos) {
++        auto idx = src->locate(row, pos);
++        if(src->mask()[idx] != 0) sourceIds.push_back(src->data()[idx].toWordIndex());
++      }
++      ABORT_IF(sourceIds != entry.sourceIds, "Source slot manifest token identity mismatch");
++      std::vector<size_t> closedSourceIndices;
++      std::vector<WordIndex> mandatoryIds;
++      for(const auto& action : entry.actions) {
++        ABORT_IF(action.sourcePositions.empty() || action.variants.empty(), "Invalid source slot action");
++        for(auto pos:action.sourcePositions) {
++          ABORT_IF(pos>=sourceIds.size() || Word::fromWordIndex(sourceIds[pos])==src->vocab()->getEosId(),"Invalid closed source owner position");
++          closedSourceIndices.push_back(src->locate(row,pos));
++        }
++        for(const auto& variant:action.variants) {
++          ABORT_IF(variant.empty(),"Empty approved native action");
++          for(auto id:variant) {
++            ABORT_IF(id>=trgVocab_->size() || Word::fromWordIndex(id)==trgEosId || Word::fromWordIndex(id)==trgUnkId,"Invalid approved target token");
++            mandatoryIds.push_back(id);
++          }
++        }
++        sourceActions[row].push_back(action);
++      }
++      std::sort(closedSourceIndices.begin(),closedSourceIndices.end());
++      closedSourceIndices.erase(std::unique(closedSourceIndices.begin(),closedSourceIndices.end()),closedSourceIndices.end());
++      std::sort(mandatoryIds.begin(),mandatoryIds.end());
++      mandatoryIds.erase(std::unique(mandatoryIds.begin(),mandatoryIds.end()),mandatoryIds.end());
++      sourceFullyClosed[row] = closedSourceIndices.size()+1==sourceIds.size() && sourceActions[row].size()==1 && sourceActions[row][0].semantic;
++      // Every member of a shared neural batch is independently fully
++      // closed. Mixed novel contexts keep their own ordinary candidate set.
++      ABORT_IF(origDimBatch>1 && !sourceFullyClosed[row],"Novel source actions require independent ordinary shortlist ownership");
++      allClosedSourceIndices.insert(allClosedSourceIndices.end(),closedSourceIndices.begin(),closedSourceIndices.end());
++      allMandatoryIds.insert(allMandatoryIds.end(),mandatoryIds.begin(),mandatoryIds.end());
++
++    }
++    std::sort(allClosedSourceIndices.begin(),allClosedSourceIndices.end());
++    allClosedSourceIndices.erase(std::unique(allClosedSourceIndices.begin(),allClosedSourceIndices.end()),allClosedSourceIndices.end());
++    std::sort(allMandatoryIds.begin(),allMandatoryIds.end());
++    allMandatoryIds.erase(std::unique(allMandatoryIds.begin(),allMandatoryIds.end()),allMandatoryIds.end());
++    batch->setClosedSemanticActions(allClosedSourceIndices,allMandatoryIds);
++  }
+
++  const bool sourceCoverageMode=sourceSlotMode&&origDimBatch==1&&!sourceFullyClosed[0];
++  std::vector<SourceCoverageState> coverageStates;
++  if(sourceCoverageMode)coverageStates.emplace_back(sourceActions[0].size());
++  Hypothesis::PtrType bestCoverageComplete;
++  SourceCoverageState bestCoverageCompleteState, bestCoveragePartialState;
++  float bestCoverageScore=INVALID_PATH_SCORE,bestPartialScore=INVALID_PATH_SCORE;
++  size_t bestPartialCount=0;
++  const size_t coverageMaxOutput=static_cast<size_t>(std::ceil(options_->get<float>("max-length-factor")*batch->front()->batchWidth()));
++  const float coverageNorm=options_->get<float>("normalize"),coverageWordPenalty=options_->get<float>("word-penalty");
+   auto getNBestList = createGetNBestListFn(beamSize_, origDimBatch, graph->getDeviceId());
+
+   for(auto scorer : scorers_) {
+@@ -439,6 +506,10 @@ Histories BeamSearch::search(Ptr<ExpressionGraph> graph, Ptr<data::CorpusBatch>
+           // previous hypothesis.
+           logProbs = states[i]->getLogProbs().getFactoredLogits(factorGroup, /*shortlist=*/ nullptr, hypIndices, maxBeamSize); // [maxBeamSize, 1, currentDimBatch, dimVocab]
+         }
++        // Beam-one raw logits are not comparable across coverage states.
++        // Apply exactly the native decoder's ordinary LogSoftmaxStep only for
++        // the genuine multi-lane search, preserving frozen model weights.
++        if(sourceCoverageMode&&options_->get<bool>("skip-cost"))logProbs=logsoftmax(logProbs);
+         // expand all hypotheses, [maxBeamSize, 1, currentDimBatch, 1] -> [maxBeamSize, 1, currentDimBatch, dimVocab]
+         expandedPathScores = expandedPathScores + scorers_[i]->getWeight() * logProbs;
+       }
+@@ -459,6 +530,123 @@ Histories BeamSearch::search(Ptr<ExpressionGraph> graph, Ptr<data::CorpusBatch>
+       for(auto state : states)
+         state->blacklist(expandedPathScores, batch);
+
++      if(sourceCoverageMode && factorGroup==0) {
++        auto& receipt=batch->sourceActionReceipts()[0];
++        receipt.neuralSteps++;
++        receipt.maxLiveCoverageStates=std::max(receipt.maxLiveCoverageStates,coverageStates.size());
++        const auto shortlist=scorers_[0]->getShortlist();
++        const auto alignment=scorers_[0]->getAlignment();
++        const size_t width=expandedPathScores->shape()[-1];
++        const float* scores=expandedPathScores->val()->data<float>();
++        const auto& actions=sourceActions[0];
++        if(t==0&&shortlist){for(const auto& a:actions)for(const auto& v:a.variants)for(auto id:v)
++          ABORT_IF(shortlist->tryForwardMap(id)<0,"Approved coverage action lost before native logits");
++          receipt.candidateCoverage=true;}
++        auto nativeId=[&](size_t col){return static_cast<size_t>(shortlist?shortlist->reverseMap(col):col);};
++        auto colFor=[&](size_t id){return shortlist?shortlist->tryForwardMap(id):static_cast<int>(id);};
++        auto hasDigits=[&](size_t id){const auto& piece=(*trgVocab_)[Word::fromWordIndex(id)];return std::any_of(piece.begin(),piece.end(),[](char c){return c>='0'&&c<='9';});};
++        std::map<std::string,SourceCoverageChoice> lanes;
++        for(size_t previous=0;previous<coverageStates.size();++previous){
++          const auto& state=coverageStates[previous];
++          const float* row=scores+previous*width;
++          auto admit=[&](size_t action,size_t id){
++            const int col=colFor(id);if(col<0||static_cast<size_t>(col)>=width||row[col]<=INVALID_PATH_SCORE||!std::isfinite(row[col]))return;
++            SourceCoverageState next=state;if(!next.transition(actions,action,id,t))return;
++            admitSourceCoverageChoice(lanes,{previous,id,row[col],std::move(next)});
++          };
++          if(state.active!=SourceCoverageState::none){for(auto id:state.choices(actions,state.active))admit(state.active,id);continue;}
++          // Source-owner positive transitions are available as atomic actions
++          // before global pruning, not guessed from attention or forced at EOS.
++          for(size_t i=0;i<actions.size();++i)if(state.available(actions,i))for(auto id:state.choices(actions,i))admit(i,id);
++          // One best genuine ordinary continuation in this exact coverage lane.
++          // Action-only IDs and unsupported numeric guesses are not candidates.
++          size_t ordinaryCol=width;float ordinaryScore=INVALID_PATH_SCORE;
++          for(size_t col=0;col<width;++col){size_t id=nativeId(col);auto word=Word::fromWordIndex(id);
++            if(word==trgEosId||word==trgUnkId||(shortlist&&shortlist->isActionOnly(id))||hasDigits(id))continue;
++            if(row[col]>ordinaryScore&&std::isfinite(row[col])){ordinaryScore=row[col];ordinaryCol=col;}}
++          if(ordinaryCol<width)admit(SourceCoverageState::none,nativeId(ordinaryCol));
++          if(state.complete()){
++            const int col=colFor(trgEosId.toWordIndex());if(col>=0&&static_cast<size_t>(col)<width&&std::isfinite(row[col])&&row[col]>INVALID_PATH_SCORE){
++              const float normalized=(row[col]-coverageWordPenalty*(t+1))/std::pow(static_cast<float>(t+1),coverageNorm);
++              if(normalized>bestCoverageScore){bestCoverageScore=normalized;bestCoverageComplete=Hypothesis::New(beams[0][previous],trgEosId,previous,row[col]);bestCoverageCompleteState=state;}
++            }
++          }
++        }
++        Beam nextBeam;std::vector<SourceCoverageState> nextStates;
++        for(auto& pair:lanes){auto& c=pair.second;const size_t count=std::count(c.state.done.begin(),c.state.done.end(),true);
++          if(count>bestPartialCount||(count==bestPartialCount&&c.score>bestPartialScore)){bestPartialCount=count;bestPartialScore=c.score;bestCoveragePartialState=c.state;}
++          // Mathematically safe bound from normalized log-probability <=0,
++          // only under the standard non-negative length normalization and
++          // zero word penalty; never a guessed timing or beam cutoff.
++          if(bestCoverageComplete&&coverageWordPenalty==0&&coverageNorm>=0&&c.score/std::pow(static_cast<float>(coverageMaxOutput),coverageNorm)<=bestCoverageScore)continue;
++          auto hyp=Hypothesis::New(beams[0][c.previous],Word::fromWordIndex(c.token),c.previous,c.score);
++          if(!alignment.empty())hyp->setAlignment(getAlignmentsForHypothesis(alignment,batch,c.previous,0,0,1));
++          nextBeam.push_back(hyp);nextStates.push_back(std::move(c.state));}
++        beams[0]=std::move(nextBeam);coverageStates=std::move(nextStates);
++        continue;
++      }
++      if(sourceSlotMode && factorGroup == 0) {
++        auto scoreTensor = expandedPathScores->val();
++        float* scores = scoreTensor->data<float>();
++        const size_t width = expandedPathScores->shape()[-1];
++        auto shortlist = scorers_[0]->getShortlist();
++        const auto alignment = scorers_[0]->getAlignment();
++        for(int orig = 0; orig < origDimBatch; ++orig) {
++          if(beams[orig].empty()) continue;
++          const auto row = batchIdxMap[orig];
++          batch->sourceActionReceipts()[orig].neuralSteps++;
++          auto& state = sourceActionStates[orig];
++          auto& actions = sourceActions[orig];
++          const SourceSlotAction* action = state.nextSlot < actions.size() ? &actions[state.nextSlot] : nullptr;
++          auto tokenId = [&](size_t w) { return (size_t)(shortlist ? shortlist->reverseMap(w) : w); };
++          auto hasDigits = [&](size_t id) {
++            const auto& text = (*trgVocab_)[Word::fromWordIndex(id)];
++            return std::any_of(text.begin(),text.end(),[](char c){return c>='0'&&c<='9';});
++          };
++          auto att = getAlignmentsForHypothesis(alignment,batch,0,row,orig,currentDimBatch);
++          bool aligned = false;
++          if(action && !att.empty()) {
++            auto top = std::max_element(att.begin(),att.end());
++            if(std::count(att.begin(),att.end(),*top)==1) {
++              size_t sourcePos = std::distance(att.begin(),top);
++              aligned = std::find(action->sourcePositions.begin(),action->sourcePositions.end(),sourcePos)!=action->sourcePositions.end();
++            }
++          }
++          float* rowScores = scores + row*width;
++          size_t rawBest = std::distance(rowScores,std::max_element(rowScores,rowScores+width));
++          size_t rawId = tokenId(rawBest);
++          // Only an actual numeric model proposal with a unique source-slot
++          // alignment can force the exact source-owned action. Attention
++          // alone does not authorize inserting a literal into prose.
++          // Keep the coverage transition available before top-N pruning. A
++          // model EOS cannot discard a pending known semantic action. The
++          // owner is already exactly source-bound; this may yield a novel
++          // draft needing review, never automatic semantic approval.
++          const bool rawEos = Word::fromWordIndex(rawId)==trgEosId;
++          bool force = action && !state.active() && ((aligned && (action->semantic || (hasDigits(rawId) && !action->starts(rawId)))) || ((rawEos || sourceFullyClosed[orig]) && action->semantic));
++          sourceActionAligned[orig] = aligned; sourceActionForced[orig] = force;
++          if(t==0 && shortlist) {
++            for(const auto& sourceAction:actions) for(const auto& variant:sourceAction.variants) for(auto id:variant)
++              ABORT_IF(shortlist->tryForwardMap(id)<0,"Approved action was lost before native logits");
++            batch->sourceActionReceipts()[orig].candidateCoverage=true;
++          }
++          for(size_t w = 0; w < width; ++w) {
++            const size_t id = tokenId(w);
++            const bool eos = Word::fromWordIndex(id)==trgEosId;
++            bool allowed;
++            if(state.active()) allowed = action && state.acceptsActive(*action,id);
++            else if(sourceFullyClosed[orig] && state.complete(actions)) allowed=eos;
++            else if(eos) allowed = state.complete(actions);
++            else if(force) allowed = action && action->starts(id);
++            else if(shortlist && shortlist->isActionOnly(id))
++              allowed = action && !action->semantic && hasDigits(id) && action->starts(id);
++            else if(hasDigits(id)) allowed = action && action->starts(id);
++            else allowed = true;
++            if(!allowed) rowScores[w]=INVALID_PATH_SCORE;
++          }
++        }
++      }
++
+       //**********************************************************************
+       // perform beam search
+
+@@ -485,6 +673,38 @@ Histories BeamSearch::search(Ptr<ExpressionGraph> graph, Ptr<data::CorpusBatch>
+                      batchIdxMap);      // used to create a reverse batch index map to recover original batch indices for this step
+     } // END FOR factorGroup = 0 .. numFactorGroups-1
+
++    if(sourceCoverageMode){
++      if(!beams[0].empty()&&t+1<coverageMaxOutput)continue;
++      auto& receipt=batch->sourceActionReceipts()[0];
++      if(bestCoverageComplete){
++        receipt.complete=true;receipt.reason="native-source-coverage-complete";receipt.traces=bestCoverageCompleteState.traces;
++        for(auto word:bestCoverageComplete->tracebackWords())receipt.targetIds.push_back(word.toWordIndex());
++        histories[0]->add(Beam{bestCoverageComplete},trgEosId,true);
++      }else{
++        receipt.complete=false;receipt.reason="source-action-coverage-incomplete";receipt.traces=bestCoveragePartialState.traces;
++      }
++      break;
++    }
++    if(sourceSlotMode) {
++      for(int orig=0;orig<origDimBatch;++orig) {
++        if(beams[orig].empty()) continue;
++        auto& state=sourceActionStates[orig]; auto& actions=sourceActions[orig];
++        auto word=beams[orig][0]->getWord();
++        bool start=false;
++        if(!state.active() && state.nextSlot<actions.size() && word!=trgEosId) {
++          const auto& action=actions[state.nextSlot];
++          const auto& piece=(*trgVocab_)[word];
++          const bool digit=std::any_of(piece.begin(),piece.end(),[](char c){return c>='0'&&c<='9';});
++          start=action.starts(word.toWordIndex()) && (digit || sourceActionAligned[orig] || sourceActionForced[orig]);
++        }
++        size_t completed, begin;
++        ABORT_IF(!state.take(actions,word.toWordIndex(),start,t,completed,begin), "Invalid source action escaped native selection");
++        if(completed!=static_cast<size_t>(-1))
++          batch->sourceActionReceipts()[orig].traces.push_back({completed,begin,t+1});
++        if(word==trgEosId && state.complete(actions)) batch->sourceActionReceipts()[orig].complete=true;
++      }
++    }
++
+     prevBatchIdxMap = batchIdxMap; // save current batchIdx map to be used in next step; we are then going to look one step back
+
+     // remove all hyps that end in EOS
+@@ -497,8 +717,19 @@ Histories BeamSearch::search(Ptr<ExpressionGraph> graph, Ptr<data::CorpusBatch>
+     for(int batchIdx = 0; batchIdx < origDimBatch; ++batchIdx) {
+       // if this batch entry has surviving hyps then add them to the traceback grid
+       if(!beams[batchIdx].empty()) { // if the beam is not empty expand the history object associated with the beam
+-        if (histories[batchIdx]->size() >= options_->get<float>("max-length-factor") * batch->front()->batchWidth())
++        // A fully closed source has a finite authorized target path and EOS;
++        // do not truncate that exact path by unrelated source/target length
++        // ratios (which naturally differ across languages).
++        if (!(sourceSlotMode && sourceFullyClosed[batchIdx]) && histories[batchIdx]->size() >= options_->get<float>("max-length-factor") * batch->front()->batchWidth())
+           maxLengthReached = true;
++        if(sourceSlotMode && maxLengthReached && !sourceActionStates[batchIdx].complete(sourceActions[batchIdx])) {
++          // Existing native search termination without a valid full source
++          // action sequence is an explicit held result, not a guessed output.
++          batch->sourceActionReceipts()[batchIdx].complete=false;
++          auto empty=Hypothesis::New(Hypothesis::New(),trgEosId,0,0.f);
++          histories[batchIdx]->add(Beam{empty},trgEosId,true);
++          continue;
++        }
+         histories[batchIdx]->add(beams[batchIdx], trgEosId, purgedNewBeams[batchIdx].empty() || maxLengthReached);
+       }
+     }
+diff --git a/inference/src/translator/translation_model.cpp b/inference/src/translator/translation_model.cpp
+index d447c51..28435d3 100644
+--- a/inference/src/translator/translation_model.cpp
++++ b/inference/src/translator/translation_model.cpp
+@@ -1,4 +1,5 @@
+ #include "translation_model.h"
++#include <numeric>
+
+ #include "batch.h"
+ #include "byte_array_util.h"
+@@ -228,5 +229,56 @@ void TranslationModel::translateBatch(size_t deviceId, Batch &batch) {
+   batch.completeBatch(histories);
+ }
+
++std::vector<TranslationModel::NativeSourceSpan> TranslationModel::encodeNativeSourceSpans(const std::string& source){
++  const string_view view(source.data(),source.size());std::vector<string_view> ranges;
++  Words ids=vocabs_.sources().at(0)->encodeWithByteRanges(view,ranges,false,true);
++  if(ids.size()!=ranges.size())return {};
++  std::vector<NativeSourceSpan> out;out.reserve(ids.size());
++  for(size_t i=0;i<ids.size();++i){const auto& r=ranges[i];if(r.data()<source.data()||r.data()+r.size()>source.data()+source.size())return {};size_t start=r.data()-source.data();out.push_back({ids[i].toWordIndex(),start,start+r.size()});}
++  return out;
++}
++
++std::vector<size_t> TranslationModel::encodeNativeTarget(const std::string& target){
++  const auto vocab=vocabs_.target();std::vector<size_t> result;for(auto w:vocab->encode(target,false,true)){if(w==vocab->getUnkId()||w==vocab->getEosId())return {};result.push_back(w.toWordIndex());}return result;
++}
++std::string TranslationModel::decodeNativeTarget(const std::vector<size_t>& ids){
++  const auto vocab=vocabs_.target();Words words;for(auto id:ids){if(id>=vocab->size()||Word::fromWordIndex(id)==vocab->getUnkId())return {};words.push_back(Word::fromWordIndex(id));}return vocab->decode(words,true);
++}
++
++std::vector<SourceActionReceipt> TranslationModel::translateSourceActions(const std::vector<std::string>& sources,
++                                                                            const std::vector<SourceSlotPlan>& plans) {
++  std::vector<SourceActionReceipt> held(sources.size());
++  auto reject=[&](const std::string& reason){for(auto& r:held)r.reason=reason;return held;};
++  if(sources.empty() || sources.size()!=plans.size()) return reject("source-action-request-extent");
++  if(options_->get<size_t>("beam-size")!=1 || !options_->hasAndNotEmpty("alignment"))return reject("source-action-model-contract");
++  const auto srcVocab=vocabs_.sources().at(0);const auto trgVocab=vocabs_.target();
++  std::vector<Words> words;size_t maxWidth=0,total=0;
++  for(size_t i=0;i<sources.size();++i){
++    Words native=srcVocab->encode(sources[i],true,true);std::vector<size_t> ids;for(auto w:native) ids.push_back(w.toWordIndex());
++    const auto& plan=plans[i];if(ids!=plan.sourceIds || ids.empty() || native.back()!=srcVocab->getEosId())return reject("source-action-native-source-identity");
++    if(plan.actions.empty())return reject("source-action-empty");
++    std::vector<bool> owned(ids.size(),false);
++    for(const auto& action:plan.actions){
++      if(action.sourcePositions.empty()||action.variants.empty())return reject("source-action-empty-owner");
++      for(auto pos:action.sourcePositions){if(pos>=ids.size()-1||owned[pos])return reject("source-action-owner-position");owned[pos]=true;}
++      for(const auto& variant:action.variants){if(variant.empty())return reject("source-action-empty-target");for(auto id:variant)if(id>=trgVocab->size()||Word::fromWordIndex(id)==trgVocab->getEosId()||Word::fromWordIndex(id)==trgVocab->getUnkId())return reject("source-action-target-vocabulary");}
++    }
++    // Only a single fully owned known source may share another scorer row;
++    // mixed contextual coverage owns its native hypothesis state.
++    if(sources.size()>1 && (plan.actions.size()!=1||std::count(owned.begin(),owned.end(),true)+1!=ids.size()))return reject("source-action-novel-batch-ownership");
++    std::vector<bool> orderedDone(plan.actions.size(),false);size_t emitted=0;
++    for(size_t pass=0;pass<plan.actions.size();++pass)for(size_t j=0;j<plan.actions.size();++j)if(!orderedDone[j]&&std::all_of(plan.actions[j].predecessors.begin(),plan.actions[j].predecessors.end(),[&](size_t k){return k<orderedDone.size()&&orderedDone[k];})){orderedDone[j]=true;++emitted;}
++    if(emitted!=plan.actions.size())return reject("source-action-order-not-acyclic");
++    maxWidth=std::max(maxWidth,native.size());total+=native.size();words.push_back(std::move(native));
++  }
++  using SubBatch=marian::data::SubBatch;auto sub=New<SubBatch>(sources.size(),maxWidth,srcVocab);
++  for(size_t row=0;row<words.size();++row)for(size_t pos=0;pos<words[row].size();++pos){auto index=sub->locate(row,pos);sub->data()[index]=words[row][pos];sub->mask()[index]=1.f;}
++  sub->setWords(total);auto batch=New<marian::data::CorpusBatch>(std::vector<Ptr<SubBatch>>{sub});std::vector<size_t> rowIds(sources.size());std::iota(rowIds.begin(),rowIds.end(),0);batch->setSentenceIds(rowIds);batch->setSourceSlotPlans(plans);
++  auto& backend=backend_.at(0);if(!backend.initialized){loadBackend(0);backend.initialized=true;}
++  BeamSearch search(options_,backend.scorerEnsemble,trgVocab);auto histories=search.search(backend.graph,batch);auto receipts=batch->sourceActionReceipts();
++  for(size_t i=0;i<receipts.size();++i){auto& r=receipts[i];if(!r.complete||!r.candidateCoverage){r.complete=false;if(r.reason.empty())r.reason="source-action-incomplete";continue;}if(!r.targetIds.empty()){if(Word::fromWordIndex(r.targetIds.back())!=trgVocab->getEosId()){r.complete=false;r.targetIds.clear();r.reason="source-action-no-native-eos";}continue;}auto best=histories[i]->nBest(1);if(best.empty()){r.complete=false;r.reason="source-action-no-complete-hypothesis";continue;}for(auto w:std::get<0>(best[0]))r.targetIds.push_back(w.toWordIndex());if(r.targetIds.empty()||Word::fromWordIndex(r.targetIds.back())!=trgVocab->getEosId()){r.complete=false;r.targetIds.clear();r.reason="source-action-no-native-eos";continue;}r.reason="native-source-action-complete";}
++  return receipts;
++}
++
+ }  // namespace bergamot
+ }  // namespace marian
+diff --git a/inference/src/translator/translation_model.h b/inference/src/translator/translation_model.h
+index 19259e5..131bb1f 100644
+--- a/inference/src/translator/translation_model.h
++++ b/inference/src/translator/translation_model.h
+@@ -15,6 +15,7 @@
+ #include "request.h"
+ #include "text_processor.h"
+ #include "translator/history.h"
++#include "translator/source_slot_action.h"
+ #include "translator/scorers.h"
+ #include "vocabs.h"
+
+@@ -94,6 +95,16 @@ class TranslationModel {
+   /// @param [in] batch: A batch generated from generateBatch from the same TranslationModel instance.
+   void translateBatch(size_t deviceId, Batch& batch);
+
++  // Typed native source-owned action requests bypass sentence splitting and
++  // cache substitution; their verified whole native source and selected
++  // target token paths belong to exactly this invocation.
++  std::vector<SourceActionReceipt> translateSourceActions(const std::vector<std::string>& sources,
++                                                           const std::vector<SourceSlotPlan>& plans);
++  struct NativeSourceSpan {size_t id;size_t start;size_t end;};
++  std::vector<NativeSourceSpan> encodeNativeSourceSpans(const std::string& source);
++  std::vector<size_t> encodeNativeTarget(const std::string& target);
++  std::string decodeNativeTarget(const std::vector<size_t>& ids);
++
+   /// Returns a unique-identifier for the model.
+   size_t modelId() const { return modelId_; }
+
+diff --git a/inference/wasm/bindings/service_bindings.cpp b/inference/wasm/bindings/service_bindings.cpp
+index e9e22e1..96e0567 100644
+--- a/inference/wasm/bindings/service_bindings.cpp
++++ b/inference/wasm/bindings/service_bindings.cpp
+@@ -79,9 +79,35 @@ std::shared_ptr<TranslationModel> TranslationModelFactory(
+   return translationModel;
+ }
+
++// Explicit per-invocation structured browser action API; no virtual file,
++// process-global manifest, cache, or generated output substitution.
++val translateNativeSourceActions(TranslationModel& model,val sources,val plans){
++  std::vector<std::string> src;std::vector<marian::SourceSlotPlan> nativePlans;
++  const auto count=sources["length"].as<size_t>();if(count!=plans["length"].as<size_t>())return val::array();
++  auto readIds=[](val v){std::vector<size_t> ids;for(size_t i=0,n=v["length"].as<size_t>();i<n;++i)ids.push_back(v[i].as<size_t>());return ids;};
++  for(size_t i=0;i<count;++i){src.push_back(sources[i].as<std::string>());val j=plans[i];marian::SourceSlotPlan p;p.sourceIds=readIds(j["sourceIds"]);val slots=j["slots"];
++    for(size_t k=0,n=slots["length"].as<size_t>();k<n;++k){val x=slots[k];marian::SourceSlotAction action;action.sourcePositions=readIds(x["sourceTokenIndices"]);action.semantic=x["semantic"].as<bool>();if(!x["predecessors"].isUndefined())action.predecessors=readIds(x["predecessors"]);val variants=x["targetTokenVariants"];for(size_t z=0,nn=variants["length"].as<size_t>();z<nn;++z)action.variants.push_back(readIds(variants[z]));p.actions.push_back(action);}nativePlans.push_back(p);
++  }
++  auto results=model.translateSourceActions(src,nativePlans);val result=val::array();
++  for(size_t i=0;i<results.size();++i){const auto& r=results[i];val row=val::object();row.set("complete",r.complete);row.set("reason",r.reason);row.set("candidateCoverage",r.candidateCoverage);row.set("neuralSteps",r.neuralSteps);row.set("maxLiveCoverageStates",r.maxLiveCoverageStates);val ids=val::array();for(size_t k=0;k<r.targetIds.size();++k)ids.set(k,r.targetIds[k]);row.set("targetIds",ids);val traces=val::array();for(size_t k=0;k<r.traces.size();++k){const auto& x=r.traces[k];val trace=val::object();trace.set("actionIndex",x.actionIndex);trace.set("begin",x.begin);trace.set("end",x.end);traces.set(k,trace);}row.set("traces",traces);result.set(i,row);}
++  return result;
++}
++
++val encodeNativeSourceSpans(TranslationModel& model,const std::string& source){
++  auto pieces=model.encodeNativeSourceSpans(source);val result=val::object(),ids=val::array(),spans=val::array();
++  for(size_t i=0;i<pieces.size();++i){const auto& p=pieces[i];ids.set(i,p.id);val z=val::object();z.set("id",p.id);z.set("start",p.start);z.set("end",p.end);spans.set(i,z);}result.set("ids",ids);result.set("spans",spans);return result;
++}
++
++val encodeNativeTarget(TranslationModel& model,const std::string& target){auto ids=model.encodeNativeTarget(target);val v=val::array();for(size_t i=0;i<ids.size();++i)v.set(i,ids[i]);return v;}
++std::string decodeNativeTarget(TranslationModel& model,val input){std::vector<size_t> ids;for(size_t i=0,n=input["length"].as<size_t>();i<n;++i)ids.push_back(input[i].as<size_t>());return model.decodeNativeTarget(ids);}
++
+ EMSCRIPTEN_BINDINGS(translation_model) {
+   class_<TranslationModel>("TranslationModel")
+-      .smart_ptr_constructor("TranslationModel", &TranslationModelFactory, allow_raw_pointers());
++      .smart_ptr_constructor("TranslationModel", &TranslationModelFactory, allow_raw_pointers())
++      .function("translateNativeSourceActions", &translateNativeSourceActions)
++      .function("encodeNativeSourceSpans", &encodeNativeSourceSpans)
++      .function("encodeNativeTarget", &encodeNativeTarget)
++      .function("decodeNativeTarget", &decodeNativeTarget);
+ }
+
+ EMSCRIPTEN_BINDINGS(blocking_service_config) {
+diff --git a/inference/marian-fork/src/translator/source_slot_action.h b/inference/marian-fork/src/translator/source_slot_action.h
+new file mode 100644
+index 0000000..abec9da
+--- /dev/null
++++ b/inference/marian-fork/src/translator/source_slot_action.h
+@@ -0,0 +1,78 @@
++#pragma once
++#include <algorithm>
++#include <cstddef>
++#include <vector>
++#include <string>
++
++namespace marian {
++// Beam-one feasibility proof: explicit source-owned copy actions, not a
++// string replacement after model inference. Token alternatives independently
++// represent the same literal and are supplied in a source-identity manifest.
++struct SourceSlotAction {
++  std::vector<size_t> sourcePositions;
++  std::vector<std::vector<size_t>> variants;
++  bool semantic{false};
++  std::vector<size_t> predecessors; // independently source-role-supported order only
++  bool starts(size_t id) const {
++    for(const auto& v : variants) if(!v.empty() && v.front() == id) return true;
++    return false;
++  }
++};
++struct SourceSlotPlan {
++  std::vector<size_t> sourceIds;
++  std::vector<SourceSlotAction> actions;
++};
++struct SourceActionTrace {
++  size_t actionIndex;
++  size_t begin;
++  size_t end;
++};
++struct SourceActionReceipt {
++  bool complete{false};
++  std::string reason;
++  bool candidateCoverage{false};
++  size_t neuralSteps{0};
++  size_t maxLiveCoverageStates{0};
++  std::vector<size_t> targetIds;
++  std::vector<SourceActionTrace> traces;
++};
++struct SourceSlotState {
++  size_t nextSlot{0};
++  size_t offset{0};
++  size_t startedAt{0};
++  std::vector<size_t> activeVariants;
++  bool active() const { return !activeVariants.empty(); }
++  bool complete(const std::vector<SourceSlotAction>& actions) const {
++    return !active() && nextSlot == actions.size();
++  }
++  bool acceptsActive(const SourceSlotAction& action, size_t id) const {
++    for(size_t i : activeVariants)
++      if(action.variants[i].size() > offset && action.variants[i][offset] == id) return true;
++    return false;
++  }
++  bool take(const std::vector<SourceSlotAction>& actions, size_t id,
++            bool start, size_t time, size_t& completed, size_t& begin) {
++    completed = static_cast<size_t>(-1);
++    if(!active() && !start) return true; // ordinary contextual model token
++    if(nextSlot >= actions.size()) return false;
++    const auto& a = actions[nextSlot];
++    if(!active()) {
++      startedAt = time;
++      offset = 0;
++      for(size_t i = 0; i < a.variants.size(); ++i)
++        if(!a.variants[i].empty() && a.variants[i].front() == id) activeVariants.push_back(i);
++    } else {
++      activeVariants.erase(std::remove_if(activeVariants.begin(), activeVariants.end(),
++        [&](size_t i){ return a.variants[i].size() <= offset || a.variants[i][offset] != id; }), activeVariants.end());
++    }
++    if(activeVariants.empty()) return false;
++    ++offset;
++    for(size_t i : activeVariants) if(a.variants[i].size() == offset) {
++      completed = nextSlot++; begin = startedAt;
++      activeVariants.clear(); offset = 0;
++      return true;
++    }
++    return true;
++  }
++};
++} // namespace marian
+diff --git a/inference/marian-fork/src/translator/source_coverage_action.h b/inference/marian-fork/src/translator/source_coverage_action.h
+new file mode 100644
+index 0000000..3081588
+--- /dev/null
++++ b/inference/marian-fork/src/translator/source_coverage_action.h
+@@ -0,0 +1,51 @@
++#pragma once
++#include "translator/source_slot_action.h"
++#include <algorithm>
++#include <limits>
++#include <map>
++#include <string>
++#include <vector>
++namespace marian {
++// A coverage lane represents the exact completed source-owner set (not beam
++// rank), plus one indivisible active native target action. At a native step
++// different coverage lanes never prune each other. Ordering is only an
++// explicit source-role prerequisite; no target placement is derived from a
++// weak attention maximum or from a raw EOS decision.
++struct SourceCoverageState {
++  static constexpr size_t none=static_cast<size_t>(-1);
++  std::vector<bool> done;
++  size_t active{none},offset{0},begin{0};
++  std::vector<size_t> variants;
++  std::vector<SourceActionTrace> traces;
++  explicit SourceCoverageState(size_t n=0):done(n,false){}
++  bool complete()const{return active==none&&std::all_of(done.begin(),done.end(),[](bool x){return x;});}
++  bool available(const std::vector<SourceSlotAction>& actions,size_t i)const{
++    return active==none&&i<done.size()&&!done[i]&&std::all_of(actions[i].predecessors.begin(),actions[i].predecessors.end(),[&](size_t j){return j<done.size()&&done[j];});
++  }
++  std::vector<size_t> choices(const std::vector<SourceSlotAction>& actions,size_t i)const{
++    std::vector<size_t> out;if(active!=none&&active!=i)return out;
++    if(active==none){if(!available(actions,i))return out;for(const auto& v:actions[i].variants)if(!v.empty())out.push_back(v[0]);}
++    else for(size_t j:variants)if(actions[i].variants[j].size()>offset)out.push_back(actions[i].variants[j][offset]);
++    std::sort(out.begin(),out.end());out.erase(std::unique(out.begin(),out.end()),out.end());return out;
++  }
++  bool transition(const std::vector<SourceSlotAction>& actions,size_t action,size_t id,size_t time){
++    if(action==none)return active==none; // ordinary contextual continuation
++    if(active==none){if(!available(actions,action))return false;active=action;offset=0;begin=time;for(size_t j=0;j<actions[action].variants.size();++j)if(!actions[action].variants[j].empty()&&actions[action].variants[j][0]==id)variants.push_back(j);}
++    else{if(active!=action)return false;variants.erase(std::remove_if(variants.begin(),variants.end(),[&](size_t j){const auto& v=actions[action].variants[j];return v.size()<=offset||v[offset]!=id;}),variants.end());}
++    if(variants.empty())return false;++offset;
++    // All native variants of one approved meaning are exact tokenizer
++    // representations. A complete prefix ends the action only if it is not
++    // simultaneously an uncompleted longer representation of the same meaning.
++    const bool finished=std::any_of(variants.begin(),variants.end(),[&](size_t j){return actions[action].variants[j].size()==offset;});
++    const bool continues=std::any_of(variants.begin(),variants.end(),[&](size_t j){return actions[action].variants[j].size()>offset;});
++    if(finished&&continues)return false; // ambiguous native path must be independently canonicalized first
++    if(finished){done[action]=true;traces.push_back({action,begin,time+1});active=none;offset=0;variants.clear();}return true;
++  }
++  std::string key()const{std::string s;for(bool d:done)s+=d?'1':'0';s+=':';s+=std::to_string(active);s+=':';s+=std::to_string(offset);for(size_t i:variants){s+=':';s+=std::to_string(i);}return s;}
++};
++// A candidate is scored by the actual neural graph. Keep one highest-scored
++// path per exact coverage lane. Ordinary and action-start choices with the
++// same first native token occupy different states, never globally top-N.
++struct SourceCoverageChoice {size_t previous,token;float score;SourceCoverageState state;};
++inline void admitSourceCoverageChoice(std::map<std::string,SourceCoverageChoice>& lanes,SourceCoverageChoice&& c){auto key=c.state.key();auto it=lanes.find(key);if(it==lanes.end())lanes.emplace(std::move(key),std::move(c));else if(c.score>it->second.score)it->second=std::move(c);}
++} // namespace marian

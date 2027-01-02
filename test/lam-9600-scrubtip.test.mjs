@@ -6,7 +6,7 @@ test('Lam 9600 exact public edition reuses a sourced 360-grit tip name and not l
  const heading={units:[{text:'LAM 9600 METAL ETCH'}]};
  const pages=[heading,...Array.from({length:5},()=>({units:[]}))];
  const terms=reviewedCorpusTerms(pages,edition);
- assert.equal(terms.get('ht174936d-1'),'360 號鑽石研磨頭（ScrubTIP®）');
+ assert.equal(terms.get('ht174936d-1'),'360 Grit 鑽石研磨頭（ScrubTIP®）');
  for(const k of ['ht174936d','ht174936d-10','ht174980d-1','ht174836d-1'])assert.equal(terms.has(k),false,k);
  const oxide=[{units:[{text:'LAM 9600 OXIDE ETCH'}]},...pages.slice(1)];
  assert.equal(reviewedCorpusTerms(oxide,edition).has('ht174936d-1'),false);

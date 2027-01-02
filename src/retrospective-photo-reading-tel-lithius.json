@@ -1,0 +1,726 @@
+{
+  "schema": "exact-ordinary-retrospective-photo-reading-v1",
+  "packageSHA": "5aab2308b3598b254470081f0183ca5deb3d4bb3eadc5a3b076d23d666c44b9c",
+  "entries": [
+    {
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "sourceBytes": 2512311,
+      "pageCount": 17,
+      "id": "tel-lithius-pm",
+      "page": 4,
+      "view": [
+        0,
+        0,
+        612,
+        792
+      ],
+      "rotation": 0,
+      "originalPNGSHA": "13996094191de2f156278905119ed189f33d9d56ce08379b29f2c8e66965315f",
+      "actualOutputPNGSHA": "94199248b3873042c20c2972535f8e7b75ec5b64e20cc108ee58a7408c1afbf6",
+      "sourceOnly": true,
+      "semanticApproved": false,
+      "paintAuthority": false,
+      "saveAuthority": false,
+      "sourcePixelChanged": 0,
+      "semanticHeldBodyOrdinals": [],
+      "objects": [
+        {
+          "operatorIndex": 56,
+          "ref": "92R",
+          "width": 442,
+          "height": 371,
+          "box": [
+            340.56,
+            514.8,
+            499.68,
+            648.24
+          ],
+          "rgbaSHA": "3f11a792ced5f4108ac2a71ca82aac425cd684b5792ad75a22f2f14fc166e5c5",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 46926,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 70,
+          "ref": "95R",
+          "width": 442,
+          "height": 371,
+          "box": [
+            105.6,
+            303.84,
+            264.48,
+            437.28
+          ],
+          "rgbaSHA": "67bb6c852f21b9d816d897451c5128e16ee3f353bfadb6192f449757b3aea899",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 46492,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 84,
+          "ref": "97R",
+          "width": 479,
+          "height": 326,
+          "box": [
+            340.56,
+            328.56,
+            513.12,
+            445.68
+          ],
+          "rgbaSHA": "4ae3bbab78cc938ce2ddefcd28b14e8119510325b5cf1ab6b2d6f3ac5b4751a8",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 44461,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 98,
+          "ref": "99R",
+          "width": 820,
+          "height": 626,
+          "box": [
+            62.4,
+            60,
+            221.52,
+            193.44
+          ],
+          "rgbaSHA": "a43459a01906c39c98eb958ca5c1ff29bb4e26b683fdb01246b83b7393234176",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 46728,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 112,
+          "ref": "101R",
+          "width": 442,
+          "height": 371,
+          "box": [
+            385.92,
+            64.56,
+            545.04,
+            198
+          ],
+          "rgbaSHA": "ac276b7de28cdb8ad1990756d4d90723cab7917d66f1f744c341c3c9da4a9bf2",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 46728,
+          "actualInteriorChangedPixels": 0
+        }
+      ]
+    },
+    {
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "sourceBytes": 2512311,
+      "pageCount": 17,
+      "id": "tel-lithius-pm",
+      "page": 6,
+      "view": [
+        0,
+        0,
+        612,
+        792
+      ],
+      "rotation": 0,
+      "originalPNGSHA": "f3dea9cb925d8bb61ae8be9d9834a5644328d7907d5360f430506c6b955cc434",
+      "actualOutputPNGSHA": "b228947a0f3f06f0d5838a2e849a4d1dd3dfec82f21227425faf8688ffd30cf8",
+      "sourceOnly": true,
+      "semanticApproved": false,
+      "paintAuthority": false,
+      "saveAuthority": false,
+      "sourcePixelChanged": 0,
+      "semanticHeldBodyOrdinals": [
+        5,
+        12,
+        13
+      ],
+      "objects": [
+        {
+          "operatorIndex": 56,
+          "ref": "114R",
+          "width": 1348,
+          "height": 504,
+          "box": [
+            346.08,
+            618.48,
+            507.84,
+            678.96
+          ],
+          "rgbaSHA": "55eccfbf4b28741b259a7e5c02a9910e767387b7fd201f95376f71d331489a3b",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 20640,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 61,
+          "ref": "117R",
+          "width": 1348,
+          "height": 504,
+          "box": [
+            346.08,
+            558,
+            507.84,
+            618.48
+          ],
+          "rgbaSHA": "b68d54b713f605fd96080128e61af6a136c46bd337afb483359314227449f98d",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 20880,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 75,
+          "ref": "119R",
+          "width": 449,
+          "height": 336,
+          "box": [
+            350.16,
+            366.24,
+            511.92,
+            487.2
+          ],
+          "rgbaSHA": "e0b8bf210d2020cc0b0dd97cc5ea2d140b74e9e9982a9b091246dc5b19d5b220",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 42960,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 89,
+          "ref": "121R",
+          "width": 449,
+          "height": 336,
+          "box": [
+            346.08,
+            160.32,
+            507.84,
+            281.28
+          ],
+          "rgbaSHA": "107bac4166fe8ba72e1b389a28eb17378190fac65b579036a0c1bcf517a09f9b",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 42960,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 103,
+          "ref": "123R",
+          "width": 449,
+          "height": 335,
+          "box": [
+            112.56,
+            160.32,
+            274.32,
+            281.03999999999996
+          ],
+          "rgbaSHA": "35132797c51664abbc6702b058aeb6422178608df711d78c7c4e5073f8602d88",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 42720,
+          "actualInteriorChangedPixels": 0
+        }
+      ]
+    },
+    {
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "sourceBytes": 2512311,
+      "pageCount": 17,
+      "id": "tel-lithius-pm",
+      "page": 8,
+      "view": [
+        0,
+        0,
+        612,
+        792
+      ],
+      "rotation": 0,
+      "originalPNGSHA": "0c511e828550d8a62d39865ec35aa0d111c57a7f1f25a9924a9edd1bc01601d2",
+      "actualOutputPNGSHA": "bbcfeacf0bf2fd10962b861a563b13b9fe0eaa58f62557b116c7a767851346da",
+      "sourceOnly": true,
+      "semanticApproved": false,
+      "paintAuthority": false,
+      "saveAuthority": false,
+      "sourcePixelChanged": 0,
+      "semanticHeldBodyOrdinals": [
+        5,
+        7,
+        11,
+        12,
+        13,
+        15,
+        16
+      ],
+      "objects": [
+        {
+          "operatorIndex": 56,
+          "ref": "140R",
+          "width": 449,
+          "height": 336,
+          "box": [
+            54.48,
+            545.04,
+            216.23999999999998,
+            666
+          ],
+          "rgbaSHA": "e03c725203bf0a5e18b247149f2ac7494f92dab9bdddc31ea4b07faae30b2d19",
+          "opaque": true,
+          "disposition": "faint-original-physical-identifier-RACK-unconfirmed-preserve",
+          "actualInteriorComparedPixels": 42960,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 70,
+          "ref": "143R",
+          "width": 449,
+          "height": 336,
+          "box": [
+            396.96,
+            545.04,
+            558.72,
+            666
+          ],
+          "rgbaSHA": "a8a3ea3a2d76d7d16af191987d7f16a97fd14c2119a935eaa45ce5d91ae4aa4c",
+          "opaque": true,
+          "disposition": "printed-warning-label-tiny-unreadable-preserve-original",
+          "actualInteriorComparedPixels": 42960,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 84,
+          "ref": "145R",
+          "width": 449,
+          "height": 336,
+          "box": [
+            343.68,
+            146.64,
+            505.44,
+            267.59999999999997
+          ],
+          "rgbaSHA": "d1671419e71b739ddc736d5741d83b453fa40e986b77839ae88757fad74eee62",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 42720,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 98,
+          "ref": "147R",
+          "width": 1348,
+          "height": 504,
+          "box": [
+            103.44,
+            414.72,
+            265.2,
+            475.20000000000005
+          ],
+          "rgbaSHA": "55eccfbf4b28741b259a7e5c02a9910e767387b7fd201f95376f71d331489a3b",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 20880,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 106,
+          "ref": "149R",
+          "width": 1348,
+          "height": 504,
+          "box": [
+            103.44,
+            354.24,
+            265.2,
+            414.72
+          ],
+          "rgbaSHA": "b68d54b713f605fd96080128e61af6a136c46bd337afb483359314227449f98d",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 20880,
+          "actualInteriorChangedPixels": 0
+        }
+      ]
+    },
+    {
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "sourceBytes": 2512311,
+      "pageCount": 17,
+      "id": "tel-lithius-pm",
+      "page": 9,
+      "view": [
+        0,
+        0,
+        612,
+        792
+      ],
+      "rotation": 0,
+      "originalPNGSHA": "e57c57cf9acf9bc87182fd3454e49ee33f93870102bb5a05cc2bff0613552c81",
+      "actualOutputPNGSHA": "1d7c3a733b29a9b68993c1138b2bd2082195a19d4c26d60d95ab7d5739d8d16d",
+      "sourceOnly": true,
+      "semanticApproved": false,
+      "paintAuthority": false,
+      "saveAuthority": false,
+      "sourcePixelChanged": 0,
+      "semanticHeldBodyOrdinals": [
+        10,
+        11
+      ],
+      "objects": [
+        {
+          "operatorIndex": 56,
+          "ref": "154R",
+          "width": 2158,
+          "height": 352,
+          "box": [
+            263.04,
+            652.56,
+            522,
+            694.8
+          ],
+          "rgbaSHA": "9cb4273579b5645d11f67ae20487cae7f2a06aea9c5229d16b44bd33a3157a9f",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 22833,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 61,
+          "ref": "157R",
+          "width": 2158,
+          "height": 352,
+          "box": [
+            263.04,
+            610.32,
+            522,
+            652.5600000000001
+          ],
+          "rgbaSHA": "faa6a731bcc0dadb3b25f33c677ebbdc49320d9eed64f6e274551bb801784ff7",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 22833,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 75,
+          "ref": "159R",
+          "width": 380,
+          "height": 471,
+          "box": [
+            78.72,
+            535.68,
+            215.52,
+            705.5999999999999
+          ],
+          "rgbaSHA": "c3197cacf51746d1fb32813744049a62be48ca91f93b030858ec020c2a281927",
+          "opaque": true,
+          "disposition": "physical-control-literal-EMO-preserve-original",
+          "actualInteriorComparedPixels": 51106,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 89,
+          "ref": "161R",
+          "width": 461,
+          "height": 357,
+          "box": [
+            355.92,
+            311.52,
+            522,
+            439.91999999999996
+          ],
+          "rgbaSHA": "6a7f219536722b35078a18addb557d3328f61a7abc604087d5f0ea41ba0888f9",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 46740,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 103,
+          "ref": "163R",
+          "width": 1384,
+          "height": 535,
+          "box": [
+            102.96,
+            375.6,
+            269.04,
+            439.92
+          ],
+          "rgbaSHA": "9b2802124438dc1ed084fb133b4f80781cc4c8f3c7a0b3351df4569c3892a7fb",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 22724,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 111,
+          "ref": "165R",
+          "width": 1384,
+          "height": 535,
+          "box": [
+            102.96,
+            311.52,
+            269.04,
+            375.59999999999997
+          ],
+          "rgbaSHA": "2c2b0d6bbf4d36cb705b7e4d8512f8608523ff3453063f1ea094550360f3c40e",
+          "opaque": true,
+          "disposition": "printed-warning-label-tiny-unreadable-preserve-original",
+          "actualInteriorComparedPixels": 22971,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 125,
+          "ref": "167R",
+          "width": 508,
+          "height": 446,
+          "box": [
+            347.28,
+            115.68,
+            441.59999999999997,
+            174
+          ],
+          "rgbaSHA": "262b9db35d7871d104a37e001d425f7695dca1a3b6c6956f677b975edafb0e8a",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 11454,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 749,
+          "ref": "169R",
+          "width": 703,
+          "height": 486,
+          "box": [
+            78.72,
+            115.68,
+            173.04,
+            174
+          ],
+          "rgbaSHA": "340abaede95b0db5fb1f9ccbcfa39f1645d2ff493da41a8b4384551e77642229",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 11454,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 765,
+          "ref": "171R",
+          "width": 788,
+          "height": 486,
+          "box": [
+            188.4,
+            115.68,
+            282.96000000000004,
+            174
+          ],
+          "rgbaSHA": "8bc211b473c8e6f8de9c4e272227537bad0bb3e5e3d9011a54a79696820e4521",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 11454,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 781,
+          "ref": "173R",
+          "width": 601,
+          "height": 452,
+          "box": [
+            452.88,
+            114.96,
+            547.44,
+            174
+          ],
+          "rgbaSHA": "358d11087b6d42a8e9f263edb1d9d9375cceb14cfb960e5f28928cee5e5c6149",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 11592,
+          "actualInteriorChangedPixels": 0
+        }
+      ]
+    },
+    {
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "sourceBytes": 2512311,
+      "pageCount": 17,
+      "id": "tel-lithius-pm",
+      "page": 14,
+      "view": [
+        0,
+        0,
+        612,
+        792
+      ],
+      "rotation": 0,
+      "originalPNGSHA": "bb138feec9f9a8ccb98ca7d2b37fcac4837cb20256deb671c4dbd841f5fdc92a",
+      "actualOutputPNGSHA": "2d649758083fc42b15f0e0e9635b43dd8c27a99c15e4d7eda9176191ea802702",
+      "sourceOnly": true,
+      "semanticApproved": false,
+      "paintAuthority": false,
+      "saveAuthority": false,
+      "sourcePixelChanged": 0,
+      "semanticHeldBodyOrdinals": [],
+      "objects": [
+        {
+          "operatorIndex": 56,
+          "ref": "231R",
+          "width": 450,
+          "height": 345,
+          "box": [
+            101.04,
+            286.8,
+            263.28000000000003,
+            411.12
+          ],
+          "rgbaSHA": "b0d1840126880a9cfb31482f60abc2f09660afcc90fec356098c80b488475593",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 43920,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 70,
+          "ref": "234R",
+          "width": 450,
+          "height": 343,
+          "box": [
+            341.28,
+            286.8,
+            503.52,
+            410.4
+          ],
+          "rgbaSHA": "dd3a4d29129e4dcbbc83759de2ba345067e006527f66f47a94116cb5cc4f23db",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 43680,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 84,
+          "ref": "236R",
+          "width": 450,
+          "height": 345,
+          "box": [
+            323.76,
+            60.72,
+            485.76,
+            185.04
+          ],
+          "rgbaSHA": "34adf178cfc2bb5dad8be86e45a713972670da8ef67d3c3ccd5564163c59bf5a",
+          "opaque": true,
+          "disposition": "printed-warning-label-tiny-unreadable-preserve-original",
+          "actualInteriorComparedPixels": 44344,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 98,
+          "ref": "238R",
+          "width": 349,
+          "height": 427,
+          "box": [
+            397.44,
+            490.56,
+            523.2,
+            644.4
+          ],
+          "rgbaSHA": "4b1e1922c0cbee3215da3b22021be64085b6e8397ce5eec771094862c698cb26",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 42180,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 112,
+          "ref": "240R",
+          "width": 349,
+          "height": 427,
+          "box": [
+            94.32,
+            490.56,
+            220.07999999999998,
+            644.4
+          ],
+          "rgbaSHA": "ce761139ddc9a7d88c9b4cbeb15594a4837719be319eff74ceeef939e5b89fe1",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 42408,
+          "actualInteriorChangedPixels": 0
+        }
+      ]
+    },
+    {
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "sourceBytes": 2512311,
+      "pageCount": 17,
+      "id": "tel-lithius-pm",
+      "page": 15,
+      "view": [
+        0,
+        0,
+        612,
+        792
+      ],
+      "rotation": 0,
+      "originalPNGSHA": "b7e746db43909f8baa7bfadf0526c1d2d8e398c044bcce726e121e445ba5b9c1",
+      "actualOutputPNGSHA": "e69a0b941d1b7c3dc1f670d27b929dde25b88ed6441610c536a0849e05053a13",
+      "sourceOnly": true,
+      "semanticApproved": false,
+      "paintAuthority": false,
+      "saveAuthority": false,
+      "sourcePixelChanged": 0,
+      "semanticHeldBodyOrdinals": [],
+      "objects": [
+        {
+          "operatorIndex": 56,
+          "ref": "245R",
+          "width": 396,
+          "height": 394,
+          "box": [
+            126,
+            506.16,
+            268.8,
+            647.76
+          ],
+          "rgbaSHA": "32977b9b54dd4bdba9a696e8162641e8cb7a6b939e89055a44194222cbe14136",
+          "opaque": true,
+          "disposition": "printed-warning-label-tiny-unreadable-preserve-original",
+          "actualInteriorComparedPixels": 44520,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 70,
+          "ref": "248R",
+          "width": 451,
+          "height": 407,
+          "box": [
+            67.44,
+            237.6,
+            229.92,
+            384
+          ],
+          "rgbaSHA": "253e15779c6c6b01c0f30639493624442851ec3813cd093a3612f0ee4edb1f16",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 52297,
+          "actualInteriorChangedPixels": 0
+        },
+        {
+          "operatorIndex": 84,
+          "ref": "250R",
+          "width": 345,
+          "height": 407,
+          "box": [
+            404.16,
+            237.6,
+            528.24,
+            384
+          ],
+          "rgbaSHA": "095cdcecc1d7f2f2ccffbc4965df01163345f37de4c5630cf9b092da9e94d397",
+          "opaque": true,
+          "disposition": "photographic-no-independently-readable-procedural-text",
+          "actualInteriorComparedPixels": 39711,
+          "actualInteriorChangedPixels": 0
+        }
+      ]
+    }
+  ]
+}

@@ -24,7 +24,7 @@ export function detectDocumentChamber(sections,profile){
  for(const s of sections){
    const local=detectCorrectionScope([s],profile);
    if(local.includes(':')&&local!==scope)return null;
-   if(s.units.slice(0,35).map(x=>x.text.normalize('NFKC')).some(text=>text.split(/\n/u).some(line=>{
+   if(s.units.map(x=>x.text.normalize('NFKC')).some(text=>text.split(/\n/u).some(line=>{
     const m=line.trim().match(/^(?:(?:AMAT|Applied Materials)[®™*]?\s+)?Endura[®™*]*(?:\s+PVD)?\s+(Degas|Preclean|Transfer|Buffer)\s+Chamber\b/iu);
     return m&&scope!=='fab:amat-endura-'+m[1].toLowerCase();
    })))return null;
@@ -142,7 +142,7 @@ function cleaningMethodMaterials(row){
  return translated.every(Boolean)?translated.join('、'):null;
 }
 export function resolveChamberMethodDraft(source,nativePageLines,reviewedCorrection=null){
- if(typeof source!=='string'||!Array.isArray(nativePageLines)||nativePageLines.length>260)return null;
+ if(typeof source!=='string'||!Array.isArray(nativePageLines))return null;
  const norm=x=>typeof x==='string'?x.trim().replace(/\s+/gu,' '):'';
  const lines=nativePageLines.map(norm),row=norm(source);
  const markers=kind=>new RegExp('^'+kind+' (?:procedure|method)\\s*:$','iu');
@@ -179,7 +179,7 @@ export function compactChamberMethodField(source,translation,nativePageLines){
 // This is a proposed evaluation procedure, not a verified test result. It
 // must describe one machine, a printed PM range, and the same complete method.
 export function resolveChamberEvaluationDraft(source,nativePageLines,reviewedCorrection=null){
- if(typeof source!=='string'||!Array.isArray(nativePageLines)||nativePageLines.length>260)return null;
+ if(typeof source!=='string'||!Array.isArray(nativePageLines))return null;
  const norm=x=>typeof x==='string'?x.trim().replace(/\s+/gu,' '):'';
  const lines=nativePageLines.map(norm),row=norm(source);
  const role=/^(?:evaluation|assessment)\s*:/iu;

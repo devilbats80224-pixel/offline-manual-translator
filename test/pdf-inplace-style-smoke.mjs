@@ -3,6 +3,7 @@ import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
+import {withOwnerGlyphStyle,assertSameSourcePixels} from './fixture-owner-glyph-style.mjs';
 
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
 try{
@@ -17,23 +18,20 @@ try{
   await p.goto(pathToFileURL(resolve(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html')).href,{timeout:60000});
   await p.locator('#file').setInputFiles({name:'in-place-style.pdf',mimeType:'application/pdf',buffer:bytes});
   await p.waitForFunction(()=>{const s=document.querySelector('#pdf-compare-stage');return s.dataset.ready==='true'&&s.dataset.imagesReady==='true';},null,{timeout:90000});
-  const r=await p.evaluate(()=>{
-    const canvases=['before','after'].map(i=>document.querySelector('#pdf-compare-'+i));
-    return canvases.map(c=>{
-      const ctx=c.getContext('2d'),s=c.width/500;
-      const span=(a,b,y)=>{
-        const rows=[-1,0,1].map(d=>ctx.getImageData(Math.round(a*s),Math.round((500-y)*s)+d,Math.round((b-a)*s),1).data);
-        return Math.max(...rows.map(a=>Array.from({length:a.length/4},(_,i)=>a[i*4]<125?1:0).reduce((a,b)=>a+b,0)));
-      };
-      return {whole:span(49,290,397.75),oldTail:span(155,210,397.75),rule:span(32,375,370)};
-    });
-  });
-  assert.ok(r[0].whole>245,label+': original underline missing '+JSON.stringify(r));
-  assert.ok(r[1].whole>110&&r[1].whole<205,label+': translated underline did not resize '+JSON.stringify(r));
-  assert.equal(r[1].oldTail,0,label+': old English underline tail still visible '+JSON.stringify(r));
-  assert.equal(r[1].rule,r[0].rule,label+': unrelated separator was changed '+JSON.stringify(r));
+  const r=await p.evaluate(withOwnerGlyphStyle(({owner,x,y,size})=>{
+   return ['before','after'].map(id=>{
+    const c=document.querySelector('#pdf-compare-'+id),ctx=c.getContext('2d'),s=c.width/500;
+    const raw=ctx.getImageData(0,0,c.width,c.height).data;
+    const rect=(l,h,r,b)=>[l*s,(500-h)*s,r*s,(500-b)*s];
+    const glyph=owner({rgba:raw,width:c.width,height:c.height,rect:rect(x-size,y+size,500,y-size),ink:'black',underline:true});
+    const [l,t,rr,bb]=rect(30,370+1,380,370-1).map(Math.round);
+    return {glyph,rule:Array.from(ctx.getImageData(l,t,rr-l,bb-t).data)};
+   });
+  }),{x,y,size});
+  assert.ok(r.every(v=>v.glyph.attached),label+': underline must physically follow each rendered heading '+JSON.stringify(r.map(v=>v.glyph)));
+  assertSameSourcePixels(assert,r[0].rule,r[1].rule,label+': unrelated separator was changed');
   await context.close();
-  console.log(label+': expected shortened black underline and unchanged separator; actual '+JSON.stringify(r));
+  console.log(label+': expected attached black underline and unchanged separator; actual '+JSON.stringify(r.map(v=>v.glyph)));
  }
 }finally{await browser.close();}
 

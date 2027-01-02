@@ -1,3 +1,4 @@
+import {hasHostedSharedRuntime,ensureHostedNativeAsset} from './hosted-shared-runtime.mjs';
 import {reviewedImageOwnerClaimLimit,reviewedImageOwnerClaims} from './public-technical-image-claim.mjs';
 import {exactReviewedImageOwnerClaim} from './reviewed-image-owner-canonical.mjs';
 import {reviewedCompositedSourceClaims,exactReviewedCompositedClaim,verifiedCompositedWitness} from './public-composited-source-reader.mjs';
@@ -5,16 +6,18 @@ import {reviewedCompositedSourceClaims,exactReviewedCompositedClaim,verifiedComp
 // realm, never the already initialized renderer or the user's OCR worker.
 export async function readReviewedImageOwnersInFreshWorker(source,edition,{signal,shouldStop}={}){
  const opaqueClaims=reviewedImageOwnerClaims(edition),compositedClaims=reviewedCompositedSourceClaims(edition),claims=[...opaqueClaims,...compositedClaims],version=typeof __NATIVE_PDF_WORKER_VERSION__==='string'?__NATIVE_PDF_WORKER_VERSION__:'';
+ if(!claims.length||opaqueClaims.length>reviewedImageOwnerClaimLimit(edition)||compositedClaims.length>3||!version||!(source instanceof Uint8Array)||!source.length||source.length>60*1024*1024||typeof Worker!=='function'||typeof MessageChannel!=='function'||signal?.aborted||shouldStop?.())return [];
+ if(hasHostedSharedRuntime()&&!globalThis.document?.querySelector('script[data-native-pdf-worker]'))try{if(!await ensureHostedNativeAsset('native-pdf'))return [];}catch{return [];}
  const item=globalThis.document?.querySelector('script[data-native-pdf-worker]');
- if(!claims.length||opaqueClaims.length>reviewedImageOwnerClaimLimit(edition)||compositedClaims.length>3||!version||item?.dataset.nativePdfWorker!==version||!item.textContent||!(source instanceof Uint8Array)||!source.length||source.length>60*1024*1024||typeof Worker!=='function'||typeof MessageChannel!=='function'||signal?.aborted||shouldStop?.())return [];
+ if(item?.dataset.nativePdfWorker!==version||!item.textContent||signal?.aborted||shouldStop?.())return [];
  const url=URL.createObjectURL(new Blob([item.textContent],{type:'text/javascript'}));
  let worker,pair;
  try{
   worker=new Worker(url);pair=new MessageChannel();
   const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join(''),data=source.slice();
   return await new Promise(resolve=>{
-   let done=false,timer,poll;
-   const end=value=>{if(done)return;done=true;clearTimeout(timer);clearInterval(poll);signal?.removeEventListener('abort',abort);resolve(value);};
+   let done=false,poll;
+   const end=value=>{if(done)return;done=true;clearInterval(poll);signal?.removeEventListener('abort',abort);resolve(value);};
    const abort=()=>end([]);
    pair.port1.onmessage=async ({data:m})=>{
     if(m?.kind!=='reviewed-source-owner-proof'||m.version!==version||m.nonce!==nonce||m.edition!==edition||!Array.isArray(m.proved)||m.proved.length>claims.length)return end([]);
@@ -34,7 +37,7 @@ export async function readReviewedImageOwnersInFreshWorker(source,edition,{signa
    };
    pair.port1.onmessageerror=worker.onerror=worker.onmessageerror=abort;
    signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)return abort();
-   timer=setTimeout(abort,12_000);if(shouldStop)poll=setInterval(()=>{if(shouldStop())abort();},100);
+   if(shouldStop)poll=setInterval(()=>{if(shouldStop())abort();},100);
    try{worker.postMessage({kind:'reviewed-source-owner',version,nonce,edition,source:data,replyPort:pair.port2},[data.buffer,pair.port2]);}catch{return abort();}
   });
  }catch{return [];}finally{try{pair?.port1.close();pair?.port2.close();}catch{}worker?.terminate();URL.revokeObjectURL(url);}

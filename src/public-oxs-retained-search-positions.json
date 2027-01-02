@@ -1,0 +1,1493 @@
+{
+  "schema": "exact-retained-current-body-search-positions-v1",
+  "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+  "sourceOnly": true,
+  "searchPositionAuthority": true,
+  "nativeSaveAuthority": false,
+  "automaticStore": false,
+  "evidence": [
+    "9656b573d0b719eac4724e1b1b8f07c6d86d925f5c308489047f1f367c48a558",
+    "19decf19d48932e7617f14aacb9863a7ae621aa478000fd7921249e3ed0eac5a",
+    "02edec669a419f47efb151921f1d3f61bab5a8b8f69c51036d63a72976953e1c",
+    "c072aafab5f4f4e5035671274fd3077947abea49aae0aef06e41f39c472ade51",
+    "fc6bdb3821fedb44255a31308fe044736c0fe793c6ad52f6424a35e39ef40adf"
+  ],
+  "pages": [
+    {
+      "page": 1,
+      "visualProofSHA": "7cff504564f4fc2c8fbfafb40f495a1e57511710e74ab835ffe37efebe0b09c3",
+      "beforeSHA": "294ed2de667f8ead75fd4ac9d5d83df6643bab9a2188445fb4679c03285103ff",
+      "afterSHA": "dd17463c5774911f349f697e1a93267ecf9ffeb61918cc284ac93619e4784cb5",
+      "actualPlacements": [
+        {
+          "ordinal": 0,
+          "rawSourceSHA": "8106ab8265e66a1e787b2bfd3a6d25a6f7a30e0474326f29b65f543f3668aee1",
+          "logicalSourceSHA": "120d50550b1a4646822e2c646548c5d70d1021fee84077f28df5c27ee954d866",
+          "targetSHA": "426e981b8f93136da615f417fa6fef272694f40432373063a4564c4321c97d22",
+          "boxes": [
+            [
+              319,
+              71,
+              680,
+              91
+            ],
+            [
+              318,
+              96,
+              399,
+              116
+            ]
+          ],
+          "positionProof": "actual-p1-cross-renderer-placement",
+          "matchedInk": 4271
+        },
+        {
+          "ordinal": 1,
+          "rawSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "logicalSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "targetSHA": "a207531c446ecf9ed8a48a60bcbb4e7508087614cca54e2c88c521e0a273786e",
+          "boxes": [
+            [
+              253,
+              1148,
+              637,
+              1162
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 2533
+        },
+        {
+          "ordinal": 2,
+          "rawSourceSHA": "f5c77a3dd7cce5f41439a694d6ed7c49907060e976e2c81cedcc16be35e2db1d",
+          "logicalSourceSHA": "f5c77a3dd7cce5f41439a694d6ed7c49907060e976e2c81cedcc16be35e2db1d",
+          "targetSHA": "fcc29b260bb7eccd5e6c6068fbbae28f995ebf9ed4af1fac174defd6148935a2",
+          "boxes": [
+            [
+              756,
+              87,
+              860,
+              102
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 675
+        },
+        {
+          "ordinal": 3,
+          "rawSourceSHA": "fab2f1c43219cb95c59a6b7c0b90c9b08db7a8b272f29365c51c6ff89deddf64",
+          "logicalSourceSHA": "fab2f1c43219cb95c59a6b7c0b90c9b08db7a8b272f29365c51c6ff89deddf64",
+          "targetSHA": "334e1dbf886758f47fcfdd6f1ae8d8ad633ed5621d5c550678a3253aefd4f388",
+          "boxes": [
+            [
+              74,
+              662,
+              219,
+              683
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 1961
+        },
+        {
+          "ordinal": 4,
+          "rawSourceSHA": "8bd133cfd550642d00ecb79a79b3c7186aa25775005ba1fbd4e9f03d11d0651b",
+          "logicalSourceSHA": "94910b1979b43c724b10ea2dc2ace23d008dcc3b1cea6653068dc015cb42b05e",
+          "targetSHA": "5fd334f386e66c7c264ea7791c47fbfec56fa72145564f98d5c2864b631674ea",
+          "boxes": [
+            [
+              93,
+              181,
+              176,
+              204
+            ]
+          ],
+          "positionProof": "actual-p1-cross-renderer-placement",
+          "matchedInk": 830
+        },
+        {
+          "ordinal": 5,
+          "rawSourceSHA": "07f6348232fa8fe7781d56d0db77330205eb126c30c5a0f8e5ecbf0f26b282e0",
+          "logicalSourceSHA": "580fbf18d4232c86c4623a7949b42ca8943dbbd9c769625eb8cd41f631577c27",
+          "targetSHA": "f5d7402fe866a9f5aa8c1be168a549747db53606bb374f54987f26f68dc732cd",
+          "boxes": [
+            [
+              165,
+              233,
+              763,
+              253
+            ],
+            [
+              165,
+              255,
+              753,
+              274
+            ],
+            [
+              166,
+              277,
+              764,
+              296
+            ],
+            [
+              165,
+              299,
+              758,
+              318
+            ]
+          ],
+          "positionProof": "actual-p1-cross-renderer-placement",
+          "matchedInk": 19379
+        },
+        {
+          "ordinal": 6,
+          "rawSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "logicalSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "targetSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+          "boxes": [
+            [
+              648,
+              19,
+              754,
+              34
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 1018
+        },
+        {
+          "ordinal": 7,
+          "rawSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "logicalSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "targetSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "boxes": [
+            [
+              54,
+              18,
+              214,
+              36
+            ]
+          ],
+          "positionProof": "unchanged-actual-native-show",
+          "matchedInk": 988
+        },
+        {
+          "ordinal": 8,
+          "rawSourceSHA": "9bb725005055412c75a8e8d1fb5a0780595174ac8bbe5a24f768647bd4e4debe",
+          "logicalSourceSHA": "9bb725005055412c75a8e8d1fb5a0780595174ac8bbe5a24f768647bd4e4debe",
+          "targetSHA": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
+          "boxes": [
+            [
+              245,
+              364,
+              301,
+              383
+            ]
+          ],
+          "positionProof": "actual-p1-cross-renderer-placement",
+          "matchedInk": 548
+        },
+        {
+          "ordinal": 9,
+          "rawSourceSHA": "4d745a714164f1b46bfa8dccd3c471f32952b3eb781b9fc1d9119f4bf8dd3939",
+          "logicalSourceSHA": "7b68fe5510851da3d89100c569d3265e044d8656d95750c376b7a0972dea7330",
+          "targetSHA": "3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd",
+          "boxes": [
+            [
+              545,
+              364,
+              601,
+              383
+            ]
+          ],
+          "positionProof": "actual-p1-cross-renderer-placement",
+          "matchedInk": 587
+        },
+        {
+          "ordinal": 10,
+          "rawSourceSHA": "f2fbf1268cf40012a9114b27c19822af0b86e18a605f81d4e718aad10d625d30",
+          "logicalSourceSHA": "f2fbf1268cf40012a9114b27c19822af0b86e18a605f81d4e718aad10d625d30",
+          "targetSHA": "32efc328a588e374b7e54581c2577336dcf18f4801d093ba68b6106866ddbe29",
+          "boxes": [
+            [
+              164,
+              705,
+              335,
+              727
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 2698
+        },
+        {
+          "ordinal": 11,
+          "rawSourceSHA": "a10450e47a5eb4b5576be93e5da0c4c33a88078b18d222e3e18d9b45e309d949",
+          "logicalSourceSHA": "9b9623820f01c15c4e95ce6c89e38b185ecfee7bbb5f6a787ec4398f13145d72",
+          "targetSHA": "3c55d42bdc19c336b92581e346082ad95250bdfee7008ccf0d5e6fe324b42736",
+          "boxes": [
+            [
+              165,
+              765,
+              591,
+              785
+            ],
+            [
+              166,
+              788,
+              544,
+              808
+            ]
+          ],
+          "positionProof": "actual-p1-cross-renderer-placement",
+          "matchedInk": 6765
+        },
+        {
+          "ordinal": 12,
+          "rawSourceSHA": "b0ba1e49ad1afe8c0ebf9322609851e6b3e735ca73a503f0eefb10a3cd63cbc6",
+          "logicalSourceSHA": "b0ba1e49ad1afe8c0ebf9322609851e6b3e735ca73a503f0eefb10a3cd63cbc6",
+          "targetSHA": "48be3b5de1d70e20ba879230d573c8d6e199d399d94f747b734615db750f91f2",
+          "boxes": [
+            [
+              165,
+              849,
+              408,
+              863
+            ]
+          ],
+          "positionProof": "actual-p1-cross-renderer-placement",
+          "matchedInk": 1944
+        },
+        {
+          "ordinal": 13,
+          "rawSourceSHA": "11cbd63957afd6af053a163fb4ac65381ec966b492d3b78f03ccb8522fc3f6c3",
+          "logicalSourceSHA": "11cbd63957afd6af053a163fb4ac65381ec966b492d3b78f03ccb8522fc3f6c3",
+          "targetSHA": "1d0c3387573b099eea7b9d894b9a868efbf22c52df37ff4bc73b5cffc913586c",
+          "boxes": [
+            [
+              164,
+              899,
+              546,
+              912
+            ],
+            [
+              165,
+              928,
+              502,
+              941
+            ],
+            [
+              165,
+              956,
+              399,
+              969
+            ],
+            [
+              165,
+              985,
+              498,
+              998
+            ],
+            [
+              165,
+              1014,
+              387,
+              1027
+            ],
+            [
+              165,
+              1043,
+              517,
+              1057
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 14190
+        },
+        {
+          "ordinal": 14,
+          "rawSourceSHA": "05835ccb253f5efd06b65dbe4955b4976a2bb40d942e6653700062b56bf5dc13",
+          "logicalSourceSHA": "05835ccb253f5efd06b65dbe4955b4976a2bb40d942e6653700062b56bf5dc13",
+          "targetSHA": "7b494f9b0023807580a83ef87aaacd4a666bc18b882cbff91698393f1bec0fdc",
+          "boxes": [
+            [
+              165,
+              1067,
+              510,
+              1084
+            ]
+          ],
+          "positionProof": "actual-p1-cross-renderer-placement",
+          "matchedInk": 2044
+        }
+      ]
+    },
+    {
+      "page": 2,
+      "visualProofSHA": "8c321b8839f1bacbc71a0a1f813ee4ee766787879a34cca2a242c77f4e2f248c",
+      "beforeSHA": "5477926f2a28a4de6e7fdf345f5d2ab74993f3bc7fc2c92380a7101fcb3f9080",
+      "afterSHA": "a81fbb0ea69584f5429326ce5aa3f38074bd80b86e4bad676f7235bb53c96edf",
+      "actualPlacements": [
+        {
+          "ordinal": 0,
+          "rawSourceSHA": "776db068e902d3576b837231a4604ca8bfc3e90b73c9005e4a51a885e80c5f97",
+          "logicalSourceSHA": "e4f7eadad43c336d48b59c26c42cafefc147490ab3790ff5c848312b82cd6302",
+          "targetSHA": "2fe88ac8f4cd1255ddc086083db6fc44d464e2926c66d2cea1f625e6a34d2652",
+          "boxes": [
+            [
+              318,
+              71,
+              681,
+              91
+            ],
+            [
+              318,
+              96,
+              379,
+              116
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 4115
+        },
+        {
+          "ordinal": 1,
+          "rawSourceSHA": "1c7fe3551107f6ef212db2fed2631f2c17335fdd0fd97415993df422589edaa7",
+          "logicalSourceSHA": "1c7fe3551107f6ef212db2fed2631f2c17335fdd0fd97415993df422589edaa7",
+          "targetSHA": "853971d183334f16bf932bcfb4c0127f157b2c4f73bd22421e5711acdc0ac83a",
+          "boxes": [
+            [
+              756,
+              86,
+              865,
+              102
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 705
+        },
+        {
+          "ordinal": 2,
+          "rawSourceSHA": "6354a467f49b21c3bff6975a523e85338a61c28a6f23ff8fc70119fd356615e0",
+          "logicalSourceSHA": "6354a467f49b21c3bff6975a523e85338a61c28a6f23ff8fc70119fd356615e0",
+          "targetSHA": "4e47dd780992389e2568926b905179fedc192897c73460634ab41fd9a7e27070",
+          "boxes": [
+            [
+              74,
+              651,
+              196,
+              673
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 1560
+        },
+        {
+          "ordinal": 3,
+          "rawSourceSHA": "e7218884ca5dbc80b2287c630964c8e50c0dd202970c39b1f874ccff95e679be",
+          "logicalSourceSHA": "0431dbae3d0284470b1600f43d9fbbc1c465d46d515b87b1cf87f0ec4b4d6e64",
+          "targetSHA": "2668cfbb7c50af12b7505f2fb1b8d0bb8ec19e0f1784a07b076f5f6c893c2094",
+          "boxes": [
+            [
+              75,
+              182,
+              191,
+              203
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 1186
+        },
+        {
+          "ordinal": 4,
+          "rawSourceSHA": "4cdbc095f6f7ce1a44c499887492ec51ed6cd150dfc789547ab5852441a854d2",
+          "logicalSourceSHA": "fa8f6bc1ef94266006f5af83fb980b36e0e703227178189da10560d45ced406c",
+          "targetSHA": "e1425781c63d3e35cbef875abdf780a1245e66f412db09b68c3b2dcbd0a75d46",
+          "boxes": [
+            [
+              166,
+              232,
+              769,
+              252
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 5297
+        },
+        {
+          "ordinal": 5,
+          "rawSourceSHA": "0ed5e26323f1cc083a120bbcf710833b0c6a172e65034c5fcbf9309b6c872a51",
+          "logicalSourceSHA": "ff44ab7b7b0e5923425b2f15a491c2869bf6199fc0c550745e36a7caf6920ffa",
+          "targetSHA": "530ab141a47238bcb8042dcf556d852a6483ca5770ab4d26d9198ea6276afb74",
+          "boxes": [
+            [
+              165,
+              288,
+              825,
+              308
+            ],
+            [
+              166,
+              309,
+              495,
+              327
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 7096
+        },
+        {
+          "ordinal": 6,
+          "rawSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "logicalSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "targetSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+          "boxes": [
+            [
+              648,
+              18,
+              754,
+              34
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 971
+        },
+        {
+          "ordinal": 7,
+          "rawSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "logicalSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "targetSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "boxes": [
+            [
+              54,
+              18,
+              214,
+              36
+            ]
+          ],
+          "positionProof": "unchanged-actual-native-show",
+          "matchedInk": 777
+        },
+        {
+          "ordinal": 8,
+          "rawSourceSHA": "5443415ba4063c7a8986dd7900fe1f3deada39d7cb6a2994716ca443e1b9875b",
+          "logicalSourceSHA": "14f71d498c3da36bb69bf01d1064e6160a371b261262a772d317dd2923ab4443",
+          "targetSHA": "1199161d9710f76f9ec4f0fb2a8064e3a9a771c832b10abde382ef7dcd32d2aa",
+          "boxes": [
+            [
+              165,
+              706,
+              798,
+              726
+            ],
+            [
+              165,
+              729,
+              721,
+              748
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 9924
+        },
+        {
+          "ordinal": 9,
+          "rawSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "logicalSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "targetSHA": "a207531c446ecf9ed8a48a60bcbb4e7508087614cca54e2c88c521e0a273786e",
+          "boxes": [
+            [
+              253,
+              1147,
+              659,
+              1162
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 2700
+        },
+        {
+          "ordinal": 10,
+          "rawSourceSHA": "23a6f0ef6cd578a782160e8be6639ac028569b571cc9d9a6f08bf2f6c9b3c88c",
+          "logicalSourceSHA": "23a6f0ef6cd578a782160e8be6639ac028569b571cc9d9a6f08bf2f6c9b3c88c",
+          "targetSHA": "f8ba5d6a315aa6463dff6d23957eff3c7fda21e7581820bd6504139dba619e15",
+          "boxes": [
+            [
+              407,
+              455,
+              702,
+              474
+            ],
+            [
+              407,
+              477,
+              506,
+              495
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 3484
+        }
+      ]
+    },
+    {
+      "page": 3,
+      "visualProofSHA": "26a08db235c0b16b2d7df31e372a43253f15daabb7b30f6e7e5083e00a7ed318",
+      "beforeSHA": "1495c1c7c244a766e12d588760efb56101919cb77fc3a2efc18f9c379db95eda",
+      "afterSHA": "95a9ff4f7e263dbd6e9bae4333b18ebb7b6d685c557287344f082bfc4f72566d",
+      "actualPlacements": [
+        {
+          "ordinal": 0,
+          "rawSourceSHA": "776db068e902d3576b837231a4604ca8bfc3e90b73c9005e4a51a885e80c5f97",
+          "logicalSourceSHA": "e4f7eadad43c336d48b59c26c42cafefc147490ab3790ff5c848312b82cd6302",
+          "targetSHA": "2fe88ac8f4cd1255ddc086083db6fc44d464e2926c66d2cea1f625e6a34d2652",
+          "boxes": [
+            [
+              318,
+              71,
+              681,
+              91
+            ],
+            [
+              318,
+              96,
+              379,
+              116
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 4115
+        },
+        {
+          "ordinal": 1,
+          "rawSourceSHA": "0cb772f79399b9041f5b908e5655f1d41ba8fe70aad4f43e373b70709c1ba6e4",
+          "logicalSourceSHA": "0cb772f79399b9041f5b908e5655f1d41ba8fe70aad4f43e373b70709c1ba6e4",
+          "targetSHA": "03ef25897e6372da34e6c9f3452c50eff1c2a5a549ff58e476cd35e7a87bdade",
+          "boxes": [
+            [
+              756,
+              86,
+              865,
+              102
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 711
+        },
+        {
+          "ordinal": 2,
+          "rawSourceSHA": "b69cf21fc422c69259c184ac4ce6f7e94b2e7d16c75fcb578785c79efb7ca4ba",
+          "logicalSourceSHA": "20b18654e88835414fb04e7856cdde69303a1e87207c58170d515d7df9c2f0e5",
+          "targetSHA": "de4b85c634308df1142b43842b82c211688c430365f31729a986c9efea99583a",
+          "boxes": [
+            [
+              75,
+              181,
+              239,
+              203
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 1822
+        },
+        {
+          "ordinal": 3,
+          "rawSourceSHA": "6c23f8160981657e51aa292d3f9b7960af1661c2e19ef1eea647f49405aafc3b",
+          "logicalSourceSHA": "6c23f8160981657e51aa292d3f9b7960af1661c2e19ef1eea647f49405aafc3b",
+          "targetSHA": "19bba17d0f2c3e17adf4ecbc1db0b46a14b229ddbc99f3fa2d95d0b4fdf3be7e",
+          "boxes": [
+            [
+              165,
+              232,
+              800,
+              251
+            ],
+            [
+              171,
+              255,
+              645,
+              275
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 8879
+        },
+        {
+          "ordinal": 4,
+          "rawSourceSHA": "c42b04f873fa3202b24c0cdba7311c88125ebefe4ebf76ce86373064422c1104",
+          "logicalSourceSHA": "12e39fd9354c2918644e5b8d1a46c530e2c792223b741e8ac8cb194e72cfecd4",
+          "targetSHA": "e06969a6da948c4ee50db4a05935d0857971b7fa708207e8929c3422953ed025",
+          "boxes": [
+            [
+              165,
+              517,
+              788,
+              537
+            ],
+            [
+              171,
+              540,
+              555,
+              560
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 8580
+        },
+        {
+          "ordinal": 5,
+          "rawSourceSHA": "61915118a4700d28853be28d15101fdba2878818ff4d620c56cfbdcc1e5f8219",
+          "logicalSourceSHA": "52bb100ca8e1c782cc8259a8b1c18eebb17b9163ecbe0682e245bd5774c31797",
+          "targetSHA": "ad685aa05578c769db42fbbcc37f70e5b5aeb48089385884f5f8eea5db743bdf",
+          "boxes": [
+            [
+              165,
+              799,
+              803,
+              818
+            ],
+            [
+              165,
+              821,
+              622,
+              842
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 8548
+        },
+        {
+          "ordinal": 6,
+          "rawSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "logicalSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "targetSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+          "boxes": [
+            [
+              648,
+              18,
+              754,
+              34
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 971
+        },
+        {
+          "ordinal": 7,
+          "rawSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "logicalSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "targetSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "boxes": [
+            [
+              54,
+              18,
+              214,
+              36
+            ]
+          ],
+          "positionProof": "unchanged-actual-native-show",
+          "matchedInk": 777
+        },
+        {
+          "ordinal": 8,
+          "rawSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "logicalSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "targetSHA": "a207531c446ecf9ed8a48a60bcbb4e7508087614cca54e2c88c521e0a273786e",
+          "boxes": [
+            [
+              253,
+              1147,
+              659,
+              1162
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 2700
+        }
+      ]
+    },
+    {
+      "page": 4,
+      "visualProofSHA": "ef308a3e0c52365c0c7f5a4fe52bfcc0e54d6e991a93372a5e5be8cc11522069",
+      "beforeSHA": "7c7134fcdc00ce861774a68b02c5340615229f393bedfc99e0d0ae96ac66c108",
+      "afterSHA": "057c21f3eef18e434eb03b7f5e2aa2f153ccd74512c378f013e270230bdd109d",
+      "actualPlacements": [
+        {
+          "ordinal": 0,
+          "rawSourceSHA": "776db068e902d3576b837231a4604ca8bfc3e90b73c9005e4a51a885e80c5f97",
+          "logicalSourceSHA": "e4f7eadad43c336d48b59c26c42cafefc147490ab3790ff5c848312b82cd6302",
+          "targetSHA": "2fe88ac8f4cd1255ddc086083db6fc44d464e2926c66d2cea1f625e6a34d2652",
+          "boxes": [
+            [
+              318,
+              71,
+              681,
+              91
+            ],
+            [
+              318,
+              96,
+              379,
+              116
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 4115
+        },
+        {
+          "ordinal": 1,
+          "rawSourceSHA": "1b276a6f3bcd07f058b209ab7f1682d324ce8cb3bb30d90ba90800ecc4796ff5",
+          "logicalSourceSHA": "1b276a6f3bcd07f058b209ab7f1682d324ce8cb3bb30d90ba90800ecc4796ff5",
+          "targetSHA": "1a5ae170b0fa21947a1432269058ed81ab6a9598f589533e3a7df3f7475027f1",
+          "boxes": [
+            [
+              756,
+              86,
+              865,
+              102
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 702
+        },
+        {
+          "ordinal": 2,
+          "rawSourceSHA": "b69cf21fc422c69259c184ac4ce6f7e94b2e7d16c75fcb578785c79efb7ca4ba",
+          "logicalSourceSHA": "20b18654e88835414fb04e7856cdde69303a1e87207c58170d515d7df9c2f0e5",
+          "targetSHA": "de4b85c634308df1142b43842b82c211688c430365f31729a986c9efea99583a",
+          "boxes": [
+            [
+              75,
+              181,
+              239,
+              203
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 1822
+        },
+        {
+          "ordinal": 3,
+          "rawSourceSHA": "46b0c435caa21e67dc951f89dc806cc55ad947135d66d509e23c7cbee7e0e9e0",
+          "logicalSourceSHA": "9265acea105384e558ffafc310c7d4b406388a2d0cc56b83575bfb0059576812",
+          "targetSHA": "9af593a3ff1c8cc31095c4039e35c4c46b133644fc9196f362941bd91b1c0119",
+          "boxes": [
+            [
+              165,
+              222,
+              752,
+              241
+            ],
+            [
+              165,
+              243,
+              373,
+              262
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 5556
+        },
+        {
+          "ordinal": 4,
+          "rawSourceSHA": "a965709ec13fcc1d8e8ea182757bd03570f1b8db8cd71e98c61f9e92f114861b",
+          "logicalSourceSHA": "3efadc1b4be7793d851a821db56f6790ed7aa524e17206e960b0fcd768cdd09c",
+          "targetSHA": "6bbe9e2e732f194ae1d1f4eff5ab5472b935b6f04e143907cd8dbb7fdfe2f358",
+          "boxes": [
+            [
+              165,
+              523,
+              740,
+              542
+            ],
+            [
+              165,
+              545,
+              739,
+              563
+            ],
+            [
+              171,
+              565,
+              740,
+              584
+            ],
+            [
+              166,
+              587,
+              247,
+              605
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 12638
+        },
+        {
+          "ordinal": 5,
+          "rawSourceSHA": "2f72d70c8359e9a8d0feb58ed6c34815984a44595859cdfb2afa0a2849fcf76b",
+          "logicalSourceSHA": "34e8c653dbafe1cd9b82ce39ada523bed9fb0e24e9a0de83727e688d5c99f0a4",
+          "targetSHA": "d85c8f4bd5eaa9fc32980d6e4ecf9ac8d1152dea5a6269510091fb0c3712097d",
+          "boxes": [
+            [
+              165,
+              870,
+              743,
+              887
+            ],
+            [
+              166,
+              891,
+              750,
+              909
+            ],
+            [
+              166,
+              911,
+              753,
+              930
+            ],
+            [
+              165,
+              933,
+              299,
+              951
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 14341
+        },
+        {
+          "ordinal": 6,
+          "rawSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "logicalSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "targetSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+          "boxes": [
+            [
+              648,
+              18,
+              754,
+              34
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 971
+        },
+        {
+          "ordinal": 7,
+          "rawSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "logicalSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "targetSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "boxes": [
+            [
+              54,
+              18,
+              214,
+              36
+            ]
+          ],
+          "positionProof": "unchanged-actual-native-show",
+          "matchedInk": 777
+        },
+        {
+          "ordinal": 8,
+          "rawSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "logicalSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "targetSHA": "a207531c446ecf9ed8a48a60bcbb4e7508087614cca54e2c88c521e0a273786e",
+          "boxes": [
+            [
+              253,
+              1147,
+              659,
+              1162
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 2700
+        }
+      ]
+    },
+    {
+      "page": 5,
+      "visualProofSHA": "554af95b39b58176a6eb4edc5c855ec401c9441e5be6031c5656725e7da38ab1",
+      "beforeSHA": "3988564a2ca67bef629f765d28b28c70efa3b0bc7f3a44b8b4e896d67a212d58",
+      "afterSHA": "60d2028b1d6cbc0c6daa59d798804fa9faf88da06728be61d31a74767456cfc5",
+      "actualPlacements": [
+        {
+          "ordinal": 0,
+          "rawSourceSHA": "776db068e902d3576b837231a4604ca8bfc3e90b73c9005e4a51a885e80c5f97",
+          "logicalSourceSHA": "e4f7eadad43c336d48b59c26c42cafefc147490ab3790ff5c848312b82cd6302",
+          "targetSHA": "2fe88ac8f4cd1255ddc086083db6fc44d464e2926c66d2cea1f625e6a34d2652",
+          "boxes": [
+            [
+              318,
+              71,
+              681,
+              91
+            ],
+            [
+              318,
+              96,
+              379,
+              116
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 4115
+        },
+        {
+          "ordinal": 1,
+          "rawSourceSHA": "514559417b279dde6f956a9348cfd0cca06d5f8b720424a73b47bc4b9caee62b",
+          "logicalSourceSHA": "514559417b279dde6f956a9348cfd0cca06d5f8b720424a73b47bc4b9caee62b",
+          "targetSHA": "cbc19d834820be1e2088467643cdeea41c9f55c9d750f76d54b8e1550900fb8d",
+          "boxes": [
+            [
+              756,
+              86,
+              865,
+              102
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 708
+        },
+        {
+          "ordinal": 2,
+          "rawSourceSHA": "b69cf21fc422c69259c184ac4ce6f7e94b2e7d16c75fcb578785c79efb7ca4ba",
+          "logicalSourceSHA": "20b18654e88835414fb04e7856cdde69303a1e87207c58170d515d7df9c2f0e5",
+          "targetSHA": "de4b85c634308df1142b43842b82c211688c430365f31729a986c9efea99583a",
+          "boxes": [
+            [
+              75,
+              181,
+              239,
+              203
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 1822
+        },
+        {
+          "ordinal": 3,
+          "rawSourceSHA": "3cfcdad8f284c6fd5fd145d0fb75de14234817f8382ba03c817450c14e682e1e",
+          "logicalSourceSHA": "3fe1e9a1e98dbd5424b94fba8e4bf9ac1bc58bfb53ed55e7b4c1bdc774285c42",
+          "targetSHA": "02eaa3185893907703c495e6c63243c2c8a96048352a4c4104fb5d2436b1e433",
+          "boxes": [
+            [
+              165,
+              224,
+              762,
+              242
+            ],
+            [
+              165,
+              245,
+              690,
+              263
+            ],
+            [
+              165,
+              265,
+              678,
+              284
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 10946
+        },
+        {
+          "ordinal": 4,
+          "rawSourceSHA": "eb2916714db67f2fbdbefa4aa3de41862870cd17e6634be02c844d914427dc8c",
+          "logicalSourceSHA": "597db6794f1873908a90cfc5406dc1b06988a67352ce5696a4c09bd6548f3e3e",
+          "targetSHA": "57be7546c18e532f6a15fb9f06fa374c5ea0c24351ea83ceca195ec765705d0f",
+          "boxes": [
+            [
+              166,
+              540,
+              746,
+              559
+            ],
+            [
+              166,
+              562,
+              750,
+              580
+            ],
+            [
+              166,
+              582,
+              727,
+              601
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 12390
+        },
+        {
+          "ordinal": 5,
+          "rawSourceSHA": "e74618d4f9bca0a110db2900afd44c7508b9f50737152aedca0b9ba5d6f18c4c",
+          "logicalSourceSHA": "e74618d4f9bca0a110db2900afd44c7508b9f50737152aedca0b9ba5d6f18c4c",
+          "targetSHA": "264e7ac7763dde7b96436aba3b914222b01f00e3e2971e811073eed93d8bdcfa",
+          "boxes": [
+            [
+              165,
+              864,
+              724,
+              881
+            ],
+            [
+              165,
+              885,
+              725,
+              903
+            ],
+            [
+              166,
+              905,
+              316,
+              924
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 9438
+        },
+        {
+          "ordinal": 6,
+          "rawSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "logicalSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "targetSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+          "boxes": [
+            [
+              648,
+              18,
+              754,
+              34
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 971
+        },
+        {
+          "ordinal": 7,
+          "rawSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "logicalSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "targetSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "boxes": [
+            [
+              54,
+              18,
+              214,
+              36
+            ]
+          ],
+          "positionProof": "unchanged-actual-native-show",
+          "matchedInk": 777
+        },
+        {
+          "ordinal": 8,
+          "rawSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "logicalSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "targetSHA": "a207531c446ecf9ed8a48a60bcbb4e7508087614cca54e2c88c521e0a273786e",
+          "boxes": [
+            [
+              253,
+              1147,
+              659,
+              1162
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 2700
+        }
+      ]
+    },
+    {
+      "page": 6,
+      "visualProofSHA": "b7c636a4747c6c224810d557b368b6d1700e6f595da4c436e533ce6fdaca3577",
+      "beforeSHA": "0d96d499de85c08792efea9bb6c3a53b9cd2301209994567b70c4bd3691fcf53",
+      "afterSHA": "b0961c1022de4d54e80143726fc875121f944fa902e8b3ef0bfb2f8e04a90100",
+      "actualPlacements": [
+        {
+          "ordinal": 0,
+          "rawSourceSHA": "776db068e902d3576b837231a4604ca8bfc3e90b73c9005e4a51a885e80c5f97",
+          "logicalSourceSHA": "e4f7eadad43c336d48b59c26c42cafefc147490ab3790ff5c848312b82cd6302",
+          "targetSHA": "2fe88ac8f4cd1255ddc086083db6fc44d464e2926c66d2cea1f625e6a34d2652",
+          "boxes": [
+            [
+              318,
+              71,
+              681,
+              91
+            ],
+            [
+              318,
+              96,
+              379,
+              116
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 4115
+        },
+        {
+          "ordinal": 1,
+          "rawSourceSHA": "8490bb402499a79af65e6d9170ac3e792d23877c437967c67d92ecab5d67479e",
+          "logicalSourceSHA": "8490bb402499a79af65e6d9170ac3e792d23877c437967c67d92ecab5d67479e",
+          "targetSHA": "8f279d4e20bd9c454acf52db9eeec9c7bd9d689b0bbea46a78822dd0a8c5fbe7",
+          "boxes": [
+            [
+              756,
+              86,
+              865,
+              102
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 722
+        },
+        {
+          "ordinal": 2,
+          "rawSourceSHA": "b69cf21fc422c69259c184ac4ce6f7e94b2e7d16c75fcb578785c79efb7ca4ba",
+          "logicalSourceSHA": "20b18654e88835414fb04e7856cdde69303a1e87207c58170d515d7df9c2f0e5",
+          "targetSHA": "de4b85c634308df1142b43842b82c211688c430365f31729a986c9efea99583a",
+          "boxes": [
+            [
+              75,
+              181,
+              239,
+              203
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 1822
+        },
+        {
+          "ordinal": 3,
+          "rawSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "logicalSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "targetSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+          "boxes": [
+            [
+              648,
+              18,
+              754,
+              34
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 971
+        },
+        {
+          "ordinal": 4,
+          "rawSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "logicalSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "targetSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "boxes": [
+            [
+              54,
+              18,
+              214,
+              36
+            ]
+          ],
+          "positionProof": "unchanged-actual-native-show",
+          "matchedInk": 777
+        },
+        {
+          "ordinal": 5,
+          "rawSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "logicalSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "targetSHA": "a207531c446ecf9ed8a48a60bcbb4e7508087614cca54e2c88c521e0a273786e",
+          "boxes": [
+            [
+              253,
+              1147,
+              659,
+              1162
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 2700
+        },
+        {
+          "ordinal": 6,
+          "rawSourceSHA": "4269490199ac65b31b7bb245f5e45ec35027bd1bcdcc1a5e4dbbd399999c57e0",
+          "logicalSourceSHA": "56990213cf4122cbd8d7f38671833a956fffb838aa5594f1f3139c8f7968591f",
+          "targetSHA": "61467f43496190f160c44f1a7dc7aa083370b9ea9e8cb7e980c0c296dfe5b7a0",
+          "boxes": [
+            [
+              167,
+              237,
+              715,
+              257
+            ],
+            [
+              166,
+              258,
+              689,
+              278
+            ],
+            [
+              166,
+              280,
+              699,
+              299
+            ],
+            [
+              166,
+              301,
+              543,
+              319
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 14589
+        },
+        {
+          "ordinal": 7,
+          "rawSourceSHA": "c2561c860bc3bb00305e3240b1f59a1c4bb2c55ab73607300ba2fb733b9cd5b5",
+          "logicalSourceSHA": "c2561c860bc3bb00305e3240b1f59a1c4bb2c55ab73607300ba2fb733b9cd5b5",
+          "targetSHA": "f631fc1278941205251048eb892379c3a529fcac474b32fab06056d75ddecc80",
+          "boxes": [
+            [
+              167,
+              785,
+              760,
+              804
+            ],
+            [
+              167,
+              807,
+              700,
+              826
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 9407
+        }
+      ]
+    },
+    {
+      "page": 7,
+      "visualProofSHA": "0e78a35b72233cf0394357c98da19f0bfce1a410008bf79fc4d159822efca762",
+      "beforeSHA": "38bb2ffd3a02441fa2cd890c8e3c1d72c3a1eac09e0d6b47e3b84d62dfcdf61f",
+      "afterSHA": "e941c2d35b3d9c7141109ba71b5d20d67ae46cf778a3f714609122e4aab5081f",
+      "actualPlacements": [
+        {
+          "ordinal": 0,
+          "rawSourceSHA": "776db068e902d3576b837231a4604ca8bfc3e90b73c9005e4a51a885e80c5f97",
+          "logicalSourceSHA": "e4f7eadad43c336d48b59c26c42cafefc147490ab3790ff5c848312b82cd6302",
+          "targetSHA": "2fe88ac8f4cd1255ddc086083db6fc44d464e2926c66d2cea1f625e6a34d2652",
+          "boxes": [
+            [
+              318,
+              71,
+              681,
+              91
+            ],
+            [
+              318,
+              96,
+              379,
+              116
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 4115
+        },
+        {
+          "ordinal": 1,
+          "rawSourceSHA": "4a43556995bdf31fa9dfa94f2387ba900b0323b9738627d588036aa25a9b6431",
+          "logicalSourceSHA": "4a43556995bdf31fa9dfa94f2387ba900b0323b9738627d588036aa25a9b6431",
+          "targetSHA": "c801715c96d7b29c2427e2bddaafa3a18568ce6672784ce31df552ce7a123553",
+          "boxes": [
+            [
+              756,
+              86,
+              865,
+              102
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 691
+        },
+        {
+          "ordinal": 2,
+          "rawSourceSHA": "0875b891e3f35e5ce923d1afd807633775f2bd1fc029e0541bd74fc5219849ed",
+          "logicalSourceSHA": "0875b891e3f35e5ce923d1afd807633775f2bd1fc029e0541bd74fc5219849ed",
+          "targetSHA": "bb3f887f77aa28611b5ce940d9f8497ab99b5fc051b869f1106cf7700d06620c",
+          "boxes": [
+            [
+              74,
+              180,
+              238,
+              202
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 2249
+        },
+        {
+          "ordinal": 3,
+          "rawSourceSHA": "8219efad3932617c1683b8ca3e5f9e3bddebd23e0e3fc105ac9233b05cdb434d",
+          "logicalSourceSHA": "8219efad3932617c1683b8ca3e5f9e3bddebd23e0e3fc105ac9233b05cdb434d",
+          "targetSHA": "bbb8aad4c5609fdd1f2e8ee1b63376aebaa127e2351bc7ff5ba80a3c4ea30552",
+          "boxes": [
+            [
+              74,
+              933,
+              162,
+              949
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 871
+        },
+        {
+          "ordinal": 4,
+          "rawSourceSHA": "62824fc258c73de454f0b82d4be5cdc47cfd286740eb560040c5d654270aafc7",
+          "logicalSourceSHA": "62824fc258c73de454f0b82d4be5cdc47cfd286740eb560040c5d654270aafc7",
+          "targetSHA": "b53c2ce3718a4895fd3d0b0ad6a9171ee6a6a5dbaab88a287c7edd05af2c7477",
+          "boxes": [
+            [
+              165,
+              620,
+              737,
+              640
+            ],
+            [
+              165,
+              641,
+              601,
+              660
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 7703
+        },
+        {
+          "ordinal": 5,
+          "rawSourceSHA": "adb314426bc9718ecca891700b20dbf691de82783d345654367e8e3e1fa7d2b5",
+          "logicalSourceSHA": "6ee07e02341fa1ddb02e63ff415f67fa2588196d156fd46459424901bd052724",
+          "targetSHA": "bef58637fa1116d6e64bb07b6cb0c1cb16ba4d57d5f652eb1fe21a8283079af5",
+          "boxes": [
+            [
+              166,
+              312,
+              740,
+              331
+            ],
+            [
+              167,
+              334,
+              620,
+              352
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 8112
+        },
+        {
+          "ordinal": 6,
+          "rawSourceSHA": "c95304d376f44c7608a2f6ff73332252909529235db263c84f9452c390769f27",
+          "logicalSourceSHA": "c95304d376f44c7608a2f6ff73332252909529235db263c84f9452c390769f27",
+          "targetSHA": "e965bdd4c8c4fd1337420272ac32cc77e2ed97d54d8c8ddaea6986d1b0356310",
+          "boxes": [
+            [
+              165,
+              974,
+              523,
+              993
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 3510
+        },
+        {
+          "ordinal": 7,
+          "rawSourceSHA": "b1149a5c8e1e915b8a4c532342122cb6e83bde81d73c101736ef3b9e8d5f5817",
+          "logicalSourceSHA": "876c58dc15507c697c9a6bfc5e74e9ce4aa22a930db4193d4970b18ac0ef00e5",
+          "targetSHA": "959100796a303bc0a32245abe50a084b051621b009a6f6ddbabd75f5b0639165",
+          "boxes": [
+            [
+              165,
+              1050,
+              689,
+              1070
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 5335
+        },
+        {
+          "ordinal": 8,
+          "rawSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "logicalSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "targetSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+          "boxes": [
+            [
+              648,
+              18,
+              754,
+              34
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 971
+        },
+        {
+          "ordinal": 9,
+          "rawSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "logicalSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "targetSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "boxes": [
+            [
+              54,
+              18,
+              214,
+              36
+            ]
+          ],
+          "positionProof": "unchanged-actual-native-show",
+          "matchedInk": 777
+        },
+        {
+          "ordinal": 10,
+          "rawSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "logicalSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "targetSHA": "a207531c446ecf9ed8a48a60bcbb4e7508087614cca54e2c88c521e0a273786e",
+          "boxes": [
+            [
+              253,
+              1147,
+              659,
+              1162
+            ]
+          ],
+          "positionProof": "actual-prior-mounted-target-ink-band",
+          "matchedInk": 2700
+        },
+        {
+          "ordinal": 11,
+          "rawSourceSHA": "3a56a6028a88cd61e3c66f8aa7a541db368cf05c521f536d920387a6b86096e8",
+          "logicalSourceSHA": "661c7b624cb322e8f4e9d37ccfe18bd99cbdb60d6bbdc81136e8e3b673f73bf1",
+          "targetSHA": "41b5304824505eed18f92cb0705b37aa55ea360803cad87f1df13ed0243abd0d",
+          "boxes": [
+            [
+              166,
+              244,
+              747,
+              263
+            ],
+            [
+              166,
+              265,
+              717,
+              284
+            ]
+          ],
+          "positionProof": "exact-retained-selected-target-mask",
+          "matchedInk": 8683
+        }
+      ]
+    }
+  ]
+}

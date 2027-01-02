@@ -1,4 +1,4 @@
-import {readReceipt,exportImageReceipt} from './workspace.mjs';
+import {readReceipt,exportBodyReceipt,exportImageReceipt} from './workspace.mjs';
 import {repairNotes} from './region-repair.mjs';
 import {denseOwnDataArray,validNativeSource,nativeSourceGraph} from './source-graphic-inventory.mjs';
 import {verifySavedProcedure} from './core.mjs';
@@ -76,6 +76,37 @@ export function clearRepeatStorage(storage,{locks=availableLocks(),token=repeatT
   }
  });
 }
+// Retire the exact recycled identity (including its alias row) while keeping
+// unrelated receipts. Publish a new epoch even when the selected row was not
+// present: an in-flight old-generation writer must never recreate it.
+export function removeRepeatStorage(storage,keys,{locks=availableLocks(),token=repeatToken}={}){
+ if(!Array.isArray(keys)||!keys.length||!keys.every(validKey))throw Error('Invalid receipt key');
+ return withRepeatLock(locks,()=>{
+  const started=readRepeatStorage(storage),value=token();
+  if(!started||!tokenPattern.test(value)||started.epoch?.startsWith('locked:')&&typeof locks?.request!=='function')throw Error('Repeat storage unavailable');
+  const next=(typeof locks?.request==='function'?'locked:':'isolated:')+value;
+  if(next===started.epoch)throw Error('Repeat removal token must change');
+  const target=payloadKey(next),previous=payloadKey(started.epoch),wanted=new Set(keys);
+  const kept=rows(started.raw).filter(row=>!wanted.has(row.key)&&!aliasesOf(row).some(k=>wanted.has(k)));
+  const raw=JSON.stringify({schema,epoch:next,rows:kept});
+  if(raw.length>maxChars)throw Error('Retained repeat storage exceeds capacity');
+  try{
+   // Write the validated successor before changing the pointer. If quota or
+   // verification fails, the original active generation is not overwritten.
+   if(storage.getItem(target)!==null)throw Error('Repeat removal token collision');
+   storage.setItem(target,raw);
+   if(storage.getItem(target)!==raw||!isRepeatStorageCurrent(storage,started)||readRepeatStorage(storage)?.raw!==started.raw)throw Error('Repeat storage changed');
+   storage.setItem(repeatClearEpochKey,next);
+   const current=readRepeatStorage(storage);if(current?.epoch!==next||current.raw!==raw)throw Error('Repeat removal not verified');
+   if(previous!==target&&payloadKey(epochOf(storage))!==previous)storage.removeItem(previous);
+   return true;
+  }catch(error){
+   // Never erase a successor another browser context has made active.
+   try{if(payloadKey(epochOf(storage))!==target&&storage.getItem(target)===raw)storage.removeItem(target);}catch{}
+   throw error;
+  }
+ });
+}
 export function commitRepeatStorage(storage,started,key,value,{aliases=[],pageProof=null,requireSameRaw=false,locks=availableLocks()}={}){
  if(!started)return Promise.resolve(false);
  return withRepeatLock(locks,()=>{
@@ -128,7 +159,7 @@ function rows(raw){
  catch{return [];}
 }
 export function packRepeat(body,images,repairs=[]){
- return {body:readReceipt(body).map(({lines,...result})=>result),images:exportImageReceipt(images),...(repairs.length?{repairs:repairNotes(repairs,Math.max(body.length,images.length))}:{})};
+ return {body:exportBodyReceipt(body).map(({lines,...result})=>result),images:exportImageReceipt(images),...(repairs.length?{repairs:repairNotes(repairs,Math.max(body.length,images.length))}:{})};
 }
 export function inflateRepeat(entry,sections){
  try{
@@ -174,8 +205,16 @@ function repeatGraphicPlan(plan){
  if(x.annotationUnknown||x.unboundRaster)return null;
  return [plan.scanned,x.vector,x.annotation,x.annotationCount,x.annotationUnknown,x.rasterCount,x.tiny,x.unboundRaster,x.needsQuickScan];
 }
-export async function repeatPageProofs(context,pages,sections,plans){
- if(!denseOwnDataArray(pages)||!denseOwnDataArray(sections)||!denseOwnDataArray(plans)||!pages.length||pages.length>120||
+// An unknown equipment manual's verified automatic associations are scoped
+// to its exact original edition. A related visual page is still discoverable
+// for ordinary deterministic revalidation, never an inherited automatic
+// relation. Distinguish matching scope from the exact revalidation identity.
+export function repeatAutomaticScope(scope,edition){
+ const match=typeof scope==='string'?/^(fab|litho):edition-local-([a-f0-9]{64})$/u.exec(scope):null;
+ return match&&match[2]===edition?{matchScope:['edition-local-candidate-v1',match[1]],exactEditionScope:scope}:{matchScope:scope,exactEditionScope:null};
+}
+export async function repeatPageProofs(context,pages,sections,plans,{exactEditionScope=null}={}){
+ if(exactEditionScope!==null&&(typeof exactEditionScope!=='string'||!/^(?:fab|litho):edition-local-[a-f0-9]{64}$/u.test(exactEditionScope))||!denseOwnDataArray(pages)||!denseOwnDataArray(sections)||!denseOwnDataArray(plans)||!pages.length||pages.length>120||
   pages.length!==sections.length||pages.length!==plans.length||
   !sections.every((s,i)=>s.p===i+1&&validNativeSource(s,true))||
   !pages.every(p=>denseOwnDataArray(p)&&p.length===4&&p.slice(0,3).every(Number.isFinite)&&p[0]>0&&p[1]>0&&validKey(p[3])))return null;
@@ -185,7 +224,7 @@ export async function repeatPageProofs(context,pages,sections,plans){
   const graph=sections.map(repeatNativeGraph);
   const digest=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,'0')).join('');
   const shared=JSON.stringify(['page-content-v3',context]);
-  const documentGraph=JSON.stringify(graph);
+  const documentGraph=JSON.stringify(exactEditionScope===null?graph:['edition-revalidate-v1',exactEditionScope,graph]);
   // Missing/unbound/unknown inventory is an explicit non-match slot. It
   // cannot match itself or a later known page, but other exact pages remain
   // eligible under the original page-count threshold.
@@ -214,9 +253,8 @@ export function findRepeatPages(raw,proof){
 // Its cached body is only a candidate. Revalidate every row against the
 // actual current document context; no model, generic fallback, or learning.
 // If any row lacks current deterministic evidence, use ordinary translation
-// for the complete page. Only a tightly formatted identifier left as its own
-// original source is a reading hold (never an approved translation or paint).
-const bareHeldIdentifier=source=>/^[A-Z]{2,8}-[0-9]{3,}(?:-[A-Z0-9]+){0,2}$/u.test(source);
+// for the complete page. A tightly formatted standalone printed code uses
+// the same exact literal coverage policy as a fresh source reading.
 export async function revalidateChangedRepeatBody({section,cached,terms,context,current,hasConflict}={}){
  if(!current?.()||typeof hasConflict!=='function'||!validNativeSource(section,true)||
   !denseOwnDataArray(cached?.lines)||!denseOwnDataArray(cached?.result)||cached.lines.length!==section.units.length||
@@ -231,9 +269,6 @@ export async function revalidateChangedRepeatBody({section,cached,terms,context,
    const foreign=relation===null?renderUnscopedRobotAxisHomeDraft(source,context):null;
    if(foreign){result.push(foreign.text);unresolved.push(false);foreignReview.push(i);continue;}
    if(relation!==null&&relation!==candidate)return null;
-   if(source===candidate&&bareHeldIdentifier(source)){
-    result.push(source);unresolved.push(true);continue;
-   }
    const literal=printedLiteralPolicy(source,{...context,sourceOrdinal:i,nativePageUnits:section.units,nativePageRotation:section.view?.rotation,nativePageView:section.view});
    if(['verified-institution-header','verified-public-filename-footer'].includes(literal.role)&&source!==candidate)return null;
    if(source===candidate&&literal.preserve){

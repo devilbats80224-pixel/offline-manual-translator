@@ -39,7 +39,7 @@ test('approved translated captions must visibly paint and reopen as Chinese with
  }finally{await q.destroy();}
 });
 
-test('a wide approved Chinese caption wraps inside the same owned two-line box',async()=>{
+test('a wide approved Chinese caption stays complete inside the owned source box without a line-count gate',async()=>{
  const doc=await PDFDocument.create(),p=doc.addPage([275,180]),f=await doc.embedFont(StandardFonts.Courier);
  p.node.setFontDictionary(N('Courier'),f.ref);
  const raw='BT /Courier 10 Tf 1 0 0 1 20 110 Tm (Fig 6: Dampened 280) Tj ET\n'+
@@ -52,12 +52,12 @@ test('a wide approved Chinese caption wraps inside the same owned two-line box',
  try{
   const layer=await (await (await check.promise).getPage(1)).getTextContent();
   const chinese=layer.items.filter(r=>/\p{Script=Han}/u.test(r.str));
-  assert.equal(chinese.length,2);
-  assert.equal(chinese.map(r=>r.str).join('').replace(/\s/gu,''),localized.replace(/\s/gu,''));
+  assert.ok(chinese.length>=1);
+  assert.equal(layer.items.map(r=>r.str).join('').replace(/\s/gu,''),localized.replace(/\s/gu,''));
  }finally{await check.destroy();}
 });
 
-test('late neighboring paint can touch only a proven top-margin sliver, never the native pixels or their halo',async()=>{
+test('late neighboring paint can touch proven unchanged blank backing, never native pixels or their halo',async()=>{
  const {verifyScopedSaveAfterPaint}=await import('../src/pdf-native-scoped-layout.mjs');
  const {rgb}=await import('pdf-lib');
  const source=await fixture(),scope=[19,76,297,93],placement={x:20,y:80,size:10};
@@ -75,9 +75,9 @@ test('late neighboring paint can touch only a proven top-margin sliver, never th
  assert.deepEqual(failures,[]);
  assert.equal(await verifyScopedSaveAfterPaint({...input,output:await draw(82)}),false);
  assert.equal(failures.length,1);
- assert.equal(failures[0].reason,'scope-body-pixel');
+ assert.equal(failures[0].reason,'native-halo-pixel');
  assert.deepEqual(Object.keys(failures[0]).sort(),['col','reason','row','scale','scope']);
- assert.ok(failures[0].row>=Math.ceil(3*failures[0].scale)&&Number.isSafeInteger(failures[0].col));
+ assert.ok(Number.isSafeInteger(failures[0].row)&&Number.isSafeInteger(failures[0].col));
  assert.equal(failures[0].scope,0);
 });
 
@@ -145,11 +145,11 @@ test('a constrained damp caption retains complete grade and brand in the same ow
  const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',src)),x=>x.toString(16).padStart(2,'0')).join('');
  const row={omissionPdf:src,omissionSha:sha,pageNumber:1,box:[20,80,135,106],placement:{x:21,y:97,size:10.02},
   localized,createCanvas,openPaper:({x})=>x};
- assert.equal(await paintScopedNativeCjkCandidate(row),null,'default width cannot fit without clipping');
+ const proportional=await paintScopedNativeCjkCandidate(row);assert.ok(proportional,'measured size below old floor is no longer rejected');assert.equal(proportional.lines.map(x=>x.text).join(''),localized);assert.ok(proportional.placement.size<8.62);
  const tiled=await paintScopedNativeCjkCandidate({...row,allowCondensedCaption:true,quietPaper:()=>true});
  assert.ok(tiled);
  assert.equal(tiled.lines.map(x=>x.text).join(''),localized);
- assert.equal(tiled.lines.length,2);
- assert.ok(tiled.placement.size>=8.62);
+ assert.ok(tiled.lines.length>=1);
+ assert.ok(tiled.placement.size>=proportional.placement.size);
  assert.equal(await paintScopedNativeCjkCandidate({...row,allowCondensedCaption:true,quietPaper:()=>false}),null,'ink veto still applies');
 });

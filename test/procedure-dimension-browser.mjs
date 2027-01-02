@@ -1,3 +1,4 @@
+import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
 import assert from 'node:assert/strict';
 import {createReadStream,statSync} from 'node:fs';
 import {createServer} from 'node:http';
@@ -23,16 +24,17 @@ try{
  browser=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.env.CHROME_PATH});
  const c=await browser.newContext({...ios?devices['iPhone 13']:android?devices['Pixel 7']:{},serviceWorkers:'block'});
  await c.route(/^https?:/u,r=>r.request().isNavigationRequest()&&r.request().url()===link?r.continue():r.abort());
+ await installFixtureTranslationReply(c);
  await c.addInitScript(()=>{
   const Native=Worker;
   window.Worker=function(url,options){
    if(!options?.name?.startsWith('offline-translation'))return new Native(url,options);
    return {onmessage:null,onerror:null,terminate(){},postMessage(m){
-    const value=m.type==='prepare'?true:m.text==='Safety check'?'安全檢查':
-      /hold the pump/i.test(m.text)?'將幫浦維持在 15 °C，共 40 分鐘。':
-      /transfer the wafers/i.test(m.text)?'將晶圓從真空裝載室移入晶圓盒。':
-      /the film is/i.test(m.text)?'薄膜厚度為 '+(m.text.match(/QZXMNAB\d+CDXZQ/u)?.[0]??'30 mm')+'。':m.text;
-    queueMicrotask(()=>this.onmessage?.({data:{type:'result',id:m.id,value}}));
+    const reply=globalThis.fixtureTranslationReply(m,text=>text==='Safety check'?'安全檢查':
+      /hold the pump/i.test(text)?'將幫浦維持在 15 °C，共 40 分鐘。':
+      /transfer the wafers/i.test(text)?'將晶圓從真空裝載室移入晶圓盒。':
+      /the film is/i.test(text)?'薄膜厚度為 '+(text.match(/QZXMNAB\d+CDXZQ/u)?.[0]??'30 mm')+'。':text);
+    if(reply.handled)queueMicrotask(()=>this.onmessage?.({data:{type:'result',id:m.id,value:reply.value}}));
    }};
   };
   window.Worker.prototype=Object.create(Native.prototype);

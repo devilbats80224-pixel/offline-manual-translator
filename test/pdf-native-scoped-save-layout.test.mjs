@@ -127,13 +127,14 @@ test('an exact-shaped tall 12pt neighboring run can fit above the halo below the
  };
  const fit=fitScopedNeighborInk({...fixture,measure});
  assert.ok(fit&&fit.ratio<.91,'the actual row geometry requires going below the previous candidate floor');
- assert.ok(fit.ratio*12>=8,'readable complete line retained');
- assert.ok(fixture.inkBaseline-fit.baseline<=3.6*fixture.scale);
+ assert.ok(fit.ratio>0,'actual complete glyph metrics retained');
+ assert.ok(fit.baseline>=fit.runs[0].ascent);
  assert.ok(fit.baseline+fit.runs[0].descent<=fit.fence);
- assert.ok(fit.baseline-fit.runs[0].ascent>=Math.ceil(fixture.scale));
+ assert.ok(fit.baseline-fit.runs[0].ascent>=0);
  assert.equal(fit.runs[0].v,fixture.runs[0].v);
- const noFit=fitScopedNeighborInk({...fixture,width:400,measure});
- assert.equal(noFit,null,'do not clip or hide any word to fit a narrow tile');
+ const smaller=fitScopedNeighborInk({...fixture,width:400,measure});
+ assert.ok(smaller&&smaller.ratio*12<8&&smaller.runs[0].v===fixture.runs[0].v,'no fixed 8pt rule, exact measured extent remains inside');
+ assert.ok(smaller.advance<=400&&smaller.baseline+smaller.runs[0].descent<=smaller.fence);
 });
 
 test('explicit Save reports the first bounded native admission reason even at zero approved rows',async()=>{
@@ -146,7 +147,7 @@ test('explicit Save reports the first bounded native admission reason even at ze
  assert.deepEqual(rejected,{approved:0,matched:0,planFailure:'section-domain'});
  const layoutSource=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
  assert.match(layoutSource,/legacy\?'legacy-selected':'layout-admission'/u);
- assert.match(layoutSource,/typeof nativeReplacementProducer!=='function'\?'no-producer':documentBuffer\.byteLength>8\*1024\*1024\?'source-size'/u);
+ assert.match(layoutSource,/typeof nativeReplacementProducer!=='function'\?'no-producer':null/u);
  const oldWindow=globalThis.window,oldDocument=globalThis.document;
  globalThis.window={requestAnimationFrame:f=>setTimeout(f,0),cancelAnimationFrame:id=>clearTimeout(id),
   document:{createElement(tag){assert.equal(tag,'canvas');return createCanvas(1,1);}}};

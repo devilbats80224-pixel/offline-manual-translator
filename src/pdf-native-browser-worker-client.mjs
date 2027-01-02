@@ -1,11 +1,13 @@
+import {hasHostedSharedRuntime,ensureHostedNativeAsset} from './hosted-shared-runtime.mjs';
 import {allowParallelNativeOwnership,nativeOwnershipChildReady} from './pdf-native-ownership-parallel.mjs';
-import {createNativePdfWorkerClient,nativePreviewWorkerStartFailed} from './pdf-native-worker-boundary.mjs';
+import {createNativePdfWorkerClient,nativePreviewWorkerStartFailed,reportReviewedSingletonWorkerStage} from './pdf-native-worker-boundary.mjs';
 
 // Scope only the opportunistic byte-free preparation, not the existing
 // authenticated review path. Recheck selection at the delayed invocation.
 export function bindNativeWorkerPreparation(producer,isSelected){
  const review=input=>producer(input);
  if(typeof producer.prepare==='function')review.prepare=renew=>isSelected()===true&&producer.prepare(renew);
+ if(typeof producer.rebindCompleteGroupSource==='function')review.rebindCompleteGroupSource=input=>isSelected()===true?producer.rebindCompleteGroupSource(input,isSelected):null;
  return review;
 }
 
@@ -18,19 +20,24 @@ export function createNativeWorkerSelectionTracker(changed){
  };
 }
 
-// One opportunity while the first eligible body page is actually in flight.
+// Exactly two opportunities on the same first eligible body page.
+// The existing private worker slot enforces its independent absolute cap.
 export function scheduleNativeWorkerBodyWarm({renew,isActive,signal,schedule=setTimeout,cancel=clearTimeout}={}){
  if(typeof renew!=='function'||typeof isActive!=='function'||signal?.aborted||!isActive())return ()=>{};
- let stopped=false,timer;
+ let stopped=false,timer,attempts=0;
  const stop=()=>{
   if(stopped)return;
   stopped=true;cancel(timer);signal?.removeEventListener('abort',stop);
  };
- timer=schedule(()=>{
+ const tick=()=>{
   if(stopped)return;
-  stop();
-  if(!signal?.aborted&&isActive())renew();
- },8000);
+  if(signal?.aborted||!isActive()){stop();return;}
+  attempts++;
+  let retained=false;try{retained=renew()===true;}catch{stop();return;}
+  if(retained&&attempts<2&&!signal?.aborted&&isActive())timer=schedule(tick,8000);
+  else stop();
+ };
+ timer=schedule(tick,8000);
  signal?.addEventListener('abort',stop,{once:true});
  return stop;
 }
@@ -39,7 +46,11 @@ export function useNativePdfWorker({version,readBundle,spawn,available,deadline,
  return createNativePdfWorkerClient({version,deadline,prepareFor,start(warming){
   if(!available?.())return null;
   const script=readBundle?.(version);
-  if(typeof script!=='string'||script.length<100||script.length>8*1024*1024)return null;
+  // The caller supplies the exact build-bound embedded worker (or the
+  // SHA-verified hosted asset). Expanded code size is not source authority:
+  // a fixed length ceiling silently disabled genuine native Save as the
+  // verified bundle grew. Retain nonempty code and existing reply proofs.
+  if(typeof script!=='string'||!(/\S/u.test(script)))return null;
   return spawn(script,warming);
  }});
 }
@@ -62,7 +73,7 @@ export function embeddedNativePdfWorker(version,{opaqueMobileReview=false}={}){
    (navigator.deviceMemory===undefined||navigator.deviceMemory>=8)&&(!mobile()||opaqueMobileReview===true&&ios());
  };
  if(!eligible({scopedPage:true}))return null;
- const worker=useNativePdfWorker({version,deadline:9000,prepareFor:mobile()?0:15_000,available:()=>eligible({scopedPage:true}),
+ const worker=useNativePdfWorker({version,deadline:null,prepareFor:mobile()?0:15_000,available:()=>eligible({scopedPage:true}),
   readBundle(build){
    const item=document.querySelector('script[data-native-pdf-worker]');
    return item?.dataset.nativePdfWorker===build?item.textContent:null;
@@ -110,16 +121,31 @@ export function embeddedNativePdfWorker(version,{opaqueMobileReview=false}={}){
     set onmessage(fn){worker.onmessage=fn;},set onerror(fn){forwardError=fn;worker.onerror=fn;},set onmessageerror(fn){worker.onmessageerror=fn;}};
   }
  });
- const review=input=>{
-  if(!eligible(input)){worker.discardPrepared();return null;}
+ const missingHosted=()=>hasHostedSharedRuntime()&&!document.querySelector('script[data-native-pdf-worker]');
+ const unavailable=input=>{worker.discardPrepared();reportReviewedSingletonWorkerStage(input,'worker-unavailable');return null;};
+ const run=input=>{
+  if(!eligible(input)||input.signal?.aborted)return unavailable(input);
   const opaque=!input.scopedPage&&opaqueMobileReview===true&&ios();
   return worker({...input,renderMode:opaque?'opaque':'standard',fractionalPreview:opaque&&input.fractionalPreview===true});
+ };
+ const review=input=>{
+  if(!eligible(input)||input.signal?.aborted)return unavailable(input);
+  return missingHosted()?ensureHostedNativeAsset('native-pdf').then(ok=>ok?run(input):unavailable(input),()=>unavailable(input)):run(input);
+ };
+ review.rebindCompleteGroupSource=(input,selectionCurrent)=>{
+  const rebind=()=>{if(!eligible({scopedPage:true})||input.signal?.aborted||selectionCurrent?.()===false){worker.discardPrepared();return null;}return worker.rebindCompleteGroupSource(input,selectionCurrent);};
+  if(!eligible({scopedPage:true})||input.signal?.aborted||selectionCurrent?.()===false)return null;
+  return missingHosted()?ensureHostedNativeAsset('native-pdf').then(ok=>ok?rebind():null,()=>null):rebind();
  };
  if(!mobile()){
   const discard=()=>worker.discardPrepared();
   globalThis.addEventListener('pagehide',discard);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')discard();});
-  review.prepare=renew=>document.visibilityState==='visible'&&eligible()&&worker.prepare(renew);
+  review.prepare=renew=>{
+   if(document.visibilityState!=='visible'||!eligible())return false;
+   if(missingHosted()){void ensureHostedNativeAsset('native-pdf').catch(()=>{});return false;}
+   return worker.prepare(renew);
+  };
   review.discardPrepared=discard;
  }
  return review;

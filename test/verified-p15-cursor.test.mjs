@@ -18,3 +18,9 @@ test('P15 cursor permits only the exact edition and visible black lettering with
  ink.set([210,24,24,255],40);
  assert.ok(!p15CursorPatchSafe(ink,blank));
 });
+
+test('same verified original P15 cursor ink requires real dark source, not a fixed pixel count',()=>{
+ const blank=new Uint8Array(12*4).fill(255),ink=blank.slice();ink.set([35,35,35,255],0);
+ assert.ok(p15CursorPatchSafe(ink,blank));assert.equal(p15CursorPatchSafe(blank,blank),false);
+ ink.set([210,24,24,255],4);assert.equal(p15CursorPatchSafe(ink,blank),false);
+});

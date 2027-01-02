@@ -11,6 +11,7 @@ test('publisher-only witness does not alter queued work or expose any message da
  const g={Worker:FakeWorker,performance:{now:()=>t}};
  let t=100;
  installPublisherInferenceWitness(g);
+ assert.equal(g.__observeLocalModelRequests,true);
  const w=new g.Worker('blob:local',{name:'offline-translation-aux'});
  const m={type:'translate',id:44,text:'private phrase'};
  const transfer=[{}];
@@ -41,6 +42,7 @@ test('Lam and VAT exact fixtures enable the same private inference observer',asy
  const harness=readFileSync(new URL('./public-publisher-save-browser.mjs',import.meta.url),'utf8');
  assert.match(harness,/if\(publisherNeedsInferenceWitness\(id\)\)await context\.addInitScript\(installPublisherInferenceWitness\)/u);
  assert.match(harness,/const inference=publisherNeedsInferenceWitness\(id\)\?/u);
+ assert.match(harness,/typedModelRequestObservation\(await page\.evaluate\(\(\)=>window\.__readLocalModelRequests/u);
 });
 
 test('selected body observation reports only the first requested card timestamp, not neighboring rows or text',async()=>{
@@ -59,4 +61,13 @@ test('selected body observation reports only the first requested card timestamp,
  assert.deepEqual(g.__publisherSelectedBodyWitness(),{pageNumber:2,selectedBodyCardFirstObservedMs:null});
  t=340;results.children.push(row);callback();
  assert.ok(stopped);assert.deepEqual(g.__publisherSelectedBodyWitness(),{pageNumber:2,selectedBodyCardFirstObservedMs:240});
+});
+
+test('publisher witness keeps every actually pending current worker request regardless of admission concurrency',()=>{
+ class FakeWorker extends EventTarget{postMessage(){}terminate(){}}
+ const g={Worker:FakeWorker,performance:{now:()=>1}};installPublisherInferenceWitness(g);const w=new g.Worker('blob:local',{name:'offline-translation'});
+ for(let id=0;id<25;id++)w.postMessage({type:'translate',id});
+ assert.equal(g.__publisherInferenceWitness()[0].pending,25);
+ for(let id=0;id<25;id++)w.dispatchEvent(new MessageEvent('message',{data:{id,type:'result'}}));
+ assert.equal(g.__publisherInferenceWitness()[0].pending,0);assert.equal(g.__publisherInferenceWitness()[0].replies,25);
 });

@@ -96,3 +96,11 @@ test('V3 reading-only helpers do not create geometry/native paint; partial group
  const a=await enforceSemanticDraftAtomicity([{a:{semanticBinding:binding}}],async()=>{fallback++;return {a:{semanticOnly:false}};});assert.equal(fallback,1);assert.equal(a[0].a.semanticOnly,false);
 });
 await test('close actual synthetic native comparison',()=>doc.closeComparison());
+
+test('semantic page identity includes all current source rows and boxes beyond old fixed input limits',async()=>{
+ const units=Array.from({length:1501},(_,i)=>({text:i===0?'source '.repeat(400).trim():'actual row '+i,boxes:Array.from({length:i===0?9:1},(_,j)=>({x:1,y:i+j/10,w:10,h:1}))}));
+ const section={view:{rotation:0},units};
+ const a=await contextualSemanticPageDigest(section);assert.match(a,/^[a-f0-9]{64}$/);
+ units.at(-1).text+=' corrected';const b=await contextualSemanticPageDigest(section);assert.notEqual(a,b);
+ units[0].boxes[0].w=-1;assert.equal(await contextualSemanticPageDigest(section),null);
+});

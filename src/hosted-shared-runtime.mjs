@@ -1,3 +1,5 @@
+import legacyOfficePins from './legacy-office-pins.json' with {type:'json'};
+import {gunzipSync} from 'fflate';
 // Only build-pinned public runtime bytes; no file/document input. The
 // standalone HTML contains no hosted marker and follows its original path.
 const fixed='https://devilbats80224-pixel.github.io/offline-manual-translator/assets/runtime/';
@@ -9,10 +11,18 @@ function config(){
  if(parsed)return parsed;const root=document.querySelector('meta[name="paperflow-shared-runtime"]')?.content,local=location.origin+'/offline-manual-translator/assets/runtime/';
  if(!root||(root!==fixed&&!(location.protocol==='http:'&&location.hostname==='127.0.0.1'&&root===local))||!root.startsWith(location.origin+'/'))throw Error('公共本機引擎資產來源不符');
  const groups=JSON.parse(document.querySelector('#paperflow-runtime-manifest')?.textContent??'null');
- if(!groups||Object.keys(groups).sort().join(',')!=='ocr,translation')throw Error('公共引擎資料清冊不符');
- const valid=(r,g)=>r&&/^[a-f0-9]{64}\.bin$/u.test(r.name)&&r.name.slice(0,64)===r.sha256&&Number.isSafeInteger(r.bytes)&&r.bytes>0&&r.attrs&&typeof r.attrs==='object'&&
-  (g==='translation'?(r.kind==='utf8'&&Object.keys(r.attrs).join(',')==='data-translation-worker'&&r.attrs['data-translation-worker']===''||r.kind==='base64'&&/^[a-z0-9./_-]+$/u.test(r.attrs['data-resource']??'')&&Object.keys(r.attrs).every(k=>['data-resource','data-resource-index','data-resource-bytes'].includes(k))):r.kind==='base64'&&Object.keys(r.attrs).join(',')==='data-ocr'&&/^(?:worker\.js|core\.js|eng\.gz|NOTICE\.txt)$/u.test(r.attrs['data-ocr']));
+ if(!groups||!Object.hasOwn(groups,'ocr')||!Object.hasOwn(groups,'translation')||Object.keys(groups).some(g=>!['ocr','translation','native-pdf','native-fonts','legacy-office'].includes(g)))throw Error('公共引擎資料清冊不符');
+ const valid=(r,g)=>{
+  if(!r||!/^[a-f0-9]{64}\.bin$/u.test(r.name)||r.name.slice(0,64)!==r.sha256||!Number.isSafeInteger(r.bytes)||r.bytes<1||!r.attrs||typeof r.attrs!=='object')return false;
+  const a=r.attrs,k=Object.keys(a).sort().join(',');
+  if(g==='translation')return r.kind==='utf8'&&k==='data-translation-worker'&&a['data-translation-worker']===''||r.kind==='base64'&&/^[a-z0-9./_-]+$/u.test(a['data-resource']??'')&&Object.keys(a).every(key=>['data-resource','data-resource-index','data-resource-bytes'].includes(key));
+  if(g==='ocr')return r.kind==='base64'&&k==='data-ocr'&&/^(?:worker\.js|core\.js|eng\.gz|NOTICE\.txt)$/u.test(a['data-ocr']);
+  if(g==='legacy-office'){const pin=legacyOfficePins.files['assets/vendor/zrimo-legacy-office/index_bg.wasm'];return r.kind==='base64'&&k==='data-legacy-office-bytes,data-legacy-office-wasm'&&r.sha256===pin.sha256&&r.bytes===pin.bytes&&a['data-legacy-office-wasm']===pin.sha256&&a['data-legacy-office-bytes']===String(pin.bytes);}
+  if(g==='native-pdf')return r.kind==='gzip-utf8'&&k==='data-native-pdf-worker'&&/^[a-f0-9]{64}$/u.test(a['data-native-pdf-worker'])&&Number.isSafeInteger(r.decodedBytes)&&r.decodedBytes>0&&/^[a-f0-9]{64}$/u.test(r.decodedSHA);
+  return g==='native-fonts'&&r.kind==='base64'&&k==='data-native-serif-alias,data-native-serif-bytes,data-native-serif-font,data-native-serif-scope,data-native-serif-sha,data-native-serif-version,data-native-serif-weight'&&/^(Regular|Bold)$/u.test(a['data-native-serif-font'])&&a['data-native-serif-version']==='reviewed-native-serif-v1'&&/^[a-f0-9]{64}$/u.test(a['data-native-serif-scope'])&&typeof a['data-native-serif-alias']==='string'&&a['data-native-serif-alias'].length>0&&/^(400|700)$/u.test(a['data-native-serif-weight'])&&a['data-native-serif-sha']===r.sha256&&a['data-native-serif-bytes']===String(r.bytes);
+ };
  for(const [g,rows] of Object.entries(groups))if(!Array.isArray(rows)||!rows.length||!rows.every(r=>valid(r,g)))throw Error('公共引擎資產識別不符');
+ if(groups['legacy-office']&&groups['legacy-office'].length!==1||groups['native-pdf']&&groups['native-pdf'].length!==1||groups['native-fonts']&&groups['native-fonts'].map(r=>r.attrs['data-native-serif-font']).join(',')!=='Regular,Bold')throw Error('公共 PDF 資產識別不符');
  const wires=new Map();for(const rows of Object.values(groups))for(const row of rows){const prior=wires.get(row.name);if(prior!==undefined&&prior!==row.bytes)throw Error('公共引擎共用資產長度清冊不符');wires.set(row.name,row.bytes);}
  return parsed={root,groups};
 }
@@ -54,6 +64,16 @@ function sharedWire(root,r){
  void job.finally(()=>{if(wirePending.get(key)===job)wirePending.delete(key);}).catch(()=>{});
  return job;
 }
+async function decodeAsset(bytes,r){
+ if(r.kind==='gzip-utf8'){
+  // The manifest binds both the wire and original worker bytes. Decode only
+  // after compressed SHA verification and verify the exact original again.
+  const decoded=gunzipSync(bytes,{out:new Uint8Array(r.decodedBytes)});
+  if(decoded.length!==r.decodedBytes||await digest(decoded)!==r.decodedSHA)throw Error('公共 PDF 引擎解封指紋不符');
+  return decoded;
+ }
+ return bytes;
+}
 async function prepareHostedNodes(root,rows){
  // Identical wire assets may be used by several original DOM roles. Plan once,
  // fetch/verify once, and preserve the exact manifest order of every role.
@@ -67,9 +87,9 @@ async function prepareHostedNodes(root,rows){
    try{
     const verified=await sharedWire(root,row);
     for(const i of indices){
-     const r=rows[i],bytes=verified,node=document.createElement('script');node.type='application/octet-stream';
+     const r=rows[i],bytes=await decodeAsset(verified,r),node=document.createElement('script');node.type='application/octet-stream';
      for(const [k,v] of Object.entries(r.attrs))node.setAttribute(k,v);
-     node.textContent=r.kind==='utf8'?new TextDecoder('utf-8',{fatal:true}).decode(bytes):base64(bytes);
+     node.textContent=['utf8','gzip-utf8'].includes(r.kind)?new TextDecoder('utf-8',{fatal:true}).decode(bytes):base64(bytes);
      nodes[i]=node;
     }
    }catch(error){failure??=error;}
@@ -83,7 +103,7 @@ async function prepareHostedNodes(root,rows){
  return nodes;
 }
 export async function loadHostedAssetGroup(group){
- if(!hasHostedSharedRuntime())return false;if(!['translation','ocr'].includes(group))throw Error('未知公共引擎資源');
+ if(!hasHostedSharedRuntime())return false;if(!['translation','ocr','native-pdf','native-fonts','legacy-office'].includes(group))throw Error('未知公共引擎資源');
  const marker='data-'+group+'-assets-ready';if(document.querySelector('template['+marker+']'))return true;if(pending.has(group))return pending.get(group);
  const job=(async()=>{
   await ready();const {root,groups}=config();if(!groups[group])return false;
@@ -92,4 +112,16 @@ export async function loadHostedAssetGroup(group){
   const mark=document.createElement('template');mark.setAttribute(marker,'');frag.append(mark);document.body.append(frag);return true;
  })();
  pending.set(group,job);try{return await job;}finally{pending.delete(group);}
+}
+
+// Never touch an inline offline package or eagerly read public bytes.  A
+// prior fully installed tag is reused; hosted groups are SHA-checked before
+// publication. A failed transfer leaves the caller's existing fail-closed
+// source fallback intact.
+export function ensureHostedNativeAsset(group){
+ if(!['native-pdf','native-fonts'].includes(group))return Promise.reject(Error('未知 PDF 引擎資源'));
+ if(!hasHostedSharedRuntime())return Promise.resolve(false);
+ const installed=group==='native-pdf'?document.querySelector('script[data-native-pdf-worker]'):document.querySelectorAll('script[data-native-serif-font]').length===2;
+ if(installed)return Promise.resolve(true);
+ return loadHostedAssetGroup(group);
 }

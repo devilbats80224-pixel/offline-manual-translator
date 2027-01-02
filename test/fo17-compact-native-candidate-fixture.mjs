@@ -47,9 +47,16 @@ const run=(extra={})=>prepareFo17CompactNativeCandidate({source,sourceSha,pageNu
 const result=await run();assert.ok(result,'exact Fo17 compact visible worker candidate');
 const b=result.binding;
 assert.equal(sha(result.bytes),b.sha);assert.equal(b.compact,'鑽石研磨墊');assert.deepEqual(b.canonicalRows,rows());
-assert.equal(b.measuredPoints.length,2);assert.ok(b.measuredPoints.every(x=>x>=8));
-assert.equal(b.changes.length,2);assert.ok(b.changes.every(x=>[x.removed,x.written,x.finalDelta].every(y=>y.length===2&&y.every(n=>n>=20))));
+assert.equal(b.measuredPoints.length,2);assert.ok(b.measuredPoints.every(x=>Number.isFinite(x)&&x>0));
+assert.equal(b.changes.length,2);assert.ok(b.changes.every(x=>[x.removed,x.written,x.finalDelta].every(y=>y.length===2&&y.every(n=>n>0))));
 assert.equal(b.paintAuthority,false);assert.equal(b.saveAuthority,false);assert.equal(b.automaticStore,false);
+// Actual host optical face differs from the nominal source points. Use the
+// same real font for measurement and drawing in the two source-owned tiles;
+// the source PDF, native text and independent reopened raster are unchanged.
+let smallerTiles=0;
+const enlargedRealFontCanvas=(w,h)=>{const c=createCanvas(w,h);c.toBlob=fn=>c.encode('png').then(x=>fn(new Blob([x],{type:'image/png'})));
+ if(w>400&&w<420&&h===52){smallerTiles++;const g=c.getContext('2d'),d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(g),'font');Object.defineProperty(g,'font',{configurable:true,get(){return d.get.call(this);},set(v){d.set.call(this,v.replace(/([0-9.]+)px/u,(_,n)=>Number(n)*2+'px'));}});}return c;};
+const smaller=await run({createCanvas:enlargedRealFontCanvas});assert.ok(smaller,'actual sub-eight-point typed geometry must retain both complete visible and searchable rows');assert.equal(smallerTiles,2);assert.equal(smaller.binding.compact,b.compact);assert.deepEqual(smaller.binding.canonicalRows,b.canonicalRows);assert.ok(smaller.binding.measuredPoints.every(x=>Number.isFinite(x)&&x>0&&x<8));assert.ok(smaller.binding.changes.every(x=>[x.removed,x.written,x.finalDelta].every(y=>y.length===2&&y.every(n=>n>0))));assert.equal(smaller.binding.paintAuthority,false);assert.equal(smaller.binding.saveAuthority,false);assert.equal(sha(smaller.bytes),smaller.binding.sha);
 const missing=rows();missing.pop();const duplicate=rows();duplicate[1]=duplicate[0];const wrong=rows();wrong[1].targetSHA='0'.repeat(64);
 let getterCalls=0;const accessor=rows();Object.defineProperty(accessor[0],'index',{enumerable:true,get(){getterCalls++;return 22}});
 const changed=source.slice();changed[0]^=1;
@@ -69,3 +76,23 @@ for(const which of ['source','target','abort']){
  finally{Object.defineProperty(proto,'digest',d);}
 }
 console.log(JSON.stringify({sourceSha,positive:1,negative:13,measuredPoints:b.measuredPoints,changes:b.changes,paintAuthority:false,saveAuthority:false}));
+// Independent retained literal route: the source-only chunk graph must
+// verify the actual protected adjacent row and all retained native colors.
+// A low-scale physical hold is explicit, never a host/Save acceptance.
+const {verifyRetainedNativeLiteralFo17}=await import('./native-retained-literal-physical-fixture.mjs');
+const retained=await verifyRetainedNativeLiteralFo17(root,{modes:[true,false]});
+assert.equal(retained.graphs.length,2);assert.equal(retained.hostPreview,false);assert.equal(retained.paintAuthority,false);
+assert.equal(retained.checks.length+retained.holds.length,10);
+assert.ok(retained.holds.every(h=>h.scale===1&&h.hold?.r==='target-dark-count'));
+assert.equal(retained.physicalAcceptance,retained.holds.length?'held':'candidate-only');
+console.log(JSON.stringify({retainedLiteralSourceAndPhysical:retained}));
+// Same exact source/target, same retained literals, existing all-scale
+// oracle. The hosted variant must obtain and attest the previously signed
+// Noto face, rather than silently using a system font fallback.
+const {verifyActualFo17VectorOutline}=await import('./native-han-vector-outline-fixture.mjs');
+const vector=await verifyActualFo17VectorOutline(root,{signedFace:process.env.CI==='true'});
+if(process.env.CI==='true')assert.ok(vector.signedFace?.sameTables===true||vector.signedFace?.exactStackPixels===true);
+assert.equal(vector.checks.length,10,JSON.stringify({holds:vector.holds}));
+assert.equal(vector.holds.length,0);
+assert.equal(vector.paintAuthority,false);assert.equal(vector.hostPreview,false);
+console.log(JSON.stringify({retainedLiteralVectorCandidate:vector}));

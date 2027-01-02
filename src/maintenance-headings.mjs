@@ -50,6 +50,12 @@ const trailer=match=>(match[2]?'（續）':'')+(match[3]?'：':'');
 export function readMaintenanceHeading(raw){
  const text=headingText(raw);
  if(/^preventive maintenance procedure:?$/iu.test(text))return '預防保養流程'+(text.endsWith(':')?'：':'');
+ // The full maintenance title may name a known chamber without a vendor
+ // or model. No equipment identity is inferred, and the whole PM procedure
+ // heading is translated in the ordinary native route.
+ const generic=text.match(/^(.+?) PM PROCEDURE(?:\s*\((CONT[’']?D)\))?\s*(:)?$/iu);
+ if(generic&&areas.has(generic[1].toLowerCase()))return areas.get(generic[1].toLowerCase())+'預防保養流程'+trailer(generic);
+
  // Full native titles only. Keep source model spelling/trademark and
  // continuation distinct from a new action or an arbitrary equipment name.
  const intact=raw.trim().replace(/\s+/gu,' ');
@@ -74,9 +80,13 @@ export function readMaintenanceHeading(raw){
  if(amat)return amat[1]+' 腔室預防保養流程'+trailer(amat);
  const tel=text.match(fullTelHeading);
  if(tel)return tel[1]+' 腔室板與內壁的清潔保養流程'+trailer(tel);
- if(/^LAM 9600 METAL ETCH$/iu.test(raw.normalize('NFKC').trim().replace(/\s+/gu,' ')))return 'Lam 9600 金屬蝕刻';
+ // The closed title grammar identifies the process, not the printed model's
+ // spelling. Capture that spelling from the original source, before
+ // normalization; never synthesize a vendor case or model token.
+ const lamModel=raw.trim().match(/^(LAM[ \t]+9600)(?=[ \t])/iu)?.[1];
+ if(lamModel&&/^LAM 9600 METAL ETCH$/iu.test(text))return lamModel+' 金屬蝕刻';
  const lam=lam9600MetalHeading(raw);
- if(lam)return 'Lam 9600 金屬蝕刻'+(lam[1]?'深度清潔保養流程':'預防保養流程')+(lam[2]?'（續）':'')+(lam[3]?'：':'');
+ if(lamModel&&lam)return lamModel+' 金屬蝕刻'+(lam[1]?'深度清潔保養流程':'預防保養流程')+(lam[2]?'（續）':'')+(lam[3]?'：':'');
  const scope=scopeOf(raw);
  if(!scope)return null;
  const {item,action,colon}=scope;

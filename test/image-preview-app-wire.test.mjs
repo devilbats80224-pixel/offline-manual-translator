@@ -1,0 +1,21 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
+const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
+const source=app.slice(app.indexOf('function prepareCommittedImagePreview('),app.indexOf('function documentSaveAvailable('));
+test('actual BODY page commits prepare only their current image preview, restore finishes remaining preparation and no Save handler starts painting',()=>{
+ const finished=j=>j.sections.length===j.doc.sections.length,prepare=new Function('finished',source+'return prepareCommittedImagePreview;')(finished);
+ let calls=[],available=false,revision='a',fail=false;
+ const job={sections:[],doc:{sections:[{},{}],imagePreviewRevision:()=>revision,imagePreviewCurrent:()=>available,prepareImagePreviewPage(i){calls.push(i);if(fail)throw Error('held');}}};
+ prepare(job);assert.deepEqual(calls,[]);
+ job.sections.push({});prepare(job,0);assert.deepEqual(calls,[0]);
+ job.sections.push({});prepare(job,1);assert.deepEqual(calls,[0,1]);
+ available=true;prepare(job);assert.deepEqual(calls,[0,1]);
+ available=false;prepare(job);assert.deepEqual(calls,[0,1,0,1]);
+ fail=true;prepare(job);assert.equal(job.imagePreviewFailure,'held');const before=calls.length;prepare(job);assert.equal(calls.length,before,'unchanged failed source does not repeatedly repaint');
+ revision='b';fail=false;prepare(job);assert.equal(job.imagePreviewFailure,null);assert.equal(calls.length,before+2);
+ assert.match(app,/j\.sections\.push\(saved\);prepareCommittedImagePreview\(j,i\);/u);
+ assert.match(app,/j\.sections\.push\(entry\);prepareCommittedImagePreview\(j,i\);/u);
+ assert.match(app,/function redraw\(observe\)[\s\S]*?syncNativeSelection\(current\);prepareCommittedImagePreview\(current\);/u);
+ const save=app.slice(app.indexOf("$('save').onclick=async()=>{"),app.indexOf("$('reading').onclick=",app.indexOf("$('save').onclick=async()=>{")));
+ assert.doesNotMatch(save,/prepare(?:Committed)?ImagePreview/u);
+ const admission=app.slice(app.indexOf('function documentSaveAvailable('),app.indexOf('function setButtons('));assert.match(admission,/imagePreviewCurrent\(\)/u);
+});

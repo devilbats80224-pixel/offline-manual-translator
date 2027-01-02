@@ -1,0 +1,498 @@
+{
+  "nativeIndexSHA": "30b0ce7000608ca038988278f6cea46464c432d5480ac067f3419a92df7d448d",
+  "proof": {
+    "schema": "qualified-current-fo13-whole-source-native-v1",
+    "id": "foamtec-13",
+    "edition": "fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899",
+    "page": 3,
+    "kind": "body-group",
+    "memberOrdinals": [
+      11,
+      12
+    ],
+    "memberSourceSHA": [
+      "78b314340e73de7d7cb40e0574cbc92f2f748da15ee76a11ec8bc0a242f3bea5",
+      "12d6b664a15bbdae312f4bd957f60b7a846738b487838cd0208aa34e2a7a6f95"
+    ],
+    "sourceSHA": "b77478a84a64cd148e06b4746d7ba73e232779d411b92385c94c2f332e061110",
+    "targetSHA": "18965ccaf4f41484d1596c5b14352f807278bdeb168bed624ff0cfe502a42fa1",
+    "nativeMemberRosterSHA": "5e039d218c673f5c22f0590d1a86eb4a004646ea4e7ef8c0deec02a2695e268d",
+    "nativePageRosterSHA": "41501824840a7b5d1c0b01c755b4dfcc5d39601525437b7d8e3a319e2ce506c1",
+    "qualificationSHA": "72ef2d2ff7dcb8f5f238aeee4eef37e869d2c6da69c8ca4545a5213193e03c8a",
+    "actualReceiptSHA": "acc71a7d1d3158ee6c5e834046639a32d045dab4706a477da4bf761346a54ced",
+    "actualPackageSHA": "f17279d9971e98d2687f9615f4fe4db03fa2d902af2d6b8c417a0c40ac77c388",
+    "mountedFrameSHA": "9fc5e33e85d45af6f808322821314181890583425fc32812688e61812cebe66d",
+    "actualSavePDFSHA": "d5dc8c7ee591dd01b96054bd29ad7f6a1a3f5225340db8b758820b2dca1909f8",
+    "independentReopenedTextSHA": "92b290db4ed59628ba3a816d527bbd1fdbe892809e9833b7830dae2029000c94",
+    "independentTargetItemSHA": "7b010f854bcaf294ba13d7c4167a9e9ab9b293415501488daf702917abaf07cd",
+    "sourceOnly": true,
+    "semanticOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "automaticStore": false
+  },
+  "evidenceSHA": "de494584a84c5e1888a2478e55f397360567a29e68408ec69f6789dc1add8bdc",
+  "action": {
+    "kind": "approved-scoped-source",
+    "ordinal": 3859,
+    "sourceTokenIds": [
+      20391,
+      278,
+      327,
+      303,
+      359,
+      4188,
+      28287,
+      1289,
+      1745,
+      1538,
+      292,
+      676,
+      292,
+      25543,
+      465,
+      2439,
+      292,
+      676,
+      292,
+      809,
+      3634,
+      297,
+      3002,
+      275,
+      295,
+      1466,
+      299,
+      3932,
+      276,
+      18699,
+      30117,
+      975,
+      274,
+      14976,
+      17765,
+      282,
+      20911,
+      4906,
+      279,
+      276,
+      278,
+      281,
+      4601,
+      862,
+      975,
+      542,
+      672,
+      350,
+      274
+    ],
+    "nativeTargetTokenIds": [
+      274,
+      947,
+      274,
+      298,
+      287,
+      399,
+      317,
+      16667,
+      283,
+      399,
+      370,
+      19236,
+      6349,
+      31689,
+      1097,
+      1147,
+      1443,
+      20432,
+      275,
+      10090,
+      2943,
+      1044,
+      9669,
+      423,
+      1115,
+      598,
+      348,
+      6349,
+      31689,
+      322,
+      19955,
+      8909,
+      3384,
+      598,
+      276
+    ],
+    "baseSourceSHA": "b77478a84a64cd148e06b4746d7ba73e232779d411b92385c94c2f332e061110",
+    "baseSourceTokenIds": [
+      20391,
+      278,
+      327,
+      303,
+      359,
+      4188,
+      28287,
+      1289,
+      1745,
+      1538,
+      292,
+      676,
+      292,
+      25543,
+      465,
+      2439,
+      292,
+      676,
+      292,
+      809,
+      3634,
+      297,
+      3002,
+      275,
+      295,
+      1466,
+      299,
+      3932,
+      276,
+      18699,
+      30117,
+      975,
+      274,
+      14976,
+      17765,
+      282,
+      20911,
+      4906,
+      279,
+      276,
+      278,
+      281,
+      4601,
+      862,
+      975,
+      542,
+      672,
+      350,
+      274
+    ],
+    "targetSHA": "18965ccaf4f41484d1596c5b14352f807278bdeb168bed624ff0cfe502a42fa1",
+    "targetRef": {
+      "kind": "pair",
+      "pairOrdinal": 3859,
+      "sourceSHA": "b77478a84a64cd148e06b4746d7ba73e232779d411b92385c94c2f332e061110",
+      "targetSHA": "18965ccaf4f41484d1596c5b14352f807278bdeb168bed624ff0cfe502a42fa1",
+      "scopeRequired": true
+    },
+    "sourceEvidenceRefs": [
+      {
+        "edition": "fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899",
+        "page": 3,
+        "kind": "body-group",
+        "evidenceSHA": "de494584a84c5e1888a2478e55f397360567a29e68408ec69f6789dc1add8bdc"
+      }
+    ],
+    "glossaryProfiles": []
+  },
+  "native": {
+    "ids": [
+      20391,
+      278,
+      327,
+      303,
+      359,
+      4188,
+      28287,
+      1289,
+      1745,
+      1538,
+      292,
+      676,
+      292,
+      25543,
+      465,
+      2439,
+      292,
+      676,
+      292,
+      809,
+      3634,
+      297,
+      3002,
+      275,
+      295,
+      1466,
+      299,
+      3932,
+      276,
+      18699,
+      30117,
+      975,
+      274,
+      14976,
+      17765,
+      282,
+      20911,
+      4906,
+      279,
+      276,
+      278,
+      281,
+      4601,
+      862,
+      975,
+      542,
+      672,
+      350,
+      274
+    ],
+    "spans": [
+      {
+        "id": 20391,
+        "start": 0,
+        "end": 3
+      },
+      {
+        "id": 278,
+        "start": 3,
+        "end": 4
+      },
+      {
+        "id": 327,
+        "start": 4,
+        "end": 5
+      },
+      {
+        "id": 303,
+        "start": 5,
+        "end": 6
+      },
+      {
+        "id": 359,
+        "start": 6,
+        "end": 9
+      },
+      {
+        "id": 4188,
+        "start": 9,
+        "end": 12
+      },
+      {
+        "id": 28287,
+        "start": 12,
+        "end": 19
+      },
+      {
+        "id": 1289,
+        "start": 19,
+        "end": 25
+      },
+      {
+        "id": 1745,
+        "start": 25,
+        "end": 36
+      },
+      {
+        "id": 1538,
+        "start": 36,
+        "end": 40
+      },
+      {
+        "id": 292,
+        "start": 40,
+        "end": 41
+      },
+      {
+        "id": 676,
+        "start": 41,
+        "end": 43
+      },
+      {
+        "id": 292,
+        "start": 43,
+        "end": 44
+      },
+      {
+        "id": 25543,
+        "start": 44,
+        "end": 48
+      },
+      {
+        "id": 465,
+        "start": 48,
+        "end": 50
+      },
+      {
+        "id": 2439,
+        "start": 50,
+        "end": 55
+      },
+      {
+        "id": 292,
+        "start": 55,
+        "end": 56
+      },
+      {
+        "id": 676,
+        "start": 56,
+        "end": 58
+      },
+      {
+        "id": 292,
+        "start": 58,
+        "end": 59
+      },
+      {
+        "id": 809,
+        "start": 59,
+        "end": 60
+      },
+      {
+        "id": 3634,
+        "start": 60,
+        "end": 63
+      },
+      {
+        "id": 297,
+        "start": 63,
+        "end": 64
+      },
+      {
+        "id": 3002,
+        "start": 64,
+        "end": 71
+      },
+      {
+        "id": 275,
+        "start": 71,
+        "end": 72
+      },
+      {
+        "id": 295,
+        "start": 72,
+        "end": 77
+      },
+      {
+        "id": 1466,
+        "start": 77,
+        "end": 83
+      },
+      {
+        "id": 299,
+        "start": 83,
+        "end": 86
+      },
+      {
+        "id": 3932,
+        "start": 86,
+        "end": 95
+      },
+      {
+        "id": 276,
+        "start": 95,
+        "end": 99
+      },
+      {
+        "id": 18699,
+        "start": 99,
+        "end": 106
+      },
+      {
+        "id": 30117,
+        "start": 106,
+        "end": 115
+      },
+      {
+        "id": 975,
+        "start": 115,
+        "end": 120
+      },
+      {
+        "id": 274,
+        "start": 120,
+        "end": 121
+      },
+      {
+        "id": 14976,
+        "start": 121,
+        "end": 125
+      },
+      {
+        "id": 17765,
+        "start": 125,
+        "end": 128
+      },
+      {
+        "id": 282,
+        "start": 128,
+        "end": 130
+      },
+      {
+        "id": 20911,
+        "start": 130,
+        "end": 139
+      },
+      {
+        "id": 4906,
+        "start": 139,
+        "end": 146
+      },
+      {
+        "id": 279,
+        "start": 146,
+        "end": 149
+      },
+      {
+        "id": 276,
+        "start": 149,
+        "end": 153
+      },
+      {
+        "id": 278,
+        "start": 153,
+        "end": 154
+      },
+      {
+        "id": 281,
+        "start": 154,
+        "end": 155
+      },
+      {
+        "id": 4601,
+        "start": 155,
+        "end": 157
+      },
+      {
+        "id": 862,
+        "start": 157,
+        "end": 158
+      },
+      {
+        "id": 975,
+        "start": 158,
+        "end": 163
+      },
+      {
+        "id": 542,
+        "start": 163,
+        "end": 169
+      },
+      {
+        "id": 672,
+        "start": 169,
+        "end": 175
+      },
+      {
+        "id": 350,
+        "start": 175,
+        "end": 178
+      },
+      {
+        "id": 274,
+        "start": 178,
+        "end": 179
+      }
+    ]
+  },
+  "nativeSourceTokenSHA": "c2099026e423d67a893ddf73c99af91c0b41bd9442fb16945f300444cb085f58",
+  "nativeTargetTokenSHA": "d11d98f959317f36ff2ea64703a93c01b6485e1c6d20a2e3af8c4d963ba6aa19"
+}

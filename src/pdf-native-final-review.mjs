@@ -9,7 +9,7 @@ const branded=new WeakMap();
 const scales=[1,1.8,2.7,4,5];
 const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
 const isHash=v=>/^[a-f0-9]{64}$/u.test(v??'');
-const isPdf=v=>v instanceof Uint8Array&&v.length>=14&&v.length<=32*1024*1024&&[37,80,68,70,45].every((x,i)=>v[i]===x);
+const isPdf=v=>v instanceof Uint8Array&&v.length>=14&&[37,80,68,70,45].every((x,i)=>v[i]===x);
 const same=(wanted,out)=>out&&Object.keys(wanted).every(k=>wanted[k]===out[k]);
 const box=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[0]<b[2]&&b[1]<b[3];
 const encloses=(a,b)=>box(b)&&a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3];
@@ -17,7 +17,7 @@ const normalize=s=>typeof s==='string'?s.normalize('NFC').replace(/\s+/gu,' ').t
 
 function compareFinalLayers({width,height,group,original,visual,final}){
  const readers=[original,visual,final];
- if(![width,height].every(n=>Number.isSafeInteger(n)&&n>0)||width*height>20_000_000||
+ if(![width,height].every(n=>Number.isSafeInteger(n)&&n>0)||!Number.isSafeInteger(width*height*4)||
     !box(group)||!group.every(Number.isSafeInteger)||!encloses([0,0,width,height],group)||
     readers.some(f=>typeof f!=='function'))return null;
  const equals=(a,b,i)=>a[i]===b[i]&&a[i+1]===b[i+1]&&a[i+2]===b[i+2]&&a[i+3]===b[i+3];
@@ -52,7 +52,7 @@ export async function createIsolatedNativeReplacement({source,omission,painted,p
  const localized=normalize(scope.localized);
  if(omission.status!=='isolated-review-only'||!localized||localized.length>400||!/\p{Script=Han}/u.test(localized)||
     ![sourceSha,intermediateSha,visualSha,groupSha].every(isHash)||!box(scope.box)||
-    !Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>2048||
+    !Number.isSafeInteger(pageNumber)||pageNumber<1||
     !same({sourceSha,draftSha:intermediateSha,pageNumber,groupSha},known)||
     !Array.isArray(opts)||opts.length!==scales.length||opts.some((p,i)=>p.scale!==scales[i]||!(p.changed>0)))return null;
  try{
@@ -127,7 +127,7 @@ export function overlapsNativeReview(a,b){
  return box(a)&&box(b)&&Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
 }
 export function placeNativeReviewRaster({width,height,box:scope,original,replacement}){
- if(![width,height].every(n=>Number.isSafeInteger(n)&&n>0)||width*height>20_000_000||
+ if(![width,height].every(n=>Number.isSafeInteger(n)&&n>0)||!Number.isSafeInteger(width*height*4)||
     !box(scope)||!scope.every(Number.isSafeInteger)||!encloses([0,0,width,height],scope))return null;
  let l=width,t=height,r=0,b=0;
  for(let row=0;row<height;row+=32){

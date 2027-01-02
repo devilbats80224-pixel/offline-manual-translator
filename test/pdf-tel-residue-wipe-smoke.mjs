@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
 import {once} from 'node:events';
-import {PDFDict,PDFName,PDFDocument,StandardFonts} from 'pdf-lib';
+import {PDFDocument,StandardFonts} from 'pdf-lib';
+import {proveResidueExport} from './pdf-tel-residue-export-proof.mjs';
 import {chromium,webkit,devices,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 const mode=process.argv[2]??'desktop', isIos=mode==='ios-webkit';
@@ -32,7 +33,9 @@ try {
  await expect(p.locator('#count')).toHaveText('正文 1 / 1',{timeout:50000});
  await expect(p.locator('#results')).toContainText('當已鬆動的沉積物開始堆積在腔室壁時');
  await expect(p.locator('#results')).toContainText('重做步驟 4～9，刷洗腔室內壁總成其餘區域。');
- await expect(p.locator('#results')).toContainText('清除 360 號鑽石研磨墊（Diamond ScrubPAD）上的沉積物。');
+ // Preserve the original printed abrasive grade, not an outdated translated unit.
+ await expect(p.locator('#results')).toContainText('清除 360 Grit 鑽石研磨墊（Diamond ScrubPAD）上的沉積物。');
+ await expect(p.locator('#results')).toContainText('真空腔室預防保養流程：');
  await p.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:15000});
  const visual=await p.evaluate((startY)=>{
   const images=['#pdf-compare-before','#pdf-compare-after'].map(x=>{
@@ -49,8 +52,7 @@ try {
  assert.ok(repeatPaint,'expected repeat/scrub and consumable cleaning to paint its own source row');
  assert.ok(visual,'expected verified standalone residue sentence to actually paint at source position');
  const event=p.waitForEvent('download',{timeout:25000});await p.locator('#save').click();
- const pdf=await PDFDocument.load(await readFile(await (await event).path()));
- const drawings=pdf.getPage(0).node.Resources().lookupMaybe(PDFName.of('XObject'),PDFDict)?.entries().length??0;
- assert.ok(drawings>=2,'expected actual PDF to contain a translated overlay');
- console.log('verified both previously untranslated residue sentences paint their source rows and export overlays');
+ const output=await readFile(await (await event).path());
+ await proveResidueExport(file.buffer,output);
+ console.log('verified both complete residue statements visibly paint and independently reopen in original source rows');
 }finally{await browser?.close();server.closeAllConnections();server.close();}

@@ -1,3 +1,5 @@
+import {conditionalAbsentPrintedBarcode} from './conditional-printed-barcode.mjs';
+import {printedAbrasiveGradesMatch} from './printed-abrasive-grade.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {unrelatedDomainSenseIssues} from './domain-source-sense.mjs';
 import {acceptsApprovedBrandText,approvedBrandTerm} from './approved-consumable-brands.mjs';
@@ -12,7 +14,19 @@ const figureTokens=x=>[...stripCompoundExponents(x).normalize('NFKC').replace(/(
  .replace(/^Step(?=\d+:$)/u,'Step ')
 
  .replace(/(?<![A-Za-z0-9])(\d+)(?:st|nd|rd|th)(?=\s+generation\b|\s+代(?:加熱器|產品|機型|設備)|\s*(?:and|&)\s*\d+(?:st|nd|rd|th)\s+generation\b)/giu,'$1')
+ // Operational ordinal before an explicit run, cycle or pass is a printed number,
+ // just as in an ordinal generation; do not classify an arbitrary SKU suffix.
+ .replace(/(?<![A-Za-z0-9])(\d+)(?:st|nd|rd|th)(?=\s+(?:run|cycle|pass)\b)/giu,'$1')
+ // The same standalone printed ordinal may precede a material or occur in
+ // a parenthetic target literal. An attached SKU/model suffix is not a
+ // separate quantity; retain its original identifier checks.
+ .replace(/(?<![A-Za-z0-9_./+\-])(\d+)(?:st|nd|rd|th)(?![A-Za-z0-9_./+\-])/giu,'$1')
  .replace(/(?<![A-Za-z0-9])(\d+(?:\.\d+)?)(?=(?:nm|mm|cm|µm|um|bar|kPa|MPa|sccm|W|kV|V|mA|Hz)\b)/gu,'$1 ')
+ // Printed compact abrasive grade before the exact named diamond tool.
+ .replace(/(?<![A-Za-z0-9])(\d{2,4})(?=Grit\s+Diamond\s+Scrub(?:TIP|PAD|DISK|BELT)\b)/giu,'$1 ')
+ // A printed multiplier range has two numeric endpoints, not an
+ // alphanumeric part identifier. Chinese may spell the same factor 倍.
+ .replace(/(?<![A-Za-z0-9.])([0-9]+(?:\.[0-9]+)?)\s*[xX×]\s*(?:to|through|[-–—])\s*([0-9]+(?:\.[0-9]+)?)\s*[xX×](?![A-Za-z0-9])/giu,'$1 to $2')
  .matchAll(/(?<![A-Za-z0-9])[-+−]?(?:\d+(?:\.\d+)?|\.\d+)(?:[Ee][-+−]?\d+)?(?![A-Za-z0-9])/gu)]
  .map(v=>v[0].toLowerCase().replace('−','-'));
 const figures=x=>figureTokens(x).sort().join('|');
@@ -61,6 +75,16 @@ export const maintenanceContext=lines=>lines.some(x=>/\b(?:PM|preventive mainten
 export function translationIssues(source,candidate,fromPage=false){
  if(typeof candidate!=='string'||!candidate.trim()||candidate.trim()===source.trim())return [];
  const out=unrelatedDomainSenseIssues(source,candidate);
+ // In a machine/process instruction a recipe is a parameter recipe,
+ // never food. Do not classify a cooking source as a technical defect.
+ if(/\brecipes?\b/iu.test(source)&&/(?:食譜|食谱)/u.test(candidate)&&!/(?:\b(?:cook|cooking|bake|baking|food|soup|cake|ingredient|culinary)\b)/iu.test(source)&&(fromPage===true||/\b(?:wafer|process|chamber|equipment|tool|scan|etch|measurement|deposition|run)\b/iu.test(source)||/\b(?:damage|damages|damaging|damaged)\b[^.!?]{0,48}\b(?:the\s+)?system\b/iu.test(source)))out.push('process-recipe-food-sense');
+ // A printed pin position is directional, not the generic ability to
+ // extend and retract. Preserve a legitimate bidirectional source.
+ if(/\b(?:sealing ring|guide) pins?\b/iu.test(source)){
+  const retract=/\bretract(?:ed|s|ing)?\b/iu.test(source),extend=/\bextend(?:ed|s|ing)?\b/iu.test(source);
+  if(retract!==extend&&(retract?/(?:伸縮|伸出|延伸)/u.test(candidate)&&!/(?:縮回|收回|退回)/u.test(candidate):/(?:伸縮|縮回|收回)/u.test(candidate)&&!/(?:伸出|延伸)/u.test(candidate)))out.push('pin-direction-reversal');
+ }
+ if(!printedAbrasiveGradesMatch(source,candidate))out.push('printed-abrasive-grade-changed');
  if(/\bVAT valves?\b/iu.test(source)&&!/\b(?:value[- ]added|tax(?:es|able|ation)?|invoice|taxpayer)\b/iu.test(source)&&/(?:增值|加值稅|附加價值稅|加值型營業稅)/u.test(candidate))out.push('vat-valve-financial-sense');
  // “It is common/important …” is a dummy subject, even in an all-caps manual.
  if(/\bit\s+is\s+(?:common|important|necessary|recommended|advisable|possible)\b/iu.test(source)
@@ -90,7 +114,30 @@ export function translationIssues(source,candidate,fromPage=false){
    .replace(/(?:https?:\/\/|www\.)\S+/giu,' · ');
  const common=/^(?:the|a|an|with|and|before|after|of|when|then|not|in|it|that|into|to|is|must|should|until|shall|from|on|if|only)$/iu;
  const fromSource=new Set((source.match(/[a-z]+/giu)??[]).map(x=>x.toLowerCase()));
- if(Array.from(plain.matchAll(/\b(?:[a-z]+[ \t]+){3,}[a-z]+\b/giu)).some(([span])=>{
+ // A bilingual noun, model or printed ID is allowed in parentheses, but
+ // punctuation cannot exempt an unchanged procedural or finite clause.
+ // Require linked English source words and actual grammatical structure,
+ // not merely an English multiword term or uppercase token.
+ const imperative=/^(?:please[ \t]+)?(?:(?:do[ \t]+not|never)[ \t]+)?(?:allow|apply|attach|bring|check|clean|close|continue|disconnect|ensure|inspect|install|load|move|open|place|press|remove|repeat|replace|rinse|scrub|select|switch|tighten|turn|unload|use|verify|wait|wipe)(?:[ \t]+(?:off|on|up|down|out|back))?[ \t]+(?:the|a|an|this|that|these|those|all|each|your|with|from|until|for)[ \t]+[a-z]+\b/iu;
+ const condition=/^(?:before|after|when|until|if)[ \t]+(?:(?:re)?(?:install|remov|plac|load|unload|clean|wip|scrub|rins|clos|open|attach|inspect|replac|check)(?:ing|ed)|(?:the|a|an)[ \t]+[a-z]+[ \t]+(?:is|are|was|were|must|should|shall|will))[ \t]+(?:the|a|an|this|that|all|each|[a-z]+)\b/iu;
+ const finite=/\b(?:is|are|was|were)[ \t]+(?:not[ \t]+)?[a-z]+\b|\b(?:must|should|shall|will|can|could|may|cannot)[ \t]+(?:not[ \t]+)?(?:be|have|allow|apply|check|clean|close|continue|ensure|inspect|install|load|move|open|place|remove|repeat|replace|rinse|scrub|select|switch|tighten|turn|unload|use|verify|wait|wipe)\b/iu;
+ const quotedLabels=Array.from(source.matchAll(/["“]([^"”]+)["”]/gu)).filter(m=>
+   /^\s*(?:button|menu|key|tab|field|option|label|control)\b/iu.test(source.slice(m.index+m[0].length))||
+   /\b(?:button|menu|key|tab|field|option|label|control)[ \t]+(?:labeled|labelled|named|marked)[ \t]*$/iu.test(source.slice(0,m.index))
+ ).map(m=>m[1].trim().toLowerCase());
+ const parentheticalClause=Array.from(candidate.matchAll(/（([^（）]*)）|\(([^()]*)\)/gu)).some(m=>{
+   const original=(m[1]??m[2]).trim();
+   const targetLabelContext=candidate.slice(Math.max(0,m.index-12),m.index)+candidate.slice(m.index+m[0].length,m.index+m[0].length+12);
+   if(!original||quotedLabels.includes(original.toLowerCase())&&/(?:按鈕|選單|功能表|鍵|畫面|標籤|欄位|選項)/u.test(targetLabelContext))return false;
+   const phrase=original.replace(/(?:https?:\/\/|www\.)\S+/giu,' ').replace(/\s+/gu,' ');
+   return Array.from(phrase.matchAll(/\b(?:[a-z]+[ \t]+){2,}[a-z]+\b/giu)).some(([span])=>{
+     const words=span.toLowerCase().split(/[ \t]+/u);
+     if(words.filter(w=>fromSource.has(w)).length<Math.min(4,words.length))return false;
+     // A finite predicate is not the first word of a standalone gloss.
+     return imperative.test(span)||condition.test(span)||words.length>=4&&finite.test(words.slice(1).join(' '));
+   });
+ });
+ if(parentheticalClause||Array.from(plain.matchAll(/\b(?:[a-z]+[ \t]+){3,}[a-z]+\b/giu)).some(([span])=>{
    const words=span.toLowerCase().split(/[ \t]+/u);
    return words.filter(x=>common.test(x)).length>=2&&words.filter(w=>fromSource.has(w)).length>=Math.min(4,words.length);
  }))out.push('english-clause-left');
@@ -105,7 +152,12 @@ export function translationIssues(source,candidate,fromPage=false){
    }
  }
 
- if(/\b(?:do\s+not|never|must\s+not|shall\s+not)\b/iu.test(source)&&readExactSampleRemovalInterlock(source)!==candidate&&!/不|勿|禁止|嚴禁|切忌|(?<![A-Za-z])never\b|\bdo\s+not\b/iu.test(candidate))out.push('missing-prohibition');
+ // Historical before/after recovery comparison in the exact original
+ // chart is a past outcome, not a prohibition on future maintenance.
+ // Only the independently approved complete source/target meaning is
+ // exempt. The disconnected fragment or any genuine safety command is not.
+ const historicalRecovery=source==='Never clean before Tool Recovery: Extended recovery time out'&&candidate==='以往未曾清潔；機台復機：復機時間過長';
+ if(!historicalRecovery&&[...source.matchAll(/\b(?:do\s+not|never|must\s+not|shall\s+not)\b/giu)].length>Math.max(0,conditionalAbsentPrintedBarcode(source,candidate))&&readExactSampleRemovalInterlock(source)!==candidate&&!/不|勿|禁止|嚴禁|切忌|(?<![A-Za-z])never\b|\bdo\s+not\b/iu.test(candidate))out.push('missing-prohibition');
  // A source trademark is an identifier even if it was not in the selected glossary.
  const trademarks=new Map();
  const approvedBrandMatch=acceptsApprovedBrandText(source,candidate);

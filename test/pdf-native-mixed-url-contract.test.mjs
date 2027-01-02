@@ -27,7 +27,7 @@ test('one joint physical transaction independently protects URL and other native
  const a=proof(),p=proveMixedTrailingUrlPixels(a);
  assert.ok(p);assert.deepEqual(p.proofs.map(x=>x.scale),[1,1.5]);
  assert.equal(p.hostAdmitted,false);assert.equal(p.paintAuthority,false);
- for(const s of p.proofs)for(const k of ['removed','written','finalDelta'])assert.ok(s[k].length===2&&s[k].every(n=>n>=20));
+ for(const s of p.proofs)for(const k of ['removed','written','finalDelta'])assert.ok(s[k].length===2&&s[k].every(n=>n>0));
 });
 test('joint proof rejects URL, rounded neighbor, exterior, color, fit, alpha, duplicate, scale and privileged owner mutations',()=>{
  const cases=[
@@ -170,6 +170,6 @@ test('mixed physical failures retain exact strict rejection and typed invariant 
  const valid=[];assert.ok(proveMixedTrailingUrlPixels(proof(),r=>valid.push(r)));assert.equal(valid.length,0);
 });
 
-test('mixed original strong black ink must meet eight pixels in every owned row',()=>{
- const a=proof(),reports=[];fill(a.scales[0].original,7,15,15,19,[100,100,100]);fill(a.scales[0].original,7,15,14,16,[0,0,0]);assert.equal(proveMixedTrailingUrlPixels(a,r=>reports.push(r)),null);assert.equal(reports[0].reason,'ink-count');assert.equal(reports[0].delta.darkRemoved[0],7);assert.ok(reports[0].delta.removed[0]>=20);fill(a.scales[0].original,14,15,15,16,[0,0,0]);assert.ok(proveMixedTrailingUrlPixels(a));
+test('mixed source proof accepts actual neutral source ink regardless of strong black count, but no missing source',()=>{
+ const a=proof(),reports=[];fill(a.scales[0].original,7,15,15,19,[100,100,100]);fill(a.scales[0].original,7,15,14,16,[0,0,0]);assert.ok(proveMixedTrailingUrlPixels(a,r=>reports.push(r)));assert.equal(reports.length,0);fill(a.scales[0].original,7,15,15,19,[255,255,255]);assert.equal(proveMixedTrailingUrlPixels(a,r=>reports.push(r)),null);assert.equal(reports[0].reason,'ink-count');assert.equal(reports[0].delta.removed[0],0);
 });

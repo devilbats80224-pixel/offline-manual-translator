@@ -23,8 +23,10 @@ test('no-alpha path requires a bounded live canvas and requests opaque sRGB cont
  const Factory=boundedNativeCanvasFactory(make),x=new Factory(),c=make(30,20);
  assert.ok(x.getNoAlphaContext(c).valid);
  assert.deepEqual(capture,[['2d',{alpha:false,willReadFrequently:true}]]);
- assert.throws(()=>x.getNoAlphaContext(make(4097,20)),/limit/u);
- assert.throws(()=>x.reset({canvas:c},0,1),/limit/u);
+ assert.ok(x.getNoAlphaContext(make(4097,20)).valid,'representable long device canvas is not rejected');
+ assert.throws(()=>x.getNoAlphaContext(make(Number.MAX_SAFE_INTEGER,20)),/geometry/u);
+ const refusal=new (boundedNativeCanvasFactory(()=>({width:1,height:1,getContext(){return {};} })))();assert.throws(()=>refusal.create(4097,20),/unavailable/u);
+ assert.throws(()=>x.reset({canvas:c},0,1),/geometry/u);
  const entry=x.create(20,20);x.destroy(entry);
  assert.equal(entry.canvas,null);
 });

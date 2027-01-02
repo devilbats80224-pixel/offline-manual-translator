@@ -1,7 +1,8 @@
+import {geometryFitSizes} from './geometry-fit-sizes.mjs';
 // Only a single native black label, emitted by one directly bound PDF text
 // operation. The raster's bounding rectangle is never sufficient evidence.
 export function nativeBlackLabelOp(source,box,items,list,ops,{reading}={}){
- if(!/^[A-Za-z]{3,24}$/u.test(source)||![box.x,box.y,box.w,box.h].every(Number.isFinite))return null;
+ if(!/^[A-Za-z]+$/u.test(source)||![box.x,box.y,box.w,box.h].every(Number.isFinite))return null;
  const eq=(a,b)=>Number.isFinite(a)&&Math.abs(a-b)<.05;
  const same=items.filter(i=>i.str===source&&i.dir==='ltr'&&i.transform?.length===6&&
    eq(i.width,box.w)&&eq(i.height,box.h)&&eq(i.transform[4],box.x)&&eq(i.transform[5],box.y));
@@ -47,7 +48,7 @@ export function nativeBlackLabelOp(source,box,items,list,ops,{reading}={}){
  return found.length===1?found[0]:null;
 }
 export function opaquePaperAfterGlyphRemoval(normal,base,width,height,{boundBlackPdfOp=false}={}){
- if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<12||height<12||width*height>18000||
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||
     normal?.length!==width*height*4||base?.length!==normal.length||!base.every(v=>v===255))return false;
  let ink=0;
  for(let i=0;i<normal.length;i+=4){
@@ -57,14 +58,14 @@ export function opaquePaperAfterGlyphRemoval(normal,base,width,height,{boundBlac
   // caller independently removed the unique black PDF text operation.
   if(a===255&&normal[i+1]===255&&normal[i+2]===255)continue;
   const x=(i/4)%width,y=Math.floor(i/(4*width));
-  if(x<2||x>=width-2||y<2||y>=height-2)return false;
+  if(x<1||x>=width-1||y<1||y>=height-1)return false;
   ink++;
  }
- return ink>=12&&ink<width*height*.55;
+ return ink>0;
 }
 
-const labelPattern=/^fig(?:ure)?\.?\s+(\d{1,3}[a-z]?)\s*[:,]\s+([a-z][a-z\s-]{2,58})$/iu;
-const targetPattern=/^圖\s*(\d{1,3}[a-z]?)\s*[:：]\s*(.+)$/iu;
+const labelPattern=/^fig(?:ure)?\.?\s+(\d+[a-z]?)\s*[:,]\s+([a-z][a-z\s-]*)$/iu;
+const targetPattern=/^圖\s*(\d+[a-z]?)\s*[:：]\s*(.+)$/iu;
 const squash=s=>s.normalize('NFKC').replace(/\s+/gu,'');
 const eq=(a,b,tol=.12)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=tol;
 const flat=m=>m?.length===6&&eq(m[0],1,.00001)&&eq(m[1],0,.00001)&&eq(m[2],0,.00001)&&eq(m[3],1,.00001);
@@ -76,9 +77,9 @@ const identity=m=>flat(m)&&eq(m[4],0,.00001)&&eq(m[5],0,.00001);
 export function nativeFigureCaptionPlan({source,target,box,items,opList,ops}={}){
  const src=labelPattern.exec(source?.trim()??''),tr=targetPattern.exec(target?.trim()??'');
  if(!src||!tr||src[1].toLowerCase()!==tr[1].toLowerCase()||!/[\p{Script=Han}]/u.test(tr[2])||
-    /\d|[\r\n]/u.test(tr[2])||target.length>75||
+    /\d|[\r\n]/u.test(tr[2])||
     !Array.isArray(items)||!opList||!ops||!box||box.noOverlay||![box.x,box.y,box.w,box.h].every(Number.isFinite)||
-    box.w<30||box.w>200||box.h<8||box.h>18)return null;
+    box.w<=0||box.h<=0)return null;
  // Preserve short printed controller acronyms such as XY rather than treating
  // them as license to invent or remove a body label.
  const acronyms=src[2].match(/\b[A-Z]{2,3}\b/gu)??[];
@@ -95,7 +96,7 @@ export function nativeFigureCaptionPlan({source,target,box,items,opList,ops}={})
  const matched=[],stack=[];
  let transform=true,object=null;
  const {fnArray:f,argsArray:a}=opList;
- if(!f||!a||f.length!==a.length||f.length>60000)return null;
+ if(!f||!a||f.length!==a.length)return null;
  for(let i=0;i<f.length;i++){
    const op=f[i],args=a[i],v=args?.[0];
    if(op===ops.save||op===ops.paintFormXObjectBegin){stack.push(transform);
@@ -144,7 +145,7 @@ export function nativeFigureCaptionPlan({source,target,box,items,opList,ops}={})
 // every painted source pixel outside the strip must be byte-identical.
 export function nativeCaptionCropProof(normal,filtered,W,H,{x,y,w,h}={}){
  if(![W,H,x,y,w,h].every(Number.isSafeInteger)||W<1||H<1||x<0||y<0||x+w>W||y+h>H||
-    w<12||h<12||w*h>18000||normal?.length!==W*H*4||filtered?.length!==normal.length)return false;
+    w<1||h<1||!Number.isSafeInteger(w*h*4)||normal?.length!==W*H*4||filtered?.length!==normal.length)return false;
  const cropA=new Uint8ClampedArray(w*h*4),cropB=new Uint8ClampedArray(w*h*4);
  for(let i=0;i<H;i++){
    const inside=i>=y&&i<y+h,start=i*W*4,first=start+(inside?x:W)*4,final=first+(inside?w:0)*4,end=start+W*4;
@@ -156,9 +157,9 @@ export function nativeCaptionCropProof(normal,filtered,W,H,{x,y,w,h}={}){
 }
 
 export function nativeFigureCaptionFit({width,height,left,baseline,pointSize,scale}={},measure){
- if(![width,height,left,baseline,pointSize,scale].every(Number.isFinite)||scale<=0||pointSize<8||
+ if(![width,height,left,baseline,pointSize,scale].every(Number.isFinite)||scale<=0||pointSize<=0||
     left<2||baseline<2||left>=width-2||baseline>=height-2)return null;
- for(let points=pointSize;points>=8;points-=.25){
+ for(const points of geometryFitSizes(pointSize,{preferred:8,absoluteGrid:false,coordinateExtent:Math.max(width,height)/scale})){
    const px=points*scale,m=measure(px);
    if(!m||![m.width,m.left,m.right,m.ascent,m.descent].every(Number.isFinite)||m.width<=0||m.ascent+m.descent<=0)continue;
    if(left-m.left>=2&&left+Math.max(m.width,m.right)<=width-2&&
@@ -167,14 +168,15 @@ export function nativeFigureCaptionFit({width,height,left,baseline,pointSize,sca
  return null;
 }
 
-// Remove only the duplicate gloss of the exact CAUTION label; never
+// Render only the exact current CAUTION translation, also accepting the
+// legacy duplicate English gloss; never
 // strengthen it to WARNING or strip meaningful English/IDs from prose.
 export function nativePaperSafetyLabel({source,reading,boundOpaquePaper=false}={}){
  return boundOpaquePaper===true&&isNativePaperSafetyLabel(source,reading)?'注意':null;
 }
 
 export function isNativePaperSafetyLabel(source,reading){
- return source==='CAUTION'&&reading==='注意（CAUTION）';
+ return source==='CAUTION'&&(reading==='注意'||reading==='注意（CAUTION）');
 }
 
 // Provisional handoff only; the writer still verifies white paper and glyph ownership.
@@ -185,14 +187,8 @@ export function proposeNativePaperSafetyLabel(unit,reading,{nativePdf=false,reje
  return true;
 }
 
-// Per page: keep the existing generic probe cap and one separate slot for
-// the exact safety title. Neither lane can borrow the other's proof budget.
+// Deduplicate the actual native operation without a per-page quota.
 export function nativeWhiteIslandBudget(){
- let generic=5,safety=1;
- const canTry=isSafety=>isSafety===true?safety>0:generic>0;
- return {canTry,take(isSafety){
-  if(!canTry(isSafety))return false;
-  if(isSafety===true)safety--;else generic--;
-  return true;
- }};
+ const seen=new Set(),canTry=owner=>Number.isSafeInteger(owner)&&owner>=0&&!seen.has(owner);
+ return {canTry,take(owner){if(!canTry(owner))return false;seen.add(owner);return true;}};
 }

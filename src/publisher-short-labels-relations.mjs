@@ -16,8 +16,8 @@ const names=new Map([
  ['LEXAN PANEL CLEAN:','LEXAN 面板清潔：'],
  ['CMP Lexan Panel Coated With Slurry','覆有研磨液的 CMP Lexan 面板'],
  ['Clean Lexan Panel','已清潔的 Lexan 面板'],
- ['AMAT ENDURA® Degas Chamber PM','AMAT ENDURA® Degas 腔室保養'],
- ['AMAT ENDURA®* DEGAS CHAMBER PM (CONT’D):','AMAT ENDURA®* Degas 腔室保養（續）：'],
+ ['AMAT ENDURA® Degas Chamber PM','AMAT ENDURA® 除氣腔室保養'],
+ ['AMAT ENDURA®* DEGAS CHAMBER PM (CONT’D):','AMAT ENDURA®* 除氣腔室保養（續）：'],
  ['MUST USE HT5790S MiraWIPES','務必使用 HT5790S MiraWIPES 高纖無塵布'],
  ['CHAMBER, COMPONENTS SURFACES','腔室及零件表面'],
  ['AMAT P5000 CVD CHAMBER','AMAT P5000 CVD 腔室'],
@@ -80,6 +80,14 @@ const names=new Map([
  ['Click Selection. A new screen will open.','點選 Selection（選取）。將開啟新畫面。'],
 ]);
 export function readPublisherShortLabelRelation(t,ctx){if(!ctx)return null;let m;
+ // Deep clean is a named preventive-maintenance process on this actual
+ // equipment cover, not a general adjective or an unrelated brand name.
+ if(t==='SUPER CLEAN'&&ctx.prev2==='VACUUM CHAMBER PM TECHNIQUE'&&ctx.next==='OBJECTIVE:'&&
+    /^(?:LAM \d{3,5} (?:METAL|OXIDE|POLY) ETCH|AMAT \d{3,5} TXZ[®™*]* CHAMBER)$/iu.test(ctx.prev??'')&&
+    (ctx.next2??'').replace(/\*/gu,'').toUpperCase().startsWith('TO PM THE '+ctx.prev.replace(/\*/gu,'').toUpperCase()+' '))
+  return '深度清潔';
+
+ if(t==='BEFORE'&&ctx.prev==='AFTER'&&ctx.prev2==='Diamond Grit ScrubPAD'&&ctx.prev3==='CMP POLISHING HEAD CLEAN:')return '清潔前';
  if((m=t.match(/^(QUANTUM® X|QUANTUM–X™) PROCESS CHAMBER (BEFORE|AFTER)$/u))){const counterpart=m[1]+' PROCESS CHAMBER '+(m[2]==='BEFORE'?'AFTER':'BEFORE');if((m[2]==='BEFORE'?ctx.next:ctx.prev)===counterpart)return m[1]+' 製程腔室（清潔'+(m[2]==='BEFORE'?'前':'後')+'）';}
  if(names.has(t))return names.get(t);
  if((m=t.match(/^(Scotch[-]?Brite[®™]\*?)$/u)))return m[1]+' 清潔用品';
@@ -118,4 +126,28 @@ export function readPublisherShortLabelRelation(t,ctx){if(!ctx)return null;let m
  if(t==='C, select = and start the chamber heating.'&&ctx.prev==='o'&&ctx.prev2==='6.9.3 Change the lamp temperature to 390')return 'C，選取 = 並開始加熱腔室。';
  if(t==='chamber is pumped down!'&&ctx.prev==='C. Warning! Do not energize lamps before'&&ctx.prev2==='o'&&ctx.prev3==='6.9.1 The standard chamber temperature is 390')return '腔室完成抽真空！';
  return null;
+}
+
+// A before/after photo pair is a cleaning state only when the original
+// same-page pair is unique and a nearby actual cleaning procedure or a
+// complete PM cover + consumables field identifies the comparison.
+// Damaged glyphs, multiple pairs, time order and unrelated installation
+// remain untouched. This is lexical reading, not image ownership/paint.
+export function readPublisherCleanComparisonRole(source,lines){
+ if(typeof source!=='string'||!Array.isArray(lines)||lines.some(s=>typeof s!=='string'))return null;
+ const rows=lines.map(x=>x.trim().replace(/\s+/gu,' ')),t=source.trim().replace(/\s+/gu,' ');
+ const hits=rows.flatMap((x,i)=>x===t?[i]:[]);if(hits.length!==1)return null;const at=hits[0];
+ if(t==='PROCESSED INDUCED RESIDUE'&&rows[at-1]==='Vacuum Chamber Process Residue:'&&rows[at+1]==='Vacuum Chamber Components:')return '製程產生的殘留物';
+ // The actual TxZ ESC comparison has a damaged native After ligature.
+ // Admit Before only when the unique paired caption and the publisher's
+ // wet-clean/ESC procedure and method comparison all coexist on this page.
+ if(t==='Before'&&rows[at+1]==='A�er'&&rows[at+2]==='Current Method'&&rows[at+3]==='Foamtec HPM Method'&&rows.filter(x=>x==='A�er').length===1&&rows.some(x=>/^to Wet Clean AMAT PVD TxZ Chamber$/u.test(x))&&rows.some(x=>/^4\.5 ESC Cleaning\(Con.nued\): Once the Electrosta.c Chuck \(ESC\) has been thoroughly$/u.test(x)))return '清潔前';
+ if(!/^(?:before|after)$/iu.test(t))return null;
+ const allBefore=rows.flatMap((x,i)=>/^before$/iu.test(x)?[i]:[]),allAfter=rows.flatMap((x,i)=>/^after$/iu.test(x)?[i]:[]);
+ if(allBefore.length!==1||allAfter.length!==1||Math.abs(allBefore[0]-allAfter[0])!==1)return null;
+ const start=Math.min(allBefore[0],allAfter[0]),prior=rows.slice(Math.max(0,start-4),start);
+ const local=prior.some(x=>/\b(?:clean(?:ed|ing)?|scrub(?:bed|bing)?)\b/iu.test(x)&&/\b(?:chamber|outlet|component|part|panel|exterior|polishing|slurry|residue)\b/iu.test(x));
+ const cover=rows.some(x=>x==='VACUUM CHAMBER PM TECHNIQUE')&&rows.some(x=>/^TO (?:EFFECTIVELY PM|PM) THE\b/iu.test(x))&&prior.some(x=>/^•\s*\(\d+\)\s+HT\d/iu.test(x)||/^•\s*\(\d+\)\s+FT\d/iu.test(x));
+ if(!local&&!cover)return null;
+ return /^before$/iu.test(t)?'清潔前':'清潔後';
 }

@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {exactApprovedTargetInkPlan as plan} from '../src/ordinary-exact-recovered-visual.mjs';
+const black='#000000',blue='#0070c0',r=(text,ink=black)=>({text,ink});
+test('only exact authored identifier spans carry alternate ink, including fragments',()=>{const source=[[r('Use '),r('HT',blue),r('4536DS',blue),r('-10')]],target='使用 HT4536DS-10';assert.deepEqual(plan(source,target),{base:black,spans:[{start:3,end:11,ink:blue}]});assert.equal(plan(source,'HT4536DS and HT4536DS'),null);assert.equal(plan(source,'HT4536D-10'),null);assert.equal(plan([[r('Use '),r('blue prose',blue)]],'使用文字'),null);});
+test('exact distinct source SKU colors survive rearranged approved target and translated conjunction',()=>{const source=[[r('HT1700',blue),r(' and '),r('HT1701',blue)]],target='HT1701 及 HT1700';assert.deepEqual(plan(source,target),{base:black,spans:[{start:0,end:6,ink:blue},{start:9,end:15,ink:blue}]});});

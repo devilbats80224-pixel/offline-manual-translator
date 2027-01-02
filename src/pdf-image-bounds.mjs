@@ -1,7 +1,7 @@
 // Track painted raster locations in PDF coordinates, independently of raster bytes.
 const identity=[1,0,0,1,0,0];
 const compose=([a,b,c,d,e,f],[g,h,i,j,k,l])=>[a*g+c*h,b*g+d*h,a*i+c*j,b*i+d*j,a*k+c*l+e,b*k+d*l+f];
-export function rasterBounds({fnArray,argsArray},ops,{onUprightNamed,onOrthogonalNamed,onRasterPaint}={}){
+export function rasterBounds({fnArray,argsArray},ops,{onUprightNamed,onOrthogonalNamed,onReflectedNamed,onRasterPaint,onNamedOriginal}={}){
   const stack=[],bounds=[];
   let matrix=identity;
   function add([a,b,c,d,e,f]){
@@ -19,13 +19,20 @@ export function rasterBounds({fnArray,argsArray},ops,{onUprightNamed,onOrthogona
     else if(op===ops.transform)matrix=compose(matrix,args);
     else if(op===ops.paintImageXObject||op===ops.paintInlineImageXObject||op===ops.paintImageMaskXObject){
       const bound=add(matrix);onRasterPaint?.({operatorIndex:i,expected:1,bound:Number(bound),malformed:false});
-      if((onUprightNamed||onOrthogonalNamed)&&op===ops.paintImageXObject&&Array.isArray(args)&&typeof args[0]==='string'){
+      if((onUprightNamed||onOrthogonalNamed||onReflectedNamed||onNamedOriginal)&&op===ops.paintImageXObject&&Array.isArray(args)&&typeof args[0]==='string'){
         const [a,b,c,d,e,f]=matrix;
+        // Complete original affine owner roster for source-only custody.
+        // This grants no paint authority to reflected, rotated or sheared assets.
+        if(bound&&Number.isSafeInteger(args[1])&&args[1]>0&&Number.isSafeInteger(args[2])&&args[2]>0)onNamedOriginal?.({matrix:matrix.slice(),anchor:bounds.at(-1).slice(),name:args[0],width:args[1],height:args[2],operatorIndex:i});
         if(matrix.every(Number.isFinite)&&a>0&&d>0&&Math.abs(b)<1e-7&&Math.abs(c)<1e-7)
           onUprightNamed?.({anchor:[e,f,e+a,f+d],name:args[0],width:args[1],height:args[2],operatorIndex:i});
         const axis=(x,y)=>(Math.abs(x)<1e-7)!==(Math.abs(y)<1e-7),det=a*d-b*c;
         if(matrix.every(Number.isFinite)&&axis(a,b)&&axis(c,d)&&det>1e-7&&Number.isSafeInteger(args[1])&&Number.isSafeInteger(args[2])&&args[1]>0&&args[2]>0)
           onOrthogonalNamed?.({matrix:matrix.slice(),name:args[0],width:args[1],height:args[2],operatorIndex:i});
+        // Horizontal reflected original raster is a separate source-only
+        // channel. Never promote it to upright or orthogonal paint input.
+        if(matrix.every(Number.isFinite)&&a<0&&d>0&&Math.abs(b)<1e-7&&Math.abs(c)<1e-7&&Number.isSafeInteger(args[1])&&Number.isSafeInteger(args[2])&&args[1]>0&&args[2]>0)
+          onReflectedNamed?.({matrix:matrix.slice(),anchor:[e+a,f,e,f+d],name:args[0],width:args[1],height:args[2],operatorIndex:i});
       }
     }
     else if(op===ops.paintImageXObjectRepeat){

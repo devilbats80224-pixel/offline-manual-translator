@@ -44,3 +44,78 @@ test('printed icon-adjacent text can translate without naming or drawing the ori
  const a='4. Press “MAN LOAD (',b=')” to return the stage to the scan position.';
  await verified(a,[a,b],/MAN LOAD.*（$/u);await verified(b,[a,b],/^）.*掃描位置/u);
 });
+
+test('actual corresponding KLA native source pages correct the equipment recipe reference and preserve the authored italic title only',async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}});
+ const {readEarlyBundledDraft,readBundledNativeSkeleton}=await import('../src/reviewed-results-pack.mjs');
+ const {readRetainedSearchablePage}=await import('../src/retained-searchable-archive.mjs');
+ const {projectRequiredTerminology}=await import('../src/required-chamber-terminology.mjs');
+ const {ordinaryRequiredBodyRepairPlan}=await import('../src/ordinary-visual-completion.mjs');
+ const {pdfEmphasisPlan}=await import('../src/pdf-style.mjs');
+ const {projectProfilometerDefaultRecipeAuthoredStyles,readOrdinaryFlexibleAuthoredSpans}=await import('../src/native-adaptive-authored-font.mjs');
+ for(const [id,page,ordinal] of [['kla-tencor-utah',3,10],['kla-arizona-p15',4,9]]){
+  const d=packs.find(p=>p.id===id),body=d.body[page-1],source=body.lines[ordinal],old=body.result[ordinal],priorProof=readRetainedSearchablePage(d,page),correction=priorProof.record.localCorrection.proof.changes.find(c=>c.ordinal===ordinal&&c.source===source&&c.oldTarget===old),target=correction.target,span=target.slice(target.indexOf('表 1')),terms=new Map(),context={nativePageLines:body.lines,documentDigest:d.rawSHA,sourcePage:page};
+  assert.equal(priorProof.body.result[ordinal],target);assert.equal(priorProof.record.localCorrection.proof.pixelsOutsideOwnersChanged,0);
+  assert.notEqual(old,target);assert.equal(projectRequiredTerminology(source,old,terms,context),target);
+  assert.equal(readApprovedDomainRelation(source,body.lines,context),target);
+  assert.ok(ordinaryRequiredBodyRepairPlan({body:{lines:body.lines,result:body.result},terms}).some(r=>r.ordinal===ordinal&&r.target===target));
+  const wrong=body.lines.slice();wrong[ordinal+1]='another feature.';
+  assert.equal(projectRequiredTerminology(source,old,terms,{...context,nativePageLines:wrong}),old);
+  assert.equal(readApprovedDomainRelation(source,wrong,context),null);
+  assert.equal(readApprovedDomainRelation(source,body.lines,{...context,documentDigest:'a'.repeat(64)}),null);
+  assert.equal(projectRequiredTerminology(source,old,terms,{...context,documentDigest:'a'.repeat(64)}),old);
+  const custom=new Map();custom.userKeys=new Set(['recipe']);assert.equal(projectRequiredTerminology(source,old,custom,context),old);
+  const prior=readEarlyBundledDraft({sha:d.rawSHA,bytes:d.rawBytes,recipe:d.recipe}),{sections}=await readBundledNativeSkeleton(prior.lazySource,{sha:d.rawSHA,bytes:d.rawBytes,recipe:d.recipe});
+  const unit=sections[page-1].units[ordinal],raw=unit.boxes[0].styleRuns;
+  assert.equal(unit.orig,source);assert.equal(raw.length,3);assert.equal(raw[2].text,'Table 1, Default Recipe');
+  assert.equal(raw[0].fontName,raw[1].fontName);assert.notEqual(raw[0].fontName,raw[2].fontName);
+  // Independently retained original screenshot establishes the source
+  // reference is italic. This unit only tests lexical/style alignment;
+  // current actual source font/ink/render proof remains independent.
+  const runs=raw.map((r,i)=>({...r,bold:false,italic:i===2,ink:'rgb(0, 0, 0)'}));
+  const opts={singleLine:true,source,edition:d.rawSHA,page,ordinal:ordinal+1,nativePageLines:body.lines};
+  const plan=pdfEmphasisPlan(runs,target,opts);
+  assert.deepEqual(plan?.spans,[{target:span,bold:false,italic:true,ink:'rgb(0, 0, 0)'}]);
+  assert.equal(pdfEmphasisPlan(runs,old,opts),null);
+  assert.equal(pdfEmphasisPlan(runs,target,{...opts,nativePageLines:wrong}),null);
+  const showRuns=runs.map(r=>({...r,ink:'#000000'})),args={source,target,runs:showRuns,nativePageLines:body.lines,edition:d.rawSHA,page};
+  const mapped=projectProfilometerDefaultRecipeAuthoredStyles(args);
+  assert.deepEqual(mapped?.spans,[{start:target.indexOf(span),end:target.length,bold:false,italic:true,ink:'#000000'}]);
+  assert.equal(projectProfilometerDefaultRecipeAuthoredStyles({...args,runs:showRuns.map(r=>({...r,italic:false}))}),null);
+  assert.equal(projectProfilometerDefaultRecipeAuthoredStyles({...args,nativePageLines:wrong}),null);
+  assert.equal(readOrdinaryFlexibleAuthoredSpans({...args,roleProof:{roles:showRuns,current:()=>true}}),null,'forged role proof cannot paint');
+ }
+});
+
+test('reviewed actual Yale recipe-editor profile and stage control respect adjacent printed icon ownership',async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}});
+ const {readRetainedSearchablePage}=await import('../src/retained-searchable-archive.mjs');
+ const {readPublisherProfilometerUi}=await import('../src/publisher-profilometer-ui-relations.mjs');
+ const d=packs.find(p=>p.id==='yale-kla-p7'),archive=readRetainedSearchablePage(d,4),lines=archive.body.lines;
+ for(const n of [10,11,12,13,14]){
+  const source=lines[n],target=archive.rows.find(r=>r.rowId===n).translation,ctx={prev3:lines[n-3],prev2:lines[n-2],prev:lines[n-1],next:lines[n+1],next2:lines[n+2],next3:lines[n+3]};
+  assert.equal(readPublisherProfilometerUi(source,ctx),target);
+  assert.equal(readApprovedDomainRelation(source,lines),target);
+  assert.equal(readPublisherProfilometerUi(source,{...ctx,prev:'unrelated user account'}),null);
+  const wrong=lines.slice();wrong[n-1]='unrelated user account';assert.equal(readApprovedDomainRelation(source,wrong),null);
+  const r=await renderText(source,new Map(),no,{nativePageLines:lines,maintenanceContext:true});
+  assert.equal(r.text,target);
+ }
+});
+
+test('actual Yale p3 toolbar source owners use the reviewed technical recipe reading and preserve the original inline icon gap',async()=>{
+ const {readCurrentProfilometerToolbarRecipe}=await import('../src/publisher-profilometer-ui-relations.mjs'),{readApprovedDomainRelation}=await import('../src/approved-domain-relations.mjs'),{readEarlyBundledDraft}=await import('../src/reviewed-results-pack.mjs');
+ const {renderText,parseGlossary}=await import('../src/core.mjs'),{defaultTerms}=await import('../src/glossary.mjs'),data=(await import('../src/public-draft-result-pack.json',{with:{type:'json'}})).default,d=data.find(x=>x.id==='yale-kla-p7'),prior=readEarlyBundledDraft({sha:d.rawSHA,bytes:d.rawBytes,recipe:d.recipe}),body=prior.body[2],lines=body.lines;
+ const context={edition:d.rawSHA,page:3},opts={maintenanceContext:true,documentDigest:d.rawSHA,sourcePage:3,nativePageLines:lines},expected=['3. 工具列上有建立新配方、載入／儲存配方的按鈕（','）。可載入先前建立的掃描配方，或自行建立。'];
+ // Prior actual accepted reading supplies the prose exactly; the closing
+ // punctuation is an authored source mark adjacent to the retained icons.
+ assert.equal(expected[0],body.result[10]);assert.equal(expected[1].slice(2),body.result[11]);
+ assert.ok(lines[10].endsWith('(')&&lines[11].startsWith(').'));
+ const terms=parseGlossary(defaultTerms('fab'));let calls=0;
+ for(const [offset,target]of expected.entries()){const source=lines[10+offset],hit=readCurrentProfilometerToolbarRecipe(source,lines,context);assert.equal(hit?.target,target);assert.equal(hit?.paintAuthority,false);assert.equal(hit?.automaticStore,false);assert.equal(readApprovedDomainRelation(source,lines,opts),target);
+  const r=await renderText(source,terms,()=>{calls++;throw Error('known current source must not use model');},opts);assert.equal(r.text,target);assert.ok(!r.text.includes('食譜'));
+  for(const scope of [{edition:'0'.repeat(64),page:3},{edition:d.rawSHA,page:4},{}])assert.equal(readCurrentProfilometerToolbarRecipe(source,lines,scope),null);
+  const alternate=lines.slice();alternate[12]+=' unrelated';assert.equal(readCurrentProfilometerToolbarRecipe(source,alternate,context),null);assert.equal(readCurrentProfilometerToolbarRecipe(source+' other',lines,context),null);
+ }
+ assert.equal(calls,0);
+});

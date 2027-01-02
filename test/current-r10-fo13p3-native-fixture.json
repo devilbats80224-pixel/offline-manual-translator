@@ -1,0 +1,102 @@
+{
+  "fullIndexSHA": "a9be55539749877cd463ee42bc7c11bd6dbd4a2dde3884600c94a9ce96f502bf",
+  "native": {
+    "ids": [
+      2029,
+      3510,
+      9731,
+      3510,
+      1668,
+      2812,
+      1640
+    ],
+    "spans": [
+      {
+        "id": 2029,
+        "start": 0,
+        "end": 5
+      },
+      {
+        "id": 3510,
+        "start": 5,
+        "end": 11
+      },
+      {
+        "id": 9731,
+        "start": 11,
+        "end": 18
+      },
+      {
+        "id": 3510,
+        "start": 18,
+        "end": 24
+      },
+      {
+        "id": 1668,
+        "start": 24,
+        "end": 28
+      },
+      {
+        "id": 2812,
+        "start": 28,
+        "end": 30
+      },
+      {
+        "id": 1640,
+        "start": 30,
+        "end": 33
+      }
+    ]
+  },
+  "action": {
+    "kind": "approved-scoped-source",
+    "ordinal": 3847,
+    "sourceTokenIds": [
+      2029,
+      3510,
+      9731,
+      3510,
+      1668,
+      2812,
+      1640
+    ],
+    "nativeTargetTokenIds": [
+      274,
+      4003,
+      862,
+      274,
+      5956,
+      862,
+      274,
+      25312,
+      1468
+    ],
+    "baseSourceSHA": "3dd432d31bc41886cde56bedf5acdc522b7691331ce5dd3955d01fa5664610a9",
+    "baseSourceTokenIds": [
+      2029,
+      3510,
+      9731,
+      3510,
+      1668,
+      2812,
+      1640
+    ],
+    "targetSHA": "10b8ee495be80f16460a3207640a45ab0ba37fcdbb1406f07a9ad00a60e9cf11",
+    "targetRef": {
+      "kind": "pair",
+      "pairOrdinal": 3847,
+      "sourceSHA": "3dd432d31bc41886cde56bedf5acdc522b7691331ce5dd3955d01fa5664610a9",
+      "targetSHA": "10b8ee495be80f16460a3207640a45ab0ba37fcdbb1406f07a9ad00a60e9cf11",
+      "scopeRequired": true
+    },
+    "sourceEvidenceRefs": [
+      {
+        "edition": "fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899",
+        "page": 3,
+        "kind": "body",
+        "evidenceSHA": "a7267ea4e9a5bc4d53a49f78fb7f396b085e1824ee3eddd8d7bb58f761ac6235"
+      }
+    ],
+    "glossaryProfiles": []
+  }
+}

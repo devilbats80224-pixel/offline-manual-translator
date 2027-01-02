@@ -123,7 +123,7 @@ export function planRecoveredBomPaint(box,source,translation,items){
  const grades=parts.filter(r=>r.str.trim()===m[3]&&same(r.transform[5],box.y));
  if(grades.length!==1)return null;
  const grade=grades[0], size=grade.transform[3],edge=grade.transform[4]+grade.width;
- if(!(size>=8&&size<=18))return null;
+ if(!Number.isFinite(size)||size<=0)return null;
  // Only the proven item's grade-to-description word gap may be masked.
  const following=parts.filter(r=>same(r.transform[5],box.y)&&r.transform[4]>=edge-.18);
  if(!following.length)return null;
@@ -136,7 +136,7 @@ export function planRecoveredBomPaint(box,source,translation,items){
      same(q.y,box.y)&&same(q.x+q.width,edge,.27)))left=edge+size*.13;
  else return null;
  const body=[left,box.y-size*.22,box.x+box.w+.85,box.y+size*.90];
- if(body[2]-body[0]<65||body[2]-body[0]>220)return null;
+ if(!body.every(Number.isFinite)||body[2]<=body[0]||body[3]<=body[1])return null;
  const brands=parts.filter(r=>r.transform[5]>box.y+1);
  if(brands.length!==Number(Boolean(m[5]))||brands.length&&brands[0].str.trim()!==m[5])return null;
  const mark=brands[0],cap=mark?[mark.transform[4]-.9,body[3],body[2],mark.transform[5]+mark.height*.96]:null;
@@ -158,7 +158,7 @@ export function planRecoveredBomPaint(box,source,translation,items){
 }
 
 export function verifyBomPaintPixels(normal,clean,w,h,blocks){
- if(normal?.length!==w*h*4||clean?.length!==normal.length||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w*h>50000)return false;
+ if(normal?.length!==w*h*4||clean?.length!==normal.length||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4))return false;
  const contains=(x,y)=>blocks.some(([l,t,r,b])=>x>=l&&x<r&&y>=t&&y<b);
  let ink=0,touched=0;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){

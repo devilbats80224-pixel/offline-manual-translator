@@ -153,3 +153,32 @@ test('standalone printed Page n of m retains original numeric order and never us
  assert.equal(printedNumericInvariant('Page 1 of 7','共 7 頁，第 1 頁').exact,false);
  assert.equal(printedNumericInvariant('Page 1 of 7','第 1 頁，共 8 頁').exact,false);
 });
+
+test('figure range separators preserve inclusive endpoints without interpreting dash as a signed figure number',()=>{
+ const s='Fig 55 - 58: Scrubbing Degas Chamber lift ring on workstation',t='圖 55～58：在工作台上擦洗除氣腔室升降環（Degas Chamber lift ring）';
+ assert.equal(printedNumericInvariant(s,t).exact,true);
+ for(const bad of [t.replace('55～58','55～59'),t.replace('55～58','55、58'),t.replace('55～58','58～55')])assert.equal(printedNumericInvariant(s,bad).exact,false);
+ assert.equal(printedNumericInvariant('Use -58 V','使用 58 V').exact,false);
+});
+test('the two printed inch dimensions stay bound to their source units',async()=>{
+ const {projectRequiredTerminology}=await import('../src/required-chamber-terminology.mjs');
+ const s='Using lightly dampened 360 Grit Diamond ScrubPAD scrub an approximate 4” x 4” portion of Degas Heater (See Fig 8 & 9)',t='用稍微沾濕的 360 Grit 鑽石研磨墊（Diamond ScrubPAD）刷洗除氣加熱器（Degas Heater）上約 4 × 4 英吋的範圍（見圖 8、9）。';
+ const projected=projectRequiredTerminology(s,t);
+ assert.equal(projected,t.replace('4 × 4 英吋','4” x 4”'));assert.equal(printedNumericInvariant(s,projected).exact,true);
+ for(const change of ['4 × 4','4 × 4 mm','4” x 5”','4” x 4'])assert.equal(printedNumericInvariant(s,projected.replace('4” x 4”',change)).exact,false);
+ assert.equal(projectRequiredTerminology(s,t.replace('4 × 4','4 × 5')),t.replace('4 × 4','4 × 5'));
+});
+test('enumerated wafer/sample inventory is not an ambiguous engineering unit',()=>{
+ const source='4.1 Wafer/Sample 4.2 Tencor Profilometer',target='4.1 晶圓／樣品　4.2 Tencor 輪廓儀';
+ assert.equal(printedNumericInvariant(source,target).exact,true);
+ assert.equal(printedNumericInvariant(source,target.replace('4.2','4.3')).exact,false);
+ assert.equal(printedNumericInvariant(source,target.replace('晶圓／樣品','m/s')).exact,false);
+ assert.equal(printedNumericInvariant('4.1 unknown/compound','4.1 unknown/compound').exact,false);
+});
+
+test('printed equipment inventory accepts both established Traditional Chinese profilometer terms without treating slash as a unit',()=>{
+ const s='4.1 Wafer/Sample 4.2 Tencor Profilometer';
+ assert.equal(printedNumericInvariant(s,'4.1 晶圓／樣品 4.2 Tencor 表面輪廓儀').exact,true);
+ assert.equal(printedNumericInvariant(s,'4.1 晶圓／樣品 4.3 Tencor 表面輪廓儀').exact,false);
+ assert.equal(printedNumericInvariant(s,'4.1 晶圓／樣品 4.2 Tencor 表面分析儀').exact,false);
+});

@@ -43,17 +43,19 @@ test('passive format observer delegates exact requests/results and emits bounded
  w.postMessage({kind:'scoped-review',nonce:'synthetic-foreign-nonce'});
  const c=new ctx.CanvasRenderingContext2D();assert.equal(c.drawImage(raster),'native-draw');assert.equal(c.getImageData(),raster);
  status.textContent='正在處理圖片：已整理 1 / 2 頁。';stop.disabled=false;tabs[0].dataset.stage='ready';
+ tabs[1].dataset.postBodyAftercare=JSON.stringify({contextualFlushStartMs:110,contextualFlushMs:140,bodyLearningStartMs:250,figureConsumeStartMs:140,figureConsumeMs:340,foreign:'synthetic-foreign-source',bad:800000});
  scheduled();
  time=800;w.emit('error');assert.equal(w.terminate(),'native-close');
  const raw=JSON.stringify(ctx.__formatAutoLifecycleWitness()),v=JSON.parse(raw);
  assert.equal(cleared,true);assert.doesNotMatch(raw,/synthetic-foreign/u);
- assert.equal(v.elapsedMs,800);assert.equal(v.workers,1);assert.equal(v.errors,1);assert.equal(v.terminated,1);
+ assert.equal(v.elapsedMs,800);assert.equal(v.maxSampleGapMs,500);assert.equal(v.workers,1);assert.equal(v.errors,1);assert.equal(v.terminated,1);
  assert.deepEqual(v.operations['ocr-load'],{posts:1,replies:1,rejected:0,progress:1,lastPostAgeMs:800,lastReplyAgeMs:700,lastProgressAgeMs:700});
  assert.equal(v.operations['ocr-recognize'].posts,1);assert.equal(v.operations['ocr-recognize'].replies,0);
  assert.equal(v.operations['ocr-recognize'].lastProgressAgeMs,300);
  assert.equal(v.operations['translation-inference'].rejected,1);assert.equal(v.operations['pdf-page'].replies,1);
  assert.equal(v.operations['native-scoped'].posts,1);assert.equal(v.operations['canvas-draw'].replies,1);assert.equal(v.operations['canvas-read'].replies,1);
  assert.deepEqual(v.timeline.map(x=>[x.phase,x.imagePage,x.imageTotal,x.queue]),[['source-read',null,null,['pending','pending']],['image-collected',1,2,['ready','pending']]]);
+ assert.deepEqual(v.timeline.at(-1).aftercare,[{index:1,contextualFlushStartMs:110,contextualFlushMs:140,bodyLearningStartMs:250,figureConsumeStartMs:140,figureConsumeMs:340}]);
 });
 
 test('unrecognized messages, arbitrary status and oversized state never enter typed witness',()=>{

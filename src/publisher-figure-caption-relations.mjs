@@ -4,6 +4,7 @@
 const fig=/^Fig(?:ure)?s?\.?\s+(\d+[a-z]?(?:\s*(?:,\s*(?:&|and)|&|and|,)\s*\d+[a-z]?)*)\s*:\s*(.+)$/iu;
 const num=s=>s.replace(/\s*(?:,\s*(?:&|and)|&|and|,)\s*/giu,'、');
 const full=new Map([
+ ['Unloading the UltraSOLV® Sponge with DI water','用去離子水清除 UltraSOLV® 無塵清潔海綿上的沉積物。'],
  ['Placing UltraSOLV® Sponge and Diamond Grit ScrubPAD in fresh DI water','將 UltraSOLV® 無塵清潔海綿及 Diamond Grit ScrubPAD 鑽石研磨墊放入新鮮去離子水。'],
  ['FT1301 filled with 12oz. of DI water and products staged next to HDP dome','FT1301 裝有 12oz. 去離子水，用品備置在 HDP 圓頂旁。'],
  ['What MiraSWAB® was able to remove from hard to reach areas throughout HDP process chamber','MiraSWAB® 超細纖維無塵清潔棉棒從 HDP 製程 Chamber 各處難以觸及位置所清除的物質。'],
@@ -41,6 +42,15 @@ const split=new Map([
 ]);
 const compare='Figure below shows how much more deposition the Foamtec International MiraWIPE® can remove from a critical surface compared to the standard fab wiper, making the MiraWIPE® FINAL WIPE PROCEDURE';
 const comparisonTail='the most CRITICAL STEP of the PM procedure (See Fig 8a & 8b)';
+const closedEChuckFigure=Object.freeze({head:'Fig 11: Diamond ScrubPAD removing',middle:'deposition from bottom of e-',last:'chuck',following:'Fig 12: UltraSOLV® Sponge removing scrubbed deposition from e-chuck'});
+// These are ONE complete caption, not three independent complete readings.
+export function readPublisherSplitCaptionRole(lines,first){
+ const {head,middle,last,following}=closedEChuckFigure;
+ if(!Array.isArray(lines)||!Number.isSafeInteger(first)||first<0||lines[first]!==head||lines[first+1]!==middle||lines[first+2]!==last||lines[first+3]!==following)return null;
+ const targets=[0,1,2].map(i=>{const k=first+i;return readPublisherFigureRelation(lines[k],{prev:lines[k-1],prev2:lines[k-2],next:lines[k+1],next2:lines[k+2],next3:lines[k+3]});});
+ if(targets.some(t=>typeof t!=='string')||!targets[1].endsWith('（e-')||targets[2]!=='chuck）')return null;
+ return Object.freeze({members:Object.freeze([first,first+1,first+2]),following:first+3,source:[head,middle,last].join(' '),targets:Object.freeze(targets)});
+}
 export function readPublisherFigureRelation(t,ctx){
  if(!ctx)return null;
  // In a real rotated figure, diamond grit describes the immediately
@@ -48,6 +58,14 @@ export function readPublisherFigureRelation(t,ctx){
  if(t==='diamond grit'&&ctx.prev==='Foamtec’s'&&ctx.next==='ScrubPAD®'&&
    (ctx.next2==='andand'&&ctx.next3==='UltraSORB®'||ctx.next2==='and'&&ctx.next3==='and'&&ctx.near?.[ctx.near.indexOf(t)+4]==='UltraSORB®'))return '鑽石磨料';
  const caption=t.match(fig);
+ // A caption describes the final wipe. The independently printed
+ // preceding instruction and matching figure identify the solvent/tool;
+ // never import its other steps or infer a different pictured material.
+ if(caption&&/^\d{1,3}[a-z]?$/iu.test(caption[1])&&/^Taking remaining MiraWIPES® and performing a FINAL WIPE PROCEDURE using IPA[.]?$/iu.test(caption[2])){
+  const anchor=ctx.prev?.match(/\bsaturate a (MiraWIPES®) with IPA and perform a FINAL WIPE PROCEDURE of the [^()]+ \(See Fig (\d{1,3}[a-z]?)\)[.]?$/iu);
+  if(anchor&&anchor[2]===caption[1])return '圖 '+caption[1]+'：取用剩餘的 '+anchor[1]+' 高纖無塵布，以異丙醇（IPA）進行最終擦拭。';
+ }
+
  if(caption){const p='圖 '+num(caption[1])+'：',body=caption[2];if(body==='MiraWIPE® Clean gas inlet cover and install. N2 gun to blow dry the inlet cover'&&ctx.prev==='Fig 10: MiraWIPE® w/string cleaning. Same technique using Linear MiraWIPE® sponge.'&&ctx.prev2==='Utilize lightly dampened MiraWIPE® w/DI water to clean the RPS gas inlet cover. Utilize an N2 gun to blow dry the inlet cover before installing.')return p+'使用 MiraWIPE® 高纖無塵布清潔氣體入口蓋，以 N2 氣槍吹乾入口蓋後再安裝。';if(full.has(body))return p+full.get(body);const pair=split.get(body);if(pair&&ctx.next===pair[0])return p+pair[1];}
  const prev=ctx.prev?.match(fig),tail=prev&&split.get(prev[2]);if(tail&&t===tail[0])return tail[2];
  if(t===compare&&ctx.next===comparisonTail)return '下圖顯示，相較於標準無塵室擦拭布，Foamtec International MiraWIPE® 高纖無塵布能從關鍵表面清除更多沉積物，因此 MiraWIPE® 高纖無塵布最終擦拭程序是';
@@ -55,7 +73,7 @@ export function readPublisherFigureRelation(t,ctx){
  // A compound label split at the exact extracted e-/chuck boundary.
  // Keep both original pieces and the source figure boundary; visual review
  // still proves all glyphs and placement in the real document.
- const head='Fig 11: Diamond ScrubPAD removing',middle='deposition from bottom of e-',last='chuck',following='Fig 12: UltraSOLV® Sponge removing scrubbed deposition from e-chuck';
+ const {head,middle,last,following}=closedEChuckFigure;
  if(t===head&&ctx.next===middle&&ctx.next2===last&&ctx.next3===following)return '圖 11：Diamond ScrubPAD 鑽石研磨墊清除';
  if(t===middle&&ctx.prev===head&&ctx.next===last&&ctx.next2===following)return '靜電吸盤底部的沉積物（e-';
  if(t===last&&ctx.prev===middle&&ctx.prev2===head&&ctx.next===following)return 'chuck）';

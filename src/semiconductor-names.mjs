@@ -4,7 +4,7 @@ const entry=x=>Object.freeze(x);
 export const semiconductorNames=Object.freeze([
  entry({
   english:'Foamtec International Co., Ltd.', chinese:'豐美泰克國際有限公司',
-  shortEnglish:'Foamtec International',shortChinese:'豐美泰克國際',
+  shortEnglish:'Foamtec International',shortChinese:'豐美泰克國際',displayChinese:'豐美國際',
   evidence:'台灣 ULTRASOLV 商標資料（00829274）所列商標權人名稱',
   url:'https://www.findcompany.com.tw/trademark/00829274_086064626',
  }),
@@ -16,5 +16,5 @@ export const semiconductorNames=Object.freeze([
 ]);
 export const [foamtecName,wilshireName]=semiconductorNames;
 export const semiconductorNameGlossary=semiconductorNames.flatMap(row=>[
- row.english+' = '+row.chinese,...(row.shortEnglish?[row.shortEnglish+' = '+row.shortChinese]:[]),
+ row.english+' = '+row.chinese,...(row.shortEnglish?[row.shortEnglish+' = '+(row.displayChinese??row.shortChinese)]:[]),
 ]).join('\n');

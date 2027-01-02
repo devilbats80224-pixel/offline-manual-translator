@@ -1,0 +1,1427 @@
+[
+  {
+    "id": "tel-lithius-8",
+    "ordinal": 1431,
+    "source": "Return Developer Module back to normal operating condition and repeat steps 1 – 9 for remaining Developer Modules",
+    "sourceSHA": "be328782f6eca75621cc8e581e97ac4519f493ac39aeb9f3daa0e3338d225107",
+    "targetSHA": "027bdd6a2854f5b1b1b8a953492660e674e36bc0837a7b6363043f96b04dee26",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 8,
+      "role": "body-group",
+      "evidenceSHA": "a7e0076e50d6c8144894d7fdb2eb5a450bf37ba7f369f72b33c2e5ab73274329"
+    }
+  },
+  {
+    "id": "asml-cornell-stepper-training-role-v8-9-2",
+    "ordinal": 3570,
+    "source": "The alignment system used on the ASML stepper is somewhat different than that on the GCA tools. One interesting difference is that the user does not need to include wafer marks in their pattern design. The ASML can print the PM Marks at locations specified by the user. The advantages are both that the user has less to consider during design, and that the mark locations can be selected independently of any pattern or wafer layout parameters. The etched depth of the PM marks is important and should be as close to 120nm deep as possible (or odd multiples of 120) as the system uses a phase-contrast detection system. Note that some transparent layer marks may cause issues; consult the Photolith staff.",
+    "sourceSHA": "5d2477443bad9de3faaab6eab7f13181e67328ff6178f72e7f680e3742feeed6",
+    "targetSHA": "196fe97c4f7b53786837fe58812e110f8ffa1d8c3fefd5587ba336ca9cce0612",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 9,
+      "role": "body-group",
+      "evidenceSHA": "694d6f35ffc69490968cc3a94673f1d2fef2442551a251f3847407bbf4677cdc"
+    }
+  },
+  {
+    "id": "foamtec-16-role-v8-6-6",
+    "ordinal": 615,
+    "source": "AS THE QUANTUM® X PROCESS CHAMBER IS A VERY PARTICLE SENSITIVE AREA, IT IS CRITICAL TO FOLLOW THE FOAMTEC INTERNATIONAL FINAL WIPE PROCEDURE IN ITS ENTIRETY TO MAXIMIZE TOOL RECOVERY BENEFITS",
+    "sourceSHA": "b8f4445658dd5960ba8d2e41938c3b3569ab833f7ab34572504c5f82fd8bfb08",
+    "targetSHA": "a6ce6bafd79ce5ad2c3e732cd4fc5d5d51143e46fe3469914bcb375060675b7f",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac",
+      "page": 6,
+      "role": "body-group",
+      "evidenceSHA": "8dc3554b598a93ffa5792142c45b4ae021296a056a35cb9c833d44f36653378b"
+    }
+  },
+  {
+    "id": "foamtec-20-role-v8-6-7",
+    "ordinal": 3794,
+    "source": "AS THE QUANTUM–X™ PROCESS CHAMBER IS A VERY PARTICLE SENSITIVE AREA, IT IS CRITICAL TO FOLLOW THE FOAMTEC INTERNATIONAL FINAL WIPE PROCEDURE IN ITS ENTIRETY TO MAXIMIZE TOOL RECOVERY BENEFITS",
+    "sourceSHA": "6ad1c5df23ae257c3e63f497b1cf43c4e4c290d3fe6a67e2815eb82f7eb459de",
+    "targetSHA": "d0cd390ba50f96006b5b4874d3481b810d6b57cf91cb1addb7d943604be2375f",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "d91b449cd105527989b10349ce1ebc5486de0777a5581ad6c44d63d6eb163286",
+      "page": 6,
+      "role": "body-group",
+      "evidenceSHA": "ac60a9b9c43d2a25cdb99357603890bc006be54d70813f0c59ca20b8e8efdd63"
+    }
+  },
+  {
+    "id": "foamtec-22-grit",
+    "ordinal": 815,
+    "source": "As the HT4528D 280 Grit Diamond ScrubPAD begins to load up with deposition, pull ScrubPAD across dampened UltraSOLV® Sponge to properly unload ScrubPAD (See Fig 6, 7 & 8)",
+    "sourceSHA": "2243ab45381a135f9bd8dee17625ed2e2280f23e0bcdbd5a0397ed6904ac592c",
+    "targetSHA": "dc2c33a0cca9c989f8b43b9f3cc91ffaae1b9d1b58339a8fbca14ea81666fee4",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "page": 4,
+      "role": "body",
+      "evidenceSHA": "ac058bab63e4e34d78501335d6428829ff8498511ef81c5580436f05d12374a7"
+    }
+  },
+  {
+    "id": "utah-title-4",
+    "ordinal": 2183,
+    "source": "Tencor Profilometer SOP",
+    "sourceSHA": "bf712241bb07272e0cbcc21799d3b790ac5216f752c0e4cf27f0b13b1554a070",
+    "targetSHA": "9b98a413af31c1de50f1d8fd688fd82353418de945917660c775020dd7e1c366",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+      "page": 4,
+      "role": "body",
+      "evidenceSHA": "1e4f2d80095346c640a395481b0330b85e16070bb26069b4010e4ffbf2097d37"
+    }
+  },
+  {
+    "id": "utah-title-3",
+    "ordinal": 2183,
+    "source": "Tencor Profilometer SOP",
+    "sourceSHA": "bf712241bb07272e0cbcc21799d3b790ac5216f752c0e4cf27f0b13b1554a070",
+    "targetSHA": "9b98a413af31c1de50f1d8fd688fd82353418de945917660c775020dd7e1c366",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+      "page": 3,
+      "role": "body",
+      "evidenceSHA": "9c7a373565b36aa78ae4bfbafcca05b6e4eda621a60affe1120a99d5e3b3d3ee"
+    }
+  },
+  {
+    "id": "utah-title-5",
+    "ordinal": 2183,
+    "source": "Tencor Profilometer SOP",
+    "sourceSHA": "bf712241bb07272e0cbcc21799d3b790ac5216f752c0e4cf27f0b13b1554a070",
+    "targetSHA": "9b98a413af31c1de50f1d8fd688fd82353418de945917660c775020dd7e1c366",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+      "page": 5,
+      "role": "body",
+      "evidenceSHA": "c1065684504e80ae4a06eed99bee89929cd5f6957695d1602744642842edcc21"
+    }
+  },
+  {
+    "id": "utah-title-6",
+    "ordinal": 2183,
+    "source": "Tencor Profilometer SOP",
+    "sourceSHA": "bf712241bb07272e0cbcc21799d3b790ac5216f752c0e4cf27f0b13b1554a070",
+    "targetSHA": "9b98a413af31c1de50f1d8fd688fd82353418de945917660c775020dd7e1c366",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+      "page": 6,
+      "role": "body",
+      "evidenceSHA": "f02abd2618c82e960c589d6ec951061a531b7b77fc6a9b62cf13ae2c163237b7"
+    }
+  },
+  {
+    "id": "utah-title-7",
+    "ordinal": 2183,
+    "source": "Tencor Profilometer SOP",
+    "sourceSHA": "bf712241bb07272e0cbcc21799d3b790ac5216f752c0e4cf27f0b13b1554a070",
+    "targetSHA": "9b98a413af31c1de50f1d8fd688fd82353418de945917660c775020dd7e1c366",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+      "page": 7,
+      "role": "body",
+      "evidenceSHA": "9a0f6d712c68356bb201cae6a10a09d8b9c1d9a60a29db437c77c839a0820526"
+    }
+  },
+  {
+    "id": "utah-title-1",
+    "ordinal": 2183,
+    "source": "Tencor Profilometer SOP",
+    "sourceSHA": "bf712241bb07272e0cbcc21799d3b790ac5216f752c0e4cf27f0b13b1554a070",
+    "targetSHA": "9b98a413af31c1de50f1d8fd688fd82353418de945917660c775020dd7e1c366",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "ffbb9aa9d930f25862956ba2061802d8b57fc88ad5cc5311ef290eb083e9bf82"
+    }
+  },
+  {
+    "id": "utah-title-2",
+    "ordinal": 2183,
+    "source": "Tencor Profilometer SOP",
+    "sourceSHA": "bf712241bb07272e0cbcc21799d3b790ac5216f752c0e4cf27f0b13b1554a070",
+    "targetSHA": "9b98a413af31c1de50f1d8fd688fd82353418de945917660c775020dd7e1c366",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+      "page": 2,
+      "role": "body",
+      "evidenceSHA": "94ed385b771466525691a2aadd578f69c3e750e53fb929f2a4f4cf1195d8854d"
+    }
+  },
+  {
+    "id": "mit-lam-rainbow-p1-owner20",
+    "ordinal": 3828,
+    "source": "System chamber process gases are: Chlorine, Boron Trichloride, Sulfur Hexaflouride, Nitrogen, Argon, Oxygen. Plasma load lock gases are Halocarbon 14 (CF4), Oxygen, H2O vapor.",
+    "sourceSHA": "e05993064adc5028dd852cb959d0de806e526f5d9831ba8fb84b902b21fe20d2",
+    "targetSHA": "f7dd735324009cc9ec9a50f9e53299f38a4e7492ac4c52b5a91a9b2cb628a5ec",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "2944cd346741cbfe09ed2dd53b96bef73dbc3d20ae2cb2984776bf5898a9a102"
+    }
+  },
+  {
+    "id": "foamtec-03-p3-owner2-r9",
+    "ordinal": 99,
+    "source": "PM PROCEDURE USING FOAMTEC'S PM KIT (CONT’D):",
+    "sourceSHA": "d95c614e22746dedf00fc6ee402c26c411a7a5f4aa90a7ff6f745f4460269597",
+    "targetSHA": "8bbc67872292063b553503cc094ee93f8df4f12b28710057da0580e04ce8e2ee",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 3,
+      "role": "body",
+      "evidenceSHA": "b909cc9cf9de118dc6b4aa47705dbfa7c07f9c0df53e796ab9c959b6b753c36c"
+    }
+  },
+  {
+    "id": "foamtec-03-p4-owner2-r9",
+    "ordinal": 99,
+    "source": "PM PROCEDURE USING FOAMTEC'S PM KIT (CONT’D):",
+    "sourceSHA": "d95c614e22746dedf00fc6ee402c26c411a7a5f4aa90a7ff6f745f4460269597",
+    "targetSHA": "8bbc67872292063b553503cc094ee93f8df4f12b28710057da0580e04ce8e2ee",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 4,
+      "role": "body",
+      "evidenceSHA": "ea56d2b72cb14e78d34fc75a62130aec04e5b231422697cd95bf4f83d6ea480c"
+    }
+  },
+  {
+    "id": "foamtec-03-p5-owner2-r9",
+    "ordinal": 99,
+    "source": "PM PROCEDURE USING FOAMTEC'S PM KIT (CONT’D):",
+    "sourceSHA": "d95c614e22746dedf00fc6ee402c26c411a7a5f4aa90a7ff6f745f4460269597",
+    "targetSHA": "8bbc67872292063b553503cc094ee93f8df4f12b28710057da0580e04ce8e2ee",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 5,
+      "role": "body",
+      "evidenceSHA": "e8ea7b136510766bebb884e6c6eed90e9bb6d02a6b5358195996c149e1f62a26"
+    }
+  },
+  {
+    "id": "foamtec-03-p6-owner2-r9",
+    "ordinal": 99,
+    "source": "PM PROCEDURE USING FOAMTEC'S PM KIT (CONT’D):",
+    "sourceSHA": "d95c614e22746dedf00fc6ee402c26c411a7a5f4aa90a7ff6f745f4460269597",
+    "targetSHA": "8bbc67872292063b553503cc094ee93f8df4f12b28710057da0580e04ce8e2ee",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 6,
+      "role": "body",
+      "evidenceSHA": "f7170eb1c78d2ee7ca0aefcfae5d2b6b5df555cc9de917785f2ed35783546ea0"
+    }
+  },
+  {
+    "id": "foamtec-03-p7-owner2-r9",
+    "ordinal": 99,
+    "source": "PM PROCEDURE USING FOAMTEC'S PM KIT (CONT’D):",
+    "sourceSHA": "d95c614e22746dedf00fc6ee402c26c411a7a5f4aa90a7ff6f745f4460269597",
+    "targetSHA": "8bbc67872292063b553503cc094ee93f8df4f12b28710057da0580e04ce8e2ee",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 7,
+      "role": "body",
+      "evidenceSHA": "68723aceac36c2b4cc96945fd82a6547d1bf0fe52a43f22fdfcc49333e8cf2a6"
+    }
+  },
+  {
+    "id": "foamtec-03-p9-owner2-r9",
+    "ordinal": 99,
+    "source": "PM PROCEDURE USING FOAMTEC'S PM KIT (CONT’D):",
+    "sourceSHA": "d95c614e22746dedf00fc6ee402c26c411a7a5f4aa90a7ff6f745f4460269597",
+    "targetSHA": "8bbc67872292063b553503cc094ee93f8df4f12b28710057da0580e04ce8e2ee",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 9,
+      "role": "body",
+      "evidenceSHA": "ca121d508bed498277a2c37691a4582ba7675405e3decd0f90a097343a7bf729"
+    }
+  },
+  {
+    "id": "foamtec-03-p8-owner2-r9",
+    "ordinal": 99,
+    "source": "PM PROCEDURE USING FOAMTEC'S PM KIT (CONT’D):",
+    "sourceSHA": "d95c614e22746dedf00fc6ee402c26c411a7a5f4aa90a7ff6f745f4460269597",
+    "targetSHA": "8bbc67872292063b553503cc094ee93f8df4f12b28710057da0580e04ce8e2ee",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 8,
+      "role": "body",
+      "evidenceSHA": "27a1dcb2e7302f5b8af2648a2be1e9e1cbf95557627f1bcd7932d58914aa404d"
+    }
+  },
+  {
+    "id": "foamtec-10-p7-owner4-r9",
+    "ordinal": 3829,
+    "source": "Continue the same technique using a new section of the UltraSOLV® Foam Wiper for each wipe across the decel column. Refold wiper and replace wiper as necessary",
+    "sourceSHA": "d634f726216c5406656c4e155932d55c9cfa33e716535e6bdfcd34d2a53790e8",
+    "targetSHA": "813f9049ae4fc68408fbafd59ae4ae5d2f40cfcbd78a558aafcad0eee837ff0b",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf",
+      "page": 7,
+      "role": "body",
+      "evidenceSHA": "3ee9536aecb9fdc6da8a9618beb7b47c97c0c62a2679755b46c6ff5823feae59"
+    }
+  },
+  {
+    "id": "foamtec-22-p1-owner25-r9",
+    "ordinal": 3830,
+    "source": "Not included in PM Kit",
+    "sourceSHA": "cc4c057a35f154f8443a9437600d4756360c373753fc46f1561c42bd3f86090e",
+    "targetSHA": "129c0ce8871d53fcfe601e9c29ded54e00d782176f3ee002a30243de9fa85da8",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "7d1263e9fb653546dc0a6316beb96e9983f5be2c24093d82d094063e843fdbf5"
+    }
+  },
+  {
+    "id": "foamtec-23-p1-owner15-r9",
+    "ordinal": 3831,
+    "source": "2+ hours using silicon carbide scrubbing pads with ethanol (or equivalent final wipe solvent) 100+ wipes Tool recovery: 6 to 8 hours conditioning wafers",
+    "sourceSHA": "4f85ee75fa974367667e328cfef410c10c99d8430c263def82ada215bbffc592",
+    "targetSHA": "fdb60bcb14bfc4871ffc715c718e881235647087602868e3ba195a1b9e91989f",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "e39aad0ef6b51cc4a807fc5705a3cc2367cd511fea639813693fff9104ed5ee3",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "37400be7760c8daf1472ba680bc6ddd949ab16d634f8d38c7df5a9dfe2b3d2e1"
+    }
+  },
+  {
+    "id": "foamtec-25-p1-owner3-r9",
+    "ordinal": 147,
+    "source": "BEFORE",
+    "sourceSHA": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
+    "targetSHA": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "7313bf165d77e7f1c31618031e6969ddd7a2f295900efd9784813040df7d9adc"
+    }
+  },
+  {
+    "id": "foamtec-25-p1-owner12-r9",
+    "ordinal": 3832,
+    "source": "ACCUMULATED RESIDUE FROM BACKSIDE OF ELECTRODE",
+    "sourceSHA": "ecf363917bcb92685e9518eb1163a951e00f8a38851da0ce8d8b41b2fde88202",
+    "targetSHA": "b067ed2e8a7694c92875039a639fb8e025b57cea39bba36d95bfb31a25b01b53",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "dc4fbb8ae9f1241a09ff1d0c4955eb5aa6c99e1d2478883350ae01862176c732"
+    }
+  },
+  {
+    "id": "foamtec-27-p3-owner9-r9",
+    "ordinal": 3833,
+    "source": "After performing initial wipe with the UltraSOLV® Sponge for at least 15 minutes, take the moist 360 Grit Diamond ScrubPAD from the container of DI water and begin scrubbing the Metal ETCH Chamber and bottom of e-chuck (See Fig 5)",
+    "sourceSHA": "6672e7a32411e73d6e89cedd80d45e219097d29db28e8c9e350ed0f02ebf2fee",
+    "targetSHA": "b54d16116cdb804f0aca642328f1fa64a4d11014e90ccdc12312ff7cb2433fa0",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
+      "page": 3,
+      "role": "body",
+      "evidenceSHA": "b3bc7456d706f13315813ab4351ccb7a494954d514ee460d2497cc6144884b38"
+    }
+  },
+  {
+    "id": "foamtec-32-p5-owner14-r9",
+    "ordinal": 3834,
+    "source": "ETCH CHAMBER PREPARED FOR FINAL MIRAWIPE & IPA WIPE DOWN",
+    "sourceSHA": "3c4dc00f0c414ebd76a4267075976f800bf3c996ebf889cf354d0a6775c291e7",
+    "targetSHA": "680f293ec2dae853300180d81456cc9805120ebdf41c42cc928ff700095f651c",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "3b4c5d049ec50a503afe9a433796409d278b45cea4843f46334073a5c8fe1db4",
+      "page": 5,
+      "role": "body",
+      "evidenceSHA": "bd37584ed6b12d1b67b600cdb4bf8033c4330877cb5ff2f09f7c91583a9be045"
+    }
+  },
+  {
+    "id": "tel-rie-pc-p2-owner7-r9",
+    "ordinal": 3835,
+    "source": "Remove the chamber lid and lower electrode before scrubbing (Fig 1-4)",
+    "sourceSHA": "b8edd694e47e56b79af862ed595e49533c87c868c49a0d429b0d10e639ccab70",
+    "targetSHA": "cb0e716796e4741014d7c18c5e69dc7da668722b23523474ea213668611aa420",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
+      "page": 2,
+      "role": "body",
+      "evidenceSHA": "d6e3acf6a1a845596ddac0babe3e55a017d836b10f56392083e832495659a638"
+    }
+  },
+  {
+    "id": "mit-lam-rainbow-p1-owner6-r9",
+    "ordinal": 3836,
+    "source": "Location:ICL",
+    "sourceSHA": "ae4fe2355f1ff6dc8642b9d3233d8e665f6a1366969c9a3795c94fd0676bf20d",
+    "targetSHA": "1f1eb9369254051e48d98d534119c7229c0f3838f92877bade7949071c51fe85",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "9794c2d2bad51452a28ca435733bc947e4892dd023750679256b2e17ff57e11e"
+    }
+  },
+  {
+    "id": "mit-lam-rainbow-p1-owner14-r9",
+    "ordinal": 3837,
+    "source": "b. After system is initialized, the transfer arm picks the wafer from the load cassette and transports it to the optical sensor for flat orientation.",
+    "sourceSHA": "33d861ba327d3f51f912cd8ebea82e829d4cdcf02a423243931a739c729ff541",
+    "targetSHA": "abc282ed23c95d3501703d118ea6e717312990051b09979520446c3be4720a90",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "7d756e190539cae7ea0525cbd6a5dffb9a39939f4ff2473b23af8ebddacc2674"
+    }
+  },
+  {
+    "id": "mit-lam-rainbow-p1-owner15-r9",
+    "ordinal": 3838,
+    "source": "c. After the wafer is oriented, it is transported to the entrance load lock and pumped to a suitable transfer pressure.",
+    "sourceSHA": "29c0b1163140eb33a85fa94b4698790af171acc67130dd19e80af8e4ee798988",
+    "targetSHA": "94654c7991ffeab771541acb86cd863b6085bf370c97c24b6b3dedbb483c6c4c",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "c9dcf1095a2b286deaa3b61977777c5cbf235f4dea113d9738cd4acc87d34b3c"
+    }
+  },
+  {
+    "id": "mit-lam-rainbow-p1-owner16-r9",
+    "ordinal": 3839,
+    "source": "d. When the proper transfer pressure is reached the wafer is then transported into the chamber for processing.",
+    "sourceSHA": "fea527ed1ab15e855715f7c7e8d377f1e043dd89d729b49e3dbdf5fd8e08b43d",
+    "targetSHA": "11898bfc99812f8cd6966967c698679371982cae24a770105e78cc37287ba899",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "3915e2016ec51c448f51cb46646db1fe1f07c887eaf4e21ace0da7354ab2de19"
+    }
+  },
+  {
+    "id": "mit-lam-rainbow-p1-owner17-r9",
+    "ordinal": 3840,
+    "source": "e. The processing gasses are turned on and stabilized, then the RF power turns and the process begins.",
+    "sourceSHA": "0c1b81b5117468edd8a6ca0617b3ea9df1cac5fe5dec6ad9a9d25051880a1e2b",
+    "targetSHA": "7a204d044c13eac778cd3fe52e25f6a68b8a499e0991952d40fe1ff7909246a5",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "7eec94cf1ab0b7fff680fd3e6baea4ecf1a0d47fad8191cbe4a256e5bcc6e35e"
+    }
+  },
+  {
+    "id": "mit-lam-rainbow-p1-owner19-r9",
+    "ordinal": 3841,
+    "source": "g. The wafer is transported out of the exit (plasma) load lock to a rinse station for a wet passivation, spin-dried, and then placed into the exit storage cassette.",
+    "sourceSHA": "b0eb0c574f69c09a187e734169680f612347655a5ab672d1fd7b007d52f2e247",
+    "targetSHA": "5cb51268a9136a5865f8e4949e039274abcb30d49d3395059e483b70b5c6fc01",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "82f02fe4ae6a7822dde87d8e59b6d6b2bff4846880b6ee5bfd9e9b7949289769"
+    }
+  },
+  {
+    "id": "mit-lam-rainbow-p1-owner24-r9",
+    "ordinal": 3842,
+    "source": "1. Select the desired recipe either from the hard dive or A drive.",
+    "sourceSHA": "6f856f508c60e57fbffd48216105fa5608044dfd4e877490e54ce8e919182bba",
+    "targetSHA": "114e7e34cce937a5bb04d39525a190283a7aa4fa9e8e1fb67985c2afdbfe577f",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "6735eee36495def69137bd7513af31a7f1355ad3d2d22a044de03a0e1f35db25"
+    }
+  },
+  {
+    "id": "mit-lam-rainbow-p1-owner27-r9",
+    "ordinal": 3843,
+    "source": "3. For 6-inch wafer processing: simply place the wafers in the cassette, no pre load wafer orientation is required.",
+    "sourceSHA": "1dea92badd4b51b6591c5de62a6531c0cb07c218ecc7d554b55c8420d0a77202",
+    "targetSHA": "86852a9cc5557a6f8dce4a8da6bd8b0be11f5adf8ae7038be53af06fb5e6e4d4",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "239dedc32c9732c73e662aa60fcac94ea00d3173f55a4dc22668c27d052dc306"
+    }
+  },
+  {
+    "id": "mit-lam-rainbow-p1-owner28-r9",
+    "ordinal": 3844,
+    "source": "4. Place the cassette onto the entrance elevator. The wafers do not have to be oriented prior to loading, the system will orient them automatically.",
+    "sourceSHA": "6831673fadd6ebe58f5a020df5771c6cd5932c1fd7164e4a7636784ed2e9a3b2",
+    "targetSHA": "fe1cde20c6691621e8955fe1626f04253ee639be72d085a2339e0e6f2fa867c9",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "9c441600400edb6180e7075e156b4ab993531397e716e14574d764a1baf817cc"
+    }
+  },
+  {
+    "id": "mit-lam-rainbow-p1-owner29-r9",
+    "ordinal": 3845,
+    "source": "Go to the STATUS page to monitor your process:",
+    "sourceSHA": "c5c222b1086ea41bcb7297a9be0d08b3f8edb6ff9c1af695a11785b7ef40ec36",
+    "targetSHA": "efb2952b3517e458d10cbdaa3a8796e22846cceff96c348f492f5c396ff540ed",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "0f397ab22f7dac28e3d3da398ae8ae49b71b3127603dc71e3137aef23ea39cc8"
+    }
+  },
+  {
+    "id": "foamtec-33-p1-owner8-r9",
+    "ordinal": 3846,
+    "source": "LAM 9600 METAL ETCH, OR EQUIVALENT",
+    "sourceSHA": "85842dbf07e455db77ef9afad3fb8bdd08bbcd04293ce78db068085cc940a0b9",
+    "targetSHA": "47dec4a33525ec4223bf4125078b18656bca21bdc0f128e3309cbb3124dd5903",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "ac40d3fb9a329b7833b5a2304a2af27879ba49fbbff44ba1ca657b1638008629"
+    }
+  },
+  {
+    "id": "foamtec-13-p3-owner14-r10",
+    "ordinal": 3847,
+    "source": "Power cable Signal cable Manifold",
+    "sourceSHA": "3dd432d31bc41886cde56bedf5acdc522b7691331ce5dd3955d01fa5664610a9",
+    "targetSHA": "10b8ee495be80f16460a3207640a45ab0ba37fcdbb1406f07a9ad00a60e9cf11",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899",
+      "page": 3,
+      "role": "body",
+      "evidenceSHA": "a7267ea4e9a5bc4d53a49f78fb7f396b085e1824ee3eddd8d7bb58f761ac6235"
+    }
+  },
+  {
+    "id": "foamtec-03-p1-owner22-r11",
+    "ordinal": 3848,
+    "source": "Benefits: Eliminate high cost and reduce tool downtime from having to remove and replace HDP Dome",
+    "sourceSHA": "9b4439f4cfb2f732292e2ced14fc63e5046cf4cac66d5d8a5e2f2e888963453e",
+    "targetSHA": "37ba65d4fe0200ad0e282a1957a2606cafb577f69e5e3981f39d38a2073605a2",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "77ee3c49da76e4d041190524d3390bccc28d05bb3eaf92c2bd2e891f284badb5"
+    }
+  },
+  {
+    "id": "foamtec-03-p1-owner24-r11",
+    "ordinal": 3849,
+    "source": "HDP Dome Scrub PM Kit PM Kit P/N: HT4500-DOME5P",
+    "sourceSHA": "396e34459807a845abd662f3b7f1d7b036550a7ed9b3da2feef1ceba14e597da",
+    "targetSHA": "b553a1733c4b22715434167b0078049f467b2c60bd1094036c89261661c2a445",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "f819686a161dd34d6714cbffa3d986405e06c8545b415d66acc7ae335ddfe322"
+    }
+  },
+  {
+    "id": "foamtec-25-p7-owner9-r12",
+    "ordinal": 3850,
+    "source": "Take saturated MiraSWABS® and wipe off build up from all the hard to reach areas throughout hot plate assembly (See Fig 18 & 19)",
+    "sourceSHA": "49d76e32879d31236890a4d6879d5f983c86e7d2c25f160d106a3a0653d3de1b",
+    "targetSHA": "a783d266fb70e6f9c62161176671acd7d63bfc65d6196baa41a7cb3f83ab66f8",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "page": 7,
+      "role": "body",
+      "evidenceSHA": "e116078f3101d876e2f2d8b4e2b98c4318e20f961ff32b8d1aff5b4998a3a6ae"
+    }
+  },
+  {
+    "id": "foamtec-25-p7-owner11-r12",
+    "ordinal": 3851,
+    "source": "IMPORTANT TO USE MiraWIPES® ALONG WITH THE MiraSWABS® AS THE SWABS WILL REMOVE LOOSE DEPOSITION FROM THE HARD TO REACH AREAS THROUGHOUT THE ETCH HOT PLATE",
+    "sourceSHA": "266db34fe908b985f29a1a0f9eb75da337c45e80b38e9da7447a9b3cb97d65b3",
+    "targetSHA": "a1f728daddc550c7956098b8fea42987b72686d6d220d6f9a9e934bfa16d0a6e",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "page": 7,
+      "role": "body",
+      "evidenceSHA": "f49bdd0426cd4578d7ca07309a6328fc38ab38275a868fcf1dfaddb867fbbfea"
+    }
+  },
+  {
+    "id": "foamtec-33-p2-owner12-r12",
+    "ordinal": 3852,
+    "source": "Ensure to leave pendulum valve stepper motor attached to valve body for the initial portion of PM procedure (See Fig 1)",
+    "sourceSHA": "e29fa42577399e66012ce8e198261446e972f270994455935510250b39472c0d",
+    "targetSHA": "5786acb419780507d657d709e6f84f9f5e3b689f201f1f4e4d8169036f443b32",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "page": 2,
+      "role": "body",
+      "evidenceSHA": "3574299daf59dfa45c9c4dd2c7bfc006660bc1142ee04b6d1e15507d4da43d79"
+    }
+  },
+  {
+    "id": "foamtec-33-p2-owner14-r12",
+    "ordinal": 3853,
+    "source": "Disassemble and remove all other VAT valve assemblies",
+    "sourceSHA": "69618a49c7f7b74c70b30db39ba219ae8c565f8cfb363339f2e918648802a3f9",
+    "targetSHA": "ffd30b45bf2acb3850a99b9784da154733a60c72b98daf87d836b782a7db7852",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "page": 2,
+      "role": "body",
+      "evidenceSHA": "62fafa56a045391a95ef6eb19a0a33471b0cb2161386e2d1da44ba30454e4147"
+    }
+  },
+  {
+    "id": "foamtec-22-p4-owner7-r12",
+    "ordinal": 3854,
+    "source": "For the corners and areas with heavy build up use the HT179028D 280 Grit ScrubTIP® Swab lightly dampened with DI water (See Fig 9)",
+    "sourceSHA": "39dc0a4d75f8c5f63d97791606f18ff0e14efbb1522a4f9890ccf96e46b091f4",
+    "targetSHA": "9b9d4c7c5c3386c6c91f1cbf07d60832db07b550848e6358da7ccdafd267272f",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "page": 4,
+      "role": "body",
+      "evidenceSHA": "b8a78fbf9191b12c6df137cbc9f242a7760469e20d502312d1483874267b5f26"
+    }
+  },
+  {
+    "id": "mit-lam-rainbow-p2-owner7-r13",
+    "ordinal": 3855,
+    "source": "Author:Joseph Walsh,<walsh@mtl.mit.edu>",
+    "sourceSHA": "56fec20470225e13b7a20d856ab922c836d0965e9183ff7c694241a0cbc88e40",
+    "targetSHA": "cc051f39212a1437565eff714f7eb64c1433c4d5cc6750e0c372e4223aca2e5c",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 2,
+      "role": "body",
+      "evidenceSHA": "2e29176487567486332f398011f40fd71b0e0162f1101ad51424395d3bc2e09f"
+    }
+  },
+  {
+    "id": "tel-rie-pc-p9-owner6-r13",
+    "ordinal": 3856,
+    "source": "1. There was the particle issue before 9/15 on tool.",
+    "sourceSHA": "05bda997acdfbb50df034e4fc0e168384873a4144b1885591e5e4fdb13ef44ae",
+    "targetSHA": "02f555b2a432c14084dd0708696e783f5f55dfbd1c5c3454fe77e0f2efe8e77d",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
+      "page": 9,
+      "role": "body",
+      "evidenceSHA": "1407d2b477a0fecce9125cd80eef2c037b153950aeefe79dcd540fef51e76ebe"
+    }
+  },
+  {
+    "id": "foamtec-27-p7-owner9-r13",
+    "ordinal": 3857,
+    "source": "METAL ETCH CHAMBER BEFORE",
+    "sourceSHA": "e7b49410f91fa192ecb9c6629c216da68dffc4e373208a0a32b6df28a8a00e1b",
+    "targetSHA": "d39495960e2c6e42f9e024d1a34a50f99b892bddaf351979831d52491d095cae",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
+      "page": 7,
+      "role": "body",
+      "evidenceSHA": "af9fbef7e027c2710b5ff211d4c6f8862acf24cf291f45825e5a85997861e5ff"
+    }
+  },
+  {
+    "id": "yale-kla-p7-p3-owner11-r13",
+    "ordinal": 3858,
+    "source": "). You may load the previously made scan recipe or create your own.",
+    "sourceSHA": "41013585a5c61fff46027757925fd379b2a466ca9e521160208ee2271edd267e",
+    "targetSHA": "7c87a69484b29f3bb550054a7c8991b347b41b0ee10a215cc28f990a0fa93bc4",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 3,
+      "role": "body",
+      "evidenceSHA": "36337708dfc38ac734468eaf9f74f3b9c10b2245a5cd25aedfccb1763ae5528a"
+    }
+  },
+  {
+    "id": "foamtec-13-p3-fig6-whole-r14",
+    "ordinal": 3859,
+    "source": "Fig 6: Inlet wiping areas throughout Top-to-Down & Back-to-Front manner, with focus on cleaning the plasma ignition head. Employ a rotating motion of the swab head while doing so.",
+    "sourceSHA": "b77478a84a64cd148e06b4746d7ba73e232779d411b92385c94c2f332e061110",
+    "targetSHA": "18965ccaf4f41484d1596c5b14352f807278bdeb168bed624ff0cfe502a42fa1",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899",
+      "page": 3,
+      "role": "body-group",
+      "evidenceSHA": "de494584a84c5e1888a2478e55f397360567a29e68408ec69f6789dc1add8bdc"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3860-009de74c2d94-p3",
+    "ordinal": 3860,
+    "source": "Fill FT1301 Plastic Sealed Container with approximately 3” to 4” of DI water",
+    "sourceSHA": "518cd46eb745c6e340be8e2a6ba373099d60ef1a054875969634a8d02f74bf1d",
+    "targetSHA": "44d8b5ad886c97c561be8a3eeb354a7cfe3ab258f35d8a701b4440ff5a409e0a",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "page": 3,
+      "role": "body",
+      "evidenceSHA": "75fe1925324fb9267483e50f5cb3a8144d5ef98b8454aa380d0b8fdc170d7937"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3861-009de74c2d94-p5",
+    "ordinal": 3861,
+    "source": "Fig 15: Area where deposition may not be built-up",
+    "sourceSHA": "ed479aa5d3c9fe6903b9dfd88b39cd4321ee41500f1211ad24cd4fb158b4c929",
+    "targetSHA": "6587c305df2d827ecda404dd488ab6891980c7c00b5ff159ee26a4403ee5d787",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "page": 5,
+      "role": "body",
+      "evidenceSHA": "739b5488be713a9a92cc1649994bb2589a202d1164087f038ad3470ce28b111e"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3862-009de74c2d94-p5",
+    "ordinal": 3862,
+    "source": "PUMP CHANNEL",
+    "sourceSHA": "5372b816ce618a21943d9b26666549dab6281d399f56380538e0707c0125907a",
+    "targetSHA": "df74503cc89c6709b7851c05d6bbb15e52a9ee4208cba22e470cbbd65689013a",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "page": 5,
+      "role": "body",
+      "evidenceSHA": "056c30f6c4122cbc2fda3427c527159f22a4ac3deda1d332cfc2570018fda2d0"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3863-009de74c2d94-p7",
+    "ordinal": 3863,
+    "source": "Remove foam plug from pressure gauge channel and foam plate from bottom of XGEN Chamber",
+    "sourceSHA": "9c316b631fda1a4ed57166e803c787db23c01b106debedaaeb356b912b759b95",
+    "targetSHA": "54a0bd4ac0b6ea87992106f20b2f3806ef4511bd132759010532388ca1cc280e",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "page": 7,
+      "role": "body",
+      "evidenceSHA": "f8436242938661b49fa1c5dbe0649c8eced4ffb1166189481fe23d1f2143e5a8"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3864-009de74c2d94-p7",
+    "ordinal": 3864,
+    "source": "AMAT XGEN 300 CVD POLY CHAMBER FINAL WIPE (CONT’D):",
+    "sourceSHA": "4c456d6e33823d10f52cc6813f8e8e6e5c54a8d2cd0efbc7f9b89f9d92983d7b",
+    "targetSHA": "7a2b989f6e42cc4543c8f13cfd32cb3328677f474db519abb91282d0370f5db3",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "page": 7,
+      "role": "body",
+      "evidenceSHA": "738f470354271a939af14285d1ef2663feaa227f80cc79aada5a94cf9c647a0f"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3865-009de74c2d94-p8",
+    "ordinal": 3865,
+    "source": "Shown below is the HT1511FC MiraSWAB® (MiraSWABs® must be ordered separately) which gives the opportunity to reach into the tight corners and hard to reach areas, but is laminated with the MiraWIPE® so provides the micro fiber characteristics of the MiraWIPE® REMOVING MORE DEPOSITION FROM THESE AREAS!",
+    "sourceSHA": "e54eff36fb4d5e5e58f37f356711cf4607b1091f2cd7214c53ecbf4c4edd0ea6",
+    "targetSHA": "be19fb9dc06e53ef4b537afa0268c79e83b08a2db21993ec025f590d570671f7",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "page": 8,
+      "role": "body",
+      "evidenceSHA": "891c6908d0771d841f5ca12c5c38535724e4eaee799b65581f76d723e9c7a164"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3866-009de74c2d94-p8",
+    "ordinal": 3866,
+    "source": "PARTICLES!!",
+    "sourceSHA": "0c0f57472bfa1d362e7b3660fd35108f9f92130d4787fca6cb84afaea71a5135",
+    "targetSHA": "cd4b0dd640dad50a0ce91954cace94bf4d7a2db17436d9d3db7b918542d465e2",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "page": 8,
+      "role": "body",
+      "evidenceSHA": "e53836ae34ed96aab1889b9d43eba937878f4f6b54c0a8408bfc2508ed0e92e4"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3867-165a2166ea9a-p3",
+    "ordinal": 3867,
+    "source": "Diamond ScrubPAD Gently Removing Slurry Build-Up",
+    "sourceSHA": "aeaa00befc0525b74db855db9a56753e15600072fe43c62860de7a008a4c32bc",
+    "targetSHA": "7e3d5fcf7d0a4748b793882361fe19c9be7a308b6e01825bd373b6dcf006850d",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+      "page": 3,
+      "role": "body",
+      "evidenceSHA": "a1b1ab8edc56e04f0bf9f0fe832b7ac3272f03413a462b0dddf5515ea5ccde25"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3868-165a2166ea9a-p4",
+    "ordinal": 3868,
+    "source": "CMP POLISHING HEAD CLEAN:",
+    "sourceSHA": "74535b650256fd3d7ea479197f31681f2f0a10977afed893b6e22ef714bbd2f0",
+    "targetSHA": "cd9e654f5692207df7a7f914ab8f156a5ca4dc198305fc16155258801e4ba205",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+      "page": 4,
+      "role": "body",
+      "evidenceSHA": "2e3ddb01c3eb25ad1b7eccdd4eab36bad21953b60ecf2f86aaf8b3390f4a849c"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3869-1d868d583cf7-p2",
+    "ordinal": 3869,
+    "source": "HEATER PM:",
+    "sourceSHA": "1d502a39dae11b674507ae039f6678fec734ecff9d2592642a465ea867639135",
+    "targetSHA": "b6b8eac12db792ef610cc8e91ea2a58133af0385c45b5dc98c24893028c3fda3",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
+      "page": 2,
+      "role": "body",
+      "evidenceSHA": "2ee322ee0ec7841455dfa150ee2f04e92d5a90777805beb3bf862aa2e6e1b48a"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3870-1e08aa896827-p14",
+    "ordinal": 3870,
+    "source": "Continue using MiraWIPE to clean PRA Robot Handler following the same Top- to-Down, Back-to-Front system",
+    "sourceSHA": "64a9724a588ce15972211dc6c3c59bf2e2788ecf7e3522073660bfe50970a681",
+    "targetSHA": "3c017c3dd90e890286c16505d98b80b5611743ca4eba47cf47c17e35a058deb1",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 14,
+      "role": "body",
+      "evidenceSHA": "b3965d3efda5e203458ab162a65965205e04be329ad32cf8a18743646a2f73b7"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3871-1e08aa896827-p14",
+    "ordinal": 3871,
+    "source": "Fig 44: Continue using MiraWIPE to clean PRA Robot Handler following same Top-Down, Back-Front system",
+    "sourceSHA": "3cbe02ffb8706fa84c68d276b39da76ae0a2570472eca075e2469741e153eb06",
+    "targetSHA": "aa4b5e33cb6aa784e71a449fb82b9d47231d3642c94afa8e61b5d959dae9771b",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 14,
+      "role": "body",
+      "evidenceSHA": "4147a939f5d9342fe3f8a0a78d239993ceb52da54689a8e1daaa36f1253bb773"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3872-1e08aa896827-p15",
+    "ordinal": 3872,
+    "source": "Use LED Magnifier to inspect critical wafer contact points on PRA Robot",
+    "sourceSHA": "364e8e91f3c3b54139b83e32d2ff483b02c8c5602479f955be6cf37fb7782d23",
+    "targetSHA": "f4b1cf32867470c2cc409072130fe849df383fc944f6c32ab1dc5b5e0a95589b",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 15,
+      "role": "body",
+      "evidenceSHA": "5c1a2e5a732d2773f43087127c619ec0d1a9a00976c397102fed25d681e359de"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3873-59d42b5af1b7-p7",
+    "ordinal": 3873,
+    "source": "With pendulum valve stepper motor removed, reach in with Diamond ScrubPAD to scrub area next to where the stepper motor was attached and wipe with UltraSOLV® Sponge (See Fig 22)",
+    "sourceSHA": "002c936b214c2e6215bbf461b6ef908b47bf007353206957dfc67fde572469a8",
+    "targetSHA": "af796057c1a479902ceb56b17ff5f6f99201d6b3f5a6e56cb047dce90f3cee2b",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "page": 7,
+      "role": "body",
+      "evidenceSHA": "3f8430a5c9c36a331e45daf1a28c325fde591ac106910d59a228f238db087470"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3874-59d42b5af1b7-p8",
+    "ordinal": 3874,
+    "source": "REPLACING PENDULUM VALVE STEPPER MOTOR:",
+    "sourceSHA": "222f3d8d38c275c7093956b8d6285dd21e49f861ee963ee5127e580def7aaf11",
+    "targetSHA": "82c4629aee47994b36c3213a93224a2c71a19f150b567d224fc60ed545354b1d",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "page": 8,
+      "role": "body",
+      "evidenceSHA": "9068a77bb3aaacda356fcf6589df8cfbc8aa804a79b6734e24143a9267aa152b"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3875-59d42b5af1b7-p11",
+    "ordinal": 3875,
+    "source": "Remove UltraSOLV® Foam Wipes from circular head attached to FT831 Handle and replace with MiraWIPES®",
+    "sourceSHA": "311b04d1b40a35aba16913ef048d863608687b9a10c6f1cf89ef2d78e171eab5",
+    "targetSHA": "6f58cedd3e43685d8ad0d3781c5fb0afaaf8bf5975660ade03b657c0deff64df",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "page": 11,
+      "role": "body",
+      "evidenceSHA": "3c339965cfed9e13145d39624c7cf5977da841a942c97655b5b71f6a28bb4f62"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3876-7aa52f4996f7-p7",
+    "ordinal": 3876,
+    "source": "Turn foam wiper over to expose a fresh side of the foam wiper and repeat step 15 and 16 across another area of the HDP dome",
+    "sourceSHA": "3a1de94eaa53b3ea547d2cc75a7e8306a9d0ccd57652099326eefbbc8900677c",
+    "targetSHA": "889be8c4a1606b5f4cd1641e37d3fd9820b98f8e440296baeb78fd523d5c7489",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 7,
+      "role": "body",
+      "evidenceSHA": "21a6cb0db367b06506e883b4185e8382909fb1919ad2f82172f1d09abd00f517"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3877-7aa52f4996f7-p7",
+    "ordinal": 3877,
+    "source": "Remove HDP process chamber cover and any clean room tape used to close up any ports on HDP dome",
+    "sourceSHA": "b1b487cc72108d21e0214a613da0a5d01c2cc79c4304b8ba1009e88183bb7067",
+    "targetSHA": "4d1011cee12b303e322a577ab7dcc93346b7a5af7f8a63fabd83db31deb11ba8",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 7,
+      "role": "body",
+      "evidenceSHA": "3f0fef9b050881ef928445d850baace0a976011bfe7708d0a5ca4c3d1ecb2325"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3878-80a9dbd7c3b4-p1",
+    "ordinal": 3878,
+    "source": "Applies to all maintenance personnel performing scheduled or unscheduled PM on AMAT PVD TxZ tools within ISO-classified cleanroom environments.",
+    "sourceSHA": "49e36a0fcbf91f415450d048bcf47396c2f9f7d3e848579f007bd1eebd85640e",
+    "targetSHA": "0366f838f06e8a710976271bc1ac688b02f90a0c4a1f633a05f4e7e36dca61ba",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "80a9dbd7c3b4c7e74c3508572c1fb9231078e355896fdf477b501792a64c307e",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "01a43355cf0e3d56983e6569bc952e1101b21c7662c68dd43afe0d79808d5877"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3879-80a9dbd7c3b4-p1",
+    "ordinal": 3879,
+    "source": "Foamtec Cleaning Kit Components",
+    "sourceSHA": "028c94d0fb0dd8eec20e5f5211b67a338dc6197ff43270e581372f7064263440",
+    "targetSHA": "cc0692ea301cb95e47143fb26269e2f324bc550d77b4b2f453065951a063e6e8",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "80a9dbd7c3b4c7e74c3508572c1fb9231078e355896fdf477b501792a64c307e",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "bdf7d98c4816d7cfccc09be254f198fd2d629303ef41e6dd178308d07106df2a"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3880-80a9dbd7c3b4-p3",
+    "ordinal": 3880,
+    "source": "3. Use the sponge to unload debris from the ScrubDISK® as needed.",
+    "sourceSHA": "cc0fa7551fc90c526f91a36674d34dfe751d6e261d01ec914202e8a9607a878b",
+    "targetSHA": "0e8595285fd36be173dcb6e92086a0eadf3f3d8a4d6a733e48bdb394d2fb82f1",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "80a9dbd7c3b4c7e74c3508572c1fb9231078e355896fdf477b501792a64c307e",
+      "page": 3,
+      "role": "body",
+      "evidenceSHA": "fdb319fdc89d77b071db0cf83ba62dba38da08546e30455810b4833c23dec8f7"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3881-80a9dbd7c3b4-p3",
+    "ordinal": 3881,
+    "source": "2. Gently clean MCA edge using light to moderate pressure.",
+    "sourceSHA": "5b2915274f90cb8b491b70103bdae49962e03c7dfa9f17e8b2968a44457e1bf6",
+    "targetSHA": "eadfecae68116f9da78f521d085d892756fd5d3aeb311cfd67d0becf112c8a6b",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "80a9dbd7c3b4c7e74c3508572c1fb9231078e355896fdf477b501792a64c307e",
+      "page": 3,
+      "role": "body",
+      "evidenceSHA": "722f78218608030cfaba20be484c006804655ae92d12fdce1d9662815f96e17e"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3882-80a9dbd7c3b4-p4",
+    "ordinal": 3882,
+    "source": "• Foamtec Application Note: AMAT PVD TxZ Chamber Cleaning",
+    "sourceSHA": "1727dea24d8194217b2142fcfb78b4f1e778245c7ca872709d489a29abdccd0d",
+    "targetSHA": "fe33ecd2f6d7c14098ccf1c98ddd28c42a3fe6dd824234536d2662a9fddd8313",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "80a9dbd7c3b4c7e74c3508572c1fb9231078e355896fdf477b501792a64c307e",
+      "page": 4,
+      "role": "body",
+      "evidenceSHA": "c660cb9f1c40037e1b8d2ae3ea5c9bb307f1662c8de99800853f0bedbedfd616"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3883-c3282c495a90-p1",
+    "ordinal": 3883,
+    "source": "Scotch-Brite™, hydrogen peroxide DI water, wipers and IPA",
+    "sourceSHA": "2ba9a7e0fc433f669c5a1618a0552f28edaf18df570d79d966b92146fd0b65c9",
+    "targetSHA": "b4809a4af9efea2a1f649c35441a0fbd546be04e346c0afe05fbba1d143690cb",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "4171a2af1ac50f7a2c20b11a17479adf492517ba6bdf4b98511922c4593497c2"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3884-c3282c495a90-p2",
+    "ordinal": 3884,
+    "source": "Immediately after opening WxP chamber, wipe down entire chamber area with dampened UltraSOLV® Sponge. Concentrate on edge of e-chuck, as this area will begin to react when it is opened to atmosphere (See Fig 2)",
+    "sourceSHA": "af3913c4d56ab6358107cf20548572d9b1eb56ebe4fd5e68145b25111e51ca88",
+    "targetSHA": "75e2312a66a04690f7e6da77c70772e7cc048d186eaaead41f54c6cc8bf468bd",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3",
+      "page": 2,
+      "role": "body",
+      "evidenceSHA": "1a76843eef6596fb6d4603e92e0155d19a0adceda2a0043aa7104ebc4493fec3"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3885-e39aad0ef6b5-p2",
+    "ordinal": 3885,
+    "source": "MAY SUBSTITUE A SMALL AMOUNT OF DI WATER TO MOISTEN UltraSOLV® SPONGE AND ScrubPAD AS NECESSARY (See Fig 2 & 3)",
+    "sourceSHA": "259ea93c92b84ec8f77431ad295eeca050bafe2ae1e507f44538aaccd2b0920f",
+    "targetSHA": "13a3ae4e49c0ae9b53e2987f10cc208319fc4ee6cc6c5ee8d26c7dba7f227f3f",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "e39aad0ef6b51cc4a807fc5705a3cc2367cd511fea639813693fff9104ed5ee3",
+      "page": 2,
+      "role": "body",
+      "evidenceSHA": "a3bc9fb72b1f22e448ef4d8beb525a448b2f6184851fd6f884e4b0045fb6d95d"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3886-e39aad0ef6b5-p6",
+    "ordinal": 3886,
+    "source": "After scrubbing heater coils use the HT1511FC MiraSWAB® dampened with alcohol and clear out all openings on heater plate (See Fig 19 & 20)",
+    "sourceSHA": "b9ad4a1d5d27054d00cc7f2af450f183d942caf3c1d9725530bdf12d87be88b6",
+    "targetSHA": "9a6078d3d2b845af6d97f919f2dd9a0ec85e6dfeb977cd19e17d7d96c167ba8b",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "e39aad0ef6b51cc4a807fc5705a3cc2367cd511fea639813693fff9104ed5ee3",
+      "page": 6,
+      "role": "body",
+      "evidenceSHA": "172422e76fd2151e165ad7bb7c4fb1372f560392f0b9da6a5ebc702a948d9a37"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3887-f7d1ad714318-p2",
+    "ordinal": 3887,
+    "source": "Chamber is then wiped down using the UltraSOLV® foam wipers and IPA.",
+    "sourceSHA": "4662d5f751fb3424dc759d5e78067c9674229d1e1be6448c5e186a2dd0a12ff0",
+    "targetSHA": "ed368bcbbdf52d0d2050dc222e684bf9802e76bf97638c3a5921723bc7186d89",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677",
+      "page": 2,
+      "role": "body",
+      "evidenceSHA": "bee7eb0ff414b595940216b5b4ba70629cebee335a99d851cbe0547637153ee1"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3888-f7d1ad714318-p2",
+    "ordinal": 3888,
+    "source": "The foam wipers allow operator to wipe all areas of the process chamber without snagging or tearing the wiper",
+    "sourceSHA": "4c5f12250e67286fe2e177d77580a27919aaed2f4f0797167904c1b7ddbb27a5",
+    "targetSHA": "e65e752a93aa645c64762560514907d46bc65f6cf356cc6e2ce3ce5a935b9750",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677",
+      "page": 2,
+      "role": "body",
+      "evidenceSHA": "f5af7b1909fdeb909b8e24b4399424bddfecda6a0495542f57395822bfc2180c"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3889-f7d1ad714318-p4",
+    "ordinal": 3889,
+    "source": "After all scrubbing is complete, use the ScrubWRIGHT™ Pen with ScrubBelt® to clean the edges of the wafer chuck and the lip around the outside of the chamber (See Fig 8)",
+    "sourceSHA": "b4830926f3c2e7b2e819b6f3b9204aca73c22c6f6d162525cb402593fa1e470a",
+    "targetSHA": "f58535deb6dc69340ec17e4459a2337db24e2462d3f9d29608b43788e3b2593b",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677",
+      "page": 4,
+      "role": "body",
+      "evidenceSHA": "21105c244e7d51d6f7b967f500c85d911cf6112d36335c32bdc46937b19afe77"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3890-f7d1ad714318-p4",
+    "ordinal": 3890,
+    "source": "LAM 4520 OXIDE ETCH CHAMBER FINAL WIPE PROCEDURE:",
+    "sourceSHA": "ad4fb3a1e5c4a3ed4daee451291398485df275d1183898e43335d1cebf1ddd74",
+    "targetSHA": "36f8deaff3992f16cbac97eb34a007ef7f53ad77bf963aa8eb46c32756051728",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677",
+      "page": 4,
+      "role": "body",
+      "evidenceSHA": "1d525f874e69402a0dc947df01aee5906fb1c6ad977dd9bcfb9fa984d778ce8e"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3891-f7d1ad714318-p4",
+    "ordinal": 3891,
+    "source": "THE MICRO-FIBER CHARACTERISTICS OF THIS PRODUCT HELPS REMOVE MORE DEPOSITION FROM THE PARTS THAN ANY OTHER STANDARD FAB WIPER",
+    "sourceSHA": "195fa77850c2dfef3490e254b55e250c5f9a417f76f3e86de8c12aed4d0731e3",
+    "targetSHA": "dc941e5d6abe3fd136ec6141a9d57924bc9a6740c5c333d77827e74afba5b83b",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677",
+      "page": 4,
+      "role": "body",
+      "evidenceSHA": "9c7bcaf5ef1a6526f9d918995e41a9c0ab0071b1044f3ae268df1a0e6dfb37e3"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3796-d321224692b5-p6",
+    "ordinal": 3796,
+    "source": "AMAT Centura®* Chamber",
+    "sourceSHA": "214cd7d43bb4b64dd36b0724a28a2113d16e49e422305edaf1c4aa7888e5fe15",
+    "targetSHA": "d92af30eafdf376c19ed17d846c6224f2bd25490455510d6c16caf221a88d9a2",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+      "page": 6,
+      "role": "body-group",
+      "evidenceSHA": "72caf7a13acd2a2ecf2c93cfcf55f14cdf1b89ae22194da1b2c9789695e0ddc4"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3801-d321224692b5-p10",
+    "ordinal": 3801,
+    "source": "AMAT Centura Chamber",
+    "sourceSHA": "ce787909ffe8f2f58fda9d08dd550167f1848ce4e151c836b8ee2d5a061e375f",
+    "targetSHA": "ed0edb308c5901467846067c10d0b128f47ce918574e2eabc7645203f37ea059",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+      "page": 10,
+      "role": "body-group",
+      "evidenceSHA": "362ac1311da68f2f74a1be2e9019ba0439e78ce045485339c9bc3489eb56dcee"
+    }
+  },
+  {
+    "id": "r15-verified-origin-3801-d321224692b5-p11",
+    "ordinal": 3801,
+    "source": "AMAT Centura Chamber",
+    "sourceSHA": "ce787909ffe8f2f58fda9d08dd550167f1848ce4e151c836b8ee2d5a061e375f",
+    "targetSHA": "ed0edb308c5901467846067c10d0b128f47ce918574e2eabc7645203f37ea059",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+      "page": 11,
+      "role": "body-group",
+      "evidenceSHA": "6e2465ff21e149b5bd23c2858cba83d18e5d1d455a5c866cbfebe5f77a80e0eb"
+    }
+  },
+  {
+    "id": "r16-verified-origin-3892-f0d40bf22a32-p5",
+    "ordinal": 3892,
+    "source": "Wipe the chamber periodically with the UltraSOLV® Sponge during the scrub process. When the sponge becomes loaded up with process residue wring it out in the DI water (See Fig 10 & 11)",
+    "sourceSHA": "52b5620576dab9f1c3c21e7fa561fde0d72650780b9477fa00359b01a00dd7f6",
+    "targetSHA": "440b1af7940abbc69c1959b9c37e268295ea7832ed8bb29eb5d038835932c504",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "page": 5,
+      "role": "body",
+      "evidenceSHA": "6ed051a4e85b57075e8f0146ab5bc0b36c5f08995172eb6c8689fd3661e9e828"
+    }
+  },
+  {
+    "id": "r16-verified-origin-3747-762f9b40602d-p7",
+    "ordinal": 3747,
+    "source": "Level",
+    "sourceSHA": "1709305c9fa966d14f56f0da3c3614bbc10adcf53d72f90341bb96d24afcfca3",
+    "targetSHA": "968dd036cbb1eb2b073ae010d7f1712864a1574aac3e7b9f0481c24f262e9713",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3",
+      "page": 7,
+      "role": "image",
+      "evidenceSHA": "7bf7e27edfe4733486c6ae4ea8d9b9abdf83aca1a4f485abbd37c79f7526ac68"
+    }
+  },
+  {
+    "id": "r16-verified-origin-2700-4f74d88ed803-p2",
+    "ordinal": 2700,
+    "source": "Wafer Layout",
+    "sourceSHA": "7fdd71ff5110d0a7c08a7d00427d13a64a0b883c588006d7af3cab01797a9a95",
+    "targetSHA": "bc6adc113e030a8f34765967fa6f4d1df875c5d81381fd0e3268e8e2a0dbae4f",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 2,
+      "role": "image",
+      "evidenceSHA": "7aee23d5ed758f5669f4cb81d0936eaa2f9cfa4f060b8b5340dd2781e5f640ab"
+    }
+  },
+  {
+    "id": "r16-verified-origin-2753-4f74d88ed803-p5",
+    "ordinal": 2753,
+    "source": "Selection",
+    "sourceSHA": "ca4067071fcf618543805e3d94af63144b21f4fae9eade2408f1c24f7e5214e9",
+    "targetSHA": "583a950868b96a5cf80f8a8b304bd70811591461ff43fe7fd3e959b4b95949dc",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 5,
+      "role": "image",
+      "evidenceSHA": "4012d3a84056256a2b44ad50154fec1bf9e4b2a2e82b2c3f2b18681dbd4edaaa"
+    }
+  },
+  {
+    "id": "r16-verified-origin-2771-4f74d88ed803-p14",
+    "ordinal": 2771,
+    "source": "Reticle Data",
+    "sourceSHA": "dd02165c07f3db8004c4c4ae2f034fe4a5d4f6f155594b62d3f9271f08cffeda",
+    "targetSHA": "1f35fe6d6d4d37324c6749cf1ed520f3c075596707668fb1440fe30404f65a79",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 14,
+      "role": "image",
+      "evidenceSHA": "d673aad20836c13edd5266ac7a981aeb5bcb805759f30b312bca243a8a354687"
+    }
+  },
+  {
+    "id": "r16-verified-origin-2800-4f74d88ed803-p13",
+    "ordinal": 2800,
+    "source": "Selection",
+    "sourceSHA": "ca4067071fcf618543805e3d94af63144b21f4fae9eade2408f1c24f7e5214e9",
+    "targetSHA": "a50371cbc2410337cb94cc0a1a9efa1656dd53ccf1415344ae6587d583497d64",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 13,
+      "role": "image",
+      "evidenceSHA": "e3b35ffa06638de4220471efc529895e0f3563a9b490b736ae638b368ba54393"
+    }
+  },
+  {
+    "id": "r16-verified-origin-3300-74d40a3588a7-p3",
+    "ordinal": 3300,
+    "source": "Start",
+    "sourceSHA": "e4bb9f1ece9af9264a3b9e3913bbdb2cf497457167b14ced5f85688bfde74644",
+    "targetSHA": "bf7b9cbc809bac7204dca77a6570e054940be1055ea8a18f87608afd45ee94b0",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 3,
+      "role": "image",
+      "evidenceSHA": "428cb8f76afa2c2aa95a7544f5732c34cacda5de38d4f98ba969339e694a4333"
+    }
+  },
+  {
+    "id": "r17-verified-origin-420-fb13fa4bc3db-p2",
+    "ordinal": 420,
+    "source": "Top",
+    "sourceSHA": "d5cdfcf7ff75338fa974145a13378ee35f7ea04cfabd74b8f5fb6df350cfbcca",
+    "targetSHA": "7a71376b7063ccc140ccc277bd959c663dc2171b3ae986e10da0cf856d5f43e8",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899",
+      "page": 2,
+      "role": "body",
+      "evidenceSHA": "fc615e795253376db04fadeca8b046f9f4154d6ae8fcc7b593e3f5b51a27fc70"
+    }
+  }
+]

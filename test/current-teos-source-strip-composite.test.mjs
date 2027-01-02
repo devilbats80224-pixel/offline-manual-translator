@@ -1,0 +1,17 @@
+import test from'node:test';import assert from'node:assert/strict';import{createHash}from'node:crypto';
+import packs from '../src/public-draft-result-pack.json' with{type:'json'};import records from '../src/recovered-reviewed-preview-data.mjs';import sourceRecords from '../src/current-photo-source-reading-a1-third.json' with{type:'json'};import{exactStripCompositeSource,boundGraphicSourceOwner}from'../src/reviewed-adjacent-graphic-label.mjs';
+const pack=packs.find(x=>x.id==='amat-p5000-rit-teos'),page=4,q=records.find(x=>x.edition===pack.rawSHA&&x.page===page),source=sourceRecords.entries.find(x=>x.edition===pack.rawSHA&&x.page===page),H=x=>createHash('sha256').update(x).digest('hex'),J=x=>H(JSON.stringify(x));
+test('actual contiguous stripe sources represent two photographs, never 463 separate photos or synthetic xrefs',()=>{
+ assert(exactStripCompositeSource(source));assert.deepEqual(source.objects.map(x=>[x.width,x.height]),[[150,233],[290,230]]);assert.equal(source.compositeRasterProof.paintCount,463);
+ for(const mutate of [s=>s.objects[1].xref=17,s=>s.objects[0].parts[2][0]=s.objects[0].parts[1][0],s=>s.objects[1].parts[5][3]+=.1,s=>s.objects[0].parts.pop(),s=>s.compositeRasterProof.edition='0'.repeat(64)]){
+  const s=structuredClone(source);mutate(s);for(const o of s.objects){o.stripeInventorySHA=J(o.parts);o.ownerId='stripes:'+o.stripeInventorySHA;}s.compositeRasterProof.ownersSHA=J(s.objects);s.sourceReviewEvidence.compositeRasterProofSHA=J(s.compositeRasterProof);assert.equal(exactStripCompositeSource(s),false);
+ }
+ const owner=source.objects[1];assert(boundGraphicSourceOwner(owner,{ownerId:owner.ownerId}));assert(!boundGraphicSourceOwner(owner,{ownerXref:17,ownerId:owner.ownerId}));assert(!boundGraphicSourceOwner(owner,{ownerId:source.objects[0].ownerId}));
+});
+test('actual installed P5000 panel page preserves both physical photographs, 55°C and safe blinking-light sequence',async()=>{
+ const {readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive}=await import('../src/reviewed-results-pack.mjs');const{createCanvas,loadImage}=await import('@napi-rs/canvas');
+ const prior=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe}),body=prior.body[page-1],image=prior.images[page-1];assert(prior.completedFramePages.includes(page));assert.equal(body.lines[7],'6.4 Behind the tool setup');assert.match(body.result.slice(8,11).join(''),/55°C/);assert.match(body.result[11],/若指示燈閃爍/);assert.match(body.result[12],/指示燈應熄滅/);assert.equal(image.imageReview.images,2);assert.deepEqual(image.result,['熱箱 55°C','熱箱重設按鈕']);
+ const f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:pack.nativeSkeleton[page-1].view,current:()=>true});assert(f?.current());assert.equal(H(f.before),q.beforeSHA);assert.equal(H(f.after),q.afterSHA);assert(!f.paintAuthority&&!f.saveAuthority);assert.equal(f.graphicRows.length,2);assert(readVerifiedInstalledVisualArchive(f,{page,body,image})?.current());
+ const contexts=await Promise.all([f.before,f.after].map(async bytes=>{const i=await loadImage(Buffer.from(bytes)),v=createCanvas(i.width,i.height).getContext('2d');v.drawImage(i,0,0);return v;}));
+ for(const o of q.localGraphicReview.preservedOwners){const[x,y,r,b]=o.framePhotoBox;for(const [i,c]of contexts.entries())assert.equal(H(c.getImageData(x,y,r-x,b-y).data),i?o.afterPhotoRGBASHA:o.sourcePhotoRGBASHA);assert.equal(o.afterPhotoRGBASHA,o.sourcePhotoRGBASHA);}
+});

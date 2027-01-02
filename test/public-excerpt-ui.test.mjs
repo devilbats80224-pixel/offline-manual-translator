@@ -37,7 +37,7 @@ test('the website searches and learns a public term without a click, then reopen
  assert.equal(mem.has(publicEvidenceKey),false);
 });
 
-test('a slow lookup does not drop the next public passage; duplicates and unverified documents never spend the budget',async(t)=>{
+test('a slow lookup does not drop the next public passage; duplicates and unverified documents never dispatch',async(t)=>{
  const mem=new Map(),elements=new Map(),sent=[];
  const el=()=>({checked:false,textContent:'',children:[],addEventListener(){},replaceChildren(...nodes){this.children=nodes;},append(...nodes){this.children.push(...nodes);}});
  const $=id=>elements.get(id)??(elements.set(id,el()),elements.get(id));
@@ -61,7 +61,7 @@ test('a slow lookup does not drop the next public passage; duplicates and unveri
  assert.deepEqual(sent,[phrases[0]],'only one outbound lookup may be in flight');
  release.resolve();
  await Promise.all([first,second,same,third,unverified]);
- assert.deepEqual(sent,phrases.slice(0,2),'next valid passage is kept and the per-source cap still holds');
+ assert.deepEqual(sent,phrases,'every distinct valid passage is kept; duplicate and unverified source never dispatch');
 });
 
 test('disabling automatic search discards queued passages and the active response cannot repopulate the glossary',async(t)=>{
@@ -95,7 +95,7 @@ test('disabling automatic search discards queued passages and the active respons
 
 test('three vetted new terms in one paragraph are searched once each and reused after reload',async(t)=>{
  const mem=new Map(),els=new Map(),sent=[];
- const node=()=>({checked:false,textContent:'',addEventListener(){},replaceChildren(){},append(){}});
+ const node=()=>({checked:false,textContent:'',dataset:{},children:[],setAttribute(k,v){if(k==='data-evidence-authority')this.dataset.evidenceAuthority=v;},addEventListener(){},replaceChildren(...nodes){this.children=nodes;},append(...nodes){this.children.push(...nodes);}});
  const $=key=>els.get(key)??(els.set(key,node()),els.get(key));
  const descriptors=new Map(['document','localStorage','fetch'].map(n=>[n,Object.getOwnPropertyDescriptor(globalThis,n)]));
  t.after(()=>{for(const [key,value] of descriptors){if(value)Object.defineProperty(globalThis,key,value);else delete globalThis[key];}});
@@ -115,6 +115,8 @@ test('three vetted new terms in one paragraph are searched once each and reused 
  const ui=initPublicCatalog($);
  await Promise.all([...queries,...queries].map(q=>ui.searchExcerpt(q)));
  assert.deepEqual(sent,queries.map(x=>x.discoverTerm));
+ const visible=$('public-excerpt-results').children;
+ assert.ok(visible.some(row=>row.dataset.evidenceAuthority==='reference-only'&&row.children.some(item=>typeof item==='string'&&item.includes('defect reduction'))),'each completed candidate has a durable visible non-approval status independent of the shared queue status');
  const restarted=initPublicCatalog($);
  const peer='f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677';
  assert.deepEqual([...restarted.apply(new Map(),sections,peer).keys()],sent);
@@ -130,4 +132,19 @@ test('explicit isolated contextual receiver does not read shared catalog, prefer
  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem(k){calls.push(['get',k]);return null;},setItem(k){calls.push(['set',k]);},removeItem(k){calls.push(['remove',k]);}}});Object.defineProperty(globalThis,'fetch',{configurable:true,value:()=>{calls.push(['fetch']);throw Error('network denied');}});
  const isolated=initPublicCatalog($,{allowNetwork:false,allowStorage:false});const sections=[{units:[{text:'Check the HT2345 part and chamber.'}]}];isolated.updateDocument(sections);isolated.startFor(sections);await isolated.searchExcerpt({documentDigest:'a'.repeat(64),sections,page:1,text:sections[0].units[0].text});isolated.apply(new Map(),sections,'a'.repeat(64));$('public-auto').onchange();$('public-lookup').onclick();$('public-catalog-clear').onclick();assert.deepEqual(calls,[]);
  initPublicCatalog($,{allowNetwork:false});assert.ok(calls.some(([kind])=>kind==='get'));assert.ok(calls.every(([kind])=>kind==='get'));
+});
+
+test('fixed ordinary catalog has no checkbox and ignores an obsolete saved off preference',async t=>{
+ const mem=new Map([['paperflow.verified-public-catalog.v1.auto.enabled','off']]),elements=new Map(),sent=[];
+ const el=()=>({textContent:'',children:[],addEventListener(){},replaceChildren(...nodes){this.children=nodes;},append(...nodes){this.children.push(...nodes);}});
+ const $=id=>{assert.notEqual(id,'public-auto','fixed workflow must not even access a checkbox');return elements.get(id)??(elements.set(id,el()),elements.get(id));};
+ const originals=new Map(['document','localStorage','fetch'].map(name=>[name,Object.getOwnPropertyDescriptor(globalThis,name)]));
+ t.after(()=>{for(const [name,d] of originals){if(d)Object.defineProperty(globalThis,name,d);else delete globalThis[name];}});
+ Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:el,createTextNode:text=>({text})}});
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)}});
+ Object.defineProperty(globalThis,'fetch',{configurable:true,value:async url=>{sent.push(url);return new Response(JSON.stringify({message:{items:[]}}),{headers:{'content-type':'application/json'}});}});
+ const catalog=initPublicCatalog($,{fixedAutomatic:true});
+ const documentDigest='1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82',text='Inspect graphite electrode performance in plasma etch.';
+ await catalog.searchExcerpt({documentDigest,sections:[{units:[{text}]}],page:1,text});assert.equal(sent.length,1);
+ const offline=initPublicCatalog($,{fixedAutomatic:true,allowNetwork:false,allowStorage:false});await offline.searchExcerpt({documentDigest,sections:[{units:[{text}]}],page:1,text});assert.equal(sent.length,1);
 });

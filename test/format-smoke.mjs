@@ -10,7 +10,14 @@ import { PDFDocument,PDFName,PDFRawStream, StandardFonts, rgb } from 'pdf-lib';
 import {createHash} from 'node:crypto';
 import PptxGenJS from 'pptxgenjs';
 
-const t='Degas Heater AB-042';
+const t='Degas Heater AB-042',titleTarget='除氣加熱器 AB-042';
+// The exact source owner must identify its own reading, not merely share a
+// section containing some unrelated bilingual term and the printed ID.
+function exactOfficeRow(sourceSections,targetSections,source){
+ const rows=[];
+ for(const [i,section] of sourceSections.entries())for(const [j,line] of section.split('\n').entries())if(line===source)rows.push(targetSections[i]?.split('\n')[j]??null);
+ return rows.length===1?rows[0]:null;
+}
 const docxName='設備手冊自動換行測試_部品AB-123456789012345678901234567890_synthetic.docx';
 const docxSrc={
  '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
@@ -19,10 +26,10 @@ const docxSrc={
 };
 const xlsxSrc={
  '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>',
- 'xl/workbook.xml':'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets><sheet name="Main" sheetId="1"/></sheets></workbook>',
+ 'xl/workbook.xml':'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Main" sheetId="1" r:id="rId1"/></sheets></workbook>',
  'xl/_rels/workbook.xml.rels':'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
- 'xl/worksheets/sheet1.xml':'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="39"/></cols><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" s="7"><f>SUM(C1:C5)</f><v>42</v></c><c r="C1"><v>2.5</v></c><c r="D1" t="inlineStr"><is><t>Inspect the Shaft</t></is></c><c r="E1" t="inlineStr"><is><t>Target</t></is></c></row></sheetData></worksheet>',
- 'xl/sharedStrings.xml':'<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>'+t+'</t></si></sst>',
+ 'xl/worksheets/sheet1.xml':'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="39"/></cols><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" s="7"><f>SUM(C1:C5)</f><v>42</v></c><c r="C1"><v>2.5</v></c><c r="D1" t="inlineStr"><is><t>Inspect the Shaft</t></is></c><c r="E1" t="inlineStr"><is><t>Target</t></is></c><c r="F1" t="inlineStr"><is><t>LITHIUS Pro™ Z</t></is></c></row></sheetData></worksheet>',
+ 'xl/sharedStrings.xml':'<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><r><t>Degas </t></r><r><t>Heater AB-042</t></r></si></sst>',
  'xl/styles.xml':'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font/></fonts></styleSheet>',
 };
 const imageOne='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMBAAZ/h1sAAAAASUVORK5CYII=';
@@ -123,6 +130,7 @@ try {
  }
  const witness=await page.evaluate(()=>globalThis.__formatAutoLifecycleWitness?.()).catch(()=>null);
  console.log('FORMAT_AUTO_LIFECYCLE',JSON.stringify(witness));
+ assert.ok(witness?.firstOcrLoad?.queue?.length===4&&witness.firstOcrLoad.queue.slice(0,3).some(stage=>stage==='pending'),'Actual OCR worker must begin while unrelated Office body work is still pending in mixed batch');
  assert.notEqual(await page.locator('#status').getAttribute('data-bad'),'true');
  assert.ok(await page.locator('#results pre').count()>0);
  for(const [name,b] of inputs){
@@ -135,7 +143,33 @@ try {
    assert.ok(await page.locator('#save').evaluate(x=>x.getBoundingClientRect().height>=44),'Download control tap target is too short');
   }
 
-  assert.ok(translated.some(x=>x.includes('除氣加熱器（Degas Heater）')&&x.includes('AB-042')),JSON.stringify(translated));
+  const original=await page.locator('#results pre[data-side="source"]').allTextContents();
+  if(name.endsWith('.pdf'))assert.equal(exactOfficeRow(original,translated,'The Degas Heater AB-042 is shown in this figure.'),'圖中顯示除氣加熱器 AB-042。');
+  else assert.equal(exactOfficeRow(original,translated,t),titleTarget);
+  if(!name.endsWith('.pdf')){
+   // Real original-format viewer is available before Save, from immutable
+   // archive source and the currently committed native XML, not a download.
+   await page.locator('#office-compare-open').click();
+   const panel=page.locator('#office-compare');
+   await panel.waitFor({state:'visible'});
+   const receipt=JSON.parse(await panel.getAttribute('data-receipt'));
+   assert.equal(receipt.schema,'office-layout-preview-v1');assert.equal(receipt.type,name.split('.').at(-1));
+   assert.ok(receipt.sourceUnits>0&&receipt.sourceMapped>0&&receipt.targetMapped>0&&receipt.translatedVisible>0);
+   assert.equal(receipt.originalFormatVerified,false);assert.equal(receipt.physicalAcceptance,'held');
+   const ownerSelector=name.endsWith('.xlsx')?'td[data-office-cell]':'.office-preview-paragraph';
+   const beforeRows=await page.locator('#office-compare-before '+ownerSelector).allTextContents(),afterRows=await page.locator('#office-compare-after '+ownerSelector).allTextContents();
+   assert.equal(exactOfficeRow(beforeRows,afterRows,t),titleTarget,'Exact original-format title owner must display its complete current glossary reading');
+   if(name.endsWith('.docx')){
+    assert.equal(exactOfficeRow(beforeRows,afterRows,'metal oxide resist'),'金屬氧化物光阻');
+    assert.equal(exactOfficeRow(beforeRows,afterRows,'Target'),'標靶');
+   }else if(name.endsWith('.xlsx')){assert.equal(exactOfficeRow(beforeRows,afterRows,'Target'),'靶材');assert.equal(exactOfficeRow(beforeRows,afterRows,'LITHIUS Pro™ Z'),'塗布顯影設備（LITHIUS Pro™ Z）');}
+   if(name.endsWith('.xlsx')){
+    for(const side of ['before','after'])assert.equal(await page.locator('#office-compare-'+side+' [data-office-formula="cached-only"]').textContent(),'42');
+    assert.equal(await page.locator('#office-compare-after [data-office-cell="0:2"]').textContent(),'2.5');
+   }
+   if(name.endsWith('.docx'))assert.ok(await page.locator('#office-compare-after table').count()>0);
+   await page.locator('#office-compare-close').click();
+  }
   // Snapshot the actual layout notice synchronously at the browser-download link.
   // This catches a delayed notice even when the history write completes before Playwright receives the download event.
   await page.evaluate(()=>{
@@ -155,22 +189,23 @@ try {
    name+': expected layout warning to be visible at download, not after history persistence');
   const bytes=await fs.readFile(await f.path());
   if(name.endsWith('docx')){
-   assert.match(translated.join(' '),/標靶（Target）/u);
+   assert.equal(exactOfficeRow(original,translated,'Target'),'標靶');
+   assert.equal(exactOfficeRow(original,translated,'metal oxide resist'),'金屬氧化物光阻');
    assert.match(translated.join(' '),/Aero-Coat/iu,'The hyphenated brand must not stop local translation or disappear');
    assert.match(translated.join(' '),/按下 Man Load（手動裝載）按鈕。見圖 3。/u);
    assert.match(translated.join(' '),/依正確程序及安全規範，從加熱器總成（Heater Assembly）拆下除氣加熱器（Degas Heater）的升降環（Lift Ring）（見圖 1、2）。/u);
    const z=unzipSync(bytes),xml=strFromU8(z['word/document.xml']);
-   assert.match(xml,/<w:jc w:val="center"/u);assert.match(xml,/<w:b/u);assert.match(xml,/<w:tbl>/u);assert.match(xml,/除氣加熱器（Degas Heater）/u);assert.match(xml,/Do not remove the Coil/u);assert.match(xml,/6\.3\.3 Press Man Load button/u);assert.match(xml,/塗布顯影設備（LITHIUS Pro™ Z）/u);assert.match(xml,/金屬氧化物光阻（metal oxide resist）/u);
+   assert.match(xml,/<w:jc w:val="center"/u);assert.match(xml,/<w:b/u);assert.match(xml,/<w:tbl>/u);assert.match(xml,/<w:t[^>]*>除氣加熱器 AB-042<\/w:t>/u);assert.match(xml,/<w:t[^>]*>標靶<\/w:t>/u);assert.match(xml,/Do not remove the Coil/u);assert.match(xml,/6\.3\.3 Press Man Load button/u);assert.match(xml,/塗布顯影設備（LITHIUS Pro™ Z）/u);assert.match(xml,/<w:t[^>]*>金屬氧化物光阻<\/w:t>/u);
    assert.equal(strFromU8(z['word/media/mock.bin']),docxSrc['word/media/mock.bin']);
   }else if(name.endsWith('.pptx')){
    assert.match(f.suggestedFilename(),/\.pptx$/u);
    assert.match((await page.locator('#results h3').allTextContents())[0],/^PPT 第 1 張/u);
-   assert.match(translated[0],/除氣加熱器（Degas Heater）.*AB-042/u);
+   assert.equal(exactOfficeRow([original[0]],[translated[0]],t),titleTarget);
    assert.match(translated.at(-1),/東京威力科創（Tokyo Electron）/u);
    const z=unzipSync(bytes);
    assert.equal(strFromU8(z[presPath]),pptOrder,'PPTX slide order and size must not be repacked by filename');
    const actual=strFromU8(z['ppt/slides/slide2.xml']),orig=strFromU8(pptInitial['ppt/slides/slide2.xml']);
-   assert.match(actual,/除氣加熱器（Degas Heater）/u);
+   assert.match(actual,/<a:t[^>]*>除氣加熱器 AB-042<\/a:t>/u);
    assert.match(actual,/<a:tbl>/u);
    assert.deepEqual(actual.match(/<a:(?:off|ext|rPr)\b[^>]*>/gu),orig.match(/<a:(?:off|ext|rPr)\b[^>]*>/gu),'Keep positioning, sizing and run styling');
    const pptUntouched=Object.keys(pptInitial).filter(k=>/^ppt\/(?:media|slideMasters|slideLayouts)\//u.test(k)||k.endsWith('.rels'));
@@ -178,9 +213,9 @@ try {
    for(const k of pptUntouched)assert.deepEqual(z[k],pptInitial[k],k+' must remain byte-identical');
    assert.match(strFromU8(z['ppt/notesSlides/notesSlide1.xml']),/東京威力科創/u);
   }else if(name.endsWith('xlsx')){
-   assert.match(translated.join(' '),/靶材（Target）/u);
+   assert.equal(exactOfficeRow(original,translated,'Target'),'靶材');
    const z=unzipSync(bytes),sheet=strFromU8(z['xl/worksheets/sheet1.xml']);
-   assert.match(sheet,/<f>SUM\(C1:C5\)<\/f><v>42<\/v>/u);assert.match(sheet,/<v>2\.5<\/v>/u);assert.match(sheet,/width="39"/u);assert.match(strFromU8(z['xl/sharedStrings.xml']),/除氣加熱器（Degas Heater）/u);assert.equal(strFromU8(z['xl/styles.xml']),xlsxSrc['xl/styles.xml']);
+   assert.match(sheet,/<f>SUM\(C1:C5\)<\/f><v>42<\/v>/u);assert.match(sheet,/<v>2\.5<\/v>/u);assert.match(sheet,/width="39"/u);assert.match(strFromU8(z['xl/sharedStrings.xml']),/<r><t[^>]*>除氣加熱器 AB-042<\/t><\/r><r><t(?:\s[^>]*)?\s*\/><\/r>/u);assert.match(sheet,/<t[^>]*>靶材<\/t>/u);assert.match(sheet,/<t[^>]*>塗布顯影設備（LITHIUS Pro™ Z）<\/t>/u);assert.equal(strFromU8(z['xl/styles.xml']),xlsxSrc['xl/styles.xml']);
   }else{
    assert.match(translated.join('\n'),/1\. 適用範圍 ······ 1\n2\. 目錄 ······ 2/u);
    assert.match(translated.join(' '),/圖 14：沾有沉積物的清潔研磨墊（ScrubPAD）/u);
@@ -288,7 +323,7 @@ try {
 
  const previewNote=await page.locator('#pdf-compare-note').textContent();
  assert.match(previewNote,/^自動翻譯預覽。第 2 頁至少 1 段保留英文，尚未校對。/u,'待校對案例預期須指出有英文未覆蓋，不可讓原稿看起來已完成');
- assert.ok(previewNote.endsWith('目前頁面套用與 PDF 匯出相同的排版。可安全放置的圖字譯文在圖旁，其餘列在閱讀對照；原圖不塗蓋。'),'既有的原圖保護與對照提示仍須存在');
+ assert.ok(previewNote.includes('目前頁面套用與 PDF 匯出相同的排版。可安全放置的圖字譯文在圖旁，其餘列在閱讀對照；原圖不塗蓋。'),'既有的原圖保護與對照提示仍須存在，不因後續真實完成狀態提示而失敗');
  assert.equal(await page.locator('#pdf-compare-stage').getAttribute('data-layout-pages'),'1','預覽只排版所選頁面');
  const pageTwoPixels=await page.locator('#pdf-compare-after').evaluate(x=>x.toDataURL());
  await page.evaluate(()=>{
@@ -334,7 +369,7 @@ try {
  assert.match(await reader.locator('#status').textContent(),/已讀回/u);
  assert.equal(await reader.locator('#queue .doc-tab').count(),4);
  await reader.locator('.doc-tab').filter({hasText:'synthetic.xlsx'}).click();
- assert.match(await reader.locator('#results pre').first().textContent(),/除氣加熱器（Degas Heater）/u);
+ assert.equal(exactOfficeRow(await reader.locator('#results pre[data-side="source"]').allTextContents(),await reader.locator('#results pre[data-side="translation"]').allTextContents(),t),titleTarget);
  assert.ok(await reader.locator('#save').isEnabled(),'Closed/reopened workspace can export without retranslating');
  assert.deepEqual(attempted,[]);assert.deepEqual(errors,[]);
  console.log('ACTUAL EMBEDDED MODEL + NETWORK OFF + PDF/DOCX/PPTX/XLSX OK');

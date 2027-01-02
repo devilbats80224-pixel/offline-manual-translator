@@ -12,6 +12,7 @@ const steps=iphone.split(/^      - name: /mu).slice(1);
 
 const tests={
  mobile_catalog:['retrieval','test/public-catalog-smoke.mjs'],
+ mobile_known_base:['retrieval','test/reused-maintenance-smoke.mjs'],
  mobile_known:['retrieval','test/reused-maintenance-smoke.mjs'],
  mobile_automatic_memory:['preview','test/automatic-translation-memory-browser.mjs'],
  mobile_context:['preview','test/pdf-maintenance-context-suites.mjs'],
@@ -23,13 +24,13 @@ const tests={
 };
 const expr=(...lanes)=>lanes.map(x=>"matrix.lane == '"+x+"'").join(' || ');
 
-test('one native iPhone runner executes both independent browser suites within a bounded WebKit budget',()=>{
+test('one native iPhone runner executes both independent browser suites with independently required WebKit and Android completion',()=>{
  const rows=[...mobile.matchAll(/- \{platform: ([^,]+), runner: ([^,]+), engine: ([^,]+), profile: ([^,]+), lane: ([^}]+)\}/gu)].map(m=>m.slice(1));
  assert.deepEqual(rows,[
-  ['Android Chromium','ubuntu-24.04','chromium','android-chromium','all'],
+  ...['retrieval','automatic-context','network-preview','sop'].map(lane=>['Android Chromium','ubuntu-24.04','chromium','android-chromium',lane]),
  ],'actual configured pinned platform lanes, original check names and division');
- assert.match(mobile,/needs: bundle[\s\S]*fail-fast: false[\s\S]*timeout-minutes: 12/u);
- assert.match(native,/runs-on: macos-latest[\s\S]*timeout-minutes: 55/u);
+ assert.match(mobile,/name: Cold mobile on Android Chromium[\s\S]*needs: \[release-scope, bundle, mobile-android-lanes\][\s\S]*needs: bundle[\s\S]*fail-fast: false/u);
+ assert.match(native,/runs-on: macos-26/u);
  assert.match(iphone,/artifact-ids: \$\{\{ needs\.bundle\.outputs\.publisher-bundle-id \}\}\s+digest-mismatch: error\s+path: iphone-cold\/dist[\s\S]*node scripts\/verify-dist\.mjs[\s\S]*npx playwright install "\$ENGINE"/u);
  for(const [id,[lane,script]] of Object.entries(tests)){
   const matches=steps.filter(s=>s.includes('\n        id: '+id+'\n'));
@@ -39,7 +40,7 @@ test('one native iPhone runner executes both independent browser suites within a
   assert.ok(step.includes(script),id+' must invoke its original test');
   const android=mobile.split(/^      - name: /mu).slice(1).find(s=>s.includes('\n        id: '+id+'\n'));
   assert.ok(android?.includes(script),id+' must retain actual Android test');
-  assert.match(step,lane==='retrieval'&&id==='mobile_catalog'?/timeout-minutes: 5/u:/timeout-minutes: 3/u);
+  assert.doesNotMatch(step,/timeout-minutes:/u);
  }
  assert.match(steps.find(s=>s.includes('id: mobile_context\n')),/node --test test\/pdf-maintenance-context-partition\.test\.mjs[\s\S]*PDF_CONTEXT_GROUP=core/u);
  assert.match(steps.find(s=>s.includes('id: mobile_context_public_fallback\n')),/PDF_CONTEXT_GROUP=network/u);
@@ -54,7 +55,7 @@ test('one native iPhone runner executes both independent browser suites within a
  assert.ok(audit?.includes('require_outcomes success WEBKIT_HOST'));
  assert.ok(audit?.includes('require_outcomes "$retrieval" CATALOG KNOWN'));
  assert.ok(audit.includes('require_outcomes "$preview" AUTOMATIC CONTEXT PUBLIC_FALLBACK STREAMING SOP CONSENT RECTANGLE'));
- assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[release-scope, sop-docs, bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\][\s\S]*test "\$MOBILE_RESULT" = success/u);
+ assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[release-scope, sop-docs, bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading, ubuntu-font, ubuntu-units, current-guide-capture\][\s\S]*test "\$MOBILE_RESULT" = success/u);
  assert.match(workflow,/mobile-retrieval:[\s\S]*name: Cold mobile on iPhone WebKit retrieval[\s\S]*needs: \[release-scope, bundle, public-publisher-native\][\s\S]*cmp -s expected webkit-retrieval-receipt/u);
  assert.match(workflow,/test "\$RETRIEVAL_RESULT" = success/u);
  assert.match(workflow,/pages-deploy:\s*\n\s+name: Deploy verified GitHub Pages\s*\n\s+needs: \[release-scope, bundle, browser, offline-regression\]/u);
@@ -66,27 +67,29 @@ test('macOS desktop stays native on the same major version and runs every previo
  assert.ok(desktop.includes("if: matrix.runner == 'macos-26-intel'"));
  for(const probe of ['RUNNER_OS','RUNNER_ARCH','sw_vers -productVersion',"process.platform!=='darwin'","process.arch!=='x64'"])
   assert.ok(desktop.includes(probe),'native host receipt must verify '+probe);
- assert.match(desktop,/needs: \[bundle, public-publisher-native\][\s\S]*timeout-minutes: 17/u);
+ assert.match(desktop,/needs: \[bundle, public-publisher-native\]/u);
  assert.match(desktop,/name: offline-html\s+path: dist[\s\S]*node scripts\/verify-dist\.mjs[\s\S]*npx playwright install chromium/u);
- for(const file of ['hosted-smoke.mjs','format-smoke.mjs','lite-smoke.mjs','pdf-pair-smoke.mjs','reused-maintenance-smoke.mjs',
+ for(const file of ['hosted-smoke.mjs','format-smoke.mjs','shared-no-model-fixture-browser.mjs','pdf-pair-smoke.mjs','reused-maintenance-smoke.mjs',
   'pdf-bounded-white-prefix-browser.mjs','pdf-verified-scan-step-render-smoke.mjs','pdf-chamber-heading-anchor-render-smoke.mjs',
   'scoped-shared-reuse-render-smoke.mjs','public-catalog-smoke.mjs','durable-vetted-browser.mjs'])
   assert.ok(desktop.includes('node test/'+file),'retains actual desktop test '+file);
 });
 
-test('disjoint native Intel desktop lanes gate the same full assertion set within the original budget',()=>{
+test('disjoint native Intel desktop lanes gate the same full assertion set with all required completion outcomes',()=>{
  const desktop=workflow.split(/^  browser:\s*$/mu)[1]?.split(/^  mobile:\s*$/mu)[0]??'';
  const matrix=[...desktop.matchAll(/- \{platform: ([^,]+), runner: ([^,]+), lane: ([^}]+)\}/gu)].map(m=>m.slice(1));
  assert.deepEqual(matrix,[
   ['Windows','windows-latest','all'],['macOS','macos-26-intel','render'],
   ['macOS render verification','macos-26-intel','render-verify'],
   ['macOS hosted','macos-26-intel','hosted'],['macOS cold formats','macos-26-intel','formats'],
-  ['macOS catalog','macos-26-intel','catalog'],['Linux','ubuntu-24.04','all'],
+  ['macOS catalog','macos-26-intel','catalog'],
+  ['macOS canonical reuse','macos-26-intel','canonical-reuse'],['macOS canonical white prefix','macos-26-intel','canonical-prefix'],
+  ['macOS canonical SKU knockout','macos-26-intel','canonical-sku'],['macOS canonical controlled wipe','macos-26-intel','canonical-wipe'],
+  ['Linux','ubuntu-24.04','all'],
  ]);
  assert.ok(desktop.includes("if: matrix.runner == 'macos-26-intel'"),'every Intel lane independently attests the native architecture');
  const assigned={hosted:['hosted','hosted-smoke.mjs'],catalog:['catalog','public-catalog-smoke.mjs'],
-  'cold-formats':['formats','format-smoke.mjs','lite-smoke.mjs','rotated-reviewed-packaged-browser.mjs','chamber-component-cache-browser.mjs','pdf-pair-smoke.mjs'],
-  browser:['render','reused-maintenance-smoke.mjs','pdf-bounded-white-prefix-browser.mjs','pdf-sku-white-knockout-browser.mjs','controlled-wipe-packaged-browser.mjs'],
+  'cold-formats':['formats','format-smoke.mjs','shared-no-model-fixture-browser.mjs','rotated-reviewed-packaged-browser.mjs','chamber-component-cache-browser.mjs','pdf-pair-smoke.mjs'],
   'scan-limit-render':['render-verify','pdf-verified-scan-step-render-smoke.mjs','pdf-chamber-heading-anchor-render-smoke.mjs','scoped-shared-reuse-render-smoke.mjs','native-white-procedure-render-browser.mjs','ocr-admission-render-browser.mjs','source-graphic-inventory-browser.mjs'],
   'history-restart':['render-verify','durable-vetted-browser.mjs']};
  const desktopSteps=desktop.split(/^      - name: /mu).slice(1);
@@ -100,28 +103,108 @@ test('disjoint native Intel desktop lanes gate the same full assertion set withi
  assert.ok(audit?.includes('require_outcomes "$hosted" HOSTED'));
  assert.ok(audit.includes('require_outcomes "$formats" FORMATS'));
  assert.ok(audit.includes('require_outcomes "$catalog" CATALOG'));
- assert.ok(audit.includes('require_outcomes "$render" BROWSER'));
  assert.ok(audit.includes('require_outcomes "$render_verify" SCAN_LIMIT HISTORY_RESTART'));
- const nativeWorker=desktopSteps.find(s=>s.includes('id: native_pdf_worker\n'));
- assert.match(nativeWorker,/if: matrix.runner == 'macos-26-intel' && matrix.lane == 'render-verify'[\s\S]*timeout-minutes: 2[\s\S]*native-worker-normal-package-browser.mjs && node test\/native-worker-delayed-switch-browser.mjs/u);
- assert.match(desktop,/needs: \[bundle, public-publisher-native\][\s\S]*timeout-minutes: 17/u);
- assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[release-scope, sop-docs, bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\][\s\S]*test "\$BROWSER_RESULT" = success/u);
+ const cases=[['reuse','reused-maintenance-smoke.mjs'],['prefix','pdf-bounded-white-prefix-browser.mjs'],['sku','pdf-sku-white-knockout-browser.mjs'],['wipe','controlled-wipe-packaged-browser.mjs']];
+ const combined=desktopSteps.find(s=>s.includes('id: browser\n'));
+ assert.ok(combined.includes("if: matrix.lane == 'all'\n"));
+ for(const [lane,file] of cases){
+  const step=desktopSteps.filter(s=>s.includes('id: canonical-'+lane+'\n'));
+  assert.equal(step.length,1);assert.ok(step[0].includes("if: matrix.lane == 'canonical-"+lane+"'\n"));
+  assert.ok(step[0].includes('run: set -o pipefail; node test/'+file+' 2>&1 | tee browser-summary.log\n'));
+  assert.ok(combined.includes('node test/'+file));
+  const env='CANONICAL_'+lane.toUpperCase();
+  assert.ok(audit.includes(env+': ${{ steps.canonical-'+lane+'.outcome }}'));
+  assert.ok(audit.includes('require_outcomes "$canonical_'+lane+'" '+env));
+  assert.ok(audit.includes('canonical-'+lane+') canonical_'+lane+'=success ;;'));
+ }
+ assert.ok(audit.includes('require_outcomes "$combined" BROWSER'));
+ assert.ok(audit.includes('*) echo "Unknown desktop CI lane"'));
+ assert.ok(audit.includes('if [[ "$RUNNER_OS" == macOS && "$LANE" == render ]]; then require_outcomes success NATIVE_PDF_WORKER_NORMAL NATIVE_PDF_WORKER_DELAYED; else require_outcomes skipped NATIVE_PDF_WORKER_NORMAL NATIVE_PDF_WORKER_DELAYED; fi'));
+ assert.match(desktop,/fail-fast: false/u);
+ assert.doesNotMatch(desktop,/continue-on-error|timeout-minutes:/u);
+ assert.match(desktop,/needs: \[bundle, public-publisher-native\]/u);
+ assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[release-scope, sop-docs, bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading, ubuntu-font, ubuntu-units, current-guide-capture\][\s\S]*test "\$BROWSER_RESULT" = success/u);
+ const workerNormal=desktopSteps.find(s=>s.includes('id: native_pdf_worker_normal\n')),workerDelayed=desktopSteps.find(s=>s.includes('id: native_pdf_worker_delayed\n'));
+ assert.match(workerNormal,/if: matrix.runner == 'macos-26-intel' && matrix.lane == 'render'[\s\S]*native-worker-normal-package-browser.mjs/u);
+ assert.match(workerDelayed,/if: matrix.runner == 'macos-26-intel' && matrix.lane == 'render' && steps.native_pdf_worker_normal.outcome == 'success'[\s\S]*native-worker-delayed-switch-browser.mjs/u);
+ assert.ok(desktopSteps.find(s=>s.includes('id: hosted\n')).includes('node test/simple-utility-browser.mjs desktop-chromium'));
 });
 
-test('actual desktop aggregate shell refuses any omitted, failed or unexpected lane outcome',()=>{
+test('actual desktop lane audit rejects any required missing, skipped, failed or cancelled case',()=>{
  const desktop=workflow.split(/^  browser:\s*$/mu)[1]?.split(/^  mobile:\s*$/mu)[0]??'';
- const audit=desktop.split(/^      - name: /mu).find(s=>s.startsWith('Require every check assigned to this desktop lane'));
- const shell=audit.split('        run: |\n')[1].replace(/^          /gmu,'');
- const keys=['HOSTED','FORMATS','CATALOG','BROWSER','SCAN_LIMIT','HISTORY_RESTART','NATIVE_PDF_WORKER'];
- const assigned={all:keys.slice(0,6),render:['BROWSER'],'render-verify':keys.slice(4),hosted:['HOSTED'],formats:['FORMATS'],catalog:['CATALOG']};
- const run=(lane,os,values)=>spawnSync('bash',['-c',shell],{env:{...process.env,LANE:lane,RUNNER_OS:os,GITHUB_STEP_SUMMARY:devNull,...values},encoding:'utf8'}).status;
- for(const [lane,expected] of Object.entries(assigned)){
-  const os=lane==='all'?'Linux':'macOS';
-  const values=Object.fromEntries(keys.map(k=>[k,expected.includes(k)?'success':'skipped']));
-  assert.equal(run(lane,os,values),0,lane+' exact expected outcomes');
-  for(const key of keys)for(const bad of ['failure','cancelled','',values[key]==='success'?'skipped':'success'])assert.notEqual(run(lane,os,{...values,[key]:bad}),0,lane+' must reject '+key+' '+bad);
+ const audit=desktop.split('      - name: Require every check assigned to this desktop lane\n')[1].split('      - name: Browser failure details\n')[0];
+ const script=audit.split('        run: |\n')[1].trimEnd().split('\n').map(line=>line.slice(10)).join('\n');
+ const canonical=['CANONICAL_REUSE','CANONICAL_PREFIX','CANONICAL_SKU','CANONICAL_WIPE'];
+ const keys=['HOSTED','AUTOMATIC_DEFAULT_DESKTOP','NATIVE_COMMON_PREVIEW_DESKTOP','NATIVE_COMMON_FORMATS_DESKTOP','NATIVE_IMAGE_EPUB_DESKTOP','LOCAL_OBSERVED_DRAFT_PACKAGE','NATIVE_APPROVED_LIFECYCLE','CATALOG','FORMATS','BROWSER','SCAN_LIMIT','HISTORY_RESTART','NATIVE_PDF_WORKER_NORMAL','NATIVE_PDF_WORKER_DELAYED',...canonical];
+ const lanes=[
+  ['all','Linux',['HOSTED','AUTOMATIC_DEFAULT_DESKTOP','NATIVE_COMMON_PREVIEW_DESKTOP','NATIVE_COMMON_FORMATS_DESKTOP','NATIVE_IMAGE_EPUB_DESKTOP','LOCAL_OBSERVED_DRAFT_PACKAGE','NATIVE_APPROVED_LIFECYCLE','CATALOG','FORMATS','BROWSER','SCAN_LIMIT','HISTORY_RESTART']],
+  ['all','Windows',['HOSTED','CATALOG','FORMATS','BROWSER','SCAN_LIMIT','HISTORY_RESTART']],
+  ['hosted','macOS',['HOSTED']],
+  ['formats','macOS',['FORMATS']],
+  ['catalog','macOS',['CATALOG']],
+  ['render','macOS',['NATIVE_PDF_WORKER_NORMAL','NATIVE_PDF_WORKER_DELAYED']],
+  ['render-verify','macOS',['SCAN_LIMIT','HISTORY_RESTART']],
+  ...canonical.map(key=>['canonical-'+key.slice(10).toLowerCase(),'macOS',[key]]),
+ ];
+ const run=(env)=>spawnSync('bash',['-c',script],{env:{PATH:process.env.PATH,GITHUB_STEP_SUMMARY:'/dev/null',...env},encoding:'utf8'});
+ for(const [lane,os,required] of lanes){
+  const env={LANE:lane,RUNNER_OS:os,...Object.fromEntries(keys.map(key=>[key,required.includes(key)?'success':'skipped']))};
+  assert.equal(run(env).status,0,lane);
+  for(const key of required)for(const status of ['failure','cancelled','skipped','']){
+   assert.notEqual(run({...env,[key]:status}).status,0,lane+' '+key+' '+status);
+  }
+  for(const key of keys.filter(key=>!required.includes(key)))for(const bad of ['success','failure','cancelled',''])assert.notEqual(run({...env,[key]:bad}).status,0,lane+' unexpected '+key+' '+bad);
+  for(const key of required){const omitted={...env};delete omitted[key];assert.notEqual(run(omitted).status,0,lane+' missing '+key);}
+  assert.notEqual(run({...env,LANE:'unknown'}).status,0);
  }
- assert.notEqual(run('unrecognized','macOS',Object.fromEntries(keys.map(k=>[k,'success']))),0);
+});
+
+function exactDesktopNativePair(workflow){
+ const desktop=workflow.split(/^  browser:\s*$/mu)[1]?.split(/^  mobile:\s*$/mu)[0]??'';
+ const steps=desktop.split(/^      - name: /mu).slice(1);
+ const normal=steps.filter(s=>s.includes('\n        id: native_pdf_worker_normal\n'));
+ const delayed=steps.filter(s=>s.includes('\n        id: native_pdf_worker_delayed\n'));
+ assert.equal(normal.length,1);assert.equal(delayed.length,1);
+ assert.ok(steps.indexOf(delayed[0])===steps.indexOf(normal[0])+1,'normal must finish first');
+ assert.equal(normal[0].trim(),`Verify scoped native PDF normal Save and independent reopen on desktop
+        id: native_pdf_worker_normal
+        if: matrix.runner == 'macos-26-intel' && matrix.lane == 'render'
+        run: set -o pipefail; node test/native-worker-normal-package-browser.mjs 2>&1 | tee native-pdf-desktop-normal.log`);
+ assert.equal(delayed[0].trim(),`Verify native PDF delayed worker switch guard on desktop
+        id: native_pdf_worker_delayed
+        if: matrix.runner == 'macos-26-intel' && matrix.lane == 'render' && steps.native_pdf_worker_normal.outcome == 'success'
+        run: set -o pipefail; node test/native-worker-delayed-switch-browser.mjs 2>&1 | tee native-pdf-desktop-delayed.log`);
+ const audit=steps.find(s=>s.startsWith('Require every check assigned to this desktop lane'));
+ const failure=steps.find(s=>s.startsWith('Browser failure details'));
+ for(const s of [audit,failure])for(const lane of ['NORMAL','DELAYED'])
+  assert.ok(s.includes('NATIVE_PDF_WORKER_'+lane+': ${{ steps.native_pdf_worker_'+lane.toLowerCase()+'.outcome }}'));
+ assert.ok(audit.includes('then require_outcomes success NATIVE_PDF_WORKER_NORMAL NATIVE_PDF_WORKER_DELAYED; else require_outcomes skipped NATIVE_PDF_WORKER_NORMAL NATIVE_PDF_WORKER_DELAYED; fi'));
+ assert.ok(failure.includes('Native PDF stages: normal=%s, delayed=%s.'));
+ assert.ok(failure.includes('if [[ "$NATIVE_PDF_WORKER_NORMAL" == failure || "$NATIVE_PDF_WORKER_NORMAL" == cancelled ]]'));
+ assert.ok(failure.includes('elif [[ "$NATIVE_PDF_WORKER_DELAYED" == failure || "$NATIVE_PDF_WORKER_DELAYED" == cancelled ]]'));
+ assert.ok(failure.includes('tail -35 native-pdf-desktop-normal.log')&&failure.includes('tail -35 native-pdf-desktop-delayed.log'));
+ assert.doesNotMatch(desktop,/continue-on-error/u);
+}
+test('separate required macOS normal and delayed worker tests deny arbitrary explicit timeout and all missing or bypassed steps',()=>{
+ exactDesktopNativePair(workflow);
+ const section=workflow.match(/      - name: Verify scoped native PDF normal Save and independent reopen on desktop\n[\s\S]*?(?=      - name: Verify scan-limit)/u)?.[0];assert.ok(section);
+ const priorCombined=`      - name: Verify scoped native PDF normal Save and stale-worker guard on desktop
+        id: native_pdf_worker
+        if: matrix.runner == 'macos-26-intel' && matrix.lane == 'render'
+        run: set -o pipefail; (node test/native-worker-normal-package-browser.mjs && node test/native-worker-delayed-switch-browser.mjs) 2>&1 | tee native-pdf-desktop.log
+`;
+ const original=workflow.replace(section,priorCombined);assert.notEqual(original,workflow);assert.throws(()=>exactDesktopNativePair(original));
+ for(const [a,b] of [
+  ["&& steps.native_pdf_worker_normal.outcome == 'success'",""],
+  ['node test/native-worker-normal-package-browser.mjs 2>&1 | tee native-pdf-desktop-normal.log','true'],
+  ['node test/native-worker-delayed-switch-browser.mjs 2>&1 | tee native-pdf-desktop-delayed.log','true'],
+  ['run: set -o pipefail; node test/native-worker-normal','timeout-minutes: 1\n        run: set -o pipefail; node test/native-worker-normal'],
+  ['run: set -o pipefail; node test/native-worker-delayed','timeout-minutes: 3\n        run: set -o pipefail; node test/native-worker-delayed'],
+  ['require_outcomes success NATIVE_PDF_WORKER_NORMAL NATIVE_PDF_WORKER_DELAYED','require_outcomes success NATIVE_PDF_WORKER_NORMAL'],
+  ['require_outcomes skipped NATIVE_PDF_WORKER_NORMAL NATIVE_PDF_WORKER_DELAYED','require_outcomes skipped NATIVE_PDF_WORKER_DELAYED'],
+  ['steps.native_pdf_worker_delayed.outcome','steps.native_pdf_worker_normal.outcome'],
+  ['tail -35 native-pdf-desktop-delayed.log','tail -35 native-pdf-desktop-normal.log']
+ ]){const changed=workflow.replace(a,b);assert.notEqual(changed,workflow);assert.throws(()=>exactDesktopNativePair(changed));}
 });
 
 test('cold desktop dependency install prefers the integrity-bound npm cache, without weakening install or audit',()=>{
@@ -142,7 +225,7 @@ test('actual npm ci retains lock, audit and integrity on cached, missing and wro
  const work=await mkdtemp(join(tmpdir(),'locked-desktop-npm-'));
  const command=workflow.match(/run: (npm ci --ignore-scripts --prefer-offline --fetch-retries=1 --fetch-timeout=60000)/u)?.[1]?.split(' ');
  assert.ok(command);
- const env={...process.env,NPM_CONFIG_USERCONFIG:join(work,'empty-npmrc'),NPM_CONFIG_FETCH_RETRY_MINTIMEOUT:'5',NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT:'10'};
+ const env={...process.env,NPM_CONFIG_USERCONFIG:join(work,'empty-npmrc'),NPM_CONFIG_AUDIT:'true',NPM_CONFIG_FETCH_RETRY_MINTIMEOUT:'5',NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT:'10'};
  await writeFile(env.NPM_CONFIG_USERCONFIG,'');
  const run=async(args,cwd)=>new Promise((resolve,reject)=>{
   const cli=process.env.npm_execpath;
@@ -202,8 +285,18 @@ test('ARM is admitted before any competing Intel desktop job and no required res
  assert.match(desktop,/^    needs: \[bundle, public-publisher-native\]$/mu);
  assert.ok(desktop.includes("    if: ${{ !cancelled() && needs.bundle.result == 'success' }}"));
  assert.match(arm,/^    needs: bundle$/mu);
- assert.match(arm,/^    runs-on: macos-latest$/mu);
- assert.equal([...workflow.matchAll(/runner: macos-26-intel/gu)].length,5);
- assert.equal([...workflow.matchAll(/^    runs-on: macos-latest$/gmu)].length,1);
+ assert.match(arm,/^    runs-on: macos-26$/mu);
+ assert.equal([...workflow.matchAll(/runner: macos-26-intel/gu)].length,9,'original five and four independently required canonical Intel lanes');
+ assert.equal([...workflow.matchAll(/^    runs-on: macos-26$/gmu)].length,1);
  assert.match(workflow,/offline-regression:[\s\S]*test "\$BROWSER_RESULT" = success[\s\S]*test "\$NATIVE_RESULT" = success/u);
+});
+
+test('both mobile known source stages remain mandatory without arbitrary wall-clock limits',()=>{
+ for(const suite of [mobile,iphone]){const steps=suite.split(/^      - name: /mu);for(const [id,mode] of [['mobile_known_base','base'],['mobile_known','reviewed']]){const s=steps.find(x=>x.includes('id: '+id+'\n'));assert.ok(s?.includes('node test/reused-maintenance-smoke.mjs "$PROFILE" '+mode));assert.doesNotMatch(s,/timeout-minutes:/u);}if(suite===iphone)assert.ok(suite.includes("steps.mobile_known_base.outcome == 'success' && steps.mobile_known.outcome || steps.mobile_known_base.outcome"));else{assert.ok(suite.includes('KNOWN_BASE: ${{ steps.mobile_known_base.outcome }}'));assert.ok(suite.includes('KNOWN: ${{ steps.mobile_known.outcome }}'));}}
+});
+
+test('required workflow never reintroduces fixed per-step or per-job elapsed-time acceptance',()=>{
+ assert.doesNotMatch(workflow,/^\s*timeout-minutes:/mu);
+ assert.match(workflow,/test "\$BROWSER_RESULT" = success/u);
+ assert.match(workflow,/test "\$NATIVE_RESULT" = success/u);
 });

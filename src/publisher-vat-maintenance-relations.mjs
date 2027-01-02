@@ -6,6 +6,14 @@ const S=x=>x+' 無塵清潔海綿',W=x=>x+' 高纖無塵布',A=x=>x+' 無塵泡�
 const P=x=>x+' 鑽石研磨墊',T=x=>x+' 鑽石研磨頭';
 export function readPublisherVatMaintenance(t,ctx){
  if(!ctx)return null;let m;
+ // A complete manufacturer and series designation is not financial VAT.
+ // Restrict In-Place to the actual PM title and retain printed series.
+ if((m=t.match(/^(VAT Series [1-9]\d{0,2}) Pendulum Valve In-Place$/iu))&&
+    /^VACUUM CHAMBER PM TECHNIQUE$/iu.test(ctx.prev??'')&&/^OBJECTIVE:$/iu.test(ctx.next??''))
+  return m[1]+' 鐘擺閥原位保養';
+ if((m=t.match(/^(VAT Series [1-9]\d{0,2}) Pendulum Valve$/iu))&&
+    /^Vacuum Chamber Components:$/iu.test(ctx.prev??''))
+  return m[1]+' 鐘擺閥';
  // A complete valve-maintenance product heading, not a financial VAT token
  // or an arbitrary short phrase from a different document.
  if((m=t.match(/^VAT Valve (PM|Preventive Maintenance) Kit(:)?$/iu))&&

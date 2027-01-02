@@ -1,0 +1,43 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createAutomaticExcerptFallback} from '../src/public-sentence-fallback.mjs';
+import {captureOnlineDraftContext,makeOnlineDraft,reusableOnlineDraft} from '../src/online-draft-memory.mjs';
+const source='A small blue marker sits beside a blank card.',target='一個小藍色標記位於空白卡片旁。';
+const label=(text=source,confidence=94)=>({text,confidence,kind:'label',box:[1,1,5,3],figure:[0,0,10,10]});
+const fixture=(text=source,confidence=94,neighbor='A second marker appears nearby.')=>{const labels=[label(text,confidence),label(neighbor)],doc={sections:[{units:[{text:'A plain diagram appears on this page.'},{text:'Another figure is shown.'}]}]};return {job:{file:{name:'synthetic.pdf'},doc},doc,labels};};
+const owner=(f,n=0)=>({page:1,labels:f.labels,pageSection:f.doc.sections[0],ordinal:n,unit:f.labels[n],current:()=>true});
+const inpt=(f,n=0,extra={})=>({job:f.job,imageOwner:owner(f,n),unit:f.labels[n],failed:{untranslated:true},current:()=>true,terms:new Map(),...extra});
+const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)}};
+test('actual attached high confidence image owner can supply one ordinary excerpt via the same job quota, never confidential or held OCR',async()=>{
+ const calls=[],run=createAutomaticExcerptFallback({storage:storage(),delay:async()=>{},fetcher:async(u,opts)=>{calls.push(u.searchParams.get('q'));assert.equal(opts.body,undefined);return new Response(JSON.stringify({responseStatus:200,responseData:{translatedText:target}}));}});
+ const f=fixture();assert.equal(await run(inpt(f)),target);assert.equal(await run(inpt(f)),null);
+ assert.equal(await run(inpt(fixture(source,72))),null);
+ assert.equal(await run(inpt(fixture(source,94,'Confidential – no distribution.'))),null);
+ const detached=fixture();assert.equal(await run(inpt(detached,0,{imageOwner:{...owner(detached),pageSection:{units:[]}}})),null);
+ const uncertain=fixture();uncertain.labels[0].readingOnly=true;assert.equal(await run(inpt(uncertain)),null);
+ const secret=fixture('The password is a fictional secret.');assert.equal(await run(inpt(secret)),null);
+ const tiny=fixture();tiny.doc.sections[0].units=[];tiny.labels.pop();assert.equal(await run(inpt(tiny)),null);
+ assert.deepEqual(calls,[source]);
+});
+test('image draft reuse stays in the same real image context, scope, and current identity; body draft key is distinct',async()=>{
+ const f=fixture(),params={doc:f.doc,imageOwner:owner(f),scope:'fab',profile:'fab'},ctx=await captureOnlineDraftContext(params);
+ assert.ok(ctx);const record=makeOnlineDraft(ctx,target,new Map());assert.ok(record);
+ const same=fixture();const reused=await captureOnlineDraftContext({doc:same.doc,imageOwner:owner(same),scope:'fab',profile:'fab'});
+ assert.equal(reusableOnlineDraft([record],reused,new Map()),target);
+ const different=fixture(source,94,'A different picture appears nearby.');
+ assert.equal(reusableOnlineDraft([record],await captureOnlineDraftContext({doc:different.doc,imageOwner:owner(different),scope:'fab',profile:'fab'}),new Map()),null);
+ assert.equal(reusableOnlineDraft([record],await captureOnlineDraftContext({...params,scope:'fab:other'}),new Map()),null);
+ f.labels[0].text='A changed blue marker appears.';assert.equal(ctx.current(),false);assert.equal(reusableOnlineDraft([record],ctx,new Map()),null);
+ const body={sections:[{units:[{text:source},{text:'A second marker appears nearby.'}]}]};const bodyCtx=await captureOnlineDraftContext({doc:body,section:0,ordinal:0,unit:body.sections[0].units[0],scope:'fab',profile:'fab'});
+ assert.notEqual(bodyCtx.key,record.key);
+});
+test('body and image share the same per-job duplicate and daily quota; owner changes during response revoke the draft',async()=>{
+ const f=fixture();f.doc.sections[0].units[0].text=source;
+ let calls=0;const disk=storage(),run=createAutomaticExcerptFallback({storage:disk,delay:async()=>{},fetcher:async()=>{calls++;return new Response(JSON.stringify({responseStatus:200,responseData:{translatedText:target}}));}});
+ const body={job:f.job,section:0,ordinal:0,unit:f.doc.sections[0].units[0],failed:{untranslated:true},current:()=>true,terms:new Map()};
+ assert.equal(await run(body),target);assert.equal(await run(inpt(f)),null);assert.equal(calls,1);
+ const g=fixture(),late=createAutomaticExcerptFallback({storage:disk,delay:async()=>{},fetcher:async()=>{g.labels[0].confidence=70;return new Response(JSON.stringify({responseStatus:200,responseData:{translatedText:target}}));}});
+ assert.equal(await late(inpt(g)),null);
+ disk.setItem('paperflow.public-sentence-budget.v1',JSON.stringify({day:new Date().toISOString().slice(0,10),bytes:4999}));
+ let reason;assert.equal(await run(inpt(fixture(),0,{onUnavailable:x=>reason=x})),null);assert.equal(reason,'quota');assert.equal(calls,1);
+});

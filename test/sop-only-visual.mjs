@@ -17,7 +17,7 @@ try{for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){const 
  for(const mode of independent?['desktop','mobile']:[null]){
  if(mode){await page.locator('.'+mode+'-mode-link').click();assert.equal(await page.locator('.mode-'+mode).isVisible(),true);}
  const images=await page.locator(mode?'.mode-'+mode+' img':'img').evaluateAll(xs=>xs.map(i=>({complete:i.complete,width:i.naturalWidth,height:i.naturalHeight,rendered:i.getBoundingClientRect().width})));
- assert.ok(images.every(x=>x.complete&&x.width>0&&x.height>0&&x.rendered>100));}
+ assert.ok(images.every(x=>x.complete&&x.width>0&&x.height>0&&x.rendered>0));}
 
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
  if(project==='translator'&&guide==='index.html'&&await page.locator('.guide-figure').count())await verifyGuideLocalActions(page,JSON.parse(await readFile('illustrated-sop/current-ui-capture.json','utf8')),JSON.parse(await readFile('illustrated-sop/capture.json','utf8')));

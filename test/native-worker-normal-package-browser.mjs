@@ -1,3 +1,4 @@
+import {assertTestWorkflowState} from './open-advanced.mjs';
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
@@ -106,7 +107,7 @@ try{
    }
    if(trace&&!workerClock&&accept)page.on('console',message=>{
     const raw=message.text(),prefix=normalSavePhaseTag+' ',scalePrefix=normalSaveScaleTag+' ';
-    if(raw.startsWith(scalePrefix)&&raw.length<=240){try{const metric=readNormalSaveScaleTiming(JSON.parse(raw.slice(scalePrefix.length)));if(metric)normalScaleTimings.set(metric.phase+':'+metric.scale,metric);}catch{}return;}
+    if(raw.startsWith(scalePrefix)&&raw.length<=320){try{const metric=readNormalSaveScaleTiming(JSON.parse(raw.slice(scalePrefix.length)));if(metric)normalScaleTimings.set(metric.phase+':'+metric.scale,metric);}catch{}return;}
     if(!raw.startsWith(prefix)||raw.length>120)return;
     try{
      const row=readNormalSavePhase(JSON.parse(raw.slice(prefix.length)));
@@ -232,7 +233,7 @@ try{
    gate='embedded-worker';
    assert.equal(await page.locator('script[data-native-pdf-worker]').count(),1,'required on delivered full package, no test flag');
    gate='file-input';
-   await page.locator('#public-auto').evaluate(x=>{x.checked=false;x.dispatchEvent(new Event('change'));});
+   await assertTestWorkflowState(page,'public-auto',true);
    await offerNativeReadingWithinBudget({file:page.locator('#file'),results:page.locator('#results'),expect,fixture,localized:localizedA,setGate:value=>{gate=value;}});
    preReadingComplete=true;
    gate='save-ready';

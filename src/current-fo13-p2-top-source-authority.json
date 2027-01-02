@@ -1,0 +1,31 @@
+{
+  "schema": "exact-current-original-native-position-source-v1",
+  "edition": "fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899",
+  "page": 2,
+  "role": "body",
+  "ordinal": 17,
+  "pairOrdinal": 420,
+  "sourceSHA": "d5cdfcf7ff75338fa974145a13378ee35f7ea04cfabd74b8f5fb6df350cfbcca",
+  "targetSHA": "7a71376b7063ccc140ccc277bd959c663dc2171b3ae986e10da0cf856d5f43e8",
+  "evidenceSHA": "fc615e795253376db04fadeca8b046f9f4154d6ae8fcc7b593e3f5b51a27fc70",
+  "sourceRosterSHA": "0d708c4cfebee4a1732ef3b86d6b4cc6ac40fce9c6df1ea42ba9aa3c776878ca",
+  "sourceRole": "rps-unit-fig1-upper-face-native-arrow-annotation",
+  "sourceNativeBoxes": [
+    [
+      144.84,
+      451.56,
+      12.899699999999967,
+      8.04
+    ]
+  ],
+  "sourceBytes": 862581,
+  "documentPages": 6,
+  "originalFrameSHA": "67d175cf603a57167f82ffde1bab99e5cd2c37683427e68022bdac22397971c1",
+  "originalCropPNGSHA": "a09468fc68ff1945dbcd351e2a9b87a22c11d173ec91d8bbcc7c3264fb2d79c3",
+  "currentActualSourceCaptureSHA": "74bd642e9719ba7e383cf3501d182d1653ef8f070f3ae4dd7f6d089720afe4b3",
+  "independentRoleReviewSHA": "8a00bb240ffb88d0aa1ccaa43ed730bbe104e2ae368cf4aa70abc69c96f1a81a",
+  "sourceOnly": true,
+  "paintAuthority": false,
+  "saveAuthority": false,
+  "automaticStore": false
+}

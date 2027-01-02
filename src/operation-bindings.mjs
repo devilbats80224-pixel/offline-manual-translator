@@ -1,3 +1,4 @@
+import {measuredWiperInnerPackCount} from './measured-consumable-pack.mjs';
 // Comparisons are intentionally limited to explicit, non-converted units
 // and complete commands with well-defined equipment names.
 // Exact names of already supported printed dimensions; there is no unit
@@ -10,7 +11,7 @@ const aliases=new Map([
  ['Pa',['pascal','pascals','帕斯卡']],['kPa',['kilopascal','kilopascals']],['MPa',['megapascal','megapascals']],['mPa',['millipascal','millipascals']],
  ['Torr',['torr']],['mTorr',['millitorr']],['bar',['bar','bars']],['psi',['pound per square inch','pounds per square inch','磅力每平方英吋']],
  ['°c',['degree celsius','degrees celsius','攝氏度']],['°f',['degree fahrenheit','degrees fahrenheit','華氏度']],
- ['nm',['nanometer','nanometers','nanometre','nanometres','奈米']],['μm',['micrometer','micrometers','micrometre','micrometres','micron','microns','微米']],
+ ['pm',['picometer','picometers','picometre','picometres','皮米']],['nm',['nanometer','nanometers','nanometre','nanometres','奈米']],['μm',['micrometer','micrometers','micrometre','micrometres','micron','microns','微米']],
  ['mm',['millimeter','millimeters','millimetre','millimetres','毫米']],['cm',['centimeter','centimeters','centimetre','centimetres','公分']],['in',['inch','inches','英吋']],
  ['sccm',['standard cubic centimeter per minute','standard cubic centimeters per minute','standard cubic centimetre per minute','standard cubic centimetres per minute','標準立方公分每分鐘']],
  ['slm',['standard liter per minute','standard liters per minute','standard litre per minute','standard litres per minute','標準公升每分鐘']],
@@ -29,10 +30,18 @@ const inchSymbol=String.raw`in(?=\s*(?:$|[.,;:!?）)\]×]|(?:long|wide|thick|dia
 // These non-SI spellings occur in technical shorthand; keep printed case
 // exact and map only these known forms semantically. SI symbols stay exact.
 const nonSiShorthand=new Map([['PSI','psi'],['SCCM','sccm'],['SLM','slm'],['RPM','rpm'],['TORR','Torr']]);
-const scalarUnit=String.raw`N\s*[·⋅-]\s*m|lbf[·⋅-](?:in|ft)|°\s*[CF]|mTorr|Torr|TORR|mPa|MPa|kPa|Pa|psi|PSI|bar|(?:[kM]?Hz)|[km]?W|mA|kV|mV|V|A|Ω|[μµu]m|nm|mm|cm|km|${inchSymbol}|mL|ml|L|mJ|J|mg|kg|m|rpm|RPM|fl[.]?\s+oz[.]?|oz|sccm|SCCM|slm|SLM|%|milliseconds?|ms|seconds?|sec(?:s)?|minutes?|mins?|hours?|hrs?|s|h|毫秒|秒(?:鐘)?|分鐘|分|小時|${aliasPattern(aliases.keys())}`;
+const scalarUnit=String.raw`N\s*[·⋅-]\s*m|lbf[·⋅-](?:in|ft)|°\s*[CF]|mTorr|Torr|TORR|mPa|MPa|kPa|Pa|psi|PSI|bar|(?:[kM]?Hz)|[km]?W|mA|kV|mV|V|A|Ω|[μµu]m|pm|nm|mm|cm|km|${inchSymbol}|mL|ml|L|mJ|J|mg|kg|m|rpm|RPM|fl[.]?\s+oz[.]?|oz|sccm|SCCM|slm|SLM|%|milliseconds?|ms|seconds?|sec(?:s)?|minutes?|mins?|hours?|hrs?|s|h|毫秒|秒(?:鐘)?|分鐘|分|小時|${aliasPattern(aliases.keys())}`;
 const termPattern=new RegExp(String.raw`^(?:(square|cubic)\s+|(平方|立方))?(${scalarUnit})(?:(\^[0-9]+|[0-9]+)|\s+(squared|cubed))?(?![A-Za-z0-9])`,'u');
-const quantityPattern=/(?<![A-Za-z0-9.,])([-+−]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][-+−]?\d+)?)\s*/gu;
+const quantityPattern=/(?<![A-Za-z0-9.])(?<!\d,)([-+−]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)(?:[eE][-+−]?\d+)?)\s*/gu;
 const compoundSeparator=/^\s*(?:\/|per(?![A-Za-z])|每)\s*/u;
+// Explicit wafer count per hour is one rate, not a scalar wafer count.
+// Keep this narrowly closed to the witnessed English and Taiwan unit forms;
+// no inferred denominator, alternate time base, or generic count exemption.
+// Explicit event occurrence rate, not an inferred periodic frequency.
+const eventRateEn=/^(?:times?\s+per\s+(second|minute|hour))(?![A-Za-z])/iu;
+const eventRateZh=/每[ \t]*(秒鐘?|分鐘|小時)[ \t]*((?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?))[ \t]*次/gu;
+const eventTime={second:'s',minute:'min',hour:'h','秒':'s','秒鐘':'s','分鐘':'min','小時':'h'};
+const waferThroughput=/^(?:wafers?\s+(?:per\s+hour)(?![A-Za-z])|wafers?\s*\/\s*hour(?![A-Za-z])|片\s*晶圓\s*\/\s*小時)/iu;
 // Exact existing engineering-density notation plus bounded common explicit
 // rates. No arbitrary unit algebra, no conversion or inferred denominator.
 const areaBases=['nm','μm','mm','cm','m'];
@@ -87,9 +96,24 @@ function precedingDenominator(text,at){
 function unitPairs(value){
  const plain=value.replace(/[²³]/gu,m=>m==='²'?'^2':'^3').normalize('NFKC').replace(/(?<=\d),(?=\d{3}(?:\D|$))/gu,'')
   .replace(writtenUnit,m=>m.toLowerCase());
- const pairs=[];let consumed=0;
+ const pairs=[];let consumed=0;const packageCount=measuredWiperInnerPackCount(plain),eventChinese=new Map([...plain.matchAll(eventRateZh)].map(m=>[m.index+m[0].indexOf(m[2]),{index:m.index,end:m.index+m[0].length,pair:[normNum(m[2]),'event/'+eventTime[m[1]]]}]));
  for(const m of plain.matchAll(quantityPattern)){
-  if(m.index<consumed)continue;const start=m.index+m[0].length,t=termAt(plain,start),prefix=precedingDenominator(plain,m.index);
+  if(m.index<consumed)continue;
+  const eventChineseHit=eventChinese.get(m.index);if(eventChineseHit){pairs.push({index:eventChineseHit.index,pair:eventChineseHit.pair});consumed=eventChineseHit.end;continue;}
+  if(packageCount&&m.index===packageCount.index){pairs.push({index:m.index,pair:[normNum(m[1]),'count/pack']});consumed=packageCount.end;continue;}
+  // A hyphen after a positive numeral followed by an explicit written volume
+  // is an English compound separator (1-liter / 1- liter), not a sign,
+  // range, or permission to convert the quantity. Other unit forms remain strict.
+  const lexicalVolume=Number(m[1])>0&&/^-\s*(?=lit(?:er|re)s?\b)/u.exec(plain.slice(m.index+m[0].length));
+  const start=m.index+m[0].length+(lexicalVolume?lexicalVolume[0].length:0),t=termAt(plain,start),prefix=precedingDenominator(plain,m.index);
+  const event=eventRateEn.exec(plain.slice(start));
+  if(event){pairs.push({index:m.index,pair:[normNum(m[1]),'event/'+eventTime[event[1].toLowerCase()]]});consumed=start+event[0].length;continue;}
+  const throughput=waferThroughput.exec(plain.slice(start));
+  if(throughput){
+   const end=start+throughput[0].length,rest=plain.slice(end);
+   const valid=Number.isFinite(Number(m[1]))&&Number(m[1])>0&&!prefix&&separatorAt(plain,end)===null&&!/^\s*(?:\^[0-9]+|squared\b|cubed\b)/u.test(rest);
+   pairs.push({index:m.index,pair:[normNum(m[1]),valid?'wafer/h':'unresolved-compound']});consumed=end;continue;
+  }
   if(!t){
    // An explicit lexical numerator/denominator shape is evidence of an
    // unreviewed compound, even when its numerator is outside our unit set.
@@ -135,10 +159,22 @@ const zhPlaces='真空裝載室|裝卸載鎖腔|裝載鎖定腔|裝載室|晶圓
 // numerical group including sign, decimal, range or tolerance. This check
 // compares the literal spelling (case matters) and ignores only white space.
 const measurementNumber=String.raw`(?:±[ \t\u00a0]*|[-+−])?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)(?:[Ee][-+−]?\d+)?`;
-const measurementUnit=String.raw`(?:${compoundSymbolPattern}|(?:mJ|J|mW|W)\/(?:cm|mm|m)[²³]|N\s*[·⋅-]\s*m|lbf[·⋅-](?:in|ft)|(?:in|ft)[·-]lb|mTorr|Torr|TORR|mPa|MPa|kPa|Pa|psi|PSI|bar|°\s*[CF]|[μµu]m|nm|mm|cm|km|${inchSymbol}|mL|ml|L|µL|μL|uL|[kM]?Hz|[km]?W|mA|kV|mV|V|Ω|%|rpm|RPM|oz|sccm|SCCM|slm|SLM|mg|kg|min|ms|secs?|s|h|A)`;
+const measurementUnit=String.raw`(?:${compoundSymbolPattern}|(?:mJ|J|mW|W)\/(?:cm|mm|m)[²³]|N\s*[·⋅-]\s*m|lbf[·⋅-](?:in|ft)|(?:in|ft)[·-]lb|mTorr|Torr|TORR|mPa|MPa|kPa|Pa|psi|PSI|bar|°\s*[CF]|[μµu]m|pm|nm|mm|cm|km|${inchSymbol}|mL|ml|L|µL|μL|uL|[kM]?Hz|[km]?W|mA|kV|mV|V|Ω|%|rpm|RPM|oz|sccm|SCCM|slm|SLM|mg|kg|min|ms|secs?|s|h|A)`;
 const printedPattern=new RegExp(String.raw`(?<![A-Za-z0-9.,])${measurementNumber}(?:\s*(?:±|[-–—~～])\s*${measurementNumber})?\s*${measurementUnit}(?![A-Za-z0-9])`,'gu');
 export function printedEngineeringLiteralRanges(text){
  return [...text.matchAll(printedPattern)].map(m=>[m.index,m.index+m[0].length]);
+}
+// Shared native positive action ranges. Engineering symbols retain exact
+// original spelling; an explicit event rate retains count and time basis;
+// spelled picometre maps to the same verified SI prefix+metre symbol pm,
+// without numerical conversion (BIPM SI prefixes and SI base metre).
+export function sourceBoundNativeQuantityActions(text){
+ const out=printedEngineeringLiteralRanges(text).map(([start,end])=>({start,end,target:text.slice(start,end),role:'printed-engineering-literal'}));
+ for(const m of text.matchAll(quantityPattern)){const start=m.index,end0=start+m[0].length,event=eventRateEn.exec(text.slice(end0));
+  if(event){const unit=eventTime[event[1].toLowerCase()],display={s:'秒',min:'分鐘',h:'小時'}[unit];out.push({start,end:end0+event[0].length,target:'每'+display+' '+m[1]+' 次',role:'explicit-event-rate'});continue;}
+  const t=termAt(text,end0);if(t?.canonical==='pm'&&!t.unresolved&&/^picomet(?:er|re)s?(?![A-Za-z])/iu.test(text.slice(end0)))out.push({start,end:t.end,target:m[1]+' pm',role:'exact-spelled-si-picometre'});
+ }
+ return out.sort((a,b)=>a.start-b.start||b.end-a.end).filter((x,i,a)=>!a.slice(0,i).some(y=>y.start<=x.start&&y.end>=x.end));
 }
 function printedPairs(text){
  return printedEngineeringLiteralRanges(text).map(([start,end])=>text.slice(start,end).replace(/\s+/gu,''));

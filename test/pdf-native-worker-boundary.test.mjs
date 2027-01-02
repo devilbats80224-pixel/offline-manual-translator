@@ -6,7 +6,7 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const version='a'.repeat(64);
 const bytes=new TextEncoder().encode('%PDF-1.7\nordinary fixture');
 const text='Wipe down the affected chamber area using a water-dampened HT1234 UltraSOLV sponge';
-const localized='用水沾濕的無塵清潔海綿（UltraSOLV HT1234）擦拭 Chamber 受影響的區域。';
+const localized='用水沾濕的無塵清潔海綿（UltraSOLV HT1234）擦拭腔室受影響的區域。';
 const [before,after]=localized.split('HT1234');
 const box={text:text.split(' UltraSOLV')[0],x:20,y:50,w:40,h:11};
 const input={source:bytes,sourceSha:sha(bytes),plan:{pageNumber:1,pageCount:2,source:text,localized,
@@ -14,10 +14,12 @@ const input={source:bytes,sourceSha:sha(bytes),plan:{pageNumber:1,pageCount:2,so
  placement:{x:20,y:50,size:10},segments:[{text:before,role:'body'},{text:'HT1234',role:'markedSku'},{text:after,role:'body'}]},allPageUnits:[{text,boxes:[box,{...box,text:'UltraSOLV sponge',y:39}]}]};
 const out=new TextEncoder().encode('%PDF-1.7\nordinary staged fixture');
 const fakeChannel=()=>({port1:{close(){this.closed=true;},start(){}},port2:{close(){this.closed=true;}}});
-test('snapshot strips nonprotocol fields and rejects oversized, wrong candidate or other coordinates',()=>{
+test('snapshot strips nonprotocol fields and rejects malformed PDF, wrong candidate or other coordinates',()=>{
  const proposed={...input,plan:{...input.plan,userSecret:'never transfer'},userSecret:'no'};
  const first=boundedNativeWorkerRequest(proposed,version);
  assert.ok(first);
+ const stale=localized.replace('擦拭腔室','擦拭 Chamber ');const [oldBefore,oldAfter]=stale.split('HT1234');
+ assert.equal(boundedNativeWorkerRequest({...input,plan:{...input.plan,localized:stale,segments:[{text:oldBefore,role:'body'},{text:'HT1234',role:'markedSku'},{text:oldAfter,role:'body'}]}},version),null,'superseded Chamber target cannot pass exact native admission');
  assert.equal(first.plan.userSecret,undefined);assert.equal(first.userSecret,undefined);
  assert.equal(boundedNativeWorkerRequest({...input,source:new Uint8Array(9*1024*1024)},version),null);
  assert.equal(boundedNativeWorkerRequest({...input,plan:{...input.plan,placement:{x:91,y:100,size:10}}},version),null);
@@ -301,7 +303,7 @@ test('first selected body slice renews an idle native Worker before a delayed pr
   }});
   try{
    assert.equal(worker.prepare(),true);
-   const stop=scheduleNativeWorkerBodyWarm({renew:()=>worker.prepare(true),isActive:()=>epoch===0,signal:abort.signal});
+   const stop=scheduleNativeWorkerBodyWarm({renew:()=>worker.prepare('active-body'),isActive:()=>epoch===0,signal:abort.signal});
    t.mock.timers.tick(5000);
    if(mode==='switch'){epoch++;worker.discardPrepared();}
    if(mode==='aborted')abort.abort();
@@ -330,7 +332,7 @@ test('display-worker request admits all exact row slots through existing native 
  const make=(n,rotation=0)=>({source:bytes,sourceSha:sha(bytes),scopedPage:{pageNumber:1,displayRotation:rotation,view:[0,0,440,720],rows:rows.slice(0,n)}});
  assert.equal(boundedScopedSaveWorkerRequest(make(33),version).scopedPage.rows.length,33);
  assert.equal(boundedScopedSaveWorkerRequest(make(192,90),version).scopedPage.rows.length,192);
- assert.equal(boundedScopedSaveWorkerRequest(make(193),version),null);
+ assert.equal(boundedScopedSaveWorkerRequest(make(193),version).scopedPage.rows.length,193);
  const typed={kind:'caption',rowIndex:194,original:'Fig 6: Dampened 280 grit diamond ScrubPAD',localized:rows[5].localized,current:rows[5].localized,boxes:[{x:20,y:80,w:250,h:10}]};
  const mixed=make(1);mixed.scopedPage.rows.push(typed);
  assert.ok(boundedScopedSaveWorkerRequest(mixed,version));
@@ -344,10 +346,10 @@ test('automatically selected second loaded native PDF starts a byte-free warm af
  const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
  const layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
  const addFiles=app.slice(app.indexOf('async function addFiles('));
- const begin=addFiles.indexOf('  finally{loading=false;redraw();}');
+ const begin=addFiles.indexOf('  finally{ordinaryMultiFileAdmission=false;loading=false;redraw();}');
  const end=addFiles.indexOf('  if(added.some(j=>j.error))',begin);
  assert.ok(begin>=0&&end>begin);
- const afterLoad=addFiles.slice(begin,end).replace('  finally{loading=false;redraw();}','  loading=false;redraw();');
+ const afterLoad=addFiles.slice(begin,end).replace('  finally{ordinaryMultiFileAdmission=false;loading=false;redraw();}','  ordinaryMultiFileAdmission=false;loading=false;redraw();');
  const method=layout.match(/  const prepareSelectedNativeSave=\(\)=>[^;]+;/u)?.[0];
  for(const scenario of ['auto','manual','failed','changed','canceled','no-source','first']){
   const previous={},next={},other={};let births=0,kills=0,posts=0,current=scenario==='first'?next:previous,canceled=false;
@@ -367,7 +369,7 @@ test('automatically selected second loaded native PDF starts a byte-free warm af
    // Real selection callback receives the current exact job after assignment;
    // the old job's prepared worker must terminate before new preparation.
    const run=Function('added','current','$','automatic','sync','capture',
-    'let loading=true;const redraw=()=>{capture(current);sync(current);};'+afterLoad+'return current;');
+    'let loading=true,ordinaryMultiFileAdmission=true;const redraw=()=>{capture(current);sync(current);};'+afterLoad+'return current;');
    const capture=j=>{current=j;if(scenario==='changed'&&j===next)current=other;if(scenario==='canceled'&&j===next)canceled=true;};
    run(added,current,id=>({checked:id==='auto-start'&&auto}),auto,transition,capture);
    // Test actual selected job's own wrapper checks stale selection rather than
@@ -379,7 +381,40 @@ test('automatically selected second loaded native PDF starts a byte-free warm af
   }finally{worker.discardPrepared();}
  }
  assert.ok(method,'new source offer exists as the actual layout method');
- assert.ok(layout.includes('cancelNativeWorkerReview,prepareSelectedNativeSave,prepareReadyNativeSave,regionCanvas'));
+ assert.ok(layout.includes('cancelNativeWorkerReview,prepareSelectedNativeSave,prepareActiveBodyNativeSave,prepareReadyNativeSave,regionCanvas'));
+});
+
+test('a long genuine selected first body retains one byte-free worker over initial expiry, then boundedly retires',async t=>{
+ const {scheduleNativeWorkerBodyWarm,bindNativeWorkerPreparation}=await import('../src/pdf-native-browser-worker-client.mjs');
+ t.mock.timers.enable({apis:['setTimeout']});
+ let now=0;t.mock.method(performance,'now',()=>now);
+ const advance=ms=>{now+=ms;t.mock.timers.tick(ms);};
+ for(const mode of ['active','switch','abort','body-finished','never-started']){
+  let births=0,kills=0,posts=0,offered=0,owner=true;
+  const ac=new AbortController(),worker=createNativePdfWorkerClient({version,prepareFor:15000,start(){births++;return {terminate(){kills++;},postMessage(){posts++;}};}});
+  const selected=bindNativeWorkerPreparation(worker,()=>owner&&!ac.signal.aborted);
+  try{
+   if(mode!=='never-started')assert.equal(selected.prepare(),true);
+   const stop=scheduleNativeWorkerBodyWarm({renew:()=>{offered++;return selected.prepare('active-body');},isActive:()=>owner,signal:ac.signal});
+   advance(8000);
+   if(mode==='switch'){owner=false;worker.discardPrepared();}
+   if(mode==='abort')ac.abort();
+   if(mode==='body-finished')stop();
+   advance(8000); // genuine active second bounded renewal at 16s
+   advance(10000); // actual failed reading needed ~27s from initial file
+   assert.equal(posts,0);
+   if(mode==='active'){
+    assert.deepEqual([births,kills,offered],[1,0,2],'same prewarmed worker survives the real long reading path, not a new cold start');
+    assert.equal(selected.prepare(true),true); // final ready, still the same slot
+    advance(15000);assert.equal(kills,1,'absolute slot lifetime stays bounded');
+   }else if(mode==='never-started'){
+    assert.deepEqual([births,kills,offered],[0,0,1],'body refresh never starts a new worker');
+   }else{
+    assert.deepEqual([births,kills,offered],[1,1,1],mode+' must not renew stale or stopped source');
+    if(mode==='switch')assert.equal(selected.prepare('active-body'),false);
+   }
+  }finally{worker.discardPrepared();}
+ }
 });
 
 test('one current private normal worker can finish verified progress after the old absolute deadline; actual host text reproof is still required',async()=>{
@@ -429,4 +464,114 @@ test('one current private normal worker can finish verified progress after the o
   else {assert.equal(result,null,scenario);if(scenario==='wrong-host')assert.deepEqual([opens,closes],[2,2]);}
   assert.equal(endpoint.ended,true,scenario);
  }
+});
+
+test('one current private normal worker can finish verified progress after the old absolute deadline; actual host text reproof is still required',async()=>{
+ const {startNativeReviewJob}=await import('../src/pdf-native-review-budget.mjs');
+ const {readWorkerNativeReplacement}=await import('../src/pdf-native-final-review.mjs');
+ const progressStages=['source-bound',...['1','1-8','2-7','4','5'].map(x=>'omission-serial-scale-'+x),'omission-proved','final-readback-proved',...['1','1-8','2-7','4','5'].map(x=>'final-verified-scale-'+x),'scales-proved'];
+ for(const scenario of ['legacy','current','wrong-host','forged','replay','idle','stale','abort','wrong-sequence','mixed-partition','finite-total']){
+  let now=0,live=true,endpoint,channel,opens=0,closes=0;
+  const client=createNativePdfWorkerClient({version,newChannel:()=>channel=fakeChannel(),start(){
+   return endpoint={postMessage(r){this.request=r;},terminate(){this.ended=true;}};
+  }});
+  // Run the existing receiving-side independent text reader on distinct
+  // controlled source/final PDF inputs. Both must be opened and geometry,
+  // translated source and protected neighbor are checked by production.
+  const item=(str,x,y,w)=>({str,transform:[1,0,0,1,x,y],width:w,height:8});
+  const job=startNativeReviewJob({clock:()=>now,...(scenario==='legacy'?{}:{progressCurrent:()=>live}),
+   work:async signal=>{
+    const receipt=await client({...input,signal});if(!receipt)return null;
+    return readWorkerNativeReplacement({...input,receipt,version,signal,open(b){
+     opens++;const original=sha(b)===input.sourceSha,neighbor=original||scenario!=='wrong-host'?'Neighbor retained':'WRONG neighbor';
+     const items=[item(original?text:localized,20,40,55),item(neighbor,100,40,30)];
+     return {promise:Promise.resolve({numPages:2,getPage:async()=>({rotate:0,view:[0,0,200,200],getTextContent:async()=>({items}),cleanup(){}})}),destroy:async()=>{closes++;}};
+    }});
+   }});
+  await Promise.resolve();assert.ok(endpoint?.request);
+  const packet=(phase,extra={})=>({kind:'native-review-progress',version,nonce:endpoint.request.nonce,sourceSha:input.sourceSha,pageNumber:1,phase,...extra});
+  const send=(phase,extra)=>channel.port1.onmessage?.({data:packet(phase,extra)});
+  const reply=()=>channel.port1.onmessage?.({data:{kind:'reviewed',renderMode:'standard',nonce:endpoint.request.nonce,version,sourceSha:input.sourceSha,finalSha:sha(out),pageNumber:1,bytes:out,proofs:[1,1.8,2.7,4,5].map(scale=>({scale,changed:2}))}});
+  assert.equal(endpoint.request.nativeReviewProgress,scenario==='legacy'?undefined:true);
+  if(['current','wrong-host'].includes(scenario)){
+   now=7000;for(const stage of progressStages){send(stage);now+=1000;}
+   assert.ok(now>9000);assert.equal(job.signal.aborted,false);reply();
+  }else if(scenario==='finite-total'){
+   // Every meaningful stage nearly consumes its watchdog; the fixed total
+   // derives from their finite count and cannot be extended by replay.
+   for(const stage of progressStages){now+=8999;send(stage);}
+   now=135001;send('scales-proved');reply();
+  }else if(scenario==='abort'){now=7000;send('source-bound');job.cancel();reply();}
+  else if(scenario==='stale'){now=7000;send('source-bound');live=false;send('omission-serial-scale-1');live=true;reply();}
+  else if(scenario==='replay'){now=1000;send('source-bound');now=8000;send('source-bound');now=10001;reply();}
+  else if(scenario==='forged'){now=7000;send('source-bound',{nonce:'f'.repeat(32)});send('source-bound',{version:'b'.repeat(64)});send('source-bound',{sourceSha:'c'.repeat(64)});send('source-bound',{pageNumber:2});now=9001;reply();}
+  else if(scenario==='wrong-sequence'){now=7000;send('omission-proved');send('final-verified-scale-5');now=9001;reply();}
+  else if(scenario==='mixed-partition'){now=1000;send('source-bound');now=2000;send('omission-serial-scale-1');now=10000;send('omission-child-scale-1');now=11001;reply();}
+  else {now=9001;reply();}
+  const result=await job.pending;
+  if(scenario==='current'){assert.equal(result?.status,'worker-scoped-replacement-review-only');assert.deepEqual([opens,closes],[2,2]);}
+  else {assert.equal(result,null,scenario);if(scenario==='wrong-host')assert.deepEqual([opens,closes],[2,2]);}
+  assert.equal(endpoint.ended,true,scenario);
+ }
+});
+
+test('ordinary request validation has a single pure function identity, independent of scoped and receipt machinery',async()=>{
+ const standalone=await import('../src/pdf-native-ordinary-worker-request.mjs');
+ assert.equal(standalone.boundedNativeWorkerRequest,boundedNativeWorkerRequest,'legacy host and worker must use the exact same validator instance');
+ assert.deepEqual(standalone.boundedNativeWorkerRequest(input,version),boundedNativeWorkerRequest(input,version));
+ for(const wrong of [{...input,renderMode:'unknown'},{...input,fractionalPreview:true},{...input,plan:{...input.plan,source:'different operation'}},{...input,plan:{...input.plan,scope:[20,50,21,51]}}])assert.equal(standalone.boundedNativeWorkerRequest(wrong,version),null);
+ const {readFile}=await import('node:fs/promises'),raw=await readFile(new URL('../src/pdf-native-ordinary-worker-request.mjs',import.meta.url),'utf8');
+ assert.doesNotMatch(raw,/from ['"][^'"]*(?:scoped|reviewed-pair|worker-boundary)/u);
+});
+
+test('a valid version-bound native worker is dispatched at the actual expanded bundle size, without a fixed JS length ceiling',async()=>{
+ const {useNativePdfWorker}=await import('../src/pdf-native-browser-worker-client.mjs');
+ // The c706 hosted candidate actually decoded 12,242,194 JS code units.
+ // This equivalent-length synthetic script proves host admission independent
+ // of device-specific font rendering; the real hosted Save/independent PDF
+ // reopen check still gates the actual emitted candidate in CI.
+ const script='/*'+'x'.repeat(12_242_190)+'*/';
+ let spawned=0,dispatched=0,ended=0;
+ const c=useNativePdfWorker({version,available:()=>true,deadline:1000,
+  readBundle:build=>build===version?script:null,
+  spawn(content){assert.equal(content,script);spawned++;return {
+   terminate(){ended++;},
+   postMessage(r){dispatched++;assert.equal(r.kind,'review');assert.equal(r.version,version);assert.equal(r.sourceSha,input.sourceSha);
+    r.replyPort.postMessage({kind:'reviewed',renderMode:'standard',nonce:r.nonce,version,sourceSha:r.sourceSha,
+     finalSha:sha(out),pageNumber:1,bytes:out.slice(),proofs:[1,1.8,2.7,4,5].map(scale=>({scale,changed:1}))});
+   }
+  };}
+ });
+ assert.equal((await c(input))?.finalSha,sha(out));assert.equal(spawned,1);assert.equal(dispatched,1);assert.equal(ended,1);
+ for(const wrong of [null,undefined,'','  \n',42]){
+  const missing=useNativePdfWorker({version,available:()=>true,deadline:1000,readBundle:()=>wrong,spawn(){throw Error('missing/non-string must never spawn');}});
+  assert.equal(await missing(input),null);
+ }
+});
+
+test('same exact worker recipe admits real large multipage source, not an arbitrary byte/page/row ceiling',async()=>{
+ const {PDFDocument}=await import('pdf-lib');
+ const {boundedScopedSaveWorkerRequest}=await import('../src/pdf-native-worker-boundary.mjs');
+ const d=await PDFDocument.create();for(let i=0;i<25;i++)d.addPage([440,720]);
+ const pdf=await d.save();const source=new Uint8Array(pdf.length+8*1024*1024);
+ source.set(pdf);source.fill(32,pdf.length);
+ // Whitespace trailing the actual PDF is valid source bytes; parse the exact same allocation.
+ assert.equal((await PDFDocument.load(source)).getPageCount(),25);
+ const request=boundedNativeWorkerRequest({...input,source,sourceSha:sha(source),plan:{...input.plan,pageNumber:25,pageCount:25}},version);
+ assert.ok(request);assert.equal(request.source.length,source.length);assert.equal(request.plan.pageNumber,25);
+ assert.equal(boundedNativeWorkerRequest({...input,source,plan:{...input.plan,pageNumber:26,pageCount:25}},version),null);
+ const rows=Array.from({length:260},(_,i)=>({kind:'display',rowIndex:i,original:'Source '+i,localized:'來源 '+i,current:'來源 '+i,boxes:[{x:20,y:50+i,w:300,h:11}]}));
+ const r={source,sourceSha:sha(source),scopedPage:{pageNumber:25,view:[0,0,440,720],displayRotation:0,rows}};
+ assert.equal(boundedScopedSaveWorkerRequest(r,version)?.scopedPage.rows.length,260);
+ const duplicate={...r,scopedPage:{...r.scopedPage,rows:[...rows,rows[0]]}};
+ assert.equal(boundedScopedSaveWorkerRequest(duplicate,version),null);
+});
+test('production current worker waits for exact valid receipt rather than imposing a nine-second lifetime',async(t)=>{
+ t.mock.timers.enable({apis:['setTimeout']});let request,ended=0,finished=false;
+ const client=createNativePdfWorkerClient({version,deadline:null,start:()=>({terminate(){ended++;},postMessage(r){request=r;}})});
+ const controller=new AbortController(),outcome=client({...input,signal:controller.signal}).then(value=>(finished=true,value));
+ await Promise.resolve();assert.ok(request);t.mock.timers.tick(60_000);await Promise.resolve();assert.equal(finished,false);
+ request.replyPort.postMessage({kind:'reviewed',renderMode:'standard',nonce:request.nonce,version,sourceSha:request.sourceSha,finalSha:sha(out),pageNumber:1,bytes:out.slice(),proofs:[1,1.8,2.7,4,5].map(scale=>({scale,changed:1}))});
+ assert.equal((await outcome)?.finalSha,sha(out));assert.equal(ended,1);
+ const pending=client({...input,signal:controller.signal});await Promise.resolve();controller.abort();assert.equal(await pending,null);assert.equal(ended,2);
 });

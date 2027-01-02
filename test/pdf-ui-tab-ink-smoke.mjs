@@ -3,6 +3,7 @@ import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
 import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {withOwnerGlyphStyle,assertSameSourcePixels} from './fixture-owner-glyph-style.mjs';
 const source='Trace Display Options',zh='曲線顯示選項';
 const doc=await PDFDocument.create(),page=doc.addPage([400,400]);
 const regular=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold),quoteFont=await doc.embedFont(StandardFonts.HelveticaOblique);
@@ -26,26 +27,18 @@ try{
  await p.waitForFunction(()=>{const s=document.querySelector('#pdf-compare-stage');return s.dataset.ready==='true'&&s.dataset.imagesReady==='true';},null,{timeout:90000});
  const output=await p.locator('#results [data-side=translation]').textContent();
  assert.match(output,/點選「曲線顯示選項（Trace Display Options）」頁籤/u);
- const samples=await p.evaluate(()=>{
+ const samples=await p.evaluate(withOwnerGlyphStyle(({owner})=>{
   return ['before','after'].map(id=>{
-   const c=document.querySelector('#pdf-compare-'+id),g=c.getContext('2d'),scale=c.width/400;
-   const count=(x0,y0,w0,h0)=>{
-    const a=g.getImageData(Math.floor(x0*scale),Math.floor(y0*scale),Math.ceil(w0*scale),Math.ceil(h0*scale)).data;
-    let neutral=0,blue=0,red=0;
-    for(let i=0;i<a.length;i+=4){
-     const [r,g,b]=a.slice(i,i+3);
-     neutral+=r<110&&Math.max(r,g,b)-Math.min(r,g,b)<18?1:0;
-     blue+=b>r+48&&b>g+20?1:0;
-     red+=r>g+75&&r>b+75?1:0;
-    }
-    return {neutral,blue,red};
-   };
-   return {body:count(40,86,245,20),lead:count(40,86,21,20),line:count(39,124,293,7)};
+   const c=document.querySelector('#pdf-compare-'+id),g=c.getContext('2d'),s=c.width/400;
+   const rgba=g.getImageData(0,0,c.width,c.height).data;
+   const body=[40*s,(400-312)*s,400*s,(400-294)*s];
+   const identify=(ink)=>owner({rgba,width:c.width,height:c.height,rect:body,ink});
+   const [l,t,r,b]=[39*s,(400-275)*s,331*s,(400-271)*s].map(Math.round);
+   return {neutral:identify('black'),blue:identify('blue'),line:Array.from(g.getImageData(l,t,r-l,b-t).data)};
   });
- });
- assert.ok(samples.every(x=>x.body.neutral>20&&x.body.blue>20),JSON.stringify(samples));
- assert.ok(samples[1].lead.neutral>16&&samples[1].lead.blue===0,'only the tab label may inherit blue ink: '+JSON.stringify(samples));
- assert.equal(samples[1].line.red,samples[0].line.red,'adjacent rule must not be changed');
+ }),{});
+ assert.ok(samples.every(v=>v.neutral.glyph&&v.blue.glyph&&v.neutral.glyph[0]<v.blue.glyph[0]),'only the tab label may inherit blue ink: '+JSON.stringify(samples.map(v=>({neutral:v.neutral,blue:v.blue}))));
+ assertSameSourcePixels(assert,samples[0].line,samples[1].line,'adjacent rule must not be changed');
  await ctx.close();
  console.log('Verified tab preview: translated once; finite neighboring black ink, blue label and unchanged separator');
 }finally{await browser.close();}

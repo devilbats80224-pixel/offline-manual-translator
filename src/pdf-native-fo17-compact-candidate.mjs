@@ -86,7 +86,7 @@ function exactSearchAdditions(clean,final,rows){
  for(const [text,tr,w,h] of added){
   if(text!==compact||!Array.isArray(tr)||tr.length!==6||!tr.every(Number.isFinite)||!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0)return false;
   const match=rows.flatMap((r,i)=>{const {x,y,size}=r.placement,[L,B,R,T]=r.box;
-   return tr[0]===size&&tr[1]===0&&tr[2]===0&&tr[3]===size&&Math.abs(tr[4]-x)<=1e-5&&Math.abs(tr[5]-y)<=1e-5&&tr[4]>=L&&tr[4]+w<=R&&tr[5]-.2*h>=B&&tr[5]+.9*h<=T?[i]:[];
+   return tr[0]===Number(size.toFixed(5))&&tr[1]===0&&tr[2]===0&&tr[3]===Number(size.toFixed(5))&&Math.abs(tr[4]-x)<=1e-5&&Math.abs(tr[5]-y)<=1e-5&&tr[4]>=L&&tr[4]+w<=R&&tr[5]-.2*h>=B&&tr[5]+.9*h<=T?[i]:[];
   });
   if(match.length!==1||owners.includes(match[0]))return false;owners.push(match[0]);
  }
@@ -95,7 +95,7 @@ function exactSearchAdditions(clean,final,rows){
 export async function prepareFo17CompactNativeCandidate({source,sourceSha,pageNumber,targets,open,OPS,createCanvas,signal}={}){
  try{
   const admitted=readRows(targets);
-  if(!admitted||!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||!source.length||source.length>8*1024*1024||sourceSha!==edition||pageNumber!==1||typeof open!=='function'||typeof createCanvas!=='function'||!OPS||!notAborted(signal))return null;
+  if(!admitted||!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||!source.length||sourceSha!==edition||pageNumber!==1||typeof open!=='function'||typeof createCanvas!=='function'||!OPS||!notAborted(signal))return null;
   const sealed=source.slice(),current=()=>{const now=readRows(targets);if(!now||!now.refs.every((x,i)=>x===admitted.refs[i])||!notAborted(signal)||source.length!==sealed.length)return false;for(let i=0;i<sealed.length;i++)if(source[i]!==sealed[i])return false;return true;};
   const check=async f=>{if(!current())throw Error('source scope changed');const v=await f();if(!current())throw Error('source scope changed');return v;};
   if(await check(()=>h(sealed))!==edition)return null;
@@ -103,10 +103,10 @@ export async function prepareFo17CompactNativeCandidate({source,sourceSha,pageNu
   const omitted=await check(()=>prepareFo17PartialNativeOmission({source:sealed,sourceSha,pageNumber,open,OPS,signal}));if(!omitted||omitted.binding.status!=='structural-omission-only')return null;
   const clean=await check(()=>readPage(open,omitted.bytes,createCanvas,signal));if(!clean)return null;
   const removed=original.frames.map((f,i)=>delta(f,clean.frames[i],{blankAfter:true}));if(removed.some(v=>!v))return null;
-  // Existing host font/glyph-coverage measurement, 8pt floor, transparent
+  // Existing host font/glyph-coverage measurement, actual geometry, transparent
   // foreground, no cover of protected original prefix or OR.
   const painted=await check(()=>paintDisplayNativeCjkCandidate({omissionPdf:omitted.bytes,omissionSha:omitted.binding.sourceOmissionSHA,pageNumber,displayRotation:0,rows:specs.map(s=>({box:s.scope.slice(),localized:compact,placement:{x:s.x,y:s.y,size:12},ink:'#000000',traits:{bold:false,italic:false},createCanvas})),signal}));
-  if(!painted||painted.rows.length!==2||painted.rows.some((row,i)=>row.localized!==compact||!eq(row.box,specs[i].scope)||row.placement.size<8))return null;
+  if(!painted||painted.rows.length!==2||painted.rows.some((row,i)=>row.localized!==compact||!eq(row.box,specs[i].scope)||!Number.isFinite(row.placement?.size)||row.placement.size<=0))return null;
   const visibleSha=await check(()=>h(painted.visiblePdf));
   const final=await check(()=>appendDisplayScopedPageCarriers({visiblePdf:painted.visiblePdf,visibleSha,pageNumber,displayRotation:0,rows:painted.rows,signal}));if(!final)return null;
   const visible=await check(()=>readPage(open,painted.visiblePdf,createCanvas,signal)),reopened=await check(()=>readPage(open,final,createCanvas,signal));

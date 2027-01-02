@@ -24,3 +24,13 @@ test('actual proof schema rejects fabricated completeness/authority, blurry capt
  for(const f of mutations){const x=fixture();f(x);assert.throws(()=>verify(rehash(x)),/Retina guide receipt/);}
  const x=fixture();x.capture.actual[0].image='圖片頁面 1 / 8';assert.throws(()=>verify(x),/exact producer receipt hash/);
 });
+test('valid guide receipt does not depend on artifact capacity, canvas pixel count, or a fixed quantity/ratio of changed glyphs',()=>{
+ const x=fixture();
+ x.provenance.bytes=120*1024*1024;
+ x.capture.captures[0].bytes=20*1024*1024;
+ for(const row of x.capture.captures.filter(r=>r.scene))Object.assign(row.scene.selection,{canvasWidth:6000,canvasHeight:3000,diff:3,total:120000,inkA:4,inkB:5});
+ for(const r of x.capture.actual){Object.assign(r.sliderEvidence,{changed:3,total:10000});Object.assign(r.regionEvidence,{changed:3,total:10000});}
+ assert.equal(verify(rehash(x)).size,38);
+ x.capture.actual[0].regionEvidence.changed=0;assert.throws(()=>verify(rehash(x)),/before\/after/);
+ const b=fixture();for(const row of b.capture.captures.filter(r=>r.scene))row.scene.selection.total=100000000;assert.throws(()=>verify(rehash(b)),/actual complete ROI/);
+});

@@ -1,0 +1,701 @@
+{
+  "sourceMetadataSHA": "e1c2bc355f6a691230a79b226bdb252df769313183d247e9bc38ec8eeb431438",
+  "sourceRenders": 0,
+  "cases": [
+    {
+      "id": "foamtec-07",
+      "page": 8,
+      "ordinal": 6,
+      "edition": "47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef",
+      "scope": [
+        125.9784,
+        620.43,
+        557.9460000000003,
+        635.28
+      ],
+      "box": {
+        "text": "THE MICROFIBER CHARACTERISTICS OF THE MiraWIPE® WILL APPEAR",
+        "x": 125.9784,
+        "y": 623.4,
+        "w": 431.9676000000003,
+        "h": 13.499999999999982
+      },
+      "raw": [
+        {
+          "str": "NOTE",
+          "dir": "ltr",
+          "transform": [
+            12,
+            0,
+            0,
+            12,
+            67.5,
+            623.4001
+          ],
+          "width": 33.169199999999975,
+          "height": 12,
+          "fontName": "g_d0_f4",
+          "hasEOL": false
+        },
+        {
+          "str": ":",
+          "dir": "ltr",
+          "transform": [
+            12,
+            0,
+            0,
+            12,
+            100.68,
+            623.4
+          ],
+          "width": 4.356,
+          "height": 12,
+          "fontName": "g_d0_f4",
+          "hasEOL": false
+        },
+        {
+          "str": " ",
+          "dir": "ltr",
+          "transform": [
+            12,
+            0,
+            0,
+            12,
+            105.036,
+            623.4
+          ],
+          "width": 1.7451999999999994,
+          "height": 0,
+          "fontName": "g_d0_f4",
+          "hasEOL": false
+        },
+        {
+          "str": "THE MICROFIBER CHARACTERISTICS OF THE MiraWIPE",
+          "dir": "ltr",
+          "transform": [
+            12,
+            0,
+            0,
+            12,
+            125.9784,
+            623.4
+          ],
+          "width": 337.40160000000003,
+          "height": 12,
+          "fontName": "g_d0_f4",
+          "hasEOL": false
+        },
+        {
+          "str": "® ",
+          "dir": "ltr",
+          "transform": [
+            7.98,
+            0,
+            0,
+            7.98,
+            463.38,
+            628.92
+          ],
+          "width": 10.950000000000015,
+          "height": 7.98,
+          "fontName": "g_d0_f4",
+          "hasEOL": false
+        },
+        {
+          "str": "WILL APPEAR",
+          "dir": "ltr",
+          "transform": [
+            12,
+            0,
+            0,
+            12,
+            474.33,
+            623.4
+          ],
+          "width": 83.61600000000024,
+          "height": 12,
+          "fontName": "g_d0_f4",
+          "hasEOL": true
+        },
+        {
+          "str": "NOT TO ABSORB DI WATER.",
+          "dir": "ltr",
+          "transform": [
+            12,
+            0,
+            0,
+            12,
+            126,
+            610.4399999999999
+          ],
+          "width": 174.25439999999992,
+          "height": 12,
+          "fontName": "g_d0_f4",
+          "hasEOL": false
+        },
+        {
+          "str": " ",
+          "dir": "ltr",
+          "transform": [
+            12,
+            0,
+            0,
+            12,
+            300.2543999999999,
+            610.4399999999999
+          ],
+          "width": 0.7904999999999992,
+          "height": 0,
+          "fontName": "g_d0_f4",
+          "hasEOL": false
+        },
+        {
+          "str": "THE DI WATER MUST BE WORKED INTO",
+          "dir": "ltr",
+          "transform": [
+            12,
+            0,
+            0,
+            12,
+            309.7403999999999,
+            610.4399999999999
+          ],
+          "width": 248.09999999999997,
+          "height": 12,
+          "fontName": "g_d0_f4",
+          "hasEOL": true
+        },
+        {
+          "str": "THE TIGHT MICROFIBER IN ORDER TO SATURATE WITH DI WATER.",
+          "dir": "ltr",
+          "transform": [
+            12,
+            0,
+            0,
+            12,
+            126,
+            597.4799999999999
+          ],
+          "width": 431.8968000000003,
+          "height": 12,
+          "fontName": "g_d0_f4",
+          "hasEOL": true
+        }
+      ],
+      "indices": [
+        3,
+        4,
+        5
+      ],
+      "rows": [
+        {
+          "i": 161,
+          "text": "NOTE",
+          "bounds": [
+            67.5,
+            620.7600854492188,
+            100.6692,
+            633.9600854492187
+          ],
+          "eligible": true
+        },
+        {
+          "i": 170,
+          "text": ": THE MICROFIBER CHARACTERISTICS OF THE MiraWIPE",
+          "bounds": [
+            100.68000030517578,
+            620.7600244140625,
+            463.358400305176,
+            633.9600244140624
+          ],
+          "eligible": true
+        },
+        {
+          "i": 174,
+          "text": "®",
+          "bounds": [
+            463.3800048828125,
+            627.1643829059601,
+            470.79342490053176,
+            635.9423829269409
+          ],
+          "eligible": true
+        },
+        {
+          "i": 177,
+          "text": " WILL APPEAR ",
+          "bounds": [
+            474.33000732421874,
+            620.7600244140625,
+            557.9460073242187,
+            633.9600244140624
+          ],
+          "eligible": true
+        },
+        {
+          "i": 181,
+          "text": "NOT TO ABSORB DI WATER.  THE DI WATER MUST BE WORKED INTO ",
+          "bounds": [
+            126.00000732421876,
+            607.8000244140625,
+            557.8404073242189,
+            621.0000244140625
+          ],
+          "eligible": true
+        },
+        {
+          "i": 185,
+          "text": "THE TIGHT MICROFIBER IN ORDER TO SATURATE WITH DI WATER. ",
+          "bounds": [
+            126.00000732421876,
+            594.8400244140626,
+            557.8968073242188,
+            608.0400244140625
+          ],
+          "eligible": true
+        }
+      ],
+      "foreignText": ":",
+      "operators": [
+        170,
+        174,
+        177
+      ],
+      "roleText": [
+        "THE MICROFIBER CHARACTERISTICS OF THE MiraWIPE",
+        "®",
+        "WILL APPEAR"
+      ]
+    },
+    {
+      "id": "rit-asml",
+      "page": 6,
+      "ordinal": 22,
+      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "scope": [
+        158.39827507156465,
+        161.26793549280026,
+        325.67413973029204,
+        175.12792994880002
+      ],
+      "box": {
+        "text": "minimum energy is 40mJ/cm².",
+        "x": 158.39827507156465,
+        "y": 164.03993438400022,
+        "w": 167.2758646587274,
+        "h": 12.599994959999766
+      },
+      "raw": [
+        {
+          "str": "you may adjust exposure energy, focus and tilt settings.",
+          "dir": "ltr",
+          "transform": [
+            11.977075209168001,
+            0,
+            0,
+            11.9999952,
+            263.1583484406185,
+            178.43992862400023
+          ],
+          "width": 272.1540523009561,
+          "height": 11.9999952,
+          "fontName": "g_d1_f1",
+          "hasEOL": false
+        },
+        {
+          "str": " ",
+          "dir": "ltr",
+          "transform": [
+            11.977075209168001,
+            0,
+            0,
+            11.9999952,
+            535.312400741574,
+            178.43992862400023
+          ],
+          "width": 7.700474772000075,
+          "height": 0,
+          "fontName": "g_d1_f1",
+          "hasEOL": false
+        },
+        {
+          "str": "The",
+          "dir": "ltr",
+          "transform": [
+            11.977075209168001,
+            0,
+            0,
+            11.9999952,
+            542.9981645324528,
+            178.43992862400023
+          ],
+          "width": 18.637828507373328,
+          "height": 11.9999952,
+          "fontName": "g_d1_f1",
+          "hasEOL": true
+        },
+        {
+          "str": "minimum",
+          "dir": "ltr",
+          "transform": [
+            11.977075209168001,
+            0,
+            0,
+            11.9999952,
+            158.39827507156465,
+            164.03993438400022
+          ],
+          "width": 46.75813696256003,
+          "height": 11.9999952,
+          "fontName": "g_d1_f1",
+          "hasEOL": false
+        },
+        {
+          "str": " ",
+          "dir": "ltr",
+          "transform": [
+            11.977075209168001,
+            0,
+            0,
+            11.9999952,
+            205.1564120341247,
+            164.03993438400022
+          ],
+          "width": 9.780515999999997,
+          "height": 0,
+          "fontName": "g_d1_f1",
+          "hasEOL": false
+        },
+        {
+          "str": "energy",
+          "dir": "ltr",
+          "transform": [
+            11.977075209168001,
+            0,
+            0,
+            11.9999952,
+            214.91824334383062,
+            164.03993438400022
+          ],
+          "width": 32.38851322089943,
+          "height": 11.9999952,
+          "fontName": "g_d1_f1",
+          "hasEOL": false
+        },
+        {
+          "str": " ",
+          "dir": "ltr",
+          "transform": [
+            11.977075209168001,
+            0,
+            0,
+            11.9999952,
+            247.30675656473005,
+            164.03993438400022
+          ],
+          "width": 9.389400000000016,
+          "height": 0,
+          "fontName": "g_d1_f1",
+          "hasEOL": false
+        },
+        {
+          "str": "is",
+          "dir": "ltr",
+          "transform": [
+            11.977075209168001,
+            0,
+            0,
+            11.9999952,
+            256.67821906214357,
+            164.03993438400022
+          ],
+          "width": 8.01908997394912,
+          "height": 11.9999952,
+          "fontName": "g_d1_f1",
+          "hasEOL": false
+        },
+        {
+          "str": " ",
+          "dir": "ltr",
+          "transform": [
+            11.977075209168001,
+            0,
+            0,
+            11.9999952,
+            264.69730903609263,
+            164.03993438400022
+          ],
+          "width": 9.759570000000044,
+          "height": 0,
+          "fontName": "g_d1_f1",
+          "hasEOL": false
+        },
+        {
+          "str": "40mJ/cm",
+          "dir": "ltr",
+          "transform": [
+            11.977075209168001,
+            0,
+            0,
+            11.9999952,
+            274.438234361021,
+            164.03993438400022
+          ],
+          "width": 44.118156871888075,
+          "height": 11.9999952,
+          "fontName": "g_d1_f1",
+          "hasEOL": false
+        },
+        {
+          "str": "2",
+          "dir": "ltr",
+          "transform": [
+            8.0245197901908,
+            0,
+            0,
+            8.039996784,
+            318.59987256,
+            168.59993255999998
+          ],
+          "width": 4.0122598950954,
+          "height": 8.039996784,
+          "fontName": "g_d1_f1",
+          "hasEOL": false
+        },
+        {
+          "str": ".",
+          "dir": "ltr",
+          "transform": [
+            11.977075209168001,
+            0,
+            0,
+            11.9999952,
+            322.679870928,
+            164.039934384
+          ],
+          "width": 2.994268802292,
+          "height": 11.9999952,
+          "fontName": "g_d1_f1",
+          "hasEOL": false
+        },
+        {
+          "str": " ",
+          "dir": "ltr",
+          "transform": [
+            11.977075209168001,
+            0,
+            0,
+            11.9999952,
+            325.674139730292,
+            164.039934384
+          ],
+          "width": 19.482977172000012,
+          "height": 0,
+          "fontName": "g_d1_f1",
+          "hasEOL": false
+        },
+        {
+          "str": "Under",
+          "dir": "ltr",
+          "transform": [
+            11.977075209168001,
+            0,
+            0,
+            11.9999952,
+            345.1198966375876,
+            164.039934384
+          ],
+          "width": 29.908357413623413,
+          "height": 11.9999952,
+          "fontName": "g_d1_f1",
+          "hasEOL": false
+        },
+        {
+          "str": " ",
+          "dir": "ltr",
+          "transform": [
+            11.977075209168001,
+            0,
+            0,
+            11.9999952,
+            375.028254051211,
+            164.039934384
+          ],
+          "width": 9.71011914800011,
+          "height": 0,
+          "fontName": "g_d1_f1",
+          "hasEOL": false
+        },
+        {
+          "str": "Illumination",
+          "dir": "ltr",
+          "transform": [
+            11.977075209168001,
+            0,
+            0,
+            11.9999952,
+            384.7198229950093,
+            164.039934384
+          ],
+          "width": 64.01924910993148,
+          "height": 11.9999952,
+          "fontName": "g_d1_f2",
+          "hasEOL": false
+        }
+      ],
+      "indices": [
+        3,
+        5,
+        7,
+        9,
+        10,
+        11
+      ],
+      "rows": [
+        {
+          "i": 251,
+          "text": " ",
+          "bounds": [
+            50.39839440336761,
+            190.1999434512421,
+            53.392663291948026,
+            203.39993817124207
+          ],
+          "eligible": true
+        },
+        {
+          "i": 253,
+          "text": "6.4.8 Under",
+          "bounds": [
+            122.39838448024643,
+            175.7999492112421,
+            188.3067102389456,
+            188.9999439312421
+          ],
+          "eligible": true
+        },
+        {
+          "i": 256,
+          "text": " Process Data",
+          "bounds": [
+            192.23838443647935,
+            175.7999492112421,
+            259.1869018522888,
+            188.9999439312421
+          ],
+          "eligible": true
+        },
+        {
+          "i": 259,
+          "text": " you may adjust exposure energy, focus and tilt set",
+          "bounds": [
+            263.1583560977378,
+            175.7999492112421,
+            509.00796417637474,
+            188.9999439312421
+          ],
+          "eligible": true
+        },
+        {
+          "i": 261,
+          "text": "tings.  The ",
+          "bounds": [
+            509.0381455484146,
+            175.7999492112421,
+            561.6360092984324,
+            188.9999439312421
+          ],
+          "eligible": true
+        },
+        {
+          "i": 263,
+          "text": "minimum energy is 40mJ/cm",
+          "bounds": [
+            158.39827970972294,
+            161.39995497124212,
+            318.5564004864815,
+            174.5999496912421
+          ],
+          "eligible": true
+        },
+        {
+          "i": 266,
+          "text": "2",
+          "bounds": [
+            318.59987866351315,
+            166.83113937103317,
+            322.61213859234573,
+            175.6751358334332
+          ],
+          "eligible": true
+        },
+        {
+          "i": 269,
+          "text": ".  Under ",
+          "bounds": [
+            322.67986360378416,
+            161.3999287261355,
+            375.0282482355636,
+            174.5999234461355
+          ],
+          "eligible": true
+        },
+        {
+          "i": 272,
+          "text": "Illumination Mode",
+          "bounds": [
+            384.7198174586521,
+            161.3999287261355,
+            487.83760141068836,
+            174.5999234461355
+          ],
+          "eligible": true
+        },
+        {
+          "i": 275,
+          "text": " select either ",
+          "bounds": [
+            497.5195277704772,
+            161.3999287261355,
+            561.6276902941655,
+            174.5999234461355
+          ],
+          "eligible": true
+        },
+        {
+          "i": 277,
+          "text": "conventional or annular.  Numerical aperture and si",
+          "bounds": [
+            158.39999969456025,
+            147.2399343901355,
+            415.8895821522612,
+            160.4399291101355
+          ],
+          "eligible": true
+        },
+        {
+          "i": 279,
+          "text": "gma may be specified.  After ",
+          "bounds": [
+            415.92009927766003,
+            147.2399343901355,
+            561.62837227284,
+            160.4399291101355
+          ],
+          "eligible": true
+        }
+      ],
+      "foreignText": "Under",
+      "operators": [
+        263,
+        266,
+        269
+      ],
+      "roleText": [
+        "minimum energy is 40mJ/cm",
+        "²",
+        "."
+      ]
+    }
+  ]
+}

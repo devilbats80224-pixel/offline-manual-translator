@@ -1,12 +1,13 @@
+import {localPdfSopByteBridge,sendExactPackageBody} from './local-sop-byte-bridge.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
 import {chromium,webkit,devices} from '@playwright/test';
-import {localSopBundle} from '../scripts/stage-pages.mjs';
+
 const profile=process.argv[2]??'ios-webkit',ios=profile==='ios-webkit';
-const source=await readFile(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html','utf8');
-const html=source.includes('data-sop-pdf-bridge="v1"')?source:localSopBundle(source);
+const source=await readFile(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html');
+const html=source.includes('data-sop-pdf-bridge="v1"')?source:localPdfSopByteBridge(source);
 const pdf=await PDFDocument.create(), font=await pdf.embedFont(StandardFonts.Helvetica);
 for(const text of ['Maintenance instructions','Safety check']){
  const page=pdf.addPage([510,720]);page.drawText(text,{x:40,y:640,size:20,font});
@@ -17,7 +18,7 @@ pdf.getPage(1).drawImage(image,{x:50,y:350,width:300,height:80});
 const bytes=Array.from(await pdf.save()),parent='<!doctype html><iframe src="/sop-pdf.html" title="SOP engine"></iframe>';
 const server=createServer((req,res)=>{
  if(req.method!=='GET'||!['/','/sop-pdf.html'].includes(req.url))return res.writeHead(404).end();
- res.writeHead(200,{'content-type':'text/html;charset=utf-8'}).end(req.url==='/'?parent:html);
+ sendExactPackageBody(res.writeHead(200,{'content-type':'text/html;charset=utf-8'}),req.url==='/'?parent:html);
 });await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
 let browser;
 try{
@@ -64,8 +65,17 @@ try{
  await page.evaluate(()=>bridgePort.postMessage({type:'sop:page:v1',page:1}));
  await expectPage(1);
  const painted=await peer.evaluate(()=>window.diamondSupplyPaint);
- assert.ok(painted.some(s=>s.includes('360 Grit 鑽石研磨墊')&&(s.match(/360 Grit/gu)??[]).length===1&&!s.includes('ScrubPAD')),
-  'expected concise Chinese supply actually painted; saw '+JSON.stringify(painted));
+ // Both the concise approved term and the approved Chinese term followed by
+ // its exact original product name preserve the actual source meaning. Do
+ // not treat the retained product identifier as an untranslated sentence.
+ const correctSupply=s=>/^• \(2\) HT4536D-10-1 360 Grit 鑽石研磨墊(?:（Diamond ScrubPAD）)?$/u.test(s);
+ assert.equal(correctSupply('• (2) HT4536D-10-1 360 Grit 鑽石研磨墊（Diamond ScrubPAD）'),true);
+ assert.equal(correctSupply('• (2) HT4536D-10-1 360 Grit 鑽石研磨墊'),true);
+ assert.equal(correctSupply('• (2) HT4536D-10-1 360 Grit Diamond ScrubPAD'),false);
+ assert.equal(correctSupply('• (2) HT4536D-10-1 400 Grit 鑽石研磨墊（Diamond ScrubPAD）'),false);
+ assert.equal(correctSupply('• (1) HT4536D-10-1 360 Grit 鑽石研磨墊'),false);
+ assert.ok(painted.some(correctSupply),
+  'expected source-accurate Chinese supply actually painted; saw '+JSON.stringify(painted));
  assert.deepEqual(outside,[]);
  console.log('SOP held the first bitmap during actual image OCR, then returned settled same page; settled native-only p1 still navigates and emits, no HTTP egress.');
 }finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));}

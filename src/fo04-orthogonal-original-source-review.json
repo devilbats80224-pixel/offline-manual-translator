@@ -1,0 +1,4200 @@
+{
+  "schema": "exact-original-orthogonal-wordmark-and-photo-scenes-v1",
+  "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+  "sourceOnly": true,
+  "sourceCompletePages": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    7,
+    8,
+    9
+  ],
+  "sourceHeldPages": [
+    {
+      "page": 6,
+      "reason": "barcode and equipment label small print unreadable"
+    },
+    {
+      "page": 10,
+      "reason": "instrument panel label source clipped and unreadable"
+    },
+    {
+      "page": 11,
+      "reason": "certification and equipment warning plate small print unreadable"
+    }
+  ],
+  "pages": [
+    {
+      "schema": "exact-original-wordmark-and-photo-source-review-v1",
+      "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+      "page": 1,
+      "sourceBytes": 901876,
+      "pageCount": 11,
+      "rotation": 90,
+      "inventory": {
+        "vector": true,
+        "annotation": false,
+        "annotationCount": 0,
+        "annotationUnknown": false,
+        "rasterCount": 7,
+        "tiny": 1,
+        "unboundRaster": false,
+        "needsQuickScan": true
+      },
+      "owners": [
+        {
+          "operatorIndex": 66,
+          "resource": "/Im0",
+          "ref": "109 0 R",
+          "width": 640,
+          "height": 63,
+          "rawSHA": "8025aaf5626235c0701d3210684d6b6dc06160d0e639b1c67e490596a9491bbb",
+          "rgbaSHA": "760ec6aaf0205be5270b9c70e4305960815a390ce4bddac469fbc4810e99ca9a",
+          "independentDecodedRGBA": "5e954abf2101ad486c87b7f00b40871f63832bf3353ec8c3e2bc5c34c057533b",
+          "originalRGBSHA": "7ebc9561c234add2b202e0bdec6e98c8c7eb52dc487e826fe28308e81451f25e",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            144,
+            162,
+            190.974,
+            637.0799999999999
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -46.974,
+            0,
+            190.974,
+            162
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 93,
+          "resource": "/Im1",
+          "ref": "110 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "b94591d290650515a3c5069620cf139f4204ecee943678851498f92a547e4a68",
+          "rgbaSHA": "11d3b09b6a5f9d0f104d9c0c60d1e7983332814a3f0c33c47f27e21e08fe3799",
+          "independentDecodedRGBA": "b5431ebc3000f601b70432cb4369b97a98c6d638a8199a6dce74b0c0ddaed7e3",
+          "originalRGBSHA": "da22f4425e3337e994b58e2ee9d8f8f30ce31d87a3dff59027b55a8564db9010",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            188.79,
+            162,
+            268.13,
+            637.0799999999999
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            268.13,
+            162
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 120,
+          "resource": "/Im2",
+          "ref": "111 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "643e981b9bd4b9114c06f793351ef8348493ed6a57a1b73e6fc3bd7fbda39959",
+          "rgbaSHA": "92289532fdb47ac1ef4080daeef42f9c783fe4637810adf4d6fcabce0b0ae3c0",
+          "independentDecodedRGBA": "e73114e2a5789183d1c7dd77970ddc13d16042e5caa8b606985a1f01878e0a69",
+          "originalRGBSHA": "bb44c07d4dca5a9396cd3a78e125d5553ce97829138361ed51513340d1892113",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            265.846,
+            162,
+            345.186,
+            637.0799999999999
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            345.186,
+            162
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 195,
+          "resource": "/Im3",
+          "ref": "112 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "b9c8f20c16534b1d0826489c8045a786fe97299f6cda9e9e6ce15e2b486b7cb2",
+          "rgbaSHA": "214c9a506dfb64b7fa636f8fb898698f6931acdbe32c4e2290ce23a64a8370cb",
+          "independentDecodedRGBA": "e9272e8e9171491a46381816b40dfd194bde1a281614ac5b10963fca96bf909c",
+          "originalRGBSHA": "6afaf1922bb435a1a2e0f5208a0ada324e6cd89fb0b99c82d25ac1c3b83c84f9",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            342.962,
+            162,
+            422.302,
+            637.0799999999999
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            422.302,
+            162
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 222,
+          "resource": "/Im4",
+          "ref": "113 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "ed977269851bd235a6b96d0e95e28f887ac53e12ae4c67453f63ad4001ead350",
+          "rgbaSHA": "c42f306df38253fe39557784f1509d429865b896fba5cfe450cc48145255d93f",
+          "independentDecodedRGBA": "d2f78d48c3d5ea024e8df1ad9166e8a012cdffbac9385a03dfa2af1dd4d23b90",
+          "originalRGBSHA": "cba6b07dee7bc4de66660854c146e6e2c1fc3eebfd9aa46b31f3141805670367",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            420.078,
+            162,
+            499.418,
+            637.0799999999999
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            499.418,
+            162
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 240,
+          "resource": "/Im5",
+          "ref": "107 0 R",
+          "width": 293,
+          "height": 144,
+          "rawSHA": "ef45e5624374a77dd355dfd84385237058f1a3903b8d7d74633f34fcb8d02c57",
+          "rgbaSHA": "5398fa328077d4eac41e2c272b9afb0f29b5130bb68b62ae2dde2392c998c720",
+          "independentDecodedRGBA": "ca080b5e9b1fa08c4a022573578217e735ad435ed7aef26d0a2d6e09f01e03c6",
+          "originalRGBSHA": "bd2e420d8699976b53ecb64eee845759f696e3458246bd5b138edf0ae636ca84",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            515.88,
+            54,
+            562.8,
+            150
+          ],
+          "matrix": [
+            0,
+            96,
+            -46.92,
+            0,
+            562.8,
+            54
+          ],
+          "role": "exact-existing-wordmark-reading"
+        },
+        {
+          "operatorIndex": 254,
+          "resource": "/Im6",
+          "ref": "114 0 R",
+          "width": 640,
+          "height": 4,
+          "rawSHA": "87fff9b50953e86f4f00c26b86fdb70d054c36edae0b53925c5694ba112c77c6",
+          "rgbaSHA": "331ff65018621351f724cb1c8fb52c08bf5c0084bc498d285ae478f934f458a8",
+          "independentDecodedRGBA": "c497b02b0ee1a4c3d3961183c004f620788ca42772581c5acd444810e6aee5d3",
+          "originalRGBSHA": "dc858a119ea03118d221559d8e060f201cf7c53513f8092290991cd5954cb279",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            497.03999999999996,
+            162,
+            500.4,
+            637.0799999999999
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -3.36,
+            0,
+            500.4,
+            162
+          ],
+          "role": "verified-no-independent-readable-text"
+        }
+      ],
+      "vectorReview": {
+        "sourcePathSHA": "f32172b8a03f71d8219ddb3e852291e8ed5701e151b955681930a571e6093779",
+        "count": 40,
+        "paths": [
+          {
+            "pathIndex": 0,
+            "operatorIndex": 2,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "c5c2516b15f27faf22f5391b90a50796ef2c8b3fd12ec681b68de1989e2a58b6",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 1,
+            "operatorIndex": 5,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "1e77e7a601ee394957434165b1dc6f0ac722789e801454b1fc18f9fe548d6584",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 2,
+            "operatorIndex": 7,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "09b7522e5d5418b1a6b369ef1d649ea0ecaae013ce14c8dd80306828c85553d9",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 3,
+            "operatorIndex": 12,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "5c636ee1e3c4c304f488f6edbe0710cd8a38e58deda7544107e19bdd35ff47ad",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 4,
+            "operatorIndex": 15,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "3e530bbb99f97246f6e33cf0e54f1fe18f5f74e5f2d5070fb8391c0493afedf3",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 5,
+            "operatorIndex": 17,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "87df5dc3725a5e4db3bf93ae8dd3aab7d6517eb76ffc0659f6f8c31ce988a303",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 6,
+            "operatorIndex": 56,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "84e657fdddddd7bdf5ac8cbcd88a3358a0d5385903fc201a55d875fa980137dd",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 7,
+            "operatorIndex": 59,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "d64f7fded4bad5dcaf4d1862f462ba2608b45b3aaac566660dc34b08f6275908",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 8,
+            "operatorIndex": 62,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "a63f54dc5bd55809f056437c1b898b1690e55cf1d2d956410bd17d6f165ae957",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 9,
+            "operatorIndex": 73,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "78fdc3447271c101942f15b83ada1ded15ba2cb33f94ceb321ee7c77330499cc",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 10,
+            "operatorIndex": 76,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "0f5ee86217c6c78ff0a7e228a1ba41773e7c89432135e25402aaddee79bcfeae",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 11,
+            "operatorIndex": 78,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "f8c8805af85eaa05c6ca5e03638e93fa77c15f5d9f1e76aede0998929ca88010",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 12,
+            "operatorIndex": 83,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "4dbc02ddf92e448e8d83be02ccb45861f99103d93200a35b20aa72870874ff23",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 13,
+            "operatorIndex": 86,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "29af6fa1dde598fb7076469c4a23ce7ae2313021e56d5295d49b785ab539f197",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 14,
+            "operatorIndex": 89,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "887f21038e817c146d533eb7190e82dde577c3ea9662305dab76553d37e4f639",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 15,
+            "operatorIndex": 100,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "774afaa681352a3001dd5dc01bee2e9db48c888480054c4d67bf1267b11894c1",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 16,
+            "operatorIndex": 103,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "e85ca226b4a7195021cd4c80873cbbc4da55ecd29f47b991b11fe2979c0ef4c9",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 17,
+            "operatorIndex": 105,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "e9e1782dec07206cee506ce8f4c3f70e99641dbbcdb8637d77ced3e68306b5c9",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 18,
+            "operatorIndex": 110,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "df55532a57a687010087738b4f23897b4fcbc0951c150bd8e52bd10fd84170a5",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 19,
+            "operatorIndex": 113,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "0d2ed83605019fa95c1c56ad25dafb9540d02c44a0cf24e0fdcfe74c29f2c260",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 20,
+            "operatorIndex": 116,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "b181dc4967c7a3b0a9e42fbef11e454bd7f6984f40398b98ce8f8ddde10bb482",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 21,
+            "operatorIndex": 171,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "77617559cdf20180d050b7401d07d1f15e5ab05e629e6a9e59f6bc7948e0ce78",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 22,
+            "operatorIndex": 175,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "b1c34bbe31142998e790611cba80f1e2658013f7d3e322de3240640a2ff71c27",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 23,
+            "operatorIndex": 178,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "83f390bbdf448f784ae5d9207f9cfbb8aa826a7c4bec82ec4255ae0cc61a4f55",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 24,
+            "operatorIndex": 180,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "5ece11953869d3ec89bada98e74fd0f67943fe3a8367d4edb23ff0339021d6d5",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 25,
+            "operatorIndex": 185,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "c35b1a587aa5104c86eefe9d47c827091231fa03a13c290436b081f5f6d67500",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 26,
+            "operatorIndex": 188,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "2b33e35fb7ea42dacee2d2876a6adf1ae8f5a6198c06528a79107a07477c803a",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 27,
+            "operatorIndex": 191,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "f2f5485bac64ed3d48e7727ba29c52bcce5b0a2d6c48b1dd434d185099519fbe",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 28,
+            "operatorIndex": 202,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "2f48c20040a0c4efaca7c2738ba3d5e171fc41ac2436708465f674e5d549e206",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 29,
+            "operatorIndex": 205,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "15a329ccda1c163dcffa78cd1b386c204866f6a68f37a7ab6fafaf43fb6e0e28",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 30,
+            "operatorIndex": 207,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "7725d3a4db01a75ec2184c7bdd0a96dd7c8a7740a7196e68706e406413641438",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 31,
+            "operatorIndex": 212,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "473e098254f99db72c62a15075033c337927fb301f9c4368548f561a354b99ee",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 32,
+            "operatorIndex": 215,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "2927f9c0911ce9d2e2d4f612d6926fdb103bc3afe194e32cc3a41b052e01792d",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 33,
+            "operatorIndex": 218,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "518c2c7f28768178fab51ac964f7f2d0c00037933b72ee324006958c66ff7ae2",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 34,
+            "operatorIndex": 229,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "152463701f732869c4541be58ea376dc241732f699e8ae69c3d27d35dec9f220",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 35,
+            "operatorIndex": 232,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "25829cacd424ac5e1e66129a75a3dc31c32a85d5e2e176b88ee646c69b22f058",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 36,
+            "operatorIndex": 234,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "5dd2bef6178fb451220a1ada6b52146deaf86892acddc7af43167d82f7144ecc",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 37,
+            "operatorIndex": 244,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "b50561ed65f35b3d66b0ac4c8c22be9248f238eae7d8a792a9990d38a7e4f80c",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 38,
+            "operatorIndex": 247,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "7ff80b1583f7d598a9518a9d042ff7d3e8e808ab13390c9c5e6262b0dc610880",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 39,
+            "operatorIndex": 250,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "c27b5631e23cb21e8549b74de2d00101f75188d3128b3b07a61b4fd3781a0039",
+            "shape": "rectilinear-clip"
+          }
+        ]
+      },
+      "originalFrameSHA": "a0bbb92f29026a515724f637c1a263d8861e43f6e7abea150c12055f184855f4",
+      "sourceOnly": true,
+      "semanticApproved": false,
+      "paintAuthority": false,
+      "saveAuthority": false,
+      "automaticStore": false
+    },
+    {
+      "schema": "exact-original-wordmark-and-photo-source-review-v1",
+      "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+      "page": 2,
+      "sourceBytes": 901876,
+      "pageCount": 11,
+      "rotation": 90,
+      "inventory": {
+        "vector": true,
+        "annotation": false,
+        "annotationCount": 0,
+        "annotationUnknown": false,
+        "rasterCount": 7,
+        "tiny": 0,
+        "unboundRaster": false,
+        "needsQuickScan": true
+      },
+      "owners": [
+        {
+          "operatorIndex": 32,
+          "resource": "/Im0",
+          "ref": "8 0 R",
+          "width": 640,
+          "height": 39,
+          "rawSHA": "352793eec9cda5cff826f5a67f18498e994e73ba18bd66d67377ebc43d1c5768",
+          "rgbaSHA": "fce17104e2ee32af22d3db7a14a403d9daddab2635bc56e111553e971dec8162",
+          "independentDecodedRGBA": "7ce66848edeae16d2f1829d55b7466089f05d02e0a85f1fd4058c79ff15c28d8",
+          "originalRGBSHA": "ef7868a03d749942c83d58a7cb5d1626022b572305c8ccd75e9effba2287b447",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            162,
+            158.4,
+            190.977,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -28.977,
+            0,
+            190.977,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 59,
+          "resource": "/Im1",
+          "ref": "9 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "351df6733f7738f170392412e277f1734c87ccc9e1f1a96c3ec0ed465118ff52",
+          "rgbaSHA": "1edb7318df996eaee24bab503ca9a997232451af208e9f38d163bd8b2c61a64d",
+          "independentDecodedRGBA": "87e3e335f4a5d73f5e3159a149a837b87e9b499e83387cc04d79e97e0eb28220",
+          "originalRGBSHA": "9c3ee613d6b60478825dfedda64114deed7d181e835c6ba2562269f04074d024",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            188.754,
+            158.4,
+            268.094,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            268.094,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 133,
+          "resource": "/Im2",
+          "ref": "4 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "b48dc25ad2de4b31732ebcf1b25fc99e6c026b9e77463359e34c73d1051e7311",
+          "rgbaSHA": "199ddd94a90e93011a26c7dfe4cea1ebaf5b0494828f97347f111b91a60d82dd",
+          "independentDecodedRGBA": "b2e53fe886ff740d62e3bc2a0efa3c351afd8e96170afbb430b1775398a6994b",
+          "originalRGBSHA": "92f1baf812d945316c775078985f74376f86b03c4e43a9c148b54a8bc5e66a72",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            265.87,
+            158.4,
+            345.21,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            345.21,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 160,
+          "resource": "/Im3",
+          "ref": "5 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "b857290bf7c75709577cd088c16c89d2f3bc2aeac745e52933819f36fa8afa0c",
+          "rgbaSHA": "944242d9abaa57df5f6ed608366e6f76ae211a936d22495aa3fdf854b6ca6542",
+          "independentDecodedRGBA": "9bde9ea343d3315bc9dd6b5075ca470e5155b7915e8f061ad7d433c9b635b40e",
+          "originalRGBSHA": "2a3494ac2ccbb8c902cb8c975c1888d7ab57a1f489a0eeae81dd6d052b0f3a6b",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            342.986,
+            158.4,
+            422.326,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            422.326,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 187,
+          "resource": "/Im4",
+          "ref": "6 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "2fc6d4bfd9ca06fb2925e77d210c07ae4ca8ec958ed25b2b6257ea3b97e43198",
+          "rgbaSHA": "2102a6b946afb640501ce6653771d41e25dd883e1a5f40148375fdd2817138d8",
+          "independentDecodedRGBA": "901c58b493b3d2e9eb75c79bc5e7690925ca083b2981dc05b9f0bdfd25513348",
+          "originalRGBSHA": "65ef5a16c7f78f308b10c4510b53b8dda7564b436541e75f97955057d14d166c",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            420.043,
+            158.4,
+            499.383,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            499.383,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 205,
+          "resource": "/Im5",
+          "ref": "107 0 R",
+          "width": 293,
+          "height": 144,
+          "rawSHA": "ef45e5624374a77dd355dfd84385237058f1a3903b8d7d74633f34fcb8d02c57",
+          "rgbaSHA": "5398fa328077d4eac41e2c272b9afb0f29b5130bb68b62ae2dde2392c998c720",
+          "independentDecodedRGBA": "ca080b5e9b1fa08c4a022573578217e735ad435ed7aef26d0a2d6e09f01e03c6",
+          "originalRGBSHA": "bd2e420d8699976b53ecb64eee845759f696e3458246bd5b138edf0ae636ca84",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            515.88,
+            54,
+            562.8,
+            150
+          ],
+          "matrix": [
+            0,
+            96,
+            -46.92,
+            0,
+            562.8,
+            54
+          ],
+          "role": "exact-existing-wordmark-reading"
+        },
+        {
+          "operatorIndex": 219,
+          "resource": "/Im6",
+          "ref": "7 0 R",
+          "width": 640,
+          "height": 29,
+          "rawSHA": "0d2db89f7e269f02db21410af08a9c46d95ac779748adbd2c2751e4135b14f7c",
+          "rgbaSHA": "848969be26d19e115627af27567189f8c68117c14230738a1a460e7696428884",
+          "independentDecodedRGBA": "a43173936bf41ed59ec8b676aac0cce5836145dc10827687fad348272c8f086e",
+          "originalRGBSHA": "e81e0bc3cf2986db833df123d396b7e1c87044da4207b325b0e896069932d6d5",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            497.15,
+            158.4,
+            518.4,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -21.25,
+            0,
+            518.4,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        }
+      ],
+      "vectorReview": {
+        "sourcePathSHA": "10e410598b6b4155700e83a1c6f1e29c142b6057c8553f435e45afbd88d151d0",
+        "count": 40,
+        "paths": [
+          {
+            "pathIndex": 0,
+            "operatorIndex": 2,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "c5c2516b15f27faf22f5391b90a50796ef2c8b3fd12ec681b68de1989e2a58b6",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 1,
+            "operatorIndex": 5,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "1e77e7a601ee394957434165b1dc6f0ac722789e801454b1fc18f9fe548d6584",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 2,
+            "operatorIndex": 7,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "09b7522e5d5418b1a6b369ef1d649ea0ecaae013ce14c8dd80306828c85553d9",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 3,
+            "operatorIndex": 12,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "5c636ee1e3c4c304f488f6edbe0710cd8a38e58deda7544107e19bdd35ff47ad",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 4,
+            "operatorIndex": 15,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "3e530bbb99f97246f6e33cf0e54f1fe18f5f74e5f2d5070fb8391c0493afedf3",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 5,
+            "operatorIndex": 17,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "87df5dc3725a5e4db3bf93ae8dd3aab7d6517eb76ffc0659f6f8c31ce988a303",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 6,
+            "operatorIndex": 22,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "b558173fbff0f07f0a38fc8ca051c5a7a55c072a46308744d806dbc3088b6b7a",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 7,
+            "operatorIndex": 25,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "07ff861c7186b7f4aaa409ab29e217539a4084bbbbf0394854a0d1961e8689e4",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 8,
+            "operatorIndex": 28,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "648a5b19b07590ee46294cb9f44ec953fa3f22a5daa3b7224a9633b69b54ad46",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 9,
+            "operatorIndex": 39,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "cd250946431ec23a8415f5ca0bb9a14a8f597008a6eb06d1a7b6f4c465af7fa5",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 10,
+            "operatorIndex": 42,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "b4a810e662639ca364ac90961bc68822d3377c24a90babdca2bebd06de004bf6",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 11,
+            "operatorIndex": 44,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "b80f5c007da0742a7e928563a227dde21c0dff8eb616aec5b5f641d9015dd228",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 12,
+            "operatorIndex": 49,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "c552241fbb45e3425d15f18f958cde13272e183fb566866ee133846440012159",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 13,
+            "operatorIndex": 52,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "012791cfa35e1e9c1de05435c4773f9d01b4924c57cf06d7f9dab3cc7b6a0442",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 14,
+            "operatorIndex": 55,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "f289c7f0805c770a3895a09431a917b88a397b3b0645e3ad467404ce42287892",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 15,
+            "operatorIndex": 66,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "680351206aa0d1cef86a66ea114e395013d0cbca3f79b503fc1d93076f53b2cc",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 16,
+            "operatorIndex": 69,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "8984b9147833824b81cf1f8aed19d1cbcce30893e9261766c605f1a40c80059a",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 17,
+            "operatorIndex": 71,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "7b2dfc00c38cb2660e16ce90f8480b4217e987bedfeaf85aeaa1966dafd5fce6",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 18,
+            "operatorIndex": 119,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "3bd294e9485e3addce24db58ed52bd0b5665e89e3850f455c8c547cc4851d754",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 19,
+            "operatorIndex": 123,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "14c051c89e1a9477f763d92cdd5bc830f68b97b54538cbe4a037e89f0e303985",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 20,
+            "operatorIndex": 126,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "b33ff6f99bde79cea03044ace7522907d36025843dd0fe78123336822e1363c0",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 21,
+            "operatorIndex": 129,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "a203a9817101b85f7424d61c6319f7cace6457a36fa0aeccf7e515358898d652",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 22,
+            "operatorIndex": 140,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "a2825fbeb064611688825d2428eaa9bbccedd27164e0b2536b9e90957e148b8a",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 23,
+            "operatorIndex": 143,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "8f5369a559ce3f95eb20cbaaeda0d82a3cf43ba38e045f680f223e110554cad4",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 24,
+            "operatorIndex": 145,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "1384498f913287dd98186fbc2486182a1f85e6630ce174c82f0c7da7c43e765c",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 25,
+            "operatorIndex": 150,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "d37d6da662051a458c276574db8ba45962dcf958b825d97a425a370af0c6010c",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 26,
+            "operatorIndex": 153,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "dc11a04dc5a40a3ff619c77d223b3e1958a7f9bd055a34b527349b7ce834330e",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 27,
+            "operatorIndex": 156,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "0603f4717c5b4c3a85c42ca302042c49181c51928f3a26aa5be254dca067d80e",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 28,
+            "operatorIndex": 167,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "2d41dcffa48c88e6bb32940ca9d178ea6593ff0fb763f640a57ee0679c3788b1",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 29,
+            "operatorIndex": 170,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "a06e4ce028f802a56848d105feabb2bc1ed02da7dcb354fffb05bcb5cb0b8cfe",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 30,
+            "operatorIndex": 172,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "a1c0e36bcdd2d7e4eb909c70ec9f893b6ea18e3830bc58030714a6de088b33d8",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 31,
+            "operatorIndex": 177,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "7d790fa329bacfaa285710b5d2d85f27ba1fa04ad14f5c35af7c194a71890578",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 32,
+            "operatorIndex": 180,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "cc83fb18ee3a48b18825f3621d08d7391a436663c6338495803a86c720913673",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 33,
+            "operatorIndex": 183,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "7e52bc0e546cfc14ef4b1bb9257965e668f69a39f49494241677508ea6ed369b",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 34,
+            "operatorIndex": 194,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "5d43a57e9860a1b3031f4c7e4ce496909600c39b1b7b0d1d0d62b96d98c4b239",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 35,
+            "operatorIndex": 197,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "1d915dbc9b712a137e40aa98c59a416435f9eaad1a9e1e2a8bb3061fd9360e2a",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 36,
+            "operatorIndex": 199,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "f2bbb4e98441b8b0528c03e42003dc6fc1ab0db70b1ccade112ce7e3e02f1307",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 37,
+            "operatorIndex": 209,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "77cb01d61b5f4fe9368e5a4795b532bf88c258d4a01a99ea9c8cd47a8ee6123a",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 38,
+            "operatorIndex": 212,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "a9ed7e6f2f553a537a4af041f2d34846d36ba44f06ca7bf7fb03477945308d4f",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 39,
+            "operatorIndex": 215,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "feb4631aa6c9a22a1c939f8b21319b4ec3f9f9d28073117ba95b410cba04ab74",
+            "shape": "rectilinear-clip"
+          }
+        ]
+      },
+      "originalFrameSHA": "53fdb946703360a1aec28714d3c3583d89508454a0743de37928af1b3c2aa7f5",
+      "sourceOnly": true,
+      "semanticApproved": false,
+      "paintAuthority": false,
+      "saveAuthority": false,
+      "automaticStore": false
+    },
+    {
+      "schema": "exact-original-wordmark-and-photo-source-review-v1",
+      "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+      "page": 3,
+      "sourceBytes": 901876,
+      "pageCount": 11,
+      "rotation": 90,
+      "inventory": {
+        "vector": true,
+        "annotation": false,
+        "annotationCount": 0,
+        "annotationUnknown": false,
+        "rasterCount": 7,
+        "tiny": 0,
+        "unboundRaster": false,
+        "needsQuickScan": true
+      },
+      "owners": [
+        {
+          "operatorIndex": 32,
+          "resource": "/Im0",
+          "ref": "13 0 R",
+          "width": 640,
+          "height": 39,
+          "rawSHA": "b8389d03c5131c8ef4cc9b9036e1fe3095cb81d4990b49a001b0034f9aac9e36",
+          "rgbaSHA": "0a83eff9ff3890a6370f54431935483fbbec6ed5a2d7945926cc9c574ffaa320",
+          "independentDecodedRGBA": "98d9f56597c70627af733b30cc6b4920886861d2ce86e7653885ffdf10365e35",
+          "originalRGBSHA": "65e6448b801385bfc10ba9d243028886e1a29ebd6ab60fcf6f93d2405351c015",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            162,
+            158.4,
+            190.977,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -28.977,
+            0,
+            190.977,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 70,
+          "resource": "/Im1",
+          "ref": "14 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "6d72b282a23922cb25d69a097ded035d41fb9b4c7387b286db4fa20bb5afaddf",
+          "rgbaSHA": "962f5a35cd6ebce92d8259c58fc8b11578732a7af162da5ff9e748f7d0d3ff05",
+          "independentDecodedRGBA": "a7044afac627702baccccdc6fdc01b39fab17f4110d8bda98457647ec50d014d",
+          "originalRGBSHA": "a8a1d6567f3ed924dff6cd90f8824886578c0c25927fa9d890df9305ac039999",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            188.754,
+            158.4,
+            268.094,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            268.094,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 135,
+          "resource": "/Im2",
+          "ref": "15 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "859935490c4405e981fa3f7394be182aeaf1486cca09605ac736ec67248d00af",
+          "rgbaSHA": "124b92c2afae0a18bd82575c723161b7eaf18d118556b308d64a5fc8083803af",
+          "independentDecodedRGBA": "20916d2788445c9bd81ee9f6551e531767cab010e6201185f311d7bd0c6ec522",
+          "originalRGBSHA": "5a9528a2cbfc417991771fa07b12baad90a0e24dfaf6048b92a16dcb703cb1f2",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            265.87,
+            158.4,
+            345.21,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            345.21,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 184,
+          "resource": "/Im3",
+          "ref": "16 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "7ccbc246b9c1fb9e5a555352fd2872dc446c214a849dd266f2acd1d5a2e351ad",
+          "rgbaSHA": "0e684bf751e933c84a7df48bff6d00e266ee11d5c421c920e83bda8d9dbc0707",
+          "independentDecodedRGBA": "7083e307301be45a653a47e5815e8e37a6bbcc82ae4179799a8e120489559249",
+          "originalRGBSHA": "c6bfe01cf50e0dab99a9311df2a6868def6fd2a399cca1b290aaba2b89c010a5",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            342.986,
+            158.4,
+            422.326,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            422.326,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 249,
+          "resource": "/Im4",
+          "ref": "17 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "8e3e2b1642673f134a2ec2541c1f718e5d9aa1dc4474d397376d5888211ed57f",
+          "rgbaSHA": "28a2b1dfaeda9a85e26286b67ee98052c1389f3b021f6c7307b33e9f75f16fb5",
+          "independentDecodedRGBA": "500859d4a2b962d3743c4c190dbdd7abc904a056c3c7aabc6769ce085c984d09",
+          "originalRGBSHA": "988eb1c4d3d33aa134ad8a673c204ce5b83ad90faea31052f3267c5ac41529a8",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            420.043,
+            158.4,
+            499.383,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            499.383,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 267,
+          "resource": "/Im5",
+          "ref": "107 0 R",
+          "width": 293,
+          "height": 144,
+          "rawSHA": "ef45e5624374a77dd355dfd84385237058f1a3903b8d7d74633f34fcb8d02c57",
+          "rgbaSHA": "5398fa328077d4eac41e2c272b9afb0f29b5130bb68b62ae2dde2392c998c720",
+          "independentDecodedRGBA": "ca080b5e9b1fa08c4a022573578217e735ad435ed7aef26d0a2d6e09f01e03c6",
+          "originalRGBSHA": "bd2e420d8699976b53ecb64eee845759f696e3458246bd5b138edf0ae636ca84",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            515.88,
+            54,
+            562.8,
+            150
+          ],
+          "matrix": [
+            0,
+            96,
+            -46.92,
+            0,
+            562.8,
+            54
+          ],
+          "role": "exact-existing-wordmark-reading"
+        },
+        {
+          "operatorIndex": 281,
+          "resource": "/Im6",
+          "ref": "18 0 R",
+          "width": 640,
+          "height": 29,
+          "rawSHA": "02ac21ce2ffe9794a6b23827435fff50e7ac1a610acfb227fd3d15f484939e12",
+          "rgbaSHA": "d94061564530544a9b1e939ed7f407cf8e7a512d87d3863b83cfaa20c791411d",
+          "independentDecodedRGBA": "da925d71c1be15a277d16d2c2efa7140f0733e0c704302a48cd8ce4214a69855",
+          "originalRGBSHA": "7a3ddb87f63a4f9c8fee70a3bc33fc8407e0fa4a423f109fb6826c7c98a0dd80",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            497.15,
+            158.4,
+            518.4,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -21.25,
+            0,
+            518.4,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        }
+      ],
+      "vectorReview": {
+        "sourcePathSHA": "9807f30202ec159dd0c016ff00b4a2db19c9ef153f0bf9eb9db47a4b8b17ee12",
+        "count": 45,
+        "paths": [
+          {
+            "pathIndex": 0,
+            "operatorIndex": 2,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "c5c2516b15f27faf22f5391b90a50796ef2c8b3fd12ec681b68de1989e2a58b6",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 1,
+            "operatorIndex": 5,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "1e77e7a601ee394957434165b1dc6f0ac722789e801454b1fc18f9fe548d6584",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 2,
+            "operatorIndex": 7,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "09b7522e5d5418b1a6b369ef1d649ea0ecaae013ce14c8dd80306828c85553d9",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 3,
+            "operatorIndex": 12,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "5c636ee1e3c4c304f488f6edbe0710cd8a38e58deda7544107e19bdd35ff47ad",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 4,
+            "operatorIndex": 15,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "3e530bbb99f97246f6e33cf0e54f1fe18f5f74e5f2d5070fb8391c0493afedf3",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 5,
+            "operatorIndex": 17,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "87df5dc3725a5e4db3bf93ae8dd3aab7d6517eb76ffc0659f6f8c31ce988a303",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 6,
+            "operatorIndex": 22,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "b558173fbff0f07f0a38fc8ca051c5a7a55c072a46308744d806dbc3088b6b7a",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 7,
+            "operatorIndex": 25,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "07ff861c7186b7f4aaa409ab29e217539a4084bbbbf0394854a0d1961e8689e4",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 8,
+            "operatorIndex": 28,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "648a5b19b07590ee46294cb9f44ec953fa3f22a5daa3b7224a9633b69b54ad46",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 9,
+            "operatorIndex": 39,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "dcfc45502fdab25f7907e2d56a1890c1884ff60180d85b190eedc6ca91a8285a",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 10,
+            "operatorIndex": 50,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "3603fe133183cb0f825968c6fc142b29e33ee6619abd69b7355eaf19850276e2",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 11,
+            "operatorIndex": 53,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "f3215a309b4dc33e6e2b2036a2d5e78abae80f00317e09b52ac009b328de7a99",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 12,
+            "operatorIndex": 55,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "3cf3ce15219c9c07c8bbf6daa3fc93e3c73487380a469baa238c7bf0f453210a",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 13,
+            "operatorIndex": 60,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "439db86b60519eaec6b31439a5938f60f6cbdf728155ff0929fee1cb207ce947",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 14,
+            "operatorIndex": 63,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "fe0c5a2a9ff62366a2bfb01910eecc35b6c171d4e686bf9cc6fbcb540ae64a69",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 15,
+            "operatorIndex": 66,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "ce88e98ad065550ac40b29a986a5bdcc89ac0b657b6099a800d9bec75a9860d4",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 16,
+            "operatorIndex": 77,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "9d0718f67d25611ad557a684e54c982a7ffbfcc438df8a082ae0806df7589af3",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 17,
+            "operatorIndex": 92,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "0ef3fa5e47df1034b730609d3305edb2cfa5f810d2b9dc33874ebbe4f2577ff8",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 18,
+            "operatorIndex": 115,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "f4b7e5789a598c61b84cea2fa5821d09ed2b01d936354c5d8cb776b02ef9fd5d",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 19,
+            "operatorIndex": 118,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "5e6e776520f572013fc13d98c143478b06959fa16f1626d4d9299d92e3c74c95",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 20,
+            "operatorIndex": 120,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "177b11c6b2c85a03ba48cf5152f4eb58d63c853bb3cc4baba96ea12a5a5cae55",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 21,
+            "operatorIndex": 125,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "5c5a4d269ddcb763f7e44b3c5f548946405b100706a762987d78e6887fac3cc6",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 22,
+            "operatorIndex": 128,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "daf31f96dcf2f78b6fac7d77e6a4d6f8891e01689e8143ab4d8133df254d7a4d",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 23,
+            "operatorIndex": 131,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "613ef9b24d9e3e99ff496baced841fd79720e5c6a78e8fc7dade4cea7095aeae",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 24,
+            "operatorIndex": 155,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "5cd0da8515c07c580809f9a80bfee1caaa9982989e4b1c587d914457c52d27c3",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 25,
+            "operatorIndex": 164,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "f3bf22d6e9706513dbe1cd862ddda91c61b3aae5f3f686cd176aabca2d2b683a",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 26,
+            "operatorIndex": 167,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "5a1419999fb8ceecc04adc0719a412b27dd5050fd60f6e99f378e6d20af883c2",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 27,
+            "operatorIndex": 169,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "15d384afdf0f827325f58903a0bb6b57475e97f1ddb0889e5decfa902b6f8348",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 28,
+            "operatorIndex": 174,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "2f96f23e1278bacdbd379ee3046779da2bc3461b8b4c8af335fb261a30218bbf",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 29,
+            "operatorIndex": 177,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "1b922f9ad35911db806594044b0b22c1824d3ab40bc3f38d5d610d26128aa583",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 30,
+            "operatorIndex": 180,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "922e775ab88609fdcc4324af253c769b1d374ed2c47b2099cf0089b1cfc351cd",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 31,
+            "operatorIndex": 191,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "e69fc56e66ec141f3f9ba3b06dd9ddb876918cd84c3db896e636ddda0ed93ab3",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 32,
+            "operatorIndex": 207,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "ac0274a4a5200a7b9428afefe278848834126c29baa917db5fbac4c82b609345",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 33,
+            "operatorIndex": 229,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "19ee6a6ba072220eca40401100300262efb30eb80c01c3622aa2a97d36f5d38a",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 34,
+            "operatorIndex": 232,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "25829cacd424ac5e1e66129a75a3dc31c32a85d5e2e176b88ee646c69b22f058",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 35,
+            "operatorIndex": 234,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "053a9a3a369bd40d6e3d4d23b818e0cb4a8649d841195b533c97b8f5190f16cc",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 36,
+            "operatorIndex": 239,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "0eafcd02cb03968f99efdca6d6d3b1ee4f48336735167cc884a16be9249ce4dc",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 37,
+            "operatorIndex": 242,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "5be9ec38024e788affefe34b88544fb85d524f4c6c40bac629cb7603f32873f5",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 38,
+            "operatorIndex": 245,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "fb7e03e80e4668840c36b6b26d4b1d6b8bcde37101986797db25cb00ab454c4c",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 39,
+            "operatorIndex": 256,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "36c520f1e191673bde82f7c875b087d7c3ba9e22cd6bd9216dcd7a35b5909aec",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 40,
+            "operatorIndex": 259,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "4a0483795b644eac663ce2f1acc898f79a303cce46e7e0152524fa9e27bb7c98",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 41,
+            "operatorIndex": 261,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "478164c216cb76279cb7686486a08df7090890b50a124bee9ca649d378e3b91f",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 42,
+            "operatorIndex": 271,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "b94e8e0cae8df936c65f1d038308a96dcbe51e0b2a13b7d1baa69ff01496ef1a",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 43,
+            "operatorIndex": 274,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "70f91a4d34ab3838548ffdc71e48e0e36e0efa9275d9e158b7672644a3df4389",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 44,
+            "operatorIndex": 277,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "00ad6cf28ef23e72dcc2d0ec95557c846f6a178ceb19f2b74dbfcde79b10a900",
+            "shape": "rectilinear-clip"
+          }
+        ]
+      },
+      "originalFrameSHA": "9da31c2b55db2fb9c4ad5a1fc166145a91fc642e1a55d360adc13109a041f2c1",
+      "sourceOnly": true,
+      "semanticApproved": false,
+      "paintAuthority": false,
+      "saveAuthority": false,
+      "automaticStore": false
+    },
+    {
+      "schema": "exact-original-wordmark-and-photo-source-review-v1",
+      "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+      "page": 4,
+      "sourceBytes": 901876,
+      "pageCount": 11,
+      "rotation": 90,
+      "inventory": {
+        "vector": true,
+        "annotation": false,
+        "annotationCount": 0,
+        "annotationUnknown": false,
+        "rasterCount": 7,
+        "tiny": 0,
+        "unboundRaster": false,
+        "needsQuickScan": true
+      },
+      "owners": [
+        {
+          "operatorIndex": 32,
+          "resource": "/Im0",
+          "ref": "22 0 R",
+          "width": 640,
+          "height": 39,
+          "rawSHA": "b0ac55a747bbfca406af713f8f23a406c8ab6fc7a5a9b6c3f58d62d0a5f87eaa",
+          "rgbaSHA": "edbaa897d76dceb0a39f47985b756a3aa2b517439558c9fc00080b6b425bd924",
+          "independentDecodedRGBA": "12b1cf3ff9a53ba3fc08fad297e82372dc36e174daa46259749b45ed30b8de15",
+          "originalRGBSHA": "c002f458385ebbe42d34f5c49821c096a28046f350f12f9ccabcc925ac1044a9",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            162,
+            158.4,
+            190.977,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -28.977,
+            0,
+            190.977,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 59,
+          "resource": "/Im1",
+          "ref": "23 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "b16fb451301ff19bcb2fc5f47541d260f20dc58db496298a2c65e5a6df2b4eef",
+          "rgbaSHA": "2d30af2a20b6430908f63a6552714952771ca8788dc805fb54b74797cc640123",
+          "independentDecodedRGBA": "57f71fd64b7c0f16768820ae2d9eeba67ad3d61e0f389f726eabb4a8988c3494",
+          "originalRGBSHA": "e005c10e8d97941bd7f6ae4509fdaf2639329294bcbc4d93fd550ace9ae5ae16",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            188.754,
+            158.4,
+            268.094,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            268.094,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 109,
+          "resource": "/Im2",
+          "ref": "24 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "60676d77db77a53f09e34528ae7a77a07a31ab4371811b3f4f815f1c6adad048",
+          "rgbaSHA": "2c21ced3c934479f5166486ea0f67261b3148e0ebb24cfd4554cfedaa56c5283",
+          "independentDecodedRGBA": "f9c849c315c0bbff04452c65b28290c048916caf99eab61131b62d8986d9d964",
+          "originalRGBSHA": "caff526ac9c86ec7015560f68cfc793833c67d90f55377ccceb41c06f34fa8bc",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            265.87,
+            158.4,
+            345.21,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            345.21,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 178,
+          "resource": "/Im3",
+          "ref": "25 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "dc868572846c592abb3156f09dca226491dfc397da4367500a426256b5401307",
+          "rgbaSHA": "0acb5d213c5737a28163cb04279760bbfeb22f0828189c6e424977d5530812dd",
+          "independentDecodedRGBA": "6cbd09ad5dcedb12bf7d1f35f49eb1d9892a2dee988fe560f29d6778c30a5d56",
+          "originalRGBSHA": "50f6a38a4ec5163d8dc32e4a12f6c111c49dc1dc09184b2d9c47586e947e59de",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            342.986,
+            158.4,
+            422.326,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            422.326,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 205,
+          "resource": "/Im4",
+          "ref": "26 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "2e3697d3ffac76cdd064c9a813fd9d5a1b7e09a708123a9d46b5e2766e4af6c3",
+          "rgbaSHA": "6fd184dd8ca61ad95ba9182d989491accc76e6a932f75fc63065f787fc159317",
+          "independentDecodedRGBA": "c97838498daaccd6a28262b6d11d09eb98683b28d4e2885610bc0b75ae8aacc0",
+          "originalRGBSHA": "429ac4a63ccb7dcd685896d14e4968d1525ed83e59da007617e4f16d7c64940c",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            420.043,
+            158.4,
+            499.383,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            499.383,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 223,
+          "resource": "/Im5",
+          "ref": "107 0 R",
+          "width": 293,
+          "height": 144,
+          "rawSHA": "ef45e5624374a77dd355dfd84385237058f1a3903b8d7d74633f34fcb8d02c57",
+          "rgbaSHA": "5398fa328077d4eac41e2c272b9afb0f29b5130bb68b62ae2dde2392c998c720",
+          "independentDecodedRGBA": "ca080b5e9b1fa08c4a022573578217e735ad435ed7aef26d0a2d6e09f01e03c6",
+          "originalRGBSHA": "bd2e420d8699976b53ecb64eee845759f696e3458246bd5b138edf0ae636ca84",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            515.88,
+            54,
+            562.8,
+            150
+          ],
+          "matrix": [
+            0,
+            96,
+            -46.92,
+            0,
+            562.8,
+            54
+          ],
+          "role": "exact-existing-wordmark-reading"
+        },
+        {
+          "operatorIndex": 237,
+          "resource": "/Im6",
+          "ref": "27 0 R",
+          "width": 640,
+          "height": 29,
+          "rawSHA": "bdc11c0bfc327c296546e9529529a32cff3f715c6ccc3fd0978aa39ca5b9a157",
+          "rgbaSHA": "193c3a70f139eccc50bacb7f4e8fe1820645a56ed3ed028255af28c61c49c263",
+          "independentDecodedRGBA": "f370708b485c691d2a03f1d62d218840753cc10538608552f29a61be819062c3",
+          "originalRGBSHA": "856f4a544a92f75b240203f2a6433e4bda754852fa76c1d156e5faaf8bce5c34",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            497.15,
+            158.4,
+            518.4,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -21.25,
+            0,
+            518.4,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        }
+      ],
+      "vectorReview": {
+        "sourcePathSHA": "85fdfd2b5713a22766eb7567ce38585e07fd493fc432562e29178f2445c569b0",
+        "count": 42,
+        "paths": [
+          {
+            "pathIndex": 0,
+            "operatorIndex": 2,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "c5c2516b15f27faf22f5391b90a50796ef2c8b3fd12ec681b68de1989e2a58b6",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 1,
+            "operatorIndex": 5,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "1e77e7a601ee394957434165b1dc6f0ac722789e801454b1fc18f9fe548d6584",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 2,
+            "operatorIndex": 7,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "09b7522e5d5418b1a6b369ef1d649ea0ecaae013ce14c8dd80306828c85553d9",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 3,
+            "operatorIndex": 12,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "5c636ee1e3c4c304f488f6edbe0710cd8a38e58deda7544107e19bdd35ff47ad",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 4,
+            "operatorIndex": 15,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "3e530bbb99f97246f6e33cf0e54f1fe18f5f74e5f2d5070fb8391c0493afedf3",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 5,
+            "operatorIndex": 17,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "87df5dc3725a5e4db3bf93ae8dd3aab7d6517eb76ffc0659f6f8c31ce988a303",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 6,
+            "operatorIndex": 22,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "b558173fbff0f07f0a38fc8ca051c5a7a55c072a46308744d806dbc3088b6b7a",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 7,
+            "operatorIndex": 25,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "07ff861c7186b7f4aaa409ab29e217539a4084bbbbf0394854a0d1961e8689e4",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 8,
+            "operatorIndex": 28,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "648a5b19b07590ee46294cb9f44ec953fa3f22a5daa3b7224a9633b69b54ad46",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 9,
+            "operatorIndex": 39,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "cd250946431ec23a8415f5ca0bb9a14a8f597008a6eb06d1a7b6f4c465af7fa5",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 10,
+            "operatorIndex": 42,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "b4a810e662639ca364ac90961bc68822d3377c24a90babdca2bebd06de004bf6",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 11,
+            "operatorIndex": 44,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "b80f5c007da0742a7e928563a227dde21c0dff8eb616aec5b5f641d9015dd228",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 12,
+            "operatorIndex": 49,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "c552241fbb45e3425d15f18f958cde13272e183fb566866ee133846440012159",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 13,
+            "operatorIndex": 52,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "012791cfa35e1e9c1de05435c4773f9d01b4924c57cf06d7f9dab3cc7b6a0442",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 14,
+            "operatorIndex": 55,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "f289c7f0805c770a3895a09431a917b88a397b3b0645e3ad467404ce42287892",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 15,
+            "operatorIndex": 80,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "e50851a0bd4dadda553ba21483cf5e87d6254ccfc596308cf82e77e0e7e54bb4",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 16,
+            "operatorIndex": 89,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "5513cc4ac16e9aa372c35ea395e58c02222dba58c3d099eae67f2e35c43271c9",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 17,
+            "operatorIndex": 92,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "a38ba0154e3728ad848837e716a0fcfd08081dd38fc8769d3b205d677383903d",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 18,
+            "operatorIndex": 94,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "d4daa8fd8265eb1fa7452a75c36abbf4c131b4767151b2a48f888dac79916d14",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 19,
+            "operatorIndex": 99,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "1d2aea54645398c4caa9483fc9d096a4191253e9ee292f5e8c061bd6da6749f0",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 20,
+            "operatorIndex": 102,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "1ad5f42afd7ea9bf4eff876c0eab9bf206477670c23e253ef75458ab2e464453",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 21,
+            "operatorIndex": 105,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "ee1ac81f22f130989febd1edb6e50cc52a14344af0dca8c7d42bfd5bc4a593c3",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 22,
+            "operatorIndex": 116,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "63e3122d2077ec1def7f1cffc0b40c645acd5046bdf316718170d5e50d321ef1",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 23,
+            "operatorIndex": 131,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "1377203a8e557ecc1364ee580c3cb69744f84e04987d33ad917d8f1aadf4485c",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 24,
+            "operatorIndex": 158,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "44195db0b494d3d725dee0f00029df27751900f2c9d479adb692e5fb2221c502",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 25,
+            "operatorIndex": 161,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "746411bebc400dd7c79f1348f6285c54b27614649a009066369a6c8e47471bc3",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 26,
+            "operatorIndex": 163,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "4856485e0470747308ea860d4d932bfa825f060b61a72d74d58959b1be5f6394",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 27,
+            "operatorIndex": 168,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "2209d38e6f3dd497aaffe7f58adec0bd9f2dd3d41c4a04f819def872cfee1d4c",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 28,
+            "operatorIndex": 171,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "3aed0ecf71fb1af4ffb50082d4b5a1c8be00ba06acc2146f7f36fa58309905b8",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 29,
+            "operatorIndex": 174,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "06a65686832f06db5b54c65f0e9a80317d845be4e00b616079ad72630c2732bb",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 30,
+            "operatorIndex": 185,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "6bc9757e12f82cc40219edc8d00b44c36170d15445ed0e07271a0bd1ca085186",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 31,
+            "operatorIndex": 188,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "ca99e0059643172fda83c8dbadf48d0f72fa065e25e965ecb94a9b0587644e44",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 32,
+            "operatorIndex": 190,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "0c97a18055cd32349413ea0bd5932ec7a00087589b0cff1a884eb1c924b60c90",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 33,
+            "operatorIndex": 195,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "21b6e1312d671aab8c02818a11323d0eb64268e2b67d65574f36b99fa9c7e620",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 34,
+            "operatorIndex": 198,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "deb7d2de48352eb5938a85a9fbd8e0cd3a27d00fcf1907cee80b37e748ff02a3",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 35,
+            "operatorIndex": 201,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "5331379ad301ca125abc36fa66a3dddf2a99dd080a14d7234a9d88a5d42dd262",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 36,
+            "operatorIndex": 212,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "a9ed7e6f2f553a537a4af041f2d34846d36ba44f06ca7bf7fb03477945308d4f",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 37,
+            "operatorIndex": 215,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "feb4631aa6c9a22a1c939f8b21319b4ec3f9f9d28073117ba95b410cba04ab74",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 38,
+            "operatorIndex": 217,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "40b00ec7573f6f78d1cb398fe3c9554b257ce2391bc0fd2c746c838c0166f3e1",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 39,
+            "operatorIndex": 227,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "64712c53a362bc40a416f968b9135cb8df2cd29ad07e8ec54225791cd46f325c",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 40,
+            "operatorIndex": 230,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "52fd890363c0e827792190d1246bbd7c5ddb83401434a44acccd431442ac2bdb",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 41,
+            "operatorIndex": 233,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "68cf43af28ef8dbc3d5cd93a22253a6ebc7755a9c4b54c559a5dc4a2cd9bcde1",
+            "shape": "rectilinear-clip"
+          }
+        ]
+      },
+      "originalFrameSHA": "e6009dfbdb97fd8dd83fecda2a767049ff1decd5533647d16140c8484ceec452",
+      "sourceOnly": true,
+      "semanticApproved": false,
+      "paintAuthority": false,
+      "saveAuthority": false,
+      "automaticStore": false
+    },
+    {
+      "schema": "exact-original-wordmark-and-photo-source-review-v1",
+      "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+      "page": 5,
+      "sourceBytes": 901876,
+      "pageCount": 11,
+      "rotation": 90,
+      "inventory": {
+        "vector": true,
+        "annotation": false,
+        "annotationCount": 0,
+        "annotationUnknown": false,
+        "rasterCount": 7,
+        "tiny": 0,
+        "unboundRaster": false,
+        "needsQuickScan": true
+      },
+      "owners": [
+        {
+          "operatorIndex": 32,
+          "resource": "/Im0",
+          "ref": "33 0 R",
+          "width": 640,
+          "height": 39,
+          "rawSHA": "f512ae85c3eb111b4c2499e5029743d84e68f965fb2e08ea045aea01a10221f7",
+          "rgbaSHA": "2fe0c719b164851c6075364ef76c29ae432abe78678d0cbf383d1022d8e69610",
+          "independentDecodedRGBA": "22a8ce0e4fce433c753838acd35e63900a72b7f31d35cdb3e4347cc1cce79ad3",
+          "originalRGBSHA": "162071bcf9898b447308502c9553dc96b5fbf04b51c63231acb1a272e4991b55",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            162,
+            158.4,
+            190.977,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -28.977,
+            0,
+            190.977,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 70,
+          "resource": "/Im1",
+          "ref": "34 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "74fe0e7a03c8fa5fb7e63a715637c7089757f10891a3e706ae697239fd749b72",
+          "rgbaSHA": "85cf8311a9e3d482396bdcba5489984ca6b8e08ea5a109d8c0cf190ef7fa9b54",
+          "independentDecodedRGBA": "dc2ddb4a5ec761ccfc5232dc518f0f6adf078a54bcd52b8d706ba761b3ca68b8",
+          "originalRGBSHA": "a14dffd2596a3688372d0389e0a542692705d2d926aa213a6b254de4b11ed28b",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            188.754,
+            158.4,
+            268.094,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            268.094,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 162,
+          "resource": "/Im2",
+          "ref": "35 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "6dd0ed51b7c9c5f4f02d54c446de8c75f406fe775199c81fcc08f7095226d8cb",
+          "rgbaSHA": "ad4175be680a70c014f3f325060c726ab7b9f22c5d7eb5760fba3ebb1d5a3155",
+          "independentDecodedRGBA": "a96760ab88a3700b703a6d77f085197b6289f8d8e7060b6f3d612e671e516eac",
+          "originalRGBSHA": "668a874d60d2b1e1e71223425e653f3c38798453c383a20ad9967d81c05f0613",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            265.87,
+            158.4,
+            345.21,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            345.21,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 218,
+          "resource": "/Im3",
+          "ref": "36 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "776f775a45f900b80cbde3d0924706ff174ba05a3ae3fb47a694d26df9cba464",
+          "rgbaSHA": "9cb956ae0e98db1958e10ee67e882eb92d9c2af1459fb2ecf4ab3f8d2890c068",
+          "independentDecodedRGBA": "eb1955413b41d97142f53c5926cc92bf5d9bfbec81a763a97a2be60f27b81ffd",
+          "originalRGBSHA": "a37e0e67dff87aa9469d5b26b1f7dcb036c164da4a21bd73dc0a30cba45847ba",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            342.986,
+            158.4,
+            422.326,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            422.326,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 265,
+          "resource": "/Im4",
+          "ref": "31 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "ede5a541cfd173f9e6e2409991acd474bc49ab07b8774b6fa55eefb0b6bbd04f",
+          "rgbaSHA": "a481251bf5b467d510c725508be7c50bff4c47f3df31d3698fcf161e7b731171",
+          "independentDecodedRGBA": "150186b08afcf4de11ff07d248f3c52ab81bc8e7b01cdffacb89c8e72e6276c7",
+          "originalRGBSHA": "7ee16b2e5d8c526c90e4c756261a39243d6a190d0ad449547f2d01db1308d433",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            420.043,
+            158.4,
+            499.383,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            499.383,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 283,
+          "resource": "/Im5",
+          "ref": "107 0 R",
+          "width": 293,
+          "height": 144,
+          "rawSHA": "ef45e5624374a77dd355dfd84385237058f1a3903b8d7d74633f34fcb8d02c57",
+          "rgbaSHA": "5398fa328077d4eac41e2c272b9afb0f29b5130bb68b62ae2dde2392c998c720",
+          "independentDecodedRGBA": "ca080b5e9b1fa08c4a022573578217e735ad435ed7aef26d0a2d6e09f01e03c6",
+          "originalRGBSHA": "bd2e420d8699976b53ecb64eee845759f696e3458246bd5b138edf0ae636ca84",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            515.88,
+            54,
+            562.8,
+            150
+          ],
+          "matrix": [
+            0,
+            96,
+            -46.92,
+            0,
+            562.8,
+            54
+          ],
+          "role": "exact-existing-wordmark-reading"
+        },
+        {
+          "operatorIndex": 297,
+          "resource": "/Im6",
+          "ref": "32 0 R",
+          "width": 640,
+          "height": 29,
+          "rawSHA": "e5247c140f3ae00080a27a004ab0c541de323d079db3794185458efee201fa74",
+          "rgbaSHA": "fceb108de923e28c6f7fc19352ec89d38d4f58410d24986843b01ab053814322",
+          "independentDecodedRGBA": "d0bb3684cbe2618a05931ae26b008e14ae228d725405745c4176152b7ae6cc1c",
+          "originalRGBSHA": "fd340e2b17fd67fd7489906d7d8238de5225a2c564ef7cbd886ae496166a7278",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            497.15,
+            158.4,
+            518.4,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -21.25,
+            0,
+            518.4,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        }
+      ],
+      "vectorReview": {
+        "sourcePathSHA": "5503188a29e2fe4982f43cd8d2a01665f618c4a6578e9f02de1c4209f6704079",
+        "count": 47,
+        "paths": [
+          {
+            "pathIndex": 0,
+            "operatorIndex": 2,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "c5c2516b15f27faf22f5391b90a50796ef2c8b3fd12ec681b68de1989e2a58b6",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 1,
+            "operatorIndex": 5,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "1e77e7a601ee394957434165b1dc6f0ac722789e801454b1fc18f9fe548d6584",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 2,
+            "operatorIndex": 7,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "09b7522e5d5418b1a6b369ef1d649ea0ecaae013ce14c8dd80306828c85553d9",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 3,
+            "operatorIndex": 12,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "5c636ee1e3c4c304f488f6edbe0710cd8a38e58deda7544107e19bdd35ff47ad",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 4,
+            "operatorIndex": 15,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "3e530bbb99f97246f6e33cf0e54f1fe18f5f74e5f2d5070fb8391c0493afedf3",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 5,
+            "operatorIndex": 17,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "87df5dc3725a5e4db3bf93ae8dd3aab7d6517eb76ffc0659f6f8c31ce988a303",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 6,
+            "operatorIndex": 22,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "b558173fbff0f07f0a38fc8ca051c5a7a55c072a46308744d806dbc3088b6b7a",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 7,
+            "operatorIndex": 25,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "07ff861c7186b7f4aaa409ab29e217539a4084bbbbf0394854a0d1961e8689e4",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 8,
+            "operatorIndex": 28,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "648a5b19b07590ee46294cb9f44ec953fa3f22a5daa3b7224a9633b69b54ad46",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 9,
+            "operatorIndex": 39,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "32f42868085138ecc4b8fdabb63f7afec7a0e60b885695481ab07f45927bc803",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 10,
+            "operatorIndex": 50,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "3603fe133183cb0f825968c6fc142b29e33ee6619abd69b7355eaf19850276e2",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 11,
+            "operatorIndex": 53,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "f3215a309b4dc33e6e2b2036a2d5e78abae80f00317e09b52ac009b328de7a99",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 12,
+            "operatorIndex": 55,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "3cf3ce15219c9c07c8bbf6daa3fc93e3c73487380a469baa238c7bf0f453210a",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 13,
+            "operatorIndex": 60,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "439db86b60519eaec6b31439a5938f60f6cbdf728155ff0929fee1cb207ce947",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 14,
+            "operatorIndex": 63,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "fe0c5a2a9ff62366a2bfb01910eecc35b6c171d4e686bf9cc6fbcb540ae64a69",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 15,
+            "operatorIndex": 66,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "ce88e98ad065550ac40b29a986a5bdcc89ac0b657b6099a800d9bec75a9860d4",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 16,
+            "operatorIndex": 77,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "23d512690f03c090c1e6630ca70ea10e75cc2a852e3fb7c52c90d97b7b886f48",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 17,
+            "operatorIndex": 91,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "1f7f259cda28875082a0ad01979c671b588c48f27006c976eb289fe210d88858",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 18,
+            "operatorIndex": 105,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "16f0af16cebedd15c55e0e9f65b2205cfb9cc17e02faf2d9f4a9bd7b6d4849b3",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 19,
+            "operatorIndex": 128,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "99fc2a7f23a0659254d0a59aff7836c4c5d877d04b25cacf9d51cbe596dc809b",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 20,
+            "operatorIndex": 142,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "080eb15d939606d67dd27ea84e86fc00c8e5c68b9cb1e11620a536acabb04b55",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 21,
+            "operatorIndex": 145,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "700e901683e21da9e6568ce469e1225409c61d0da0d37a92d7e4ce4215ceb42d",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 22,
+            "operatorIndex": 147,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "4c5b30cba4ff7b740c68cdfadef1f0ce18de59b7d46dbb78f1f7bff24c0a1742",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 23,
+            "operatorIndex": 152,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "0ed9bbebf6d869b95599744c7f741b772172b927d3f6654b05f4e5f14f2ce8f7",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 24,
+            "operatorIndex": 155,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "865de4ad04d708c47033cc5ff188c943d8ae97acd143306cd45dee9130333a3e",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 25,
+            "operatorIndex": 158,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "cffc38955ea4893cd8d35c9e0b3b2a2dc8de070c237aab4f7a885ceb00c1a10a",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 26,
+            "operatorIndex": 169,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "8d82a63f8645d576137a721b3c9aeaeb8ada1ce10886e293e03cb54de4d3e621",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 27,
+            "operatorIndex": 189,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "6a1ade77aceb5df1b394a356a535f816b9c011679d0c7e5ab14b0c167bc4fd15",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 28,
+            "operatorIndex": 198,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "a836fb7094476934cf8412b6f3cdd8472976bf65e6b64d650a15f50efe0cff4f",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 29,
+            "operatorIndex": 201,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "5331379ad301ca125abc36fa66a3dddf2a99dd080a14d7234a9d88a5d42dd262",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 30,
+            "operatorIndex": 203,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "ba73aabacfe9bb7d30c47a11c2473c5605ef62317adc78c9cfc9711f57f83258",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 31,
+            "operatorIndex": 208,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "10ded97620180053a9d8ccbab415e81eec42fb4cebaefb2ee62040a8b6fca524",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 32,
+            "operatorIndex": 211,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "3cecd48974566e344c6b59e2e462a9aaa12aa283258c58003660bdfd0a4f7945",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 33,
+            "operatorIndex": 214,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "d7e654a28597a180697a692164da2b5be0fd6aa5f33fc572b8a164d424ece229",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 34,
+            "operatorIndex": 225,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "2bb538e95b8ff9c40f8b7ea7d4ddf44473caa62c40114c5538b1119cb6d42671",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 35,
+            "operatorIndex": 245,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "053b853e9d33dcd2e184ba5e578b63229f20596612398619c813e1f553cbe1d2",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 36,
+            "operatorIndex": 248,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "bbe1194651865b8c440c387ae0fe6dcd4133ec9aa931ccc755cb12879cfb3be0",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 37,
+            "operatorIndex": 250,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "f71cab2553239d7b6223723a8f1f6934d44f69a082a22e98c8ece02f2f12c2e7",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 38,
+            "operatorIndex": 255,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "76eb706003681003815fc2ec6120f3c0a3df5ac485e9a71eeb704d033f68c3b5",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 39,
+            "operatorIndex": 258,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "cb6fbc82887bc74139827f480c0fdd2b311f4b94cf09cd0bc62673b88568161d",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 40,
+            "operatorIndex": 261,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "876848ecb125e4d6ae07de4aecf27218f5d2e6c0b5b756baadbe47eec51f876f",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 41,
+            "operatorIndex": 272,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "6a1125573302cc0517ae4141b380b49b50817f36f1f2e58f1f1c624435e8d006",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 42,
+            "operatorIndex": 275,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "f8f467587c1e93f1a042463ca42140e3cecd020719e743696d9a4f7b9d70d501",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 43,
+            "operatorIndex": 277,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "32d7a791f77bfdb4dd2784f590f6db8ffbd57acd6430c99413c52f011ec728fb",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 44,
+            "operatorIndex": 287,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "e078ec077e7621ff49c9b9acf560b5b0559c310fe8814e2ea3204a64aefb4ec0",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 45,
+            "operatorIndex": 290,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "857689fa71e86cd10d8277c842ca174df96d02e45a258f33fb8db8273a0582a2",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 46,
+            "operatorIndex": 293,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "eba377e5e3dc1bc7cee15a4faccf0c8783510282fde754ad4159213560985a35",
+            "shape": "rectilinear-clip"
+          }
+        ]
+      },
+      "originalFrameSHA": "d927764cceb226a3079679c9ec55a94181b3c77d92d09e5ef6bfd2e5f16b42ef",
+      "sourceOnly": true,
+      "semanticApproved": false,
+      "paintAuthority": false,
+      "saveAuthority": false,
+      "automaticStore": false
+    },
+    {
+      "schema": "exact-original-wordmark-and-photo-source-review-v1",
+      "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+      "page": 7,
+      "sourceBytes": 901876,
+      "pageCount": 11,
+      "rotation": 90,
+      "inventory": {
+        "vector": true,
+        "annotation": false,
+        "annotationCount": 0,
+        "annotationUnknown": false,
+        "rasterCount": 7,
+        "tiny": 0,
+        "unboundRaster": false,
+        "needsQuickScan": true
+      },
+      "owners": [
+        {
+          "operatorIndex": 32,
+          "resource": "/Im0",
+          "ref": "49 0 R",
+          "width": 640,
+          "height": 39,
+          "rawSHA": "6bb322c979897acfcca0c954074773a577b11392c953ab06a3c6b226a1c723e4",
+          "rgbaSHA": "267525b275edb0ef580efd3197401a9b57a0ed4c9bd0a4a5108f42b2261bc7fd",
+          "independentDecodedRGBA": "92b2babc0e332bee3ed051a25bc346ed7f44056ef6e3b61c5b895d13d04ae5d0",
+          "originalRGBSHA": "348779ecb9364595b684c5f9a37c4e21bc08d5b6e64cbbc458dbeb75992ac551",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            162,
+            158.4,
+            190.977,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -28.977,
+            0,
+            190.977,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 59,
+          "resource": "/Im1",
+          "ref": "50 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "6095982008c65441333bf79b521495c8c583bfc12bb94c7f7f8b778953f055ff",
+          "rgbaSHA": "4cd4542268d21eebd2b21d5db556b0494f535c91bf6d5de609a3c8c631872eb3",
+          "independentDecodedRGBA": "8dc936914b6b7d14bf5b7591b84d6f4c62e2d5e6394cdc2be1b9a4dd07072eee",
+          "originalRGBSHA": "039eae29b98393a21b4a26e4518893aeb0f24310208aea0f8865c24b23997f3e",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            188.754,
+            158.4,
+            268.094,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            268.094,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 105,
+          "resource": "/Im2",
+          "ref": "51 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "22b6b265fefd3de6c97047571f8f5e50b586ffae6b392198988b38eb3d7ece47",
+          "rgbaSHA": "642d4cbd7eb8f31271ba15f2d2c68cddd7156f3ccc21efe6a769220704dd3d0c",
+          "independentDecodedRGBA": "0ce862c8729015d8524fd30ebf2e105f4305572542b23f144f2dab5ba8767c52",
+          "originalRGBSHA": "4b49b2f806f9cfaad2d78f57769d7edbe546561c16466e880b8ab923b21f9c83",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            265.87,
+            158.4,
+            345.21,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            345.21,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 132,
+          "resource": "/Im3",
+          "ref": "52 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "0a78067ada6892ab0cc46c256c5ef1b665c63552c1f8892f90000204199d3f4c",
+          "rgbaSHA": "2081551eae814a208ac8af594f0d010d96a0b3f094e1e4dadb5613bb1f739094",
+          "independentDecodedRGBA": "f9c97ea282e105dba943af29c8f9d3233c1a859a2366e0b09fd86b3ed0de026d",
+          "originalRGBSHA": "c74e4176a593792b73b6e51f06b79955ab698ac7003659ed57cc91b2bf498ef3",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            342.986,
+            158.4,
+            422.326,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            422.326,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 159,
+          "resource": "/Im4",
+          "ref": "53 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "c50e32e9e40ced6c83e1d1bb0490a5251b2134838b0cb200f66ad004e99167bd",
+          "rgbaSHA": "5162d985c2321e17e1c73a141e02ec151e6917d2e9b610f97b0f6841ec82ddf4",
+          "independentDecodedRGBA": "4ccb7c61431ca8885a9f8c6d74905a242169260903eca647f34f30513b02b764",
+          "originalRGBSHA": "60d5b1697eeac9178a8f1386eb0fd5b5a2037f9caca5c360e247ef87010e002b",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            420.043,
+            158.4,
+            499.383,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            499.383,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 177,
+          "resource": "/Im5",
+          "ref": "107 0 R",
+          "width": 293,
+          "height": 144,
+          "rawSHA": "ef45e5624374a77dd355dfd84385237058f1a3903b8d7d74633f34fcb8d02c57",
+          "rgbaSHA": "5398fa328077d4eac41e2c272b9afb0f29b5130bb68b62ae2dde2392c998c720",
+          "independentDecodedRGBA": "ca080b5e9b1fa08c4a022573578217e735ad435ed7aef26d0a2d6e09f01e03c6",
+          "originalRGBSHA": "bd2e420d8699976b53ecb64eee845759f696e3458246bd5b138edf0ae636ca84",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            515.88,
+            54,
+            562.8,
+            150
+          ],
+          "matrix": [
+            0,
+            96,
+            -46.92,
+            0,
+            562.8,
+            54
+          ],
+          "role": "exact-existing-wordmark-reading"
+        },
+        {
+          "operatorIndex": 191,
+          "resource": "/Im6",
+          "ref": "54 0 R",
+          "width": 640,
+          "height": 29,
+          "rawSHA": "95d40e590a0e64d0cbef7fe68d0ee4c82bcde613fb5b6d57ab1f5aca7d44c3be",
+          "rgbaSHA": "735ca6cbd4d8448c14791f752e9defc38822f5109bb603a6669695ac54d0126a",
+          "independentDecodedRGBA": "d188ff449ee78e8fc948455b874b24f1c8e8228bf6c9c5ca5a7f8b66c943d128",
+          "originalRGBSHA": "d83ce9dc4c0c39a434594012f27eb15b1430fb7462b270e1369fdb87e7ad420e",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            497.15,
+            158.4,
+            518.4,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -21.25,
+            0,
+            518.4,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        }
+      ],
+      "vectorReview": {
+        "sourcePathSHA": "7e2a638817dd6dfe2d58a0d74ed9bdac8867b01f849c4207bf8bf5915e17a41f",
+        "count": 40,
+        "paths": [
+          {
+            "pathIndex": 0,
+            "operatorIndex": 2,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "c5c2516b15f27faf22f5391b90a50796ef2c8b3fd12ec681b68de1989e2a58b6",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 1,
+            "operatorIndex": 5,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "1e77e7a601ee394957434165b1dc6f0ac722789e801454b1fc18f9fe548d6584",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 2,
+            "operatorIndex": 7,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "09b7522e5d5418b1a6b369ef1d649ea0ecaae013ce14c8dd80306828c85553d9",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 3,
+            "operatorIndex": 12,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "5c636ee1e3c4c304f488f6edbe0710cd8a38e58deda7544107e19bdd35ff47ad",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 4,
+            "operatorIndex": 15,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "3e530bbb99f97246f6e33cf0e54f1fe18f5f74e5f2d5070fb8391c0493afedf3",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 5,
+            "operatorIndex": 17,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "87df5dc3725a5e4db3bf93ae8dd3aab7d6517eb76ffc0659f6f8c31ce988a303",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 6,
+            "operatorIndex": 22,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "b558173fbff0f07f0a38fc8ca051c5a7a55c072a46308744d806dbc3088b6b7a",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 7,
+            "operatorIndex": 25,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "07ff861c7186b7f4aaa409ab29e217539a4084bbbbf0394854a0d1961e8689e4",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 8,
+            "operatorIndex": 28,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "648a5b19b07590ee46294cb9f44ec953fa3f22a5daa3b7224a9633b69b54ad46",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 9,
+            "operatorIndex": 39,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "cd250946431ec23a8415f5ca0bb9a14a8f597008a6eb06d1a7b6f4c465af7fa5",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 10,
+            "operatorIndex": 42,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "b4a810e662639ca364ac90961bc68822d3377c24a90babdca2bebd06de004bf6",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 11,
+            "operatorIndex": 44,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "b80f5c007da0742a7e928563a227dde21c0dff8eb616aec5b5f641d9015dd228",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 12,
+            "operatorIndex": 49,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "c552241fbb45e3425d15f18f958cde13272e183fb566866ee133846440012159",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 13,
+            "operatorIndex": 52,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "012791cfa35e1e9c1de05435c4773f9d01b4924c57cf06d7f9dab3cc7b6a0442",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 14,
+            "operatorIndex": 55,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "f289c7f0805c770a3895a09431a917b88a397b3b0645e3ad467404ce42287892",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 15,
+            "operatorIndex": 76,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "dcc2354b411b31051b307713d6d0e031b8ce0a747ffef90c52910d60ae626534",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 16,
+            "operatorIndex": 85,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "4f74c35572cd761740f9f718f2d5a0cc8d771f7f1f74071588af528d5b40f54d",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 17,
+            "operatorIndex": 88,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "947ab339921fdf629d3434495c39fa3203bcd89b2c6b3ffa8e170e9abd5ff1cc",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 18,
+            "operatorIndex": 90,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "0a7e8ed4786e53b47c3bf658f30923364ff867662076e9cfe9626601ec1b87f5",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 19,
+            "operatorIndex": 95,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "2f95c917fed887ba5d34851f35348709839d83df2a7995a2eae339968f863e7a",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 20,
+            "operatorIndex": 98,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "7d1d7453b33e7cf17e48028e79274a5b239e2f9ee8ffd513d9cc4ade6853abba",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 21,
+            "operatorIndex": 101,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "93acf1d77af92aaf6c70a7861b9655b604351e76baa8d4b9f9dc21da98decd9d",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 22,
+            "operatorIndex": 112,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "3102d9dfbb43d0c04655b6ae1cccd44130ca6a0d174d0f34b5ca8950f926c815",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 23,
+            "operatorIndex": 115,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "20bb5be5326fbf927697fc6e23b0cb0d474d3adb0c1a4924cd19b9d541ba12e8",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 24,
+            "operatorIndex": 117,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "8e6ec061f13315d5baf5150c88ad59e819a6d33f4adcdbefcea1f61e9e461a31",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 25,
+            "operatorIndex": 122,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "f474e150a4532247285c00124451503edfe72c3b8cc947bc41c6fb1bb1ccccd8",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 26,
+            "operatorIndex": 125,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "8dd2d5576faa942823f4b8caa3dacbc40d97a088d4e7156ffc4003e7da69117f",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 27,
+            "operatorIndex": 128,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "965a17b725c6229aa90e4d199bb97909207380d4ead37b1604539dc0100367fa",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 28,
+            "operatorIndex": 139,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "0a0a971891481b2d186552061bc79374e537349e8c4c2c6e3d009076609a3325",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 29,
+            "operatorIndex": 142,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "ed47496ac6ab3756e19bd1ce4627faccdc269c4f7b388c25333110fd9870561a",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 30,
+            "operatorIndex": 144,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "8b42a40d73f5d5e93ad97d1e5dcea234ae6602a16931d73dc2172f7fbad302ee",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 31,
+            "operatorIndex": 149,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "016638533319d782b91506bc409c2fec2e5be8e11b370626d6f41995a9f536dd",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 32,
+            "operatorIndex": 152,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "400503c640d791141f0765c45e83979517d5150baa2d46d2adb97a2bd8c38817",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 33,
+            "operatorIndex": 155,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "1fc6cd5c4ccf7c0f2da21acb28e765b8253617e1d7e0aab7a96f0e9456bbe6a7",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 34,
+            "operatorIndex": 166,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "df2ebaa02013e5a12a52418b2956da31d874a2750fc7eebfc4226789c9c46ed3",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 35,
+            "operatorIndex": 169,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "daef396808ded6e188dde2717651a8915c392133c360ce992a9b684759ef81df",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 36,
+            "operatorIndex": 171,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "66645a11cd6ff1280d3a785dae35324453cb43ec8499133626c78e8b483a25d4",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 37,
+            "operatorIndex": 181,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "9f1aca957748aee48c417f486dcb12506c38b46b6ecb1f17309b5ab55ccb9610",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 38,
+            "operatorIndex": 184,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "9a4ef05192dabc057ca022c88300b5a614486b029b05c07b97abb160b34c7711",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 39,
+            "operatorIndex": 187,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "ee3e4096a328eb9ebe64b68f8a17dd8f37af54592171b1a2a9ffe6e43c18d4fe",
+            "shape": "rectilinear-clip"
+          }
+        ]
+      },
+      "originalFrameSHA": "53fe6d0996f77f22d7701f6dd5ab74de698bd045984064219c356cf7b878bc5c",
+      "sourceOnly": true,
+      "semanticApproved": false,
+      "paintAuthority": false,
+      "saveAuthority": false,
+      "automaticStore": false
+    },
+    {
+      "schema": "exact-original-wordmark-and-photo-source-review-v1",
+      "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+      "page": 8,
+      "sourceBytes": 901876,
+      "pageCount": 11,
+      "rotation": 90,
+      "inventory": {
+        "vector": true,
+        "annotation": false,
+        "annotationCount": 0,
+        "annotationUnknown": false,
+        "rasterCount": 7,
+        "tiny": 0,
+        "unboundRaster": false,
+        "needsQuickScan": true
+      },
+      "owners": [
+        {
+          "operatorIndex": 32,
+          "resource": "/Im0",
+          "ref": "58 0 R",
+          "width": 640,
+          "height": 39,
+          "rawSHA": "ab830739310672acf284209be3a9b3f9daeaf6c25c07a4224c498e811edcb82b",
+          "rgbaSHA": "7b5b43cd3805290749a69c0d0984eaa18f6eb8ab87ee4e5b9ecfcbbbfb2cf73d",
+          "independentDecodedRGBA": "9dc51a877f029145bd3bc8af63a67661b10d0c3ec81da26dfefe2e323e8d6762",
+          "originalRGBSHA": "9b30da7bceb6ebd8051141b88bd435d4b08637a27e51d7feb285f01e6143e941",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            162,
+            158.4,
+            190.977,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -28.977,
+            0,
+            190.977,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 59,
+          "resource": "/Im1",
+          "ref": "59 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "f1eafa7576fd697a13b4f036117f7c1d2bf926895604b5418f9dac3625e1d545",
+          "rgbaSHA": "ee36a2b26b8e3b522f0bbb3fd8db5cfa27ff89362ae6e48c18d4f2781f570547",
+          "independentDecodedRGBA": "6b27aa44f2895bb7c0f036756c4bc9a167171d19a9567a9239e966cd016168a1",
+          "originalRGBSHA": "cb07297ff881ac1c5fa6768cadd7573e925d74159fc9cea5942880054d84ea5d",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            188.754,
+            158.4,
+            268.094,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            268.094,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 116,
+          "resource": "/Im2",
+          "ref": "60 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "c7b8580c8ba68a2c37dd98e89d39516208eef3fd6fed462d06463aa711b7a9e2",
+          "rgbaSHA": "383f743bbca3d72b68f45484018dfb2be5e6f1def861cfbc9736541f9d13d87c",
+          "independentDecodedRGBA": "3c91740db71be399252d3b7d152e2afc9ea3443ad13bc047a428c40cd467bb86",
+          "originalRGBSHA": "58cdd14acf9e79563ae3c0d6ce7f589a2f526861018985228ea4aa4c8b0f7f25",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            265.87,
+            158.4,
+            345.21,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            345.21,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 167,
+          "resource": "/Im3",
+          "ref": "61 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "afb1c00ca93d11287705d88f3562b4af161dc7398a86a0f549210c2bae18fea4",
+          "rgbaSHA": "6f2dbabd7ab812418d5eb9072a9431a40d9ca867daee571fdbd92e14117cbe60",
+          "independentDecodedRGBA": "cf3788f6cf00213dcb2b58fe3826ab8c2703020e3b6240ad0c23676a034a0821",
+          "originalRGBSHA": "564b400d54a83fd1cad236612cfdf0206387fce466b4b0196372aec5febf5f0b",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            342.986,
+            158.4,
+            422.326,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            422.326,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 194,
+          "resource": "/Im4",
+          "ref": "62 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "f8c94af3daaf031c96399dc022c72718bebea563d5f3042597953a73eb0a8db4",
+          "rgbaSHA": "c29ea5f07dd5a02c631ad11515d85972b5e8c38fcacd00dbb4b8b61d3d428b52",
+          "independentDecodedRGBA": "ed5f1fdbd5685e78f22952e0920af8ae9cd5951babc12d20f76591531311d57a",
+          "originalRGBSHA": "41f0fff9063806d6ee76b67467bb2f264ef748876fb1679fc0cc8186f0b8fff9",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            420.043,
+            158.4,
+            499.383,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            499.383,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 212,
+          "resource": "/Im5",
+          "ref": "107 0 R",
+          "width": 293,
+          "height": 144,
+          "rawSHA": "ef45e5624374a77dd355dfd84385237058f1a3903b8d7d74633f34fcb8d02c57",
+          "rgbaSHA": "5398fa328077d4eac41e2c272b9afb0f29b5130bb68b62ae2dde2392c998c720",
+          "independentDecodedRGBA": "ca080b5e9b1fa08c4a022573578217e735ad435ed7aef26d0a2d6e09f01e03c6",
+          "originalRGBSHA": "bd2e420d8699976b53ecb64eee845759f696e3458246bd5b138edf0ae636ca84",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            515.88,
+            54,
+            562.8,
+            150
+          ],
+          "matrix": [
+            0,
+            96,
+            -46.92,
+            0,
+            562.8,
+            54
+          ],
+          "role": "exact-existing-wordmark-reading"
+        },
+        {
+          "operatorIndex": 226,
+          "resource": "/Im6",
+          "ref": "63 0 R",
+          "width": 640,
+          "height": 29,
+          "rawSHA": "4f15010abbe56404d1006033091ca9b1bea604545f0ae16f4b088a368f962359",
+          "rgbaSHA": "562e699753bb17f8571ab0f99f94ce0e5b94a3ff6d9370a3df565729c1bb30ed",
+          "independentDecodedRGBA": "a6d188ac0e54029a0f09b3848c0fec3b98edee7aa3e4878c5624ab496837fdfd",
+          "originalRGBSHA": "e8938fc87e66c97bf1737a807d022bafd1030367b8f98ed4763b37b3d325e344",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            497.15,
+            158.4,
+            518.4,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -21.25,
+            0,
+            518.4,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        }
+      ],
+      "vectorReview": {
+        "sourcePathSHA": "e7bb03ab763c9795b4104400649960534dee8e360ef1847295a38321e9af5a6d",
+        "count": 42,
+        "paths": [
+          {
+            "pathIndex": 0,
+            "operatorIndex": 2,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "c5c2516b15f27faf22f5391b90a50796ef2c8b3fd12ec681b68de1989e2a58b6",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 1,
+            "operatorIndex": 5,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "1e77e7a601ee394957434165b1dc6f0ac722789e801454b1fc18f9fe548d6584",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 2,
+            "operatorIndex": 7,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "09b7522e5d5418b1a6b369ef1d649ea0ecaae013ce14c8dd80306828c85553d9",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 3,
+            "operatorIndex": 12,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "5c636ee1e3c4c304f488f6edbe0710cd8a38e58deda7544107e19bdd35ff47ad",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 4,
+            "operatorIndex": 15,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "3e530bbb99f97246f6e33cf0e54f1fe18f5f74e5f2d5070fb8391c0493afedf3",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 5,
+            "operatorIndex": 17,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "87df5dc3725a5e4db3bf93ae8dd3aab7d6517eb76ffc0659f6f8c31ce988a303",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 6,
+            "operatorIndex": 22,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "b558173fbff0f07f0a38fc8ca051c5a7a55c072a46308744d806dbc3088b6b7a",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 7,
+            "operatorIndex": 25,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "07ff861c7186b7f4aaa409ab29e217539a4084bbbbf0394854a0d1961e8689e4",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 8,
+            "operatorIndex": 28,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "648a5b19b07590ee46294cb9f44ec953fa3f22a5daa3b7224a9633b69b54ad46",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 9,
+            "operatorIndex": 39,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "cd250946431ec23a8415f5ca0bb9a14a8f597008a6eb06d1a7b6f4c465af7fa5",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 10,
+            "operatorIndex": 42,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "b4a810e662639ca364ac90961bc68822d3377c24a90babdca2bebd06de004bf6",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 11,
+            "operatorIndex": 44,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "b80f5c007da0742a7e928563a227dde21c0dff8eb616aec5b5f641d9015dd228",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 12,
+            "operatorIndex": 49,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "c552241fbb45e3425d15f18f958cde13272e183fb566866ee133846440012159",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 13,
+            "operatorIndex": 52,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "012791cfa35e1e9c1de05435c4773f9d01b4924c57cf06d7f9dab3cc7b6a0442",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 14,
+            "operatorIndex": 55,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "f289c7f0805c770a3895a09431a917b88a397b3b0645e3ad467404ce42287892",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 15,
+            "operatorIndex": 77,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "a1af7184274f6b42fdd2f4a745432c301f16507983598db1435aa92a29c3a0db",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 16,
+            "operatorIndex": 87,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "0ab4765223f8dc7c6132e9f4d9017797a2af9b5ed597f8bd9a0611ab21500e64",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 17,
+            "operatorIndex": 96,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "1107f60b6b31f704a0c8f6308e7289db26b56cda9b6802eca2cdac8ec6e206dd",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 18,
+            "operatorIndex": 99,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "545895ae5368292d181a5c4644486b6720924811fae5ba676607c56cb9d6092a",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 19,
+            "operatorIndex": 101,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "672d2ebd6ea00eacf5a49f350c527609b1522b98bdde3e0ee027ddb0e974551a",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 20,
+            "operatorIndex": 106,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "661c85a8db699a994efc5d729421aeba937643ce1bc16ef199e2a478d63243d2",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 21,
+            "operatorIndex": 109,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "ef6fc7b29d53c6c219955eb06433bfe2f41dd981c2f7060e35a026a3fce6eec6",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 22,
+            "operatorIndex": 112,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "d7dad85b766e36d2e8e30f94b6532aea94653eac49a7f156b02899cf5ca9648f",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 23,
+            "operatorIndex": 128,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "2178b4810acc2d98bdfd697ad3d9cdf4f87bf8babcccb94b6056785a9b108bc5",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 24,
+            "operatorIndex": 147,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "451ff702727830f495a0ec239daa760f0f0c6a7f68ffb5cf2067daa90f1b7a98",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 25,
+            "operatorIndex": 150,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "fc342fe37ba0bbabb17e7cbf9e1ae86621ec049265805d6dfcb8278eb78fc5f8",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 26,
+            "operatorIndex": 152,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "fd8160cc1c4083a515303adeb435d9f62f5e47d13571b1a85eaeb154147b13de",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 27,
+            "operatorIndex": 157,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "6bb7e9beaf640eb12c1fa78f348266ae129cbf1540f28873a200ae2920d0355d",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 28,
+            "operatorIndex": 160,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "d97526f810baacc07d73f2cc9c2439f80b710639d6442b6cf4e0fac07173d40f",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 29,
+            "operatorIndex": 163,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "0c2a24f5e3d83d8bbc9fe855f409f5e9918a567c1b9c6c241e7e67bec95c4b51",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 30,
+            "operatorIndex": 174,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "291842456e29fe575ec2374ff13e9ffaaa476bf5015bc2d0a6b35a4f646807c2",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 31,
+            "operatorIndex": 177,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "e3552d4abe3e572bc6f0e0687c56f813f0481cf3345b9e8d2efca5aaae661968",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 32,
+            "operatorIndex": 179,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "3509c57c38e241321c8a89cce44817eed8580a5d0209f75943f1d703036d7af2",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 33,
+            "operatorIndex": 184,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "065d42ff3fae6e654035206ac698daa0a0d841ef906dd26b46ed2e6bcf8163fb",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 34,
+            "operatorIndex": 187,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "7428aceecb94369467d16b4ce0cf745e58d17719438bf629cdb220ba308aaa1a",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 35,
+            "operatorIndex": 190,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "c9edc177b67d42730f3be58ce18070d8fe03da86e0da1cb310cfb14c819175a3",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 36,
+            "operatorIndex": 201,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "644b86d4c1d3bce8b379e77073b6a2fee9d2c40b9455099a3ba4179a8f336d58",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 37,
+            "operatorIndex": 204,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "41f3fde45c9001b183c2b835243ff807d63bfcb6bb7e09c8bc9604dd99638431",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 38,
+            "operatorIndex": 206,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "d0fafb3a5737e2fcce297ebf30d6b4eab3372c687f844a0fd146ab969cc22f7b",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 39,
+            "operatorIndex": 216,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "0d1e6ee1c52d8f2f2fea7f851f1e48e33282e8177f340aaf058e0b3c0687af25",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 40,
+            "operatorIndex": 219,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "79bdb244cf5f92b1a4bebd5af7b868ba300b3a3e3d469b728d1875683743c127",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 41,
+            "operatorIndex": 222,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "e25cacd631e49c90d28a7a4e927ae11e2df2a39bd1ad093eb0f60e9a60f8f091",
+            "shape": "rectilinear-clip"
+          }
+        ]
+      },
+      "originalFrameSHA": "6368e8a4b61d2fa18542978ed4085a8e63b2289d858a73b74e07bded0e01e726",
+      "sourceOnly": true,
+      "semanticApproved": false,
+      "paintAuthority": false,
+      "saveAuthority": false,
+      "automaticStore": false
+    },
+    {
+      "schema": "exact-original-wordmark-and-photo-source-review-v1",
+      "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+      "page": 9,
+      "sourceBytes": 901876,
+      "pageCount": 11,
+      "rotation": 90,
+      "inventory": {
+        "vector": true,
+        "annotation": false,
+        "annotationCount": 0,
+        "annotationUnknown": false,
+        "rasterCount": 7,
+        "tiny": 0,
+        "unboundRaster": false,
+        "needsQuickScan": true
+      },
+      "owners": [
+        {
+          "operatorIndex": 32,
+          "resource": "/Im0",
+          "ref": "67 0 R",
+          "width": 640,
+          "height": 39,
+          "rawSHA": "4f7564b8913b6b90e431c577d4a32098e8ae1f0a277defa51a64826bd2cbcb5f",
+          "rgbaSHA": "c51f5ab30b0b00df71a27a43bcb3a44d6a9395812719434b9ca4509cef99d481",
+          "independentDecodedRGBA": "15c61c754a81f10a4b8ec5635ad8cc8df290584dd7868549615912151a7f774a",
+          "originalRGBSHA": "605f5e27736a6c8e61c6060312f4905d5876bf1c3cc1e4bac67b0daca9920553",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            162,
+            158.4,
+            190.977,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -28.977,
+            0,
+            190.977,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 66,
+          "resource": "/Im1",
+          "ref": "68 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "e370c465423c5e22eefcdd072e7138f73de6b0eb01833b7c2070d30a5f2f8fcc",
+          "rgbaSHA": "c182985f3d40230cc71e4df8d09e42e842ce7460aad80050b55cab74b0cd7f42",
+          "independentDecodedRGBA": "26ba26c3524f81c6165696ff69915ddbaf997ca88947d9a8220c0b18282d61bc",
+          "originalRGBSHA": "eac29e1ac405b9c3907ff52b6e3eef459e69c56559afa2f71b6213a1acd2c69c",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            188.754,
+            158.4,
+            268.094,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            268.094,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 93,
+          "resource": "/Im2",
+          "ref": "69 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "2df42b7738dcf4282f88b4bbca7c8cf97caf752277bf807f7c0932c0ee502d49",
+          "rgbaSHA": "89932014e8f884259b10883bb164972b11dc9d27bc1d3a0ebd516721fd52aea6",
+          "independentDecodedRGBA": "70f9d695b9d316c92f2495d2cbdb7c29b3b2577c1d3ec2ebf146b9f4afb18275",
+          "originalRGBSHA": "2104a88553f5107f572f9386c65bd2ef12c3e3c384b0a67f04ff10fe6d7bbbce",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            265.87,
+            158.4,
+            345.21,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            345.21,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 120,
+          "resource": "/Im3",
+          "ref": "70 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "eefb3855c5b95a71ea4f5f662e460212a97ed2efa1ca7bb3abb2eb2d52849033",
+          "rgbaSHA": "b2c533a691df302610439b8cdad7dc0860433fc97ed2c647c9f6c5fb3417c362",
+          "independentDecodedRGBA": "3c536332694e21c34b92f93cc13a49ebc01c43af816022bda9fc941248244df5",
+          "originalRGBSHA": "c3c253b721c66905506e2beb5f41c93e38d267ac7e97bea36414e84c65a8ca46",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            342.986,
+            158.4,
+            422.326,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            422.326,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 147,
+          "resource": "/Im4",
+          "ref": "71 0 R",
+          "width": 640,
+          "height": 107,
+          "rawSHA": "cd2a6c3aaf4a81ca86f40f7f593be8fb9b24ff870448ad0ec463e686b57290d1",
+          "rgbaSHA": "d29b85978fbdc8224343844fc146ff28240dc8eb67029b369bc9e4853cb64fb9",
+          "independentDecodedRGBA": "d9adaa2ec6ee3f4ca960626fa67e6ca40425edd03a2fa23ca4f46e810a6dd839",
+          "originalRGBSHA": "f5bc6247d2c2fb55f8f8bb6e2ac471372f877a7900f21eca6428b24b69453990",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            420.043,
+            158.4,
+            499.383,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -79.34,
+            0,
+            499.383,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        },
+        {
+          "operatorIndex": 268,
+          "resource": "/Im5",
+          "ref": "107 0 R",
+          "width": 293,
+          "height": 144,
+          "rawSHA": "ef45e5624374a77dd355dfd84385237058f1a3903b8d7d74633f34fcb8d02c57",
+          "rgbaSHA": "5398fa328077d4eac41e2c272b9afb0f29b5130bb68b62ae2dde2392c998c720",
+          "independentDecodedRGBA": "ca080b5e9b1fa08c4a022573578217e735ad435ed7aef26d0a2d6e09f01e03c6",
+          "originalRGBSHA": "bd2e420d8699976b53ecb64eee845759f696e3458246bd5b138edf0ae636ca84",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            539.9353485,
+            54,
+            586.8553467,
+            150
+          ],
+          "matrix": [
+            0,
+            96,
+            -46.9199982,
+            0,
+            586.8553467,
+            54
+          ],
+          "role": "exact-existing-wordmark-reading"
+        },
+        {
+          "operatorIndex": 282,
+          "resource": "/Im6",
+          "ref": "72 0 R",
+          "width": 640,
+          "height": 29,
+          "rawSHA": "1f04fe7a0a1c0f4e2069a92d8611d705d68aecc1309aa8a880e05b27cd689f61",
+          "rgbaSHA": "a631357093c52a503f6b99a1662f7960608fef0ee7e062f2e6a352c949b9e3b9",
+          "independentDecodedRGBA": "eb9b4c2738d9f725b85fdae7fad2289778dc1331929c759603d7eb581c7f32d7",
+          "originalRGBSHA": "937da4d370489452f9e796eae598f05b78f697b36c0454e9168ace3a845929aa",
+          "opaque": true,
+          "nonOpaquePixels": 0,
+          "box": [
+            497.15,
+            158.4,
+            518.4,
+            633.48
+          ],
+          "matrix": [
+            0,
+            475.08,
+            -21.25,
+            0,
+            518.4,
+            158.4
+          ],
+          "role": "verified-no-independent-readable-text"
+        }
+      ],
+      "vectorReview": {
+        "sourcePathSHA": "95d990381e6cf542f0e72e0d85558749f5ec60c4546c9fd0384c0bc706bb08c9",
+        "count": 39,
+        "paths": [
+          {
+            "pathIndex": 0,
+            "operatorIndex": 2,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "c5c2516b15f27faf22f5391b90a50796ef2c8b3fd12ec681b68de1989e2a58b6",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 1,
+            "operatorIndex": 5,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "1e77e7a601ee394957434165b1dc6f0ac722789e801454b1fc18f9fe548d6584",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 2,
+            "operatorIndex": 7,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "09b7522e5d5418b1a6b369ef1d649ea0ecaae013ce14c8dd80306828c85553d9",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 3,
+            "operatorIndex": 12,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "5c636ee1e3c4c304f488f6edbe0710cd8a38e58deda7544107e19bdd35ff47ad",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 4,
+            "operatorIndex": 15,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "3e530bbb99f97246f6e33cf0e54f1fe18f5f74e5f2d5070fb8391c0493afedf3",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 5,
+            "operatorIndex": 17,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "87df5dc3725a5e4db3bf93ae8dd3aab7d6517eb76ffc0659f6f8c31ce988a303",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 6,
+            "operatorIndex": 22,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "b558173fbff0f07f0a38fc8ca051c5a7a55c072a46308744d806dbc3088b6b7a",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 7,
+            "operatorIndex": 25,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "07ff861c7186b7f4aaa409ab29e217539a4084bbbbf0394854a0d1961e8689e4",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 8,
+            "operatorIndex": 28,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "648a5b19b07590ee46294cb9f44ec953fa3f22a5daa3b7224a9633b69b54ad46",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 9,
+            "operatorIndex": 46,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "358bea1ba93c1c8850cd5b4d0a64c7532426cd7a4b8400707b2c6c07a9b8f296",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 10,
+            "operatorIndex": 49,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "2bbaa92587c634b8ca2e41c1708191159bda0b7f9b65f1122428541241efab9d",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 11,
+            "operatorIndex": 51,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "8d646a2888bbed981f46a77fbac59adae90f2d29fafe6b6f9c90f2ff153127f7",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 12,
+            "operatorIndex": 56,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "4852559cf35dfa1a361e64453815ef7d7dae4dabda0ecc9936bedb59f8b349e9",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 13,
+            "operatorIndex": 59,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "75c7316cca7549afa95bf4938f5301e273b43fc341721112e302cfe76f0d9f87",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 14,
+            "operatorIndex": 62,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "a63f54dc5bd55809f056437c1b898b1690e55cf1d2d956410bd17d6f165ae957",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 15,
+            "operatorIndex": 73,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "065fde1e964ac8a694ad4a028d288cc6853dcdd2f497490633159a9b7d5b64c3",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 16,
+            "operatorIndex": 76,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "0f5ee86217c6c78ff0a7e228a1ba41773e7c89432135e25402aaddee79bcfeae",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 17,
+            "operatorIndex": 78,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "fa35f30af2869227cecdc7ec76e6a8b8a9dc6e9246ef545f7321197571f68f02",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 18,
+            "operatorIndex": 83,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "54eb483d0161e7d450485d5c8eef5c23cb72ebc38cc240837435fefce74be7cc",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 19,
+            "operatorIndex": 86,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "75330280940432ce97794299dcefcd422172dce980037e91a4d95ff094c99130",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 20,
+            "operatorIndex": 89,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "887f21038e817c146d533eb7190e82dde577c3ea9662305dab76553d37e4f639",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 21,
+            "operatorIndex": 100,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "fd601996efd2722ea946a12868fbe2c5b6bd863676994491e7d43ec88350b4fe",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 22,
+            "operatorIndex": 103,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "e85ca226b4a7195021cd4c80873cbbc4da55ecd29f47b991b11fe2979c0ef4c9",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 23,
+            "operatorIndex": 105,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "49914cebacf6d44a71033a00d65c4130fdf85253db81370778a55571766d9277",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 24,
+            "operatorIndex": 110,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "f81552c6b2d1837efa05dba64c0b02f58eb3a8bbb01d5c49295d1d62c3ffd8e8",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 25,
+            "operatorIndex": 113,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "bbba0f5d94ef77c5aa9826c40fc38a04155f5f4606d347e97ee5d88c45510904",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 26,
+            "operatorIndex": 116,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "b181dc4967c7a3b0a9e42fbef11e454bd7f6984f40398b98ce8f8ddde10bb482",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 27,
+            "operatorIndex": 127,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "801b09bca276495876e5ebfd44716b65f6bf184892f116fc94d06fecc9e599ff",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 28,
+            "operatorIndex": 130,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "ac77003565d2af78e9645b8b29d0ca3b480eb4ea2e4257b6f0fe38b217b058f6",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 29,
+            "operatorIndex": 132,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "cf4a62e51936238277e9c7e3c8f58f28d7c95e10f506f3bbc353330eecbd6968",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 30,
+            "operatorIndex": 137,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "d72abfbaa977f80c271a9d009a9bc7aa68898c052bd7a5c5dd80d930cc25bcf0",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 31,
+            "operatorIndex": 140,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "518a0f42149d6f6fe1eb10051aea676c7985c842112adcdbfca3fbe357221df3",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 32,
+            "operatorIndex": 143,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "8f5369a559ce3f95eb20cbaaeda0d82a3cf43ba38e045f680f223e110554cad4",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 33,
+            "operatorIndex": 257,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "cfa6325fa0a54c5d6e3cdc900d4df134f34397ccf97cfd672b14550da23ba0d4",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 34,
+            "operatorIndex": 260,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "30c8f5e19fcb6c9631a8b59e6d10cd6a15ae9a199e0f68da5bb9f35d290b666e",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 35,
+            "operatorIndex": 262,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "c7a6a456a87ceac9dd3e6152d47f41f3a6d5fcc6eb35b0fa5cf73e5b50b8eaa1",
+            "shape": "rectilinear-fill"
+          },
+          {
+            "pathIndex": 36,
+            "operatorIndex": 272,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "a22ecbb43ebc431cb8285f790aa9aa74494706ae908f8ab8e3e472b7d3046388",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 37,
+            "operatorIndex": 275,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "e3825916ebab0b5ad211861f3f9074c92f063c751f1151dce6f16c00e44ecaf5",
+            "shape": "rectilinear-clip"
+          },
+          {
+            "pathIndex": 38,
+            "operatorIndex": 278,
+            "role": "new-reviewed-nontext-vector-shape",
+            "shapeSHA": "2f6a684bbd1ce0f9b4586d82326508507988677cb84a23791f81b4346964fe6c",
+            "shape": "rectilinear-clip"
+          }
+        ]
+      },
+      "originalFrameSHA": "5af645ab1447fbcf68d3a50445bc80b86a92a26d008dc80b470666941fdb5dd0",
+      "sourceOnly": true,
+      "semanticApproved": false,
+      "paintAuthority": false,
+      "saveAuthority": false,
+      "automaticStore": false
+    }
+  ]
+}

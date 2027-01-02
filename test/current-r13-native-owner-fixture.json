@@ -1,0 +1,698 @@
+{
+  "nativeIndexSHA": "30b0ce7000608ca038988278f6cea46464c432d5480ac067f3419a92df7d448d",
+  "rows": [
+    {
+      "pairOrdinal": 3855,
+      "native": {
+        "ids": [
+          7715,
+          303,
+          14549,
+          281,
+          24669,
+          26914,
+          275,
+          78,
+          16064,
+          4261,
+          656,
+          342,
+          297,
+          1119,
+          274,
+          6191,
+          274,
+          17738,
+          2297
+        ],
+        "spans": [
+          {
+            "id": 7715,
+            "start": 0,
+            "end": 6
+          },
+          {
+            "id": 303,
+            "start": 6,
+            "end": 7
+          },
+          {
+            "id": 14549,
+            "start": 7,
+            "end": 9
+          },
+          {
+            "id": 281,
+            "start": 9,
+            "end": 10
+          },
+          {
+            "id": 24669,
+            "start": 10,
+            "end": 13
+          },
+          {
+            "id": 26914,
+            "start": 13,
+            "end": 19
+          },
+          {
+            "id": 275,
+            "start": 19,
+            "end": 20
+          },
+          {
+            "id": 78,
+            "start": 20,
+            "end": 21
+          },
+          {
+            "id": 16064,
+            "start": 21,
+            "end": 24
+          },
+          {
+            "id": 4261,
+            "start": 24,
+            "end": 26
+          },
+          {
+            "id": 656,
+            "start": 26,
+            "end": 27
+          },
+          {
+            "id": 342,
+            "start": 27,
+            "end": 28
+          },
+          {
+            "id": 297,
+            "start": 28,
+            "end": 29
+          },
+          {
+            "id": 1119,
+            "start": 29,
+            "end": 30
+          },
+          {
+            "id": 274,
+            "start": 30,
+            "end": 31
+          },
+          {
+            "id": 6191,
+            "start": 31,
+            "end": 34
+          },
+          {
+            "id": 274,
+            "start": 34,
+            "end": 35
+          },
+          {
+            "id": 17738,
+            "start": 35,
+            "end": 38
+          },
+          {
+            "id": 2297,
+            "start": 38,
+            "end": 39
+          }
+        ]
+      },
+      "action": {
+        "kind": "approved-scoped-source",
+        "ordinal": 3855,
+        "sourceTokenIds": [
+          7715,
+          303,
+          14549,
+          281,
+          24669,
+          26914,
+          275,
+          78,
+          16064,
+          4261,
+          656,
+          342,
+          297,
+          1119,
+          274,
+          6191,
+          274,
+          17738,
+          2297
+        ],
+        "nativeTargetTokenIds": [
+          9291,
+          287,
+          15430,
+          274,
+          12492,
+          3558,
+          275,
+          7658,
+          1626,
+          772,
+          3558,
+          556,
+          632,
+          524,
+          1484,
+          286,
+          11605,
+          286,
+          24062,
+          1963
+        ],
+        "baseSourceSHA": "56fec20470225e13b7a20d856ab922c836d0965e9183ff7c694241a0cbc88e40",
+        "baseSourceTokenIds": [
+          7715,
+          303,
+          14549,
+          281,
+          24669,
+          26914,
+          275,
+          78,
+          16064,
+          4261,
+          656,
+          342,
+          297,
+          1119,
+          274,
+          6191,
+          274,
+          17738,
+          2297
+        ],
+        "targetSHA": "cc051f39212a1437565eff714f7eb64c1433c4d5cc6750e0c372e4223aca2e5c",
+        "targetRef": {
+          "kind": "pair",
+          "pairOrdinal": 3855,
+          "sourceSHA": "56fec20470225e13b7a20d856ab922c836d0965e9183ff7c694241a0cbc88e40",
+          "targetSHA": "cc051f39212a1437565eff714f7eb64c1433c4d5cc6750e0c372e4223aca2e5c",
+          "scopeRequired": true
+        },
+        "sourceEvidenceRefs": [
+          {
+            "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+            "page": 2,
+            "kind": "body",
+            "evidenceSHA": "2e29176487567486332f398011f40fd71b0e0162f1101ad51424395d3bc2e09f"
+          }
+        ],
+        "glossaryProfiles": []
+      }
+    },
+    {
+      "pairOrdinal": 3856,
+      "native": {
+        "ids": [
+          278,
+          289,
+          274,
+          463,
+          311,
+          276,
+          12007,
+          1226,
+          464,
+          278,
+          319,
+          399,
+          289,
+          314,
+          299,
+          1220,
+          274
+        ],
+        "spans": [
+          {
+            "id": 278,
+            "start": 0,
+            "end": 0
+          },
+          {
+            "id": 289,
+            "start": 0,
+            "end": 1
+          },
+          {
+            "id": 274,
+            "start": 1,
+            "end": 2
+          },
+          {
+            "id": 463,
+            "start": 2,
+            "end": 8
+          },
+          {
+            "id": 311,
+            "start": 8,
+            "end": 12
+          },
+          {
+            "id": 276,
+            "start": 12,
+            "end": 16
+          },
+          {
+            "id": 12007,
+            "start": 16,
+            "end": 25
+          },
+          {
+            "id": 1226,
+            "start": 25,
+            "end": 31
+          },
+          {
+            "id": 464,
+            "start": 31,
+            "end": 38
+          },
+          {
+            "id": 278,
+            "start": 38,
+            "end": 39
+          },
+          {
+            "id": 319,
+            "start": 39,
+            "end": 40
+          },
+          {
+            "id": 399,
+            "start": 40,
+            "end": 41
+          },
+          {
+            "id": 289,
+            "start": 41,
+            "end": 42
+          },
+          {
+            "id": 314,
+            "start": 42,
+            "end": 43
+          },
+          {
+            "id": 299,
+            "start": 43,
+            "end": 46
+          },
+          {
+            "id": 1220,
+            "start": 46,
+            "end": 51
+          },
+          {
+            "id": 274,
+            "start": 51,
+            "end": 52
+          }
+        ]
+      },
+      "action": {
+        "kind": "approved-scoped-source",
+        "ordinal": 3856,
+        "sourceTokenIds": [
+          278,
+          289,
+          274,
+          463,
+          311,
+          276,
+          12007,
+          1226,
+          464,
+          278,
+          319,
+          399,
+          289,
+          314,
+          299,
+          1220,
+          274
+        ],
+        "nativeTargetTokenIds": [
+          274,
+          279,
+          286,
+          274,
+          293,
+          336,
+          279,
+          292,
+          3151,
+          275,
+          578,
+          1157,
+          307,
+          28455,
+          425,
+          276
+        ],
+        "baseSourceSHA": "05bda997acdfbb50df034e4fc0e168384873a4144b1885591e5e4fdb13ef44ae",
+        "baseSourceTokenIds": [
+          278,
+          289,
+          274,
+          463,
+          311,
+          276,
+          12007,
+          1226,
+          464,
+          278,
+          319,
+          399,
+          289,
+          314,
+          299,
+          1220,
+          274
+        ],
+        "targetSHA": "02f555b2a432c14084dd0708696e783f5f55dfbd1c5c3454fe77e0f2efe8e77d",
+        "targetRef": {
+          "kind": "pair",
+          "pairOrdinal": 3856,
+          "sourceSHA": "05bda997acdfbb50df034e4fc0e168384873a4144b1885591e5e4fdb13ef44ae",
+          "targetSHA": "02f555b2a432c14084dd0708696e783f5f55dfbd1c5c3454fe77e0f2efe8e77d",
+          "scopeRequired": true
+        },
+        "sourceEvidenceRefs": [
+          {
+            "edition": "288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
+            "page": 9,
+            "kind": "body",
+            "evidenceSHA": "1407d2b477a0fecce9125cd80eef2c037b153950aeefe79dcd540fef51e76ebe"
+          }
+        ],
+        "glossaryProfiles": []
+      }
+    },
+    {
+      "pairOrdinal": 3857,
+      "native": {
+        "ids": [
+          7707,
+          16990,
+          720,
+          20316,
+          588,
+          17350,
+          15315,
+          668,
+          11979,
+          15670
+        ],
+        "spans": [
+          {
+            "id": 7707,
+            "start": 0,
+            "end": 2
+          },
+          {
+            "id": 16990,
+            "start": 2,
+            "end": 5
+          },
+          {
+            "id": 720,
+            "start": 5,
+            "end": 7
+          },
+          {
+            "id": 20316,
+            "start": 7,
+            "end": 10
+          },
+          {
+            "id": 588,
+            "start": 10,
+            "end": 12
+          },
+          {
+            "id": 17350,
+            "start": 12,
+            "end": 15
+          },
+          {
+            "id": 15315,
+            "start": 15,
+            "end": 18
+          },
+          {
+            "id": 668,
+            "start": 18,
+            "end": 20
+          },
+          {
+            "id": 11979,
+            "start": 20,
+            "end": 22
+          },
+          {
+            "id": 15670,
+            "start": 22,
+            "end": 25
+          }
+        ]
+      },
+      "action": {
+        "kind": "approved-scoped-source",
+        "ordinal": 3857,
+        "sourceTokenIds": [
+          7707,
+          16990,
+          720,
+          20316,
+          588,
+          17350,
+          15315,
+          668,
+          11979,
+          15670
+        ],
+        "nativeTargetTokenIds": [
+          274,
+          3610,
+          24107,
+          6044,
+          16843,
+          1755,
+          2943,
+          410
+        ],
+        "baseSourceSHA": "e7b49410f91fa192ecb9c6629c216da68dffc4e373208a0a32b6df28a8a00e1b",
+        "baseSourceTokenIds": [
+          7707,
+          16990,
+          720,
+          20316,
+          588,
+          17350,
+          15315,
+          668,
+          11979,
+          15670
+        ],
+        "targetSHA": "d39495960e2c6e42f9e024d1a34a50f99b892bddaf351979831d52491d095cae",
+        "targetRef": {
+          "kind": "pair",
+          "pairOrdinal": 3857,
+          "sourceSHA": "e7b49410f91fa192ecb9c6629c216da68dffc4e373208a0a32b6df28a8a00e1b",
+          "targetSHA": "d39495960e2c6e42f9e024d1a34a50f99b892bddaf351979831d52491d095cae",
+          "scopeRequired": true
+        },
+        "sourceEvidenceRefs": [
+          {
+            "edition": "9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
+            "page": 7,
+            "kind": "body",
+            "evidenceSHA": "af9fbef7e027c2710b5ff211d4c6f8862acf24cf291f45825e5a85997861e5ff"
+          }
+        ],
+        "glossaryProfiles": []
+      }
+    },
+    {
+      "pairOrdinal": 3858,
+      "native": {
+        "ids": [
+          278,
+          500,
+          325,
+          396,
+          3106,
+          276,
+          2953,
+          502,
+          2213,
+          9466,
+          307,
+          717,
+          300,
+          473,
+          274
+        ],
+        "spans": [
+          {
+            "id": 278,
+            "start": 0,
+            "end": 0
+          },
+          {
+            "id": 500,
+            "start": 0,
+            "end": 2
+          },
+          {
+            "id": 325,
+            "start": 2,
+            "end": 6
+          },
+          {
+            "id": 396,
+            "start": 6,
+            "end": 10
+          },
+          {
+            "id": 3106,
+            "start": 10,
+            "end": 15
+          },
+          {
+            "id": 276,
+            "start": 15,
+            "end": 19
+          },
+          {
+            "id": 2953,
+            "start": 19,
+            "end": 30
+          },
+          {
+            "id": 502,
+            "start": 30,
+            "end": 35
+          },
+          {
+            "id": 2213,
+            "start": 35,
+            "end": 40
+          },
+          {
+            "id": 9466,
+            "start": 40,
+            "end": 47
+          },
+          {
+            "id": 307,
+            "start": 47,
+            "end": 50
+          },
+          {
+            "id": 717,
+            "start": 50,
+            "end": 57
+          },
+          {
+            "id": 300,
+            "start": 57,
+            "end": 62
+          },
+          {
+            "id": 473,
+            "start": 62,
+            "end": 66
+          },
+          {
+            "id": 274,
+            "start": 66,
+            "end": 67
+          }
+        ]
+      },
+      "action": {
+        "kind": "approved-scoped-source",
+        "ordinal": 3858,
+        "sourceTokenIds": [
+          278,
+          500,
+          325,
+          396,
+          3106,
+          276,
+          2953,
+          502,
+          2213,
+          9466,
+          307,
+          717,
+          300,
+          473,
+          274
+        ],
+        "nativeTargetTokenIds": [
+          274,
+          451,
+          368,
+          8672,
+          5573,
+          15959,
+          3886,
+          7571,
+          275,
+          300,
+          3834,
+          654,
+          276
+        ],
+        "baseSourceSHA": "41013585a5c61fff46027757925fd379b2a466ca9e521160208ee2271edd267e",
+        "baseSourceTokenIds": [
+          278,
+          500,
+          325,
+          396,
+          3106,
+          276,
+          2953,
+          502,
+          2213,
+          9466,
+          307,
+          717,
+          300,
+          473,
+          274
+        ],
+        "targetSHA": "7c87a69484b29f3bb550054a7c8991b347b41b0ee10a215cc28f990a0fa93bc4",
+        "targetRef": {
+          "kind": "pair",
+          "pairOrdinal": 3858,
+          "sourceSHA": "41013585a5c61fff46027757925fd379b2a466ca9e521160208ee2271edd267e",
+          "targetSHA": "7c87a69484b29f3bb550054a7c8991b347b41b0ee10a215cc28f990a0fa93bc4",
+          "scopeRequired": true
+        },
+        "sourceEvidenceRefs": [
+          {
+            "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+            "page": 3,
+            "kind": "body",
+            "evidenceSHA": "36337708dfc38ac734468eaf9f74f3b9c10b2245a5cd25aedfccb1763ae5528a"
+          }
+        ],
+        "glossaryProfiles": []
+      }
+    }
+  ]
+}

@@ -125,3 +125,57 @@ test('close skips queued stale paints and waits for the active page; failed load
   await s.close();
   assert.deepEqual(closes,[1,2,3]);
 });
+
+test('actual private uploaded-byte identity hashes once and direct original reuses it without weakening source/task scope',async()=>{
+ const {beginPdfUploadIdentity,pdfDirectSourceSession,readPdfDirectOriginalLease}=await import('../src/pdf-preview-session.mjs');
+ const source=new TextEncoder().encode('%PDF-1.7 exact synthetic bytes'),rawDigest=crypto.subtle.digest.bind(crypto.subtle);let hashes=0,opens=0;
+ const own=Object.getOwnPropertyDescriptor(crypto.subtle,'digest');
+ Object.defineProperty(crypto.subtle,'digest',{configurable:true,value:(algorithm,bytes)=>{hashes++;return rawDigest(algorithm,bytes);}});
+ try{
+  const upload=beginPdfUploadIdentity(source),edition=await upload.digest;assert.match(edition,/^[a-f0-9]{64}$/u);assert.equal(hashes,1);
+  const make=(bytes=source.slice(),identity=upload.token)=>pdfDirectSourceSession({sourceBytes:bytes,readEdition:()=>edition,uploadIdentity:identity,open:()=>assert.fail('foreign/held source used fallback'),openSource:()=>({promise:Promise.resolve({id:++opens}),destroy(){}})});
+  const bytes=source.slice(),session=make(bytes);
+  assert.deepEqual(await session.withDocument((doc,lease)=>{assert.equal(readPdfDirectOriginalLease(lease,{source:bytes,edition}),doc);return doc;}),{id:1});
+  assert.equal(hashes,1);await session.close();
+  const foreign=source.slice();foreign[0]^=1;assert.equal(await make(foreign).withDocument(()=>assert.fail('foreign bytes painted')),null);
+  assert.equal(await make(source.slice(),Object.freeze({})).withDocument(()=>assert.fail('forged token painted')),null);
+  const stale=make(source.slice());source[0]^=1;assert.equal(await stale.withDocument(()=>assert.fail('changed upload painted')),null);source[0]^=1;
+  assert.equal(await stale.withDocument(()=>assert.fail('restored upload painted')),null);assert.equal(hashes,1);
+  // An independent non-upload direct source retains its actual prior hash.
+  const legacy=pdfDirectSourceSession({sourceBytes:source,readEdition:()=>edition,open:()=>assert.fail('qualified prior source used fallback'),openSource:()=>({promise:Promise.resolve({id:++opens}),destroy(){}})});
+  assert.deepEqual(await legacy.withDocument(doc=>doc),{id:2});assert.equal(hashes,2);await legacy.close();
+ }finally{if(own)Object.defineProperty(crypto.subtle,'digest',own);else delete crypto.subtle.digest;}
+});
+test('upload identity observes mutation in in-flight exact hash input or original backing and never grants its restored source',async()=>{
+ const {beginPdfUploadIdentity,pdfDirectSourceSession}=await import('../src/pdf-preview-session.mjs');
+ const source=new TextEncoder().encode('%PDF-1.7 exact held synthetic bytes'),native=crypto.subtle.digest.bind(crypto.subtle),own=Object.getOwnPropertyDescriptor(crypto.subtle,'digest');let unblock,entered,hashInput;
+ const started=new Promise(r=>entered=r),gate=new Promise(r=>unblock=r);
+ Object.defineProperty(crypto.subtle,'digest',{configurable:true,value:async(a,b)=>{hashInput=b;entered();await gate;return native(a,b);}});
+ try{const upload=beginPdfUploadIdentity(source);await started;hashInput[0]^=1;unblock();assert.equal(await upload.digest,null);hashInput[0]^=1;
+  const session=pdfDirectSourceSession({sourceBytes:source,readEdition:()=> 'a'.repeat(64),uploadIdentity:upload.token,open:()=>assert.fail('held digest fallback'),openSource:()=>assert.fail('held digest original')});
+  assert.equal(await session.withDocument(()=>assert.fail('held digest painted')),null);
+ }finally{if(own)Object.defineProperty(crypto.subtle,'digest',own);else delete crypto.subtle.digest;}
+});
+
+test('ordinary shared leases borrow one exact original task, overlap distinct work, then drain before strict or close',async()=>{
+ const {pdfDirectSourceSession,readPdfDirectOriginalLease,beginPdfUploadIdentity}=await import('../src/pdf-preview-session.mjs');
+ const {createHash}=await import('node:crypto');const source=new TextEncoder().encode('%PDF-1.7\nprivate original source bytes'),edition=createHash('sha256').update(source).digest('hex'),identity=beginPdfUploadIdentity(source);assert.equal(await identity.digest,edition);
+ const doc={pages:7};let opens=0,closes=0;const open=()=>{opens++;return {promise:Promise.resolve(doc),destroy:async()=>{closes++;}};};
+ const session=pdfDirectSourceSession({open,sourceBytes:source,readEdition:()=>edition,openSource:open,uploadIdentity:identity.token});
+ let initialLease;assert.equal(await session.withDocument((d,l)=>{assert.equal(d,doc);initialLease=l;assert.equal(readPdfDirectOriginalLease(l,{source,edition}),doc);return 7;}),7);assert.equal(readPdfDirectOriginalLease(initialLease,{source,edition}),null);
+ const entered=[],finished=[];let active=0,peak=0;const a=Promise.withResolvers(),b=Promise.withResolvers();
+ const paint=(id,wait)=>async(d,l)=>{assert.equal(readPdfDirectOriginalLease(l,{source,edition}),doc);entered.push(id);active++;peak=Math.max(peak,active);await wait;active--;finished.push(id);return id;};
+ const one=session.withDocumentShared(paint(1,a.promise)),two=session.withDocumentShared(paint(2,b.promise));await new Promise(r=>setTimeout(r,0));assert.deepEqual(entered,[1,2]);assert.equal(peak,2);assert.equal(opens,1);
+ let exclusive=false;const strict=session.withDocument(()=>{exclusive=true;assert.equal(active,0);return 'strict';});await new Promise(r=>setTimeout(r,0));assert.equal(exclusive,false);a.resolve();assert.equal(await one,1);assert.equal(exclusive,false);b.resolve();assert.equal(await two,2);assert.equal(await strict,'strict');
+ const c=Promise.withResolvers();const pending=session.withDocumentShared(paint(3,c.promise));await new Promise(r=>setTimeout(r,0));const closing=session.close();await new Promise(r=>setTimeout(r,0));assert.equal(closes,0);c.resolve();assert.equal(await pending,null,'close revokes but drains current shared paint');await closing;assert.equal(closes,1);assert.deepEqual(finished,[1,2,3]);
+});
+
+test('atomic mounted logical source survives normal parser return only; reopening and changed original are rejected',async()=>{
+ const {pdfAtomicHostOriginalSourceSession,readAtomicHostOriginalProof,readPdfDirectOriginalLease}=await import('../src/pdf-preview-session.mjs'),{createHash}=await import('node:crypto');
+ const source=new TextEncoder().encode('%PDF-1.7\ncurrent atomic fixture original'),edition=createHash('sha256').update(source).digest('hex');let active=true,opens=0,closes=0,first,firstToken,doc={numPages:1};
+ const session=pdfAtomicHostOriginalSourceSession({sourceBytes:source,readEdition:()=>edition,openSource:()=>{opens++;return {promise:Promise.resolve(doc),destroy:async()=>{closes++;}}}});
+ const actual=await session.withDocument(()=>active,(d,token)=>{firstToken=token;first=readAtomicHostOriginalProof(token,{doc:d,edition});assert.ok(first?.current());assert.ok(first.mountedInputCurrent?.());assert.equal(readPdfDirectOriginalLease(first.lease,{source,edition}),doc);return 'composed';});assert.equal(actual,'composed');assert.equal(readAtomicHostOriginalProof(firstToken,{doc,edition}),null);assert.equal(readPdfDirectOriginalLease(first.lease,{source,edition}),null);assert.equal(first.current(),false);assert.equal(first.mountedInputCurrent(),true);assert.equal(opens,1);
+ let second;await session.withDocument(()=>active,(d,token)=>{second=readAtomicHostOriginalProof(token,{doc:d,edition});assert.ok(second.mountedInputCurrent());assert.equal(first.mountedInputCurrent(),false);return true;});assert.equal(second.mountedInputCurrent(),true);source[0]^=1;assert.equal(second.mountedInputCurrent(),false);source[0]^=1;assert.equal(second.mountedInputCurrent(),false);
+ await session.close();assert.equal(closes,1);
+ const other=pdfAtomicHostOriginalSourceSession({sourceBytes:source,readEdition:()=>edition,openSource:()=>({promise:Promise.resolve(doc),destroy:async()=>{}})});let final;await other.withDocument(()=>active,(d,token)=>{final=readAtomicHostOriginalProof(token,{doc:d,edition});assert.equal(readAtomicHostOriginalProof(token,{doc:{},edition}),null);assert.equal(readAtomicHostOriginalProof(token,{doc:d,edition:'f'.repeat(64)}),null);return true;});assert.ok(final.mountedInputCurrent());active=false;assert.equal(final.mountedInputCurrent(),false);active=true;assert.equal(final.mountedInputCurrent(),false);await other.close();
+});

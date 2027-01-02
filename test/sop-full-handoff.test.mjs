@@ -91,3 +91,11 @@ test('owner local review file needs explicit focus negotiation and the same orig
    [{...request,data:{...request.data,ownerReviewedFile:new File(['x'.repeat(131073)],'large.json',{type:'application/json'})}},setting],
  ])assert.equal(await acceptedFullSopOpen(changed,flags),false);
 });
+test('slow real local binary header remains eligible until it resolves or the exact session closes',async(t)=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const bytes=new TextEncoder().encode('%PDF-').buffer;
+ let complete;const file={slice(){return {arrayBuffer(){return new Promise(resolve=>{complete=resolve;});}};}};
+ let terminal=false;const operation=acceptedFullSopFile(file,{recoverHeader:true}).then(result=>(terminal=true,result));
+ await Promise.resolve();t.mock.timers.tick(1701);await Promise.resolve();await Promise.resolve();
+ assert.equal(terminal,false);complete(bytes);assert.equal(await operation,true);
+});

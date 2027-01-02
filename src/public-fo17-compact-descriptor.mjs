@@ -1,5 +1,6 @@
 // Exact Fo17 paired canonical marker and wire contract. Only the two native
 // tail masks may be painted; complete bilingual primary readings stay intact.
+import {readPublicPrimaryBodyReading,capturePublicPrimaryBodyReadingSet} from './public-technical-phrases.mjs';
 import catalog from './public-reconstructed-body-catalog.json' with {type:'json'};
 export const fo17CompactEdition='da6e0490784f56777ec6ae6275dee72acaa074d0554eeaffaf82fa67a25bb680';
 export const fo17CompactText='鑽石研磨墊';
@@ -29,8 +30,9 @@ export function exactFo17CompactReply(reply){
 export function prepareFo17CompactMarkerPlan({edition,section,read}={}){
  try{
   if(edition!==fo17CompactEdition||section?.p!==1||section.view?.rotation!==0||!equal(section.view?.viewBox,[0,0,612,792])||typeof read!=='function'||expected.length!==1||expected[0].rows.length!==2)return null;
-  const units=section.units,entries=expected[0].rows.map(r=>({r,unit:units[r.index]})),group='public-primary-'+edition+':1:0',markers=entries.map(e=>read(e.unit));
-  const current=()=>{try{return section.units===units&&entries.every(({r,unit},i)=>{const m=markers[i];return !!unit&&units[r.index]===unit&&!unit.tr&&m&&read(unit)===m&&m.group===group&&m.primaryOnly===true&&m.sourceOnly===true&&m.paintAuthority===false&&m.ownerApproved===false&&m.literal===false&&m.sourceSHA===r.sourceSHA&&m.targetSHA===r.targetSHA&&m.text===r.target;});}catch{return false;}};
+  const units=section.units,entries=expected[0].rows.map(r=>({r,unit:units[r.index]})),group='public-primary-'+edition+':1:0',markers=entries.map(e=>read(e.unit)),authentic=read===readPublicPrimaryBodyReading,lease=authentic?capturePublicPrimaryBodyReadingSet(entries.map((e,i)=>({unit:e.unit,reading:markers[i]}))):null;
+  if(authentic&&!lease)return null;
+  const current=()=>{try{return section.units===units&&(!authentic||lease.current())&&entries.every(({r,unit},i)=>{const m=markers[i];return !!unit&&units[r.index]===unit&&!unit.tr&&m&&(authentic||read(unit)===m)&&m.group===group&&m.primaryOnly===true&&m.sourceOnly===true&&m.paintAuthority===false&&m.ownerApproved===false&&m.literal===false&&m.sourceSHA===r.sourceSHA&&m.targetSHA===r.targetSHA&&m.text===r.target;});}catch{return false;}};
   return current()?Object.freeze({rows:freeze(fo17CompactRequestRows()),current,entries:Object.freeze(entries.map(e=>Object.freeze({unit:e.unit,target:e.r.target})))}):null;
  }catch{return null;}
 }
@@ -56,7 +58,7 @@ export function fo17CompactProtectedPreview(before,after,viewport){
   if(!before||!after||before.width!==after.width||before.height!==after.height||typeof viewport?.convertToViewportPoint!=='function')return false;
   const project=q=>{const a=viewport.convertToViewportPoint(q[0],q[3]),b=viewport.convertToViewportPoint(q[2],q[1]);return [Math.floor(a[0]),Math.floor(a[1]),Math.ceil(b[0]),Math.ceil(b[1])];};
   const [L,T,R,B]=project(fo17CompactProtectedBand()),masks=fo17CompactScopes().map(project),w=R-L,h=B-T;
-  if(L<0||T<0||R>before.width||B>before.height||w<=0||h<=0||w*h>300000)return false;
+  if(L<0||T<0||R>before.width||B>before.height||w<=0||h<=0||!Number.isSafeInteger(w*h*4))return false;
   const a=before.getContext('2d',{willReadFrequently:true}).getImageData(L,T,w,h).data,b=after.getContext('2d',{willReadFrequently:true}).getImageData(L,T,w,h).data;
   for(let y=T;y<B;y++)for(let x=L;x<R;x++){if(masks.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]))continue;const i=((y-T)*w+x-L)*4;for(let c=0;c<4;c++)if(a[i+c]!==b[i+c])return false;}
   return true;

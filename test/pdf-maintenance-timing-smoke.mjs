@@ -3,6 +3,7 @@ import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
+import {withOwnerGlyphStyle} from './fixture-owner-glyph-style.mjs';
 
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
 try{
@@ -29,21 +30,16 @@ try{
   const body=await p.locator('#results pre[data-side=translation]').textContent();
   assert.match(body,/(?:^|\n)機台恢復時間：\s*\n24 小時(?:\s*\n|$)/u,label+': Recovery label and its value must not be appended to the consumables');
   assert.match(body,/(?:^|\n)保養週期：可延長至目前的 1.5～2 倍。/u,label+': Interval label and translated range must be retained');
-  const pixels=await p.evaluate(()=>{
-   const cols=['before','after'].map(z=>document.querySelector('#pdf-compare-'+z));
-   return cols.map(c=>{
-    const g=c.getContext('2d'),s=c.height/792;
-    const tally=(l,r,hi,lo)=>{
-      const d=g.getImageData(Math.round(l*s),Math.round((792-hi)*s),Math.round((r-l)*s),Math.round((hi-lo)*s)).data;
-      let blue=0,yellow=0;for(let i=0;i<d.length;i+=4){if(d[i+2]>d[i]+55&&d[i+2]>d[i+1]+30)blue++;if(d[i]>220&&d[i+1]>220&&d[i+2]<95)yellow++;}
-      return {blue,yellow};
-    };
-    return {recovery:tally(234,322,252,239),hours:tally(342,390,252,239),interval:tally(234,540,238,211),otherRow:tally(234,540,268,254)};
+  const pixels=await p.evaluate(withOwnerGlyphStyle(({owner,x,size,recoveryValueX})=>{
+   return ['before','after'].map(z=>{
+    const c=document.querySelector('#pdf-compare-'+z),g=c.getContext('2d'),s=c.height/792;
+    const rgba=g.getImageData(0,0,c.width,c.height).data;
+    const probeRect=(l,r,hi,lo,highlight=false)=>owner({rgba,width:c.width,height:c.height,rect:[l*s,(792-hi)*s,r*s,(792-lo)*s],ink:'blue',highlight});
+    return {recovery:probeRect(x,recoveryValueX,241+size,241-size/4),hours:probeRect(recoveryValueX,612,241+size,241-size/4),interval:probeRect(x,612,241-size/4,210-size/4,true)};
    });
-  });
-  assert.ok(pixels[1].recovery.blue>55&&pixels[1].hours.blue>45,label+': both blue glyph groups still sit on same recovery baseline '+JSON.stringify(pixels));
-  assert.ok(pixels[1].interval.yellow>250,label+': interval keeps a visible yellow emphasis '+JSON.stringify(pixels));
-  assert.ok(pixels[1].interval.yellow<pixels[0].interval.yellow,label+': the yellow emphasis follows the shorter Traditional Chinese width '+JSON.stringify(pixels));
+  }),{x,size,recoveryValueX:342});
+  assert.ok(pixels.every(v=>v.recovery.glyph&&v.hours.glyph&&v.recovery.inkRows.some(([a,b])=>v.hours.inkRows.some(([c,d])=>a<d&&c<b))),label+': both blue glyph groups remain on the recovery line '+JSON.stringify(pixels));
+  assert.ok(pixels.every(v=>v.interval.highlights.length&&v.interval.highlights.every(h=>h.attached)),label+': yellow emphasis must follow actual rendered content without a detached old tail '+JSON.stringify(pixels));
   await context.close();
   console.log(label+': confirmed separate recovery and interval bands, preserved color and resized emphasis');
  }

@@ -1,3 +1,4 @@
+import {loadExactBrowserBundle} from './exact-browser-bundle.mjs';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {chromium} from '@playwright/test';
@@ -13,11 +14,11 @@ const canvas=()=>document.createElement('canvas');
 window.prove=async(all)=>{
  const d=await PDFDocument.create(),p=d.addPage([400,760]),font=await d.embedFont(StandardFonts.Helvetica);
  p.drawText('Source file',{x:250,y:720,size:11,font});const lines=[],result=[],labelBoxes=[];
- for(let i=0;i<14;i++){
-  const y=670-i*45,x=58,c=canvas();c.width=300;c.height=90;const a=c.getContext('2d');
+ for(let i=0;i<30;i++){
+  const y=670-(i%15)*45,x=58+Math.floor(i/15)*190,c=canvas();c.width=300;c.height=90;const a=c.getContext('2d');
   a.fillStyle='white';a.fillRect(0,0,300,90);a.font='40px sans-serif';a.fillStyle='black';a.fillText('TEST',40,55);
   p.drawImage(await d.embedPng(c.toDataURL()),{x,y,width:100,height:30});
-  const box=[x+12,y+11,x+51,y+25],figure=i<12&&!all?[x+3,y,x+100,y+30]:[x,y,x+100,y+30];
+  const box=[x+12,y+11,x+51,y+25],figure=i<28&&!all?[x+3,y,x+100,y+30]:[x,y,x+100,y+30];
   const text='TEST',tr={text:'測試'};lines.push(text);result.push(tr.text);
   if(imagePlacementDisposition({kind:'label',confidence:99,text,box,figure},tr,true,labelBoxes.length)==='candidate')labelBoxes.push({i,box,figure});
  }
@@ -45,13 +46,13 @@ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||und
 try{
  const ctx=await browser.newContext({serviceWorkers:'block'});
  await ctx.route(/^https?:/u,r=>r.abort());
- const page=await ctx.newPage();await page.addScriptTag({content:bundle.outputFiles[0].text});
+ const page=await ctx.newPage();await loadExactBrowserBundle(page,bundle.outputFiles[0].contents);
  for(const all of [false,true]){
-  const result=await page.evaluate(value=>window.prove(value),all);console.log(JSON.stringify({all,...result}));assert.equal(result.admitted,14);
+  const result=await page.evaluate(value=>window.prove(value),all);console.log(JSON.stringify({all,...result}));assert.equal(result.admitted,30);
   for(const part of [result.preview,result.reopened]){
    assert.equal(part.outside,0);
-   assert.equal(part.counts.length,all?12:2);assert.ok(part.counts.every(n=>n>0));
-   assert.deepEqual(part.missing,Array(all?2:12).fill(all?'budget-deferred':'figure-mismatch'));
+   assert.equal(part.counts.length,all?30:2);assert.ok(part.counts.every(n=>n>0));
+   assert.deepEqual(part.missing,Array(all?0:28).fill('figure-mismatch'));
   }
  }
 }finally{await browser.close();}

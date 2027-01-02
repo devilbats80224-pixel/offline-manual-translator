@@ -1,3 +1,5 @@
+import legacyOfficePins from '../src/legacy-office-pins.json' with {type:'json'};
+import legacyXlsCfbPins from '../src/legacy-xls-cfb-pins.json' with {type:'json'};
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
@@ -5,19 +7,41 @@ import test from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {build} from 'esbuild';
 import {repeatKeyCandidates} from '../src/repeat-cache.mjs';
+import {packagerFixtureRead,verifiedPackagerSerifIdentity} from './packager-serif-identity-fixture.mjs';
 
 const pinnedFile='src/maintenance-headings.mjs';
 const files=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
-async function buildIdentity(lite,overrides={},syntheticPublic=false){
+const defaultOfficePins=Object.freeze({legacyOfficePins,legacyXlsCfbPins});
+// This test file runs in one isolated worker with a read-only checkout.
+// Every hypothetical change below is an in-memory override; the unchanged
+// baseline is the very same source/package recipe for the same mode. Never
+// reuse a mutated variant or a different Office source pin.
+const baselineIdentities=new Map();
+function buildIdentity(lite,overrides={},syntheticPublic=false,officePins=defaultOfficePins){
+ if(Object.keys(overrides).length||officePins!==defaultOfficePins)return computeIdentity(lite,overrides,syntheticPublic,officePins);
+ const key=JSON.stringify([lite,syntheticPublic]);
+ if(!baselineIdentities.has(key))baselineIdentities.set(key,computeIdentity(lite,overrides,syntheticPublic,officePins));
+ return baselineIdentities.get(key);
+}
+async function computeIdentity(lite,overrides,syntheticPublic,officePins){
  const packager=await files('build.mjs');
  const first=packager.indexOf('const semanticFiles='),last=packager.indexOf('const auditedLegacyRecipe=');
  assert.ok(first>=0&&last>first,'exercise the exact semantic identity code in the real packager');
+ const read=packagerFixtureRead(overrides),nativeSerif=await verifiedPackagerSerifIdentity(packager,read);
  const recipe=runInNewContext('(async()=>{'+packager.slice(first,last)+'return recipe;})()',{
-  readFile:path=>Object.hasOwn(overrides,path)?Promise.resolve(overrides[path]):files(path),
-  createHash,build,RegExp,lite,syntheticPublic,codec:{length:7},lock:{},ocrAssets:{}
+  readFile:read,
+  createHash,build,RegExp,lite,syntheticPublic,trainedNative:false,trainedPublic:false,mozilla:false,codec:{length:7},lock:{},ocrAssets:{},nativeSerif,...officePins
  });
  return await recipe;
 }
+test('identical immutable package-mode baseline shares one real computation while changed source never reuses it',async()=>{
+ const full=buildIdentity(false);assert.strictEqual(buildIdentity(false),full);
+ const lite=buildIdentity(true);assert.notStrictEqual(lite,full);
+ assert.notEqual(await full,await lite);
+ const file='src/maintenance-headings.mjs',source=await files(file);
+ const variant=buildIdentity(false,{[file]:source+'\n// independently changed rule'});
+ assert.notStrictEqual(variant,full);assert.notEqual(await variant,await full);
+});
 test('a maintenance heading wording-only edit changes the full and lite packaged semantic recipe and history key',async()=>{
  const current=await files(pinnedFile), prior=current.replace('不再使用雙氧水','不再使用過氧化氫');
  assert.notEqual(prior,current,'exercise the approved terminology change without changing source text or any cache data');
@@ -32,7 +56,7 @@ test('a maintenance heading wording-only edit changes the full and lite packaged
 test('heading, grit wording and PDF grouping wire edits invalidate automatic reuse independently',async()=>{
  const variants=[
   ['src/maintenance-headings.mjs','清潔保養流程','清潔保養流程（舊版）'],
-  ['src/supply-labels.mjs',"grit[1]+' 號鑽石'","grit[1]+' 舊鑽石標籤'"],
+  ['src/supply-labels.mjs',"grit[1]+' Grit 鑽石磨粒'","grit[1]+' 舊鑽石標籤'"],
   ['src/pdf-grouping.mjs','dy>=a.h*.8&&dy<=a.h*1.5','dy>=a.h*.9&&dy<=a.h*1.5'],
   ['src/pdf-interleaved-bom.mjs','same(g.width,-gap,.18)','same(g.width,-gap,.17)'],
   ['src/native-page-text.mjs','(last.boxes.length===1&&isPdfStackedDiamondGritLabel(old,line))','false'],
@@ -41,7 +65,7 @@ test('heading, grit wording and PDF grouping wire edits invalidate automatic reu
  ];
  // The original audited exception stays pinned and applies to neither build.
  const packageSource=await files('build.mjs');
- const legacy=packageSource.match(/const auditedLegacyRecipe='([a-f0-9]{64})';/u)?.[1];
+ const legacy=packageSource.match(/const auditedLegacyRecipe=mozilla\?createHash\('sha256'\)\.update\('mozilla-candidate-no-legacy-migration'\)\.digest\('hex'\):'([a-f0-9]{64})';/u)?.[1];
  assert.equal(legacy,'65de91de3839b62286b6d6a82ed22a72fbd465e458588b619cfc15ed3914d4f5');
  const input={fileDigest:'1'.repeat(64),scope:'fab',glossary:'same',catalog:'same',corrections:'same',reviewed:'same',sourceLayout:'pages',liteAgent:''};
  for(const lite of [false,true]){
@@ -61,7 +85,7 @@ test('heading, grit wording and PDF grouping wire edits invalidate automatic reu
 });
 
 test('approved-domain source rules and transitive material and publisher modules invalidate old history, preview observation does not',async()=>{
- const variants=['approved-domain-relations','publisher-vat-maintenance-relations','publisher-extended-cleaning-relations','printed-abrasive-role','repeated-maintenance-relations'];
+ const variants=['approved-domain-relations','protected-operational-relations','publisher-vat-maintenance-relations','publisher-extended-cleaning-relations','printed-abrasive-role','repeated-maintenance-relations','reviewed-pair-bulk-source-pins','reviewed-pair-bulk-residual-pins','reviewed-pair-occurrence-source-pins','native-split-clip-runtime','native-split-clip-source','native-damaged-ligature-source','native-repeated-glyph-logical-source','logical-contextual-source'];
  for(const lite of [false,true]){
   const current=await buildIdentity(lite);
   for(const path of variants.map(n=>'src/'+n+'.mjs')){
@@ -142,4 +166,62 @@ test('source-only group target or recovery rule changes invalidate actual full a
 test('compact descriptor rule invalidates actual full and lite semantic recipe',async()=>{
  const rule='src/public-dual-bom-descriptor.mjs',previous=(await files(rule))+'\n// compact visual rule revision';
  for(const lite of [false,true])assert.notEqual(await buildIdentity(lite,{[rule]:previous}),await buildIdentity(lite));
+});
+
+
+test('local quality and source egress gates are part of each actual semantic recipe',async()=>{
+ for(const file of ['src/native-sentence-fallback.mjs','src/public-sentence-fallback.mjs','src/document-egress-scope.mjs']){
+  const changed=(await files(file))+'\n// alternate reading guard revision';
+  for(const lite of [false,true])assert.notEqual(await buildIdentity(lite,{[file]:changed}),await buildIdentity(lite));
+ }
+});
+
+test('exact-edition automatic reading and native ownership change both full and lite semantic identities',async()=>{
+ for(const lite of [false,true]){
+  const current=await buildIdentity(lite);
+  for(const file of ['src/core.mjs','src/automatic-translation-memory.mjs','src/native-item-ownership.mjs']){
+   assert.notEqual(await buildIdentity(lite,{[file]:(await files(file))+'\n// exact-edition ownership change'}),current,file);
+  }
+ }
+});
+
+
+test('exact authenticated compact Serif manifest and binary assets participate in both packaged recipe identities',async()=>{
+ const manifestPath='src/native-reviewed-serif-fonts.json',manifest=JSON.parse(await files(manifestPath));
+ for(const style of ['Regular','Bold']){
+  const path='assets/native-reviewed-serif-'+style.toLowerCase()+'.otf',bytes=await readFile(new URL('../'+path,import.meta.url));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),manifest.faces[style].sha);assert.equal(bytes.length,manifest.faces[style].bytes);
+  const changed=Buffer.from(bytes);changed[changed.length-1]^=1;
+  const changedManifest=structuredClone(manifest);changedManifest.faces[style].sha=createHash('sha256').update(changed).digest('hex');
+  for(const lite of [false,true]){
+   const identity=await buildIdentity(lite);
+   await assert.rejects(buildIdentity(lite,{[path]:changed}),/Native reviewed Serif asset mismatch/u);
+   assert.notEqual(await buildIdentity(lite,{[path]:changed,[manifestPath]:JSON.stringify(changedManifest)}),identity);
+  }
+ }
+ const wrongScope=structuredClone(manifest);wrongScope.scopeSHA='0'.repeat(64);
+ await assert.rejects(buildIdentity(false,{[manifestPath]:JSON.stringify(wrongScope)}),/Native reviewed Serif scope mismatch/u);
+});
+
+test('each authenticated legacy Office adapter manifest independently changes the full and lite semantic recipe',async()=>{
+ for(const lite of [false,true]){
+  const pins={legacyOfficePins,legacyXlsCfbPins},baseline=await buildIdentity(lite);
+  for(const key of Object.keys(pins)){
+   const changed=structuredClone(pins[key]),name=Object.keys(changed.files)[0];changed.files[name].sha256='0'.repeat(64);
+   assert.notEqual(await buildIdentity(lite,{},false,{...pins,[key]:changed}),baseline,key);
+  }
+ }
+});
+
+test('exact retained original visual literal catalogue and source validator both participate in full and lite recipe',async()=>{
+ const paths=['src/current-reviewed-archive-source-literals.json','src/visual-draft-source-literals.mjs'];
+ for(const lite of [false,true]){
+  const before=await buildIdentity(lite);
+  for(const path of paths)assert.notEqual(await buildIdentity(lite,{[path]:(await files(path))+'\n '}),before,path);
+ }
+});
+
+test('native BMP decode semantics invalidate full and lite release identity',async()=>{
+ const file='src/local-bmp-image.mjs',source=await files(file);
+ for(const lite of [false,true])assert.notEqual(await buildIdentity(lite),await buildIdentity(lite,{[file]:source+'\n// independently changed decoder semantics'}));
 });

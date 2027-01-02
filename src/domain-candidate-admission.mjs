@@ -1,4 +1,4 @@
-import {unrelatedDomainSenseIssues,knownPrintedEquipmentModel,approvedLithiusCatalogDescription} from './domain-source-sense.mjs';
+import {unrelatedDomainSenseIssues,knownPrintedEquipmentModel,exactCatalogModelDescription} from './domain-source-sense.mjs';
 import {readNativeDowntimeObjectiveModel} from './native-contextual-heading.mjs';
 // Restrict the *candidate index* for reviewed ambiguous equipment/brand
 // families. These are positive source-to-sense bindings, not a blacklist
@@ -68,8 +68,8 @@ const mechanicalSynonyms=new Map([
  ['load lock chamber',/(?:真空裝載室|裝卸載鎖腔|真空裝載腔室|Load Lock Chamber)/iu],
  ['vacuum pump',/(?:真空幫浦|真空泵)/u],
 ]);
-export function admitsDomainSentence(source,translation){
- if(typeof translation!=='string'||unrelatedDomainSenseIssues(source,translation).length||!acceptsApprovedEtchText(source,translation)||!acceptsApprovedBrandText(source,translation))return false;
+export function admitsDomainSentence(source,translation,context=null){
+ if(typeof translation!=='string'||unrelatedDomainSenseIssues(source,translation).length||!acceptsApprovedEtchText(source,translation)||!acceptsApprovedBrandText(source,translation,context))return false;
  const printedModel=readNativeDowntimeObjectiveModel(source);
  for(const hit of source.matchAll(mechanicalMatcher)){
   const [part]=hit,key=normalize(part),canonical=mechanicalPairs.get(key),alternate=mechanicalSynonyms.get(key);
@@ -97,7 +97,7 @@ export function admittedDomainCandidate(key,value){
  if(excludedDomainCandidateKey(term)||knownPrintedEquipmentModel(key))return null;
  // A glossary descriptor is not a sentence translation. Only the exact
  // existing official catalogue pair may carry its prior bilingual label.
- const catalogDescription=approvedLithiusCatalogDescription(key);
+ const catalogDescription=exactCatalogModelDescription(key);
  if(catalogDescription)return value===catalogDescription?value:null;
  if(unrelatedDomainSenseIssues(key,value).length)return null;
  if(!equipment.test(term)&&!brand.test(term))return value;

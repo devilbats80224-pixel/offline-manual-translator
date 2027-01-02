@@ -17,7 +17,7 @@ test('reject raw text, unapproved queries and missing permission before network'
 });
 test('find exact public SKU via search, then independently verify product record and material',async()=>{
  const result=await searchPublicCatalog({sku:'HT4580D',approved:true},replies([{...candidate,title:'HT4580D-10'},candidate],product));
- assert.deepEqual(result,{sku:'HT4580D',grit:800,material:'diamond',zh:'800 號鑽石研磨墊',source:link});
+ assert.deepEqual(result,{sku:'HT4580D',grit:800,material:'diamond',zh:'800 Grit 鑽石研磨墊',source:link});
  assert.deepEqual(mergeVerifiedCatalog([result],result),[result]);
  assert.equal(renderablePublicRows([result,{...result,source:'https://untrusted.test/'}]).length,1);
 });
@@ -29,9 +29,9 @@ test('reuse checked names only where explicit document supplier, SKU, material a
  const fact=await searchPublicCatalog({sku:'HT4580D',approved:true},replies([candidate],product));
  const sections=(...text)=>[{units:text.map(x=>({text:x}))}];
  const original=new Map();
- assert.equal(applyCatalogFacts(original,sections('Foamtec International','HT4580D 800 Grit Diamond ScrubPAD'),[fact]).get('ht4580d'),'800 號鑽石研磨墊（HT4580D）');
+ assert.equal(applyCatalogFacts(original,sections('Foamtec International','HT4580D 800 Grit Diamond ScrubPAD'),[fact]).get('ht4580d'),'800 Grit 鑽石研磨墊（HT4580D）');
  for(const lines of [['HT4580D 800 Grit Diamond ScrubPAD'],['Foamtec International','HT4580D 360 Grit Diamond ScrubPAD'],['Foamtec International','HT4580D-10 800 Grit Diamond ScrubPAD'],['Foamtec International','HT4580D 800 Grit Diamond ScrubBELT'],['Foamtec International','HT4580D 800 Grit Diamond ScrubPAD','HT4580D 360 Grit Diamond ScrubPAD']]) assert.equal(applyCatalogFacts(original,sections(...lines),[fact]).size,0);
- assert.equal(applyCatalogFacts(original,sections('Foamtec International','HT4580D ScrubPAD'),[fact]).get('ht4580d'),'800 號鑽石研磨墊（HT4580D）');
+ assert.equal(applyCatalogFacts(original,sections('Foamtec International','HT4580D ScrubPAD'),[fact]).get('ht4580d'),'800 Grit 鑽石研磨墊（HT4580D）');
  const conflict=applyCatalogFacts(new Map([['ht4580d','360 號']]),sections('Foamtec International','HT4580D 360 Grit Diamond ScrubPAD'),[fact]);
  assert.equal(conflict.has('ht4580d'),false);
  assert.equal(conflict.conflicts.has('ht4580d'),true);
@@ -86,8 +86,8 @@ test('type exact public abrasive tips separately and flag a contradictory abrasi
   return searchPublicCatalog({sku,approved:true},replies([{id,title:sku,subtype:'product',url:link}],{id,title:{rendered:sku},link,content:{protected:false,rendered:'<p>Rigid Large Dual Tip with Angle, 5.5 inch Handle 800 '+abrasive+' Grit</p>\n'}}));
  };
  const carbide=await probe('HT179080',3123,'SiC'),diamond=await probe('HT179080D',3141,'Diamond');
- assert.equal(carbide?.zh,'800 號碳化矽研磨頭');
- assert.equal(diamond?.zh,'800 號鑽石研磨頭');
+ assert.equal(carbide?.zh,'800 Grit 碳化矽研磨頭');
+ assert.equal(diamond?.zh,'800 Grit 鑽石研磨頭');
  assert.equal(carbide?.kind,'TIP');
  assert.equal(diamond?.kind,'TIP');
  const doc=[{units:['Foamtec International','HT179080 800 Grit Diamond ScrubTIP','HT179080D 800 Grit Diamond ScrubTIP'].map(text=>({text}))}];
@@ -95,12 +95,12 @@ test('type exact public abrasive tips separately and flag a contradictory abrasi
  const terms=applyCatalogFacts(new Map(),doc,[carbide,diamond]);
  assert.equal(terms.has('ht179080'),false);
  assert.ok(terms.conflicts.has('ht179080'));
- assert.equal(terms.get('ht179080d'),'800 號鑽石研磨頭（HT179080D）');
+ assert.equal(terms.get('ht179080d'),'800 Grit 鑽石研磨頭（HT179080D）');
  assert.equal(terms.conflicts.has('ht179080d'),false);
  const freshOffline=applyCatalogFacts(new Map(),doc,[]);
  assert.ok(freshOffline.conflicts.has('ht179080'),'catch the printed conflict even if the public API has not answered');
- assert.equal(freshOffline.get('ht179080d'),'800 號鑽石研磨頭（HT179080D）');
+ assert.equal(freshOffline.get('ht179080d'),'800 Grit 鑽石研磨頭（HT179080D）');
  const wrongKind=[{units:[{text:'Foamtec International'},{text:'HT179080D 800 Grit Diamond ScrubPAD'}]}];
  assert.ok(applyCatalogFacts(new Map(),wrongKind,[diamond]).conflicts.has('ht179080d'));
- assert.throws(()=>mergeVerifiedCatalog([diamond],{...diamond,kind:undefined,zh:'800 號鑽石研磨墊'}),/conflict/u);
+ assert.throws(()=>mergeVerifiedCatalog([diamond],{...diamond,kind:undefined,zh:'800 Grit 鑽石研磨墊'}),/conflict/u);
 });

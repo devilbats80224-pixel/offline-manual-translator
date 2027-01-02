@@ -1,0 +1,60 @@
+{
+  "schema": "trained-mozilla-public-release-v1",
+  "title": "核對的半導體專業翻譯語料與關聯庫",
+  "publicDistribution": true,
+  "releaseTag": "trained-native-zh-hant-semiconductor-20270102-r17",
+  "engineRevision": "1de4a085d3a7afb625c51a60aabb5ad298e4059f",
+  "associationFileSHA": "a647be95774e271590349c2acc49321ac7d9335abdd12d01a4d801579ec0e3ea",
+  "positiveIndexSHA": "d6a833bc2759b3a63e63769e3bc7a0c37959ef3c9493e7ed0cd0981b9434b46a",
+  "glue": {
+    "file": "bergamot-translator.js",
+    "bytes": 93437,
+    "sha256": "10f8979f37b2b9c985d42f7d19aa89ad45090eb14031cfc061ec24a954c21043",
+    "releaseTag": "trained-native-zh-hant-semiconductor-20270102-r3"
+  },
+  "assets": {
+    "mozilla-wasm": {
+      "file": "mozilla-wasm.wasm",
+      "bytes": 5047010,
+      "sha256": "86b757bf8655077e374ed57625b1a763e4421ad92b525df4aac48c7be18d5664",
+      "releaseTag": "trained-native-zh-hant-semiconductor-20270102-r3"
+    },
+    "mozilla-model": {
+      "file": "mozilla-model.bin",
+      "bytes": 174160227,
+      "sha256": "4d1f1bc7c0f8698091728f43b675b110c2dfcd9bfd2d99b392d8117717fbf22f",
+      "releaseTag": "trained-native-zh-hant-semiconductor-20270102-r3"
+    },
+    "mozilla-lex": {
+      "file": "mozilla-lex.bin",
+      "bytes": 4057188,
+      "sha256": "d891404d1436a7334df12539fe30a26f9e9f2b80bd42fdb8b5f8849e8a1e942b",
+      "releaseTag": "trained-native-zh-hant-semiconductor-20270102-r3"
+    },
+    "mozilla-srcvocab": {
+      "file": "mozilla-srcvocab.bin",
+      "bytes": 803694,
+      "sha256": "2266df70492162a249ab1c0154f929bd6098b246544c666c1a0d5a24dde7d2ea",
+      "releaseTag": "trained-native-zh-hant-semiconductor-20270102-r3"
+    },
+    "mozilla-trgvocab": {
+      "file": "mozilla-trgvocab.bin",
+      "bytes": 751671,
+      "sha256": "22b91a4436d70b91ab8777c677252ab5fae2bc284d71f977df5206c110e3444c",
+      "releaseTag": "trained-native-zh-hant-semiconductor-20270102-r3"
+    },
+    "mozilla-native-index": {
+      "file": "mozilla-native-index-r17.json",
+      "bytes": 5551667,
+      "sha256": "102660c23fdc072397bea24bd70df0f32f62a7bcebf9b13804f3e5a062ee918f"
+    }
+  },
+  "weightSource": {
+    "file": "trained-mozilla-source-weights.npz",
+    "bytes": 174186459,
+    "sha256": "6b7342ff89809f7235dbf2bbc7fb2ab1b0c5a0070e96370741043b825f782168",
+    "releaseTag": "trained-native-zh-hant-semiconductor-20270102-r3"
+  },
+  "sourceManualOriginalsIncluded": false,
+  "unapprovedDraftsIncluded": false
+}

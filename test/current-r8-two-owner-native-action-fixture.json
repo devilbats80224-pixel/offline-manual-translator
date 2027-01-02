@@ -1,0 +1,144 @@
+{
+  "schema": "native-action-current-test-subset-v1",
+  "fullIndexSHA": "13751d1628d0ed8e590d9598e6b3ecf2b88ba399160f67bb01d9d05e492b1a04",
+  "directExactSourceMap": {
+    "23c3b7a4d94fe200a92debba7c493c317d1c741d8ce89cd194770b8f1c3cdc2a": {
+      "kind": "approved-whole-source",
+      "ordinal": 179,
+      "sourceTokenIds": [
+        278,
+        293,
+        322,
+        274,
+        362,
+        276,
+        1051,
+        288,
+        766,
+        581,
+        276,
+        20537,
+        3436,
+        277,
+        17460,
+        25337,
+        467,
+        274
+      ],
+      "nativeTargetTokenIds": [
+        274,
+        280,
+        294,
+        286,
+        473,
+        2943,
+        1211,
+        17585,
+        275,
+        323,
+        26061,
+        804,
+        289,
+        312,
+        13447,
+        7685,
+        4285,
+        284,
+        13674,
+        274,
+        18274,
+        605,
+        18344,
+        289,
+        5123,
+        1500,
+        451
+      ],
+      "glossaryProfiles": [],
+      "baseSourceSHA": "23c3b7a4d94fe200a92debba7c493c317d1c741d8ce89cd194770b8f1c3cdc2a",
+      "targetSHA": "e887913b2b2db4e5970393dc20dd4142fe6c7e91d592818121f9609e996c486f",
+      "targetRef": {
+        "kind": "pair",
+        "pairOrdinal": 3204,
+        "sourceSHA": "23c3b7a4d94fe200a92debba7c493c317d1c741d8ce89cd194770b8f1c3cdc2a",
+        "targetSHA": "e887913b2b2db4e5970393dc20dd4142fe6c7e91d592818121f9609e996c486f",
+        "scopeRequired": false
+      },
+      "sourceEvidenceRefs": [
+        {
+          "edition": "817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc",
+          "page": 4,
+          "kind": "body",
+          "evidenceSHA": "70b3f2fdabb72b746320d40d47ab204ca8971f0faf5665d38d64128b46e2093e"
+        }
+      ]
+    },
+    "9747760ee618c6dd336627ff7322b9dc1eca8c0e428f3f4b6c5df02a9ae7f95b": {
+      "kind": "approved-whole-source",
+      "ordinal": 130,
+      "sourceTokenIds": [
+        278,
+        289,
+        324,
+        274,
+        359,
+        794,
+        2297,
+        17176,
+        794,
+        3106,
+        6843,
+        18162,
+        14284,
+        20428,
+        280,
+        906,
+        296,
+        274
+      ],
+      "nativeTargetTokenIds": [
+        274,
+        279,
+        296,
+        286,
+        329,
+        316,
+        29561,
+        1963,
+        30338,
+        7218,
+        321,
+        309,
+        8672,
+        316,
+        3533,
+        21114,
+        274,
+        7201,
+        13764,
+        321,
+        332,
+        650,
+        276
+      ],
+      "glossaryProfiles": [],
+      "baseSourceSHA": "9747760ee618c6dd336627ff7322b9dc1eca8c0e428f3f4b6c5df02a9ae7f95b",
+      "targetSHA": "b0b6f9dbdfb5ce46c6098b22a682e60a0b8db9d8f97947fb0fa336b42994062a",
+      "targetRef": {
+        "kind": "pair",
+        "pairOrdinal": 3184,
+        "sourceSHA": "9747760ee618c6dd336627ff7322b9dc1eca8c0e428f3f4b6c5df02a9ae7f95b",
+        "targetSHA": "b0b6f9dbdfb5ce46c6098b22a682e60a0b8db9d8f97947fb0fa336b42994062a",
+        "scopeRequired": false
+      },
+      "sourceEvidenceRefs": [
+        {
+          "edition": "817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc",
+          "page": 3,
+          "kind": "body",
+          "evidenceSHA": "eb74e3c45d4c7d4566cfb125ced5e45935156bdb8e3f7b8b683b3d1b775c0ebe"
+        }
+      ]
+    }
+  }
+}

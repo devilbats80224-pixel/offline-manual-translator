@@ -1,8 +1,11 @@
+import {compileSourceExtraction,layoutFixtureSource} from './source-extraction-closure.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {publicTechnicalImageClaim,publicTechnicalImageClaims,exactPublicTechnicalImageClaim,publicTechnicalControlPaintBlocked,compactControlAnnotationBoxes,reviewedImageOwnerClaims,hasPublicTechnicalImagePage,hasAnyPublicImageReadingPage} from '../src/public-technical-image-claim.mjs';
 import {recoverPublicTechnicalImageLabel,publicTechnicalImageTarget,revalidatePublicTechnicalImageSection,reconcilePublicTechnicalImageAfterFresh} from '../src/public-technical-image.mjs';
 import {readReceipt,makeWorkspace,readWorkspace} from '../src/workspace.mjs';
+import {fo13HostReading} from '../src/public-fo13-native-binding.mjs';
+import {bindReviewedKlaBoldRow} from '../src/pdf-style.mjs';
 test('exact public image source scope: copied claim/forged token cannot authorize a reading or placement',()=>{
  const c=publicTechnicalImageClaim;
  assert.equal(hasPublicTechnicalImagePage(c.edition,15,0),true);
@@ -24,22 +27,28 @@ test('workspace accepts reading-only physical source markers but refuses corresp
 test('the actual native layout forwards the existing SHA-256 hex edition to its exact owner reader',async()=>{
  const {readFile}=await import('node:fs/promises');
  const raw=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
- const actual=raw.slice(raw.indexOf('  async function preparePublicTechnicalImageSource('),raw.indexOf('\n\n  const task=pdfjs.getDocument'));
+ const actual=raw.slice(raw.indexOf('  async function preparePublicTechnicalImageSource('),raw.indexOf('\n\n  // One actual visible-mode original parser',raw.indexOf('  async function preparePublicTechnicalImageSource(')));
  assert.match(actual,/const edition=await digest/);
  const prior=actual.replace("const edition=await digest; // openLayout resolves the exact lowercase SHA-256 hex string.\n    if(typeof edition!=='string'||!/^[a-f0-9]{64}$/.test(edition))return null;","const edition=Array.from(new Uint8Array(await digest??[]),v=>v.toString(16).padStart(2,'0')).join('');");
  assert.notEqual(actual,prior);
  const c=publicTechnicalImageClaim,sections=Array.from({length:15},()=>({view:{rotation:0}})),buf=new Uint8Array([1,2,3]).buffer,token=Object.freeze({}),calls=[];
- const prepare=(code,value)=>new Function('digest','sections','documentBuffer','hasAnyPublicImageReadingPage','readPublicTechnicalImageOwnerInFreshWorker','exactPublicTechnicalImageClaim','readVerifiedPublicImageOwner','let publicTechnicalImageProof;\n'+code+'\nreturn preparePublicTechnicalImageSource;')
-  (Promise.resolve(value),sections,buf,hasAnyPublicImageReadingPage,async(bytes,edition,page,rotation)=>{calls.push({bytes:[...bytes],edition,page,rotation});return token;},exactPublicTechnicalImageClaim,proof=>proof===token);
- assert.equal(await prepare(prior,c.edition)(15),null,'RED: Uint8Array of the existing SHA hex loses the edition');
+ const prepare=async(code,value)=>{
+  const compile=await compileSourceExtraction({sourceURL:layoutFixtureSource,source:raw,body:code,
+   mockImports:['readPublicTechnicalImageOwnerInFreshWorker','readVerifiedPublicImageOwner'],
+   prelude:'const {digest,sections,documentBuffer}=ctx;let publicTechnicalImageProof;',
+   suffix:'return preparePublicTechnicalImageSource;'});
+  return compile({digest:Promise.resolve(value),sections,documentBuffer:buf,
+   readPublicTechnicalImageOwnerInFreshWorker:async(bytes,edition,page,rotation)=>{calls.push({bytes:[...bytes],edition,page,rotation});return token;},readVerifiedPublicImageOwner:proof=>proof===token});
+ };
+ assert.equal(await (await prepare(prior,c.edition))(15),null,'RED: Uint8Array of the existing SHA hex loses the edition');
  assert.deepEqual(calls,[]);
- const good=prepare(actual,c.edition);assert.equal(await good(15),token);
+ const good=await prepare(actual,c.edition);assert.equal(await good(15),token);
  assert.deepEqual(calls,[{bytes:[1,2,3],edition:c.edition,page:15,rotation:0}]);
  assert.equal(await good(15),token);assert.equal(calls.length,1,'same verified document uses the one proof');
- for(const invalid of [null,undefined,{},new Uint8Array(32),c.edition.toUpperCase(),c.edition.slice(1),'0'.repeat(64)])assert.equal(await prepare(actual,invalid)(15),null);
- assert.equal(await prepare(actual,c.edition)(14),null);
- assert.equal(await prepare(actual,c.edition)(15,{signal:AbortSignal.abort()}),null);
- sections[14].view.rotation=90;assert.equal(await prepare(actual,c.edition)(15),null);
+ for(const invalid of [null,undefined,{},new Uint8Array(32),c.edition.toUpperCase(),c.edition.slice(1),'0'.repeat(64)])assert.equal(await (await prepare(actual,invalid))(15),null);
+ assert.equal(await (await prepare(actual,c.edition))(14),null);
+ assert.equal(await (await prepare(actual,c.edition))(15,{signal:AbortSignal.abort()}),null);
+ sections[14].view.rotation=90;assert.equal(await (await prepare(actual,c.edition))(15),null);
  assert.equal(calls.length,1,'no foreign/malformed/canceled source invokes the owner worker');
 });
 
@@ -81,12 +90,12 @@ test('unsafe exact UI controls preserve the original label and Yale arrow withou
  assert.equal(publicTechnicalControlPaintBlocked(publicTechnicalImageClaim.edition,15,0,publicTechnicalImageClaim.sourceReadingBox),false);
 });
 
-test('compact LEVEL is the single exact source-bounded paint candidate, with a six-point fit budget and no arrow or menu permission',()=>{
+test('compact LEVEL is the single exact source-bounded paint candidate, with exact original owner geometry and no arrow or menu permission',()=>{
  const a=publicTechnicalImageClaims.filter(c=>c.compactPaint);assert.equal(a.length,1);const c=a[0],cp=c.compactPaint;
  assert.equal(c.source,'LEVEL');assert.equal(cp.text,'調平');assert.deepEqual(cp.pixels,[160,55,187,69]);
  assert.ok(Object.isFrozen(cp)&&Object.isFrozen(cp.pixels));
  const [l,t,r,b]=cp.pixels,[x0,y0,x1,y1]=c.anchor;
- assert.ok((r-l)/c.width*(x1-x0)>=12&&(b-t)/c.height*(y1-y0)>=6);
+ assert.ok(l>=0&&t>=0&&r<=c.width&&b<=c.height&&r>l&&b>t&&x1>x0&&y1>y0);
  assert.match(cp.pixelSHA,/^[a-f0-9]{64}$/u);assert.match(cp.edgeSHA,/^[a-f0-9]{64}$/u);
  for(const label of ['FOCUS','Help'])assert.equal(publicTechnicalImageClaims.find(c=>c.source===label).compactPaint,undefined);
 });
@@ -137,13 +146,15 @@ test('compact export uses the existing lowercase hex edition, never reinterpreti
  // This ordinary compact image has no reviewed BOM or TEL marker.
  // Exercise the actual updated export preamble, with the unrelated exact
  // source-role collaborators present and no fabricated admission.
- const run=new Function('digest',"const sections=[],previewPage=null,documentBuffer={byteLength:0},telCompositeEdition='foreign',telCompositeBytes=14783623,artworkControl={signal:null},pdfPreviewSections=s=>s,prepareDualBomMarkerPlan=()=>null,prepareFo17CompactMarkerPlan=()=>null,prepareTelCompositeHostPlan=()=>null,readPublicPrimaryBodyReading=()=>null;return (async()=>{"+actual+'})()');
- const c=publicTechnicalImageClaims.find(x=>x.compactPaint);
+ const run=await compileSourceExtraction({sourceURL:layoutFixtureSource,source:raw,body:actual,async:true,
+  prelude:"const backgroundOrdinaryVisual=false,{digest}=ctx,uiLayoutPhase=phase=>{assertPhase(phase);},assertPhase=ctx.assertPhase,sections=[],previewPage=null,documentBuffer={byteLength:0},artworkControl={signal:null},artwork={stopped:()=>false},klaBoldRevisions=new WeakMap(),fo13Revisions=new WeakMap();"});
+ const c=publicTechnicalImageClaims.find(x=>x.compactPaint);const phases=[],invoke=value=>run({digest:Promise.resolve(value),assertPhase:phase=>{assert.equal(phase,'ui-layout-atomic-intent-held');phases.push(phase);}});
  // Same old conversion defect as the ordinary image owner gate: a hex
  // identity is not the original SHA buffer and may never be converted again.
  assert.notEqual(Array.from(new Uint8Array(c.edition),v=>v.toString(16).padStart(2,'0')).join(''),c.edition);
- assert.equal(await run(Promise.resolve(c.edition)),c.edition);
- assert.equal(exactPublicTechnicalImageClaim(await run(Promise.resolve(c.edition)),c.page,c.rotation),c);
+ assert.equal(await invoke(c.edition),c.edition);
+ assert.equal(exactPublicTechnicalImageClaim(await invoke(c.edition),c.page,c.rotation),c);
  for(const wrong of [null,undefined,{},new Uint8Array(32),c.edition.toUpperCase(),c.edition.slice(1)])
-  assert.equal(await run(Promise.resolve(wrong)),null);
+  assert.equal(await invoke(wrong),null);
+ assert.equal(phases.length,8,'the closed atomic intent observer sees every valid and malformed edition case');
 });

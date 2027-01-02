@@ -14,7 +14,7 @@ test('inspection retains wipe before whole-chamber check and weak possibility, i
 test('the second pad is the object of moistening, and only missed residue is scrubbed, with printed grade and exact suffix preserved',async()=>{
  const r=await renderText(missed+' (See Fig 41b & 42)',terms,failModel,context);
  assert.equal(r.verifiedProcedure,true);
- assert.match(r.text,/用超純水.*沾濕第二片 HT7610D-3 600 號鑽石研磨墊.*刷掉第一次刷洗預清洗腔室.*漏掉的製程殘留物.*見圖 41b、42/u);
+ assert.match(r.text,/用超純水.*沾濕第二片 HT7610D-3 600 Grit 鑽石研磨墊.*刷掉第一次刷洗預清洗腔室.*漏掉的製程殘留物.*見圖 41b、42/u);
  for(const source of [
   missed.replace('UPW','solvent'),
   missed.replace('ScrubPAD®','ScrubBELT®'),

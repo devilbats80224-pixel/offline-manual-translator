@@ -36,3 +36,28 @@ test('explicit interface names stay attached to the wafer source and empty desti
  const other=await renderText(qualifier,new Map(),async input=>input);
  assert.notEqual(other.verifiedProcedure,true);
 });
+
+test('actual authored native paragraph temperature hold takes the exact complete source rule before either native model route',async()=>{
+ const context={authoredWholeSource:true,bodyPrintedRole:true,nativePageLines:[hold,transfer,'The film is 30 nm thick.']};
+ for(const provider of [async()=>badHold,async()=>{throw Object.assign(Error('source held'),{code:'MOZILLA_NATIVE_SOURCE_HELD'});}]){
+  let calls=0;const r=await renderText(hold,new Map(),async(...a)=>{calls++;return provider(...a);},context);
+  assert.equal(r.text,goodHold);assert.equal(r.verifiedProcedure,true);assert.equal(calls,0);
+ }
+ const other='7. Hold the oven at 110 °F for 30 seconds.';
+ assert.equal((await renderText(other,new Map(),async()=>{throw Error('already exact');},context)).text,'7. 將烘箱維持在 110 °F，共 30 秒。');
+ for(const source of ['Do not hold the pump at 40 °C for 15 minutes.','Hold the pump at 40 °C for 15 minutes unless approved.','Hold the pump at 40 °C for no more than 15 minutes.']){
+  const r=await renderText(source,new Map(),async()=>badHold,context);assert.equal(r.untranslated,true,source);assert.notEqual(r.verifiedProcedure,true);
+ }
+ const terms=new Map([['pump','泵浦']]);terms.userKeys=new Set(['pump']);let calls=0;
+ const user=await renderText(hold,terms,async()=>{calls++;return '將泵浦維持在 40 °C，共 15 分鐘。';},context);
+ assert.ok(calls>0);assert.notEqual(user.text,goodHold);
+});
+test('native whole-source thickness observation retains actual printed nm, not a wrong model unit or guessed qualifier',async()=>{
+ const context={authoredWholeSource:true,bodyPrintedRole:true};let calls=0;
+ const model=async()=>{calls++;return '薄膜厚度為 30 mm。';};
+ const result=await renderText('The film is 30 nm thick.',new Map(),model,context);
+ assert.equal(result.text,'薄膜厚度為 30 nm。');assert.equal(calls,0);assert.equal(result.verifiedProcedure,false);
+ assert.equal((await renderText('The film is 0.25 μm thick.',new Map(),model,context)).text,'薄膜厚度為 0.25 μm。');
+ const before=calls;const qualified=await renderText('The film is no more than 30 nm thick.',new Map(),model,context);assert.equal(qualified.untranslated,true);assert.ok(calls>before);
+ const terms=new Map([['film','膜層']]);terms.userKeys=new Set(['film']);const n=calls;await renderText('The film is 30 nm thick.',terms,model,context);assert.ok(calls>n);
+});

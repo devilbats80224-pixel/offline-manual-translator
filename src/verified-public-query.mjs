@@ -1,3 +1,6 @@
+import canonicalPublicManifest from './public-manual-source-manifest.json' with {type:'json'};
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
+import {textDisallowsEgress} from './document-egress-scope.mjs';
 // Preflight only: no network transport. The digest must come from the local
 // original reader, never from a provided filename, HTTP form, or UI claim.
 const sources=new Map([
@@ -89,14 +92,56 @@ const sources=new Map([
   "https://www.foamtecintlwcc.com/wp-content/uploads/2023/09/tel-unity-drm-chamber.pdf"
  ]
 ]);
-export const verifiedPublicSource=digest=>sources.get(digest)??null;
+// This additional internal source identity is the exact 51-manual canonical
+// public manifest, not authority to send excerpts, approve a target, or paint.
+const canonicalManifestSHA='adf3fcfaa51b378a15432eb3c7479cd81c877ed340988d8da52321ca187bbd67';
+function readCanonicalPublicSources(manifest){
+ try{
+  if(manifest?.schema!==1||manifest.manifestSHA!=='c541d06f9f639a0164397b11d2cb610c4b4939c925ad427cfaa6b44715c65168'||!Array.isArray(manifest.rows)||manifest.rows.length!==51||boundedSourceSHA256(JSON.stringify(manifest))!==canonicalManifestSHA)return null;
+  const result=new Map(),ids=new Set(),urls=new Set();let pages=0;
+  for(const r of manifest.rows){
+   if(!r||Object.keys(r).length!==5||!['id','sha256','bytes','pages','sourceUrl'].every(k=>Object.hasOwn(r,k))||!/^[a-z0-9-]+$/u.test(r.id)||!/^[a-f0-9]{64}$/u.test(r.sha256)||!Number.isSafeInteger(r.bytes)||r.bytes<1||!Number.isSafeInteger(r.pages)||r.pages<1||r.pages>400||ids.has(r.id)||result.has(r.sha256)||urls.has(r.sourceUrl))return null;
+   const u=new URL(r.sourceUrl);if(u.protocol!=='https:'||u.username||u.password||u.hash)return null;
+   result.set(r.sha256,r.sourceUrl);ids.add(r.id);urls.add(r.sourceUrl);pages+=r.pages;
+  }
+  if(pages!==384||[...sources].some(([sha,url])=>result.get(sha)!==url))return null;
+  return result;
+ }catch{return null;}
+}
+const canonicalSourceIdentity=readCanonicalPublicSources(canonicalPublicManifest);
+const canonicalSources=canonicalSourceIdentity??sources;
+// Public-origin metadata only. The explicit current source opt-in and owner
+// proof in layout/public-sentence-fallback remain independently mandatory.
+export function verifiedCanonicalPublicSourceOrigin(digest,bytes,pages){
+ const url=canonicalSourceIdentity?.get(digest);if(!url)return null;
+ const row=canonicalPublicManifest.rows.find(r=>r.sha256===digest&&r.bytes===bytes&&r.pages===pages&&r.sourceUrl===url);
+ return row?Object.freeze({sha256:digest,bytes,pages,url}):null;
+}
+// Size is only an inexpensive local pre-hash candidate, never an origin
+// or lookup permission. The canonical SHA must still be matched later.
+// Only this bounded, exact installed public source may retain its ordinary
+// original reader above the independent native-worker 8 MiB ceiling.
+// Its upper boundary is the existing application upload size, not a new
+// 16 MiB cap; active decoded page costs govern worker concurrency.
+// The actual source hash must be verified again by its private upload lease.
+export function verifiedCanonicalLargeOrdinarySource(digest,bytes){
+ if(!Number.isSafeInteger(bytes)||bytes<=8*1024*1024||bytes>60*1024*1024||!canonicalSourceIdentity?.has(digest))return null;
+ const row=canonicalPublicManifest.rows.find(r=>r.sha256===digest&&r.bytes===bytes&&r.pages<=24);
+ return row?verifiedCanonicalPublicSourceOrigin(digest,bytes,row.pages):null;
+}
+export function canonicalPublicSourceByteCandidate(bytes){
+ return !!canonicalSourceIdentity&&Number.isSafeInteger(bytes)&&bytes>0&&bytes<=60*1024*1024&&canonicalPublicManifest.rows.some(r=>r.bytes===bytes);
+}
+export const verifiedPublicSource=digest=>canonicalSources.get(digest)??null;
+// External public query scope stays exactly the independently reviewed original 21.
+export const verifiedPublicQuerySource=digest=>sources.get(digest)??null;
 const normalize=(value)=>value.normalize('NFC').replace(/\s+/gu,' ').trim();
-const forbidden=/\b(?:passwords?|passcodes?|credentials?|private keys?|access tokens?|api[- ]?keys?)\b|[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]|\b(?:https?:\/\/|www\.)|\.(?:docx?|pdf|xlsx?|pptx?|txt)\b|[\w+.-]+@[\w.-]+\.[a-z]{2,}/iu;
+const forbidden=/\b(?:passwords?|passcodes?|credentials?|private keys?|access tokens?|api[- ]?keys?|secrets?|serial number|asset tag|employee id|lot id|wafer id|machine id|operator name|customer id)\b|序號|機台編號|資產編號|密碼|登入權杖|[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]|\b(?:https?:\/\/|www\.)|\.(?:docx?|pdf|xlsx?|pptx?|txt)\b|[\w+.-]+@[\w.-]+\.[a-z]{2,}/iu;
 // This returns only a short passage actually present in the proved public source.
 // It does not publish the passage, authorize other editions, or infer ownership.
 export function prepareVerifiedPublicExcerpt({documentDigest,sections,page,text}={}){
  const publicSource=sources.get(documentDigest);
- if(!publicSource||!Number.isInteger(page)||page<1||!Array.isArray(sections)||page>sections.length||typeof text!=='string'||text.length>720||forbidden.test(text))return null;
+ if(!publicSource||!Number.isInteger(page)||page<1||!Array.isArray(sections)||page>sections.length||typeof text!=='string'||text.length>720||forbidden.test(text)||textDisallowsEgress(text))return null;
  const query=normalize(text);
  const words=query.match(/[\p{L}\p{N}]+(?:[-’'][\p{L}\p{N}]+)*/gu)??[];
  if(query.length<12||query.length>360||words.length<2||words.length>45)return null;

@@ -1,0 +1,17 @@
+import test from 'node:test';import assert from 'node:assert/strict';import packs from '../src/public-draft-result-pack.json' with{type:'json'};import{readRecoveredReviewedPreviewPage}from '../src/recovered-reviewed-preview.mjs';import{readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive}from '../src/reviewed-results-pack.mjs';
+test('real red cleaning comparison captions translate within owned source and target regions, all other original photo pixels unchanged',async()=>{
+ const p=packs.find(x=>x.id==='foamtec-34'),page=6,q=readRecoveredReviewedPreviewPage(p,page);assert.ok(q);const g=q.record.graphics;assert.equal(g.kind,'native-raster-photo-native-caption-overlay');assert.equal(q.body.result[16],'狹窄角落、邊緣及 O 形環溝槽：');assert.equal(q.record.localCaptionCorrection.outside,0);assert.deepEqual(g.rows.map(x=>[x.source,x.target]),[['BEFORE','清潔前'],['AFTER','清潔後'],['SLIT VALVE','狹縫閥']]);assert.deepEqual(g.owners.map(x=>x.changedInside),[0,0,2165]);assert.ok(g.owners.every(x=>x.changedOutside===0&&x.sourceOutsideSHA===x.targetOutsideSHA));
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,'ee80a2a4d092eaf2b7e8ab2bf420d1dc07a94521364d444f11905ca7f67e214d');assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));
+ const bad=structuredClone(p);bad.nativeSkeleton[page-1].units[22].boxes[0].x+=50;assert.equal(readRecoveredReviewedPreviewPage(bad,page),null);
+});
+test('RIT ASML page 4 reuses independently restored original 6.1 subsection and real native photo labels, not the stale original archive',async()=>{
+ const p=packs.find(x=>x.id==='rit-asml'),page=4,q=readRecoveredReviewedPreviewPage(p,page);assert.ok(q);assert.equal(q.body.lines[8],'6.1 Starting the System');assert.equal(q.body.result[8],'6.1 啟動系統');assert.equal(p.nativeSkeleton[3].units[8].orig,'Starting the System');const g=q.record.graphics;assert.deepEqual(g.rows.map(x=>[x.source,x.target]),[['Unload','卸載（Unload）'],['Load','裝載（Load）'],['Reticle','光罩']]);assert.equal(g.owners[0].changedInside,1625);assert.equal(g.owners[0].changedOutside,0);
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1],f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,'78f766674810a4a006fddb2f605de56796ea3706f8c6dfbdc34a413675644c78');assert.ok(readVerifiedInstalledVisualArchive(f,{page,body,image}));
+ const bad=structuredClone(p);bad.nativeSkeleton[3].units[8].orig='Foreign System';assert.equal(readRecoveredReviewedPreviewPage(bad,page),null);
+});
+import {projectRequiredTerminology} from '../src/required-chamber-terminology.mjs';
+test('full original maintenance heading clarifies distinct corners, edges, and O-ring grooves, not three corners',()=>{
+ const source='TIGHT CORNERS, EDGES & O’RING GROOVES:',incorrect='緊繃的角落、角落與角落:',correct='狹窄角落、邊緣及 O 形環溝槽：';
+ assert.equal(projectRequiredTerminology(source,incorrect),correct);assert.equal(projectRequiredTerminology(source,correct),correct);
+ assert.equal(projectRequiredTerminology('TIGHT CORNERS:',incorrect),incorrect);
+});

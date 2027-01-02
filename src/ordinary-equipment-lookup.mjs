@@ -21,7 +21,7 @@ export function ordinaryEquipmentPlan(job){
  const out=new Map();
  const add=(kind,query)=>{
   const item=entry(kind,query);
-  if(item&&!out.has(item.query.toLowerCase())&&out.size<12)out.set(item.query.toLowerCase(),item);
+  if(item&&!out.has(item.query.toLowerCase()))out.set(item.query.toLowerCase(),item);
  };
  for(const section of job?.doc?.sections??[]){
   for(const {text} of section.units??[]){
@@ -33,9 +33,11 @@ export function ordinaryEquipmentPlan(job){
      const model=validModel(clean(m[0]));
      if(model&&/\d/u.test(model))add('catalog-model',model);
     }
+    const genericKit=line.match(/^(HT\d[A-Z0-9]*(?:-[A-Z0-9]+)*)[ \t]+Maintenance Kit$/iu);
+    if(genericKit){const sku=validSku(genericKit[1]);if(sku)add('catalog-part',sku);}
     // A supplier SKU in its labelled part-number field or Scrub family context
     // is a product class, not an individual tool's serial number.
-    for(const m of line.matchAll(/\b(HT[0-9][A-Za-z0-9-]{2,24})\s+(?=(?:\d{2,4} grit [a-z ]{2,25} )?Scrub(?:PAD|TIP|BELT)\b)/giu)){
+    for(const m of line.matchAll(/\b(HT[0-9][A-Za-z0-9-]{2,24})\s+(?=(?:\d{2,4} grit [a-z ]{2,25} )?Scrub(?:PAD|TIP|BELT|DISK)\b)/giu)){
      const sku=validSku(m[1]);if(sku)add('catalog-part',sku);
     }
     const field=line.match(fieldLabel);
@@ -52,9 +54,8 @@ export function ordinaryEquipmentPlan(job){
     else if(/^(?:technical term|keyword|技術用語)$/iu.test(tag)&&value===value.toLowerCase()&&validOrdinaryTechnicalTerm(value))add('literature',value);
    }
   }
-  if(out.size>=12)break;
  }
- return [...out.values()].sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind)).slice(0,8);
+ return [...out.values()].sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind));
 }
 export const ordinaryProvider=item=>{
  switch(item?.kind){
@@ -71,17 +72,17 @@ export function ordinarySearchLink(job,item){
  const url=new URL('https://www.google.com/search');url.searchParams.set('q',item.query);return url.href;
 }
 export function createOrdinaryEquipmentLookup({fetcher=globalThis.fetch}={}){
- let current=null,session=null,attempts=0;
+ let current=null,session=null;
  const sent=new WeakMap();
  return {
   select(job){if(current!==job){session?.abort();session=null;current=job;}},
   stop(){session?.abort();session=null;},
   async run({job,item,approved}={}){
-   if(approved!==true||!job||job!==current||session||attempts>=16||!matchesPlan(job,item)||
+   if(approved!==true||!job||job!==current||session||!matchesPlan(job,item)||
       !supportsOrdinaryBatch(item))return null;
    const list=sent.get(job)??new Set(),key=item.kind+':'+item.query.toLowerCase();
-   if(list.has(key)||list.size>=8)return null;
-   list.add(key);sent.set(job,list);attempts++;
+   if(list.has(key))return null;
+   list.add(key);sent.set(job,list);
    const c=new AbortController();session=c;
    try {
     let items=[];

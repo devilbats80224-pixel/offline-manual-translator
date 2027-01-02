@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {exactPreviewPdfPixels,previewRasterChanges,protectedUrlExterior} from './public-technical-preview-geometry.mjs';
+import {exactPreviewPdfPixels,selectExactPreviewViewport,previewRasterChanges,protectedUrlExterior,readStablePreviewRaster} from './public-technical-preview-geometry.mjs';
 const scale=1200/792,viewport={width:612*scale,height:792*scale,transform:[scale,0,0,-scale,0,792*scale]},width=928,height=1200;
 const focus=[190.0268402,617.9784493,207.8403549,630.1933593];
 const old=[Math.floor(focus[0]/612*width),Math.floor((792-focus[3])/792*height),Math.ceil(focus[2]/612*width),Math.ceil((792-focus[1])/792*height)];
@@ -63,4 +63,36 @@ test('independent actual URL preview/Poppler protected full row plus halo exclud
   for(const [x,y] of [[12,6],[24,6],[25,6],[6,4],[6,10],[2,5]]){const i=(y*width+x)*channels;candidate[i]=254;assert.equal(protectedUrlExterior(args).changed,1);candidate[i]=255;}
   assert.equal(protectedUrlExterior({...args,ownedBox:protectedBox}),null);
  }
+});
+
+// Actual Fo26/27 direct owner frame. Default-only geometry rejected before
+// pixel tests; exact 1.5 source viewport lets the same real gates run.
+test('direct owner projection selects only the exact independently matched viewport',()=>{
+ const native={width:918,height:1188,transform:[1.5,0,0,-1.5,0,1188]},one={width:612,height:792,transform:[1,0,0,-1,0,792]},actual={width:918,height:1188,afterWidth:918,afterHeight:1188,renderPath:'direct'};
+ assert.equal(exactPreviewPdfPixels(focus,viewport,actual.width,actual.height),null);
+ const chosen=selectExactPreviewViewport(viewport,[native,one],actual);assert.equal(chosen,native);assert.deepEqual(exactPreviewPdfPixels(focus,chosen,918,1188),[285,242,312,262]);
+ assert.equal(selectExactPreviewViewport(viewport,[native,one],{...actual,renderPath:'pdf'}),null);
+ assert.equal(selectExactPreviewViewport(viewport,[native,one],{...actual,afterWidth:917}),null);
+ assert.equal(selectExactPreviewViewport(viewport,[native,one],{...actual,width:919,afterWidth:919}),null);
+ assert.equal(selectExactPreviewViewport(viewport,[native,{...native,transform:[1.5,0,0,-1.5,.25,1188]}],actual),null);
+ assert.equal(selectExactPreviewViewport(viewport,[native,one],{width:928,height:1200,afterWidth:928,afterHeight:1200,renderPath:'direct'}),viewport);
+});
+
+test('intervening progressive frame is sampled only after exact same page and dimensions settle, still rejects stale pixel pair',async()=>{
+ const args={page:3,width:928,height:1200,boxes:[[0,0,10,10]],compactStart:1};
+ const calls=[],current=[{changed:42,removed:14,added:14,exactChanged:42}];
+ const oldDocument=globalThis.document;
+ const elems={'pdf-compare-stage':{dataset:{page:'3',ready:'true',imagesReady:'true',updating:'true'}},'pdf-compare-page':{value:'3'},'pdf-compare-before':{width:928,height:1200},'pdf-compare-after':{width:928,height:1200}};
+ globalThis.document={getElementById:id=>elems[id]};
+ try{
+  const view={waitForFunction:async(fn,v)=>{
+   assert.equal(fn(v),false);elems['pdf-compare-stage'].dataset.updating='false';
+   for(const [id,k,foreign] of [['pdf-compare-stage','page','4'],['pdf-compare-page','value','4'],['pdf-compare-after','width',927]]){
+    const target=id==='pdf-compare-stage'?elems[id].dataset:elems[id],prev=target[k];target[k]=foreign;assert.equal(fn(v),false);target[k]=prev;
+   }
+   assert.equal(fn(v),true);calls.push('ready');
+  },evaluate:async(fn,v)=>{assert.equal(fn,previewRasterChanges);assert.equal(v,args);calls.push('pixels');if(calls.length===2){elems['pdf-compare-stage'].dataset.updating='true';return null;}return current;}};
+  assert.equal(await readStablePreviewRaster(view,args),current);assert.deepEqual(calls,['ready','pixels','ready','pixels']);
+  assert.equal(await readStablePreviewRaster({waitForFunction:async()=>{},evaluate:async()=>null},args),null);
+ }finally{if(oldDocument===undefined)delete globalThis.document;else globalThis.document=oldDocument;}
 });

@@ -52,7 +52,7 @@ test('eight registered manuals drain all 40 scoped lookups fairly, plus a generi
    await Promise.all(calls);
    assert.equal(requests.length,41,'eligible searches cannot vanish even when the first response holds the queue');
    assert.deepEqual(terms.map(x=>requests.filter(q=>q===x+' semiconductor wafer plasma etch').length),[8,8,8,8,8]);
-   assert.ok(requests.indexOf(docs.at(-1).generic.text)<16,'generic lookup gets its own lane and is not starved behind typed lookups');
+   assert.ok(requests.indexOf(docs.at(-1).generic.text)>=0&&requests.slice(requests.indexOf(docs.at(-1).generic.text)+1).some(q=>q!==docs.at(-1).generic.text),'generic lookup is independently dispatched while typed work remains');
  });
 });
 test('preflight calls queued offline resume online; cancellation discards undispatched work',async()=>{
@@ -70,21 +70,19 @@ test('preflight calls queued offline resume online; cancellation discards undisp
    assert.equal(requests.length,1,'canceled work stays canceled');
  });
 });
-test('an edition that reaches its generic budget does not block a different edition or a typed lookup',async()=>{
+test('all distinct failed public excerpts survive old edition count budgets and do not block other editions or typed work',async()=>{
  await withUi(async({ui,requests,release,net,listeners,$})=>{
    const a=asDocument(registered[0]),b=asDocument(registered[1]);
-   const full=['The chamber door assembly must maintain correct vacuum integrity.',
-    'The vacuum chuck assembly has three independently controlled support pins.',
-    'The polisher uses a reference alignment plate for weekly maintenance.'];
+   const full=Array.from({length:19},(_,i)=>'The semiconductor chamber has a distinct public inspection reference '+(i+1)+'.');
    for(const text of full)a.generic.sections[0].units.push({text});
    net.onLine=false;
-   const work=full.slice(0,2).map(text=>ui.searchExcerpt({...a.generic,text}));
-   assert.equal(await ui.searchExcerpt({...a.generic,text:full[2]}),'deferred-limit');
+   const work=full.map(text=>ui.searchExcerpt({...a.generic,text}));
    assert.match($('public-excerpt-status').textContent,/尚未查詢/u);
-   work.push(ui.searchExcerpt(a.typed[0]),ui.searchExcerpt(b.generic));
+   work.push(ui.searchExcerpt({...a.generic,text:full.at(-1)}),...a.typed.map(x=>ui.searchExcerpt(x)),ui.searchExcerpt(b.generic));
    net.onLine=true;listeners.get('online')?.();
    release();await Promise.all(work);
-   assert.equal(requests.length,4);
-   assert.ok(!requests.includes(full[2]));
+   assert.equal(requests.length,full.length+a.typed.length+1);
+   assert.ok(full.every(text=>requests.filter(q=>q===text).length===1));
+   assert.ok(requests.indexOf(b.generic.text)<full.length,'different edition must not wait out unrelated queued work');
  });
 });

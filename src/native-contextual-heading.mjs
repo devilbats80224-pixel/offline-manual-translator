@@ -2,7 +2,7 @@
 // These are not translation suggestions from a nearby operation: every
 // predicate classifies this *whole* label and never touches the following row.
 export function verifiedNativeHeading(source,lines){
- if(!Array.isArray(lines)||lines.length<2||lines.length>260||typeof source!=='string')return null;
+ if(!Array.isArray(lines)||lines.length<2||typeof source!=='string')return null;
  const clean=s=>typeof s==='string'?s.trim().replace(/\s+/gu,' '):'';
  const row=clean(source);
  const all=lines.map(clean);
@@ -89,7 +89,7 @@ function verifiedNativeAmatPmObjective(row,all,i){
 // Purpose prose, not a new maintenance step. Classify the complete native
 // block and its section boundaries; no model guess or adjacent-row merge.
 export function verifiedNativeMaintenanceObjective(source,lines,reviewedCorrection=null){
- if(typeof source!=='string'||!Array.isArray(lines)||lines.length<3||lines.length>260)return null;
+ if(typeof source!=='string'||!Array.isArray(lines)||lines.length<3)return null;
  const clean=x=>typeof x==='string'?x.trim().replace(/\s+/gu,' '):'';
  const row=clean(source),all=lines.map(clean);
  const i=all.indexOf(row);
@@ -115,7 +115,7 @@ export function verifiedNativeMaintenanceObjective(source,lines,reviewedCorrecti
 // command to initiate wet cleaning. Preserve the complete printed identity.
 // A body line, alternative liquid, mixed region or added qualifier is not it.
 export function verifiedNativeWetCleanPurpose(source,lines){
- if(typeof source!=='string'||!Array.isArray(lines)||lines.length<2||lines.length>260)return null;
+ if(typeof source!=='string'||!Array.isArray(lines)||lines.length<2)return null;
  const normalized=v=>typeof v==='string'?v.trim().replace(/\s+/gu,' '):'';
  const actual=source.trim(), row=normalized(actual);
  const found=actual.match(/^to[ \t]+wet[ \t]+clean[ \t]+(AMAT[ \t]+PVD[ \t]+TxZ[ \t]+Chamber)$/iu);
@@ -135,7 +135,7 @@ export function verifiedNativeManufacturerRecovery(source,lines){
  const normalize=s=>typeof s==='string'?s.trim().replace(/[ \t\u00a0]+/gu,' '):'';
  const text=normalize(source);
  const name=text.match(/^Follow proper tool recovery guidelines as outlined by (LAM Research Corporation)\.?$/iu)?.[1];
- if(!name||!Array.isArray(lines)||lines.length>260)return null;
+ if(!name||!Array.isArray(lines))return null;
  const rows=lines.map(normalize),i=rows.indexOf(text);
  if(i<2||rows.lastIndexOf(text)!==i||!/^Step \d{1,3}[A-Z]?:$/iu.test(rows[i-1]))return null;
  const contextual=/^Tool Recovery:$/iu.test(rows[i-2])||

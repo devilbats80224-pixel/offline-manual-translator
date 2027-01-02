@@ -1,3 +1,4 @@
+import {packagedNativeWorker} from './local-sop-byte-bridge.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createHash} from 'node:crypto';
@@ -7,10 +8,8 @@ import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {webkit,devices} from '@playwright/test';
 import {makeNativeWorkerBrowserFixture,nativeWorkerFixturePlan,localizedA} from './native-worker-browser-fixture.mjs';
 const expected=process.env.PAPERFLOW_IOS_REQUIRE_WORKER==='1'?'reviewed':'no-op';
-const html=await readFile(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html','utf8');
-const tag=/<script type="application\/octet-stream" data-native-pdf-worker="([0-9a-f]{64})">([\s\S]*?)<\/script>/u.exec(html);
-assert.ok(tag,'Require exact emitted local worker reviewer HTML.');
-const [,version,worker]=tag,source=await makeNativeWorkerBrowserFixture();
+const html=await readFile(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html');
+const {version,worker:workerBytes}=packagedNativeWorker(html),worker=workerBytes.toString('utf8'),source=await makeNativeWorkerBrowserFixture();
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const host=createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});res.end('<!doctype html><title>Offline synthetic mobile PDF</title>');});
 host.listen(0,'127.0.0.1');await once(host,'listening');

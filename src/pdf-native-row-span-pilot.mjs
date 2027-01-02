@@ -1,8 +1,8 @@
 // Offline sealed PDF source diagnostics. Feature not wired into product.
 const ws=c=>c!==undefined&&"\0\t\n\f\r ".includes(c);
 const delim=c=>c!==undefined&&"()<>[]{}/%".includes(c);
-export function tokenize(s){
- if(typeof s!=='string'||s.length>64*1024)return null;
+export function tokenize(s,{genericOwned=false}={}){
+ if(typeof s!=='string'||!genericOwned&&s.length>64*1024)return null;
  let i=0,out=[];
  function space(){
   while(i<s.length){
@@ -12,7 +12,7 @@ export function tokenize(s){
   }
  }
  function atom(depth=0){
-  if(depth>12)return null;
+  if(!genericOwned&&depth>12)return null;
   space();
   if(i>=s.length)return null;
   const from=i,c=s[i++],token=(kind)=>({from,to:i,kind});
@@ -64,18 +64,24 @@ const contains=(a,b)=>a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3];
 const collide=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
 const digestOk=x=>/^[a-f0-9]{64}$/u.test(x??'');
 const digestHex=async data=>Array.from(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',data)),v=>v.toString(16).padStart(2,'0')).join('');
-const range=x=>Number.isSafeInteger(x?.offset)&&x.offset>=0&&Number.isSafeInteger(x.length)&&x.length>0&&x.length<=4096&&rect(x.bounds)&&digestOk(x.operandSha)&&['Tj','TJ'].includes(x.showKind);
+const range=x=>Number.isSafeInteger(x?.offset)&&x.offset>=0&&Number.isSafeInteger(x.length)&&x.length>0&&rect(x.bounds)&&digestOk(x.operandSha)&&['Tj','TJ'].includes(x.showKind);
 
 function replacement(glyphs,{fontSize,charSpacing,wordSpacing,horizontal,fontMatrix}){
- if(horizontal!==true||fontMatrix!==.001||![fontSize,charSpacing,wordSpacing].every(Number.isFinite)||fontSize<=0||fontSize>200||
-    !Array.isArray(glyphs)||!glyphs.length||glyphs.length>256)return null;
+ if(horizontal!==true||fontMatrix!==.001||![fontSize,charSpacing,wordSpacing].every(Number.isFinite)||fontSize<=0||
+    !Array.isArray(glyphs)||!glyphs.length)return null;
  let delta=0,items=0;
  for(const g of glyphs){
   if(typeof g==='number'){if(!Number.isFinite(g)||Math.abs(g)>1000)return null;delta-=g;continue;}
-  if(!g||!Number.isFinite(g.width)||g.width<0||g.width>2500||typeof g.isSpace!=='boolean')return null;
+  if(!g||!Number.isFinite(g.width)||g.width<0||typeof g.isSpace!=='boolean')return null;
   delta+=g.width+(charSpacing+(g.isSpace?wordSpacing:0))*1000/fontSize;items++;
  }
- return items&&Number.isFinite(delta)&&Math.abs(delta)<=250000?'['+(-delta).toFixed(9)+'] TJ':null;
+ if(!items||!Number.isFinite(delta))return null;
+ const n=-delta,fixed=n.toFixed(9);
+ // PDF numeric tokens do not accept exponent notation. Expand the finite
+ // JS representation exactly for unusual large advances (no numeric cap).
+ let operand=fixed;
+ if(/[eE]/u.test(fixed)){const m=fixed.match(/^(-?)(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$/u);if(!m)return null;const digits=m[2]+(m[3]??''),point=m[2].length+Number(m[4]);operand=m[1]+(point<=0?'0.'+'0'.repeat(-point)+digits:point>=digits.length?digits+'0'.repeat(point-digits.length):digits.slice(0,point)+'.'+digits.slice(point));if(Number(operand)!==n)return null;}
+ return '['+operand+'] TJ';
 }
 
 const own=(table,key)=>table&&Object.hasOwn(table,key)?table[key]:null;
@@ -150,7 +156,7 @@ function rawShows(tokens,allowed){
   }
   if(op==='Tj'||op==='TJ'){
    const slot=slots.get(t.to);
-   if(!open||!slot||!facts.font||!(facts.hScale>0&&facts.hScale<=200))return null;
+   if(!open||!slot||!facts.font||!(facts.hScale>0))return null;
    out.push({...slot,state:{...facts},explicitMatrix,transformed:flatnessSet||stack.some(x=>x.localTransform)});continue;
   }
   if(open&&!['Td','TD','T*','TL','Ts','rg','g','k','RG','G','K','CS','cs','SC','sc','SCN','scn'].includes(op))return null;
@@ -162,9 +168,9 @@ function rawShows(tokens,allowed){
 // and geometry inventory, pin the original PDF, and independently reopen a
 // staged PDF before it is displayed or saved. No normal route imports this.
 async function compileNativeRow({decodedBytes,streamRef,receipt,native,nearby,graphics,nativeUnderline}={},grouped=false){
- if(!(decodedBytes instanceof Uint8Array)||!decodedBytes.length||decodedBytes.length>65536||
-    !/^[1-9]\d{0,7} \d{1,5} R$/u.test(streamRef??'')||!Array.isArray(native)||native.length<2||native.length>16||
-    !Array.isArray(nearby)||nearby.length>128||!receipt)return null;
+ if(!(decodedBytes instanceof Uint8Array)||!decodedBytes.length||
+    !/^[1-9]\d{0,7} \d{1,5} R$/u.test(streamRef??'')||!Array.isArray(native)||native.length<2||
+    !Array.isArray(nearby)||!receipt)return null;
  const snapshot=new Uint8Array(decodedBytes);
  let proof;try{proof=structuredClone({receipt,native,nearby,graphics,nativeUnderline});}catch{return null;}
  ({receipt,native,nearby,graphics,nativeUnderline}=proof);
@@ -175,7 +181,7 @@ async function compileNativeRow({decodedBytes,streamRef,receipt,native,nearby,gr
  if(await digestHex(snapshot)!==receipt.sha256)return null;
  // TextDecoder latin1 remaps some bytes; lexical offsets need exact identity.
  const text=Array.from(snapshot,v=>String.fromCharCode(v)).join('');
- const tokens=tokenize(text),admitted=tokens&&graphicNoninteraction(tokens,graphics,receipt.sourceRect),shows=admitted&&rawShows(tokens,admitted);
+ const tokens=tokenize(text,{genericOwned:true}),admitted=tokens&&graphicNoninteraction(tokens,graphics,receipt.sourceRect),shows=admitted&&rawShows(tokens,admitted);
  if(!shows)return null;
  const edits=[];
  for(const s of receipt.spans){
@@ -191,7 +197,7 @@ async function compileNativeRow({decodedBytes,streamRef,receipt,native,nearby,gr
  if(grouped){
   const u=receipt.underline,attested=nativeUnderline;
   if(!u||!attested||attested.uniqueNativePath!==true||attested.streamRef!==streamRef||
-     !Number.isSafeInteger(u.offset)||u.offset<0||!Number.isSafeInteger(u.length)||u.length<6||u.length>200||
+     !Number.isSafeInteger(u.offset)||u.offset<0||!Number.isSafeInteger(u.length)||u.length<6||
      !digestOk(u.operandSha)||u.operandSha!==attested.operandSha||u.offset!==attested.offset||u.length!==attested.length||
      !rect(u.bounds)||!rect(attested.bounds)||u.bounds.some((v,i)=>v!==attested.bounds[i])||!contains(receipt.sourceRect,u.bounds)||
      nearby.some(q=>collide(q.bounds,u.bounds))||await digestHex(snapshot.subarray(u.offset,u.offset+u.length))!==u.operandSha)return null;
@@ -228,6 +234,6 @@ export function prepareNativeInkGroupForReview(input){return compileNativeRow(in
 // source of provenance until the exact probe and untouched source both reopen.
 export function inspectNativeRawShowScope(text,graphics,sourceRect){
  if(!rect(sourceRect))return null;
- const tokens=tokenize(text),admitted=tokens&&graphicNoninteraction(tokens,graphics,sourceRect);
+ const tokens=tokenize(text,{genericOwned:true}),admitted=tokens&&graphicNoninteraction(tokens,graphics,sourceRect);
  return admitted?rawShows(tokens,admitted):null;
 }

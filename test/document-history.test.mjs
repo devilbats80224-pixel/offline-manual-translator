@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {inflateHistory,makeDocumentHistory} from '../src/document-history.mjs';
 import {packRepeat,writeRepeatCache} from '../src/repeat-cache.mjs';
-import {flushFolderRemovals,makeLocalBackup,selectBackupRestore} from '../src/local-document-backup.mjs';
+import {flushFolderRemovals,flushFolderRecycleChanges,makeLocalBackup,selectBackupRestore} from '../src/local-document-backup.mjs';
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const clone=structuredClone;
 function store(){
@@ -213,3 +213,181 @@ test('quarantine only an adjacent split peroxide reversal without mutating the s
  const storage=store(),h=storage.open(),{generation}=await h.snapshot();await h.save(doc(1),{generation});
  const before=storage.dump(),s=await h.snapshot({usage:true});assert.ok(s.storedBytes>0);assert.deepEqual(storage.dump(),before);assert.equal(Object.hasOwn(await h.snapshot(),'storedBytes'),false);assert.equal(s.documents.length,1);
  });
+
+test('translation-time hash-only association observation persists atomically with exact target, no restore authority',async()=>{
+ const storage=store(),h=storage.open(),{generation}=await h.snapshot(),x=doc(91);
+ const associationEvidence=[{edition:x.fileDigest,page:1,pageSHA:sha('native page'),rows:[{ordinal:0,sourceSHA:sha(x.body[0].lines[0]),targetSHA:sha(x.body[0].result[0]),state:'verified-current-relation'}],automaticStore:false,paintAuthority:false}];
+ assert.equal((await h.save({...x,associationEvidence},{generation,associationCurrent:()=>true})).saved,true);
+ const saved=await h.get(x);assert.deepEqual(saved.record.associationEvidence,associationEvidence);
+ assert.equal((await h.save(x,{generation})).saved,true);assert.deepEqual((await h.get(x)).record.associationEvidence,associationEvidence);
+ const wrong={...x,body:[{...x.body[0],result:['changed']}]};
+ await assert.rejects(h.save({...wrong,associationEvidence},{generation,associationCurrent:()=>true}),/指紋/);
+ assert.deepEqual((await h.get(x)).record.associationEvidence,associationEvidence);
+ assert.equal((await h.save(wrong,{generation})).saved,true);assert.equal((await h.get(x)).record.associationEvidence,undefined);
+});
+
+test('revoked live association cannot be durably bound even if target hash still matches',async()=>{
+ const storage=store(),h=storage.open(),{generation}=await h.snapshot(),x=doc(92);
+ const associationEvidence=[{edition:x.fileDigest,page:1,pageSHA:sha('page'),rows:[{ordinal:0,sourceSHA:sha(x.body[0].lines[0]),targetSHA:sha(x.body[0].result[0]),state:'existing-reviewed-context'}],automaticStore:false,paintAuthority:false}];
+ let calls=0;await assert.rejects(h.save({...x,associationEvidence},{generation,associationCurrent:()=>++calls===1}),/來源已變動/);assert.equal((await h.get(x)).record,null);
+});
+test('recycle atomically removes active saved document from reuse, restores exact data, and rejects stale and unconfirmed purge',async()=>{
+ const db=store(),h=db.open(),x=doc(3);let {generation}=await h.snapshot();
+ await h.save(x,{generation});const before=await h.read(x.key);const oldGeneration=generation;
+ ({generation}=await h.moveToRecycle(x.key,{generation}));
+ assert.equal(await h.read(x.key),null);assert.equal((await h.get(x)).record,null);assert.equal((await h.exportForBackup()).length,0);
+ assert.equal((await h.save(x,{generation})).reason,'deleted');
+ await assert.rejects(h.save(x,{generation:oldGeneration}),{name:'InvalidStateError'});
+ const [trash]=await h.recycleList();assert.equal(trash.key,x.key);assert.equal(trash.fileDigest,x.fileDigest);assert.equal(trash.recipe,x.recipe);
+ await assert.rejects(h.purgeRecycle(x.key,{generation,...trash}),{name:'InvalidStateError'});
+ ({generation}=await h.restoreRecycle(x.key,{generation,...trash}));
+ const restored=await h.read(x.key);assert.deepEqual(restored.sections,before.sections);assert.deepEqual(restored.imageSections,before.imageSections);assert.deepEqual(restored.layout,before.layout);
+ assert.deepEqual(await h.recycleList(),[]);
+ ({generation}=await h.moveToRecycle(x.key,{generation}));const [latest]=await h.recycleList();
+ await assert.rejects(h.purgeRecycle(x.key,{generation,...trash,confirmed:true}),{name:'InvalidStateError'});
+ ({generation}=await h.purgeRecycle(x.key,{generation,...latest,confirmed:true}));
+ assert.deepEqual(await h.recycleList(),[]);assert.equal((await h.save(x,{generation})).reason,'deleted');
+ assert.deepEqual(db.dump().docs.get(x.key),{key:x.key,state:'deleted'});
+});
+test('bulk recycle and restore queue preserve neighboring records and delete-after-restore retires stale backup restore',async()=>{
+ const db=store(),h=db.open(),a=doc(1),b=doc(2,{status:'draft'}),folderId='00000000-0000-0000-0000-000000000001';let {generation}=await h.snapshot();
+ await h.save(a,{generation});await h.save(b,{generation});
+ ({generation}=await h.moveAllToRecycle({generation,backupFolderId:folderId}));
+ assert.deepEqual((await h.snapshot()).documents,[]);assert.equal((await h.recycleList()).length,2);
+ const [removed]=await h.pendingFolderRecycleRemovals();assert.deepEqual(new Set(removed.keys),new Set([a.key,b.key]));
+ const row=(await h.recycleList()).find(x=>x.key===a.key);({generation}=await h.restoreRecycle(a.key,{generation,...row,backupFolderId:folderId}));
+ assert.deepEqual(await h.pendingFolderRestores(),[{folderId,keys:[a.key]}]);assert.equal((await h.read(a.key)).name,a.name);assert.equal(await h.read(b.key),null);
+ ({generation}=await h.moveToRecycle(a.key,{generation,backupFolderId:folderId}));assert.deepEqual(await h.pendingFolderRestores(),[]);assert.equal((await h.recycleList()).length,2);
+});
+test('recycle write failure leaves exact active or recoverable record unchanged',async()=>{
+ const db=store(),h=db.open(),x=doc(1);let {generation}=await h.snapshot();await h.save(x,{generation});db.quota(true);
+ await assert.rejects(h.moveToRecycle(x.key,{generation}),{name:'QuotaExceededError'});assert.equal((await h.read(x.key)).name,x.name);assert.deepEqual(await h.recycleList(),[]);
+ db.quota(false);({generation}=await h.moveToRecycle(x.key,{generation}));const [row]=await h.recycleList();db.quota(true);
+ await assert.rejects(h.restoreRecycle(x.key,{generation,...row}),{name:'QuotaExceededError'});assert.equal(await h.read(x.key),null);assert.deepEqual(await h.recycleList(),[row]);
+});
+test('offline recycle, reconnect, explicit restore, and purge maintain the same-folder barrier without resurrecting old snapshots',async()=>{
+ const {folders,storage,history,backup,folderId,generation:initial}=await previousAB();let generation=initial;const key=doc(2).key;
+ folders.setOnline(false);({generation}=await history.moveToRecycle(key,{generation,backupFolderId:folderId}));
+ assert.equal(await history.read(key),null);assert.deepEqual(await history.pendingFolderRecycleRemovals(),[{folderId,keys:[key]}]);
+ folders.setOnline(true);const restarted=storage.open();let verified=await flushFolderRecycleChanges(restarted,backup,await backup.load());
+ assert.equal(verified.recoverable.includes(key),true);assert.equal(verified.documents.some(x=>x.key===key),false);
+ const [row]=await restarted.recycleList();({generation}=await restarted.restoreRecycle(key,{generation,...row,backupFolderId:folderId}));
+ verified=await flushFolderRecycleChanges(restarted,backup,await backup.load());assert.equal(verified.removed.includes(key),false);assert.equal(verified.documents.some(x=>x.key===key),true);
+ ({generation}=await restarted.moveToRecycle(key,{generation,backupFolderId:folderId}));await flushFolderRecycleChanges(restarted,backup,await backup.load());
+ const [latest]=await restarted.recycleList();({generation}=await restarted.purgeRecycle(key,{generation,...latest,confirmed:true,backupFolderId:folderId}));
+ verified=await flushFolderRecycleChanges(restarted,backup,await backup.load());assert.equal(verified.removed.includes(key),true);assert.equal((verified.recoverable??[]).includes(key),false);assert.deepEqual(await restarted.recycleList(),[]);
+});
+
+
+test('single recycle and purge expose a durable exact tombstone without blocking unrelated active document',async()=>{
+ const h=store().open(),a=doc(1),b=doc(2);await h.save(a,{generation:0});await h.save(b,{generation:0});
+ let state=await h.moveToRecycle(a.key,{generation:0});let hit=await h.get(a);assert.equal(hit.record,null);assert.equal(hit.deleted,true);
+ assert.equal((await h.get(b)).deleted,false);assert.ok((await h.get(b)).record);assert.equal((await h.snapshot()).legacyBlocked,false);
+ const [row]=await h.recycleList();state=await h.purgeRecycle(a.key,{generation:state.generation,deletedAt:row.deletedAt,deletedGeneration:row.deletedGeneration,confirmed:true});
+ assert.equal((await h.get(a)).deleted,true);assert.equal((await h.get(b)).deleted,false);assert.equal((await h.save(a,{generation:state.generation})).reason,'deleted');
+});
+
+test('portable snapshot keeps active drafts and deleted rows, and local tombstones defeat subsequent older imports',async()=>{
+ const original=store().open(),fresh=store().open();
+ let generation=(await original.snapshot()).generation;
+ for(const n of [1,2,3,4])await original.save(doc(n,{status:n===2?'draft':'approved'}),{generation});
+ const old=await original.exportPortable();
+ await original.moveToRecycle(doc(3).key,{generation});
+ generation=(await original.snapshot()).generation;
+ await original.moveToRecycle(doc(4).key,{generation});
+ generation=(await original.snapshot()).generation;
+ const p=(await original.recycleList()).find(r=>r.key===doc(4).key);
+ await original.purgeRecycle(p.key,{generation,deletedAt:p.deletedAt,deletedGeneration:p.deletedGeneration,confirmed:true});
+ const current=await original.exportPortable();
+ await fresh.importPortable(current,{generation:0});
+ assert.equal((await fresh.read(doc(2).key)).status,'draft');
+ assert.equal((await fresh.recycleList()).length,1);
+ assert.equal((await fresh.get(doc(4))).deleted,true);
+ await fresh.importPortable(old,{generation:(await fresh.snapshot()).generation});
+ assert.equal((await fresh.recycleList()).length,1);
+ assert.equal((await fresh.get(doc(4))).record,null);
+ assert.equal(await fresh.read(doc(3).key),null);
+ assert.match(JSON.stringify(await fresh.exportPortable()),/完整繁體中文/u);
+ assert.doesNotMatch(JSON.stringify(await fresh.exportPortable()),/SOURCE BODY|raw-file/u);
+});
+
+test('completed visual pages live in one exact history row, preserve only unchanged pages and follow existing portable/folder recycle tombstones',async()=>{
+ const {createBundledCompletedVisualFrameRecord,validateCompletedVisualFrameRecord}=await import('../src/reviewed-results-pack.mjs');
+ const {backupDocumentDTO}=await import('../src/local-document-backup.mjs');
+ const {deflateSync}=await import('node:zlib');
+ // Small synthetic test-only real PNG; no original or runtime rendering.
+ const png=color=>{
+  const table=Uint32Array.from({length:256},(_,i)=>{for(let k=0;k<8;k++)i=i&1?0xedb88320^(i>>>1):i>>>1;return i>>>0;});
+  const chunk=(name,data)=>{const type=Buffer.from(name),buf=Buffer.concat([type,data]),head=Buffer.alloc(4),tail=Buffer.alloc(4);let c=0xffffffff;for(const x of buf)c=table[(c^x)&255]^(c>>>8);head.writeUInt32BE(data.length);tail.writeUInt32BE((c^0xffffffff)>>>0);return Buffer.concat([head,buf,tail]);};
+  const ih=Buffer.alloc(13);ih.writeUInt32BE(1,0);ih.writeUInt32BE(1,4);ih[8]=8;ih[9]=2;
+  return new Uint8Array(Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ih),chunk('IDAT',deflateSync(Buffer.from([0,color,color,color]))),chunk('IEND',Buffer.alloc(0))]));
+ };
+ const geometry={viewBox:[0,0,1,1],rotation:0,userUnit:1};
+ const x=doc(2,{status:'draft',body:[1,2].map(p=>({label:'PDF 第 '+p+' 頁',lines:['Source '+p],result:['譯文 '+p]})),images:[1,2].map(p=>({label:'PDF 第 '+p+' 頁 · 圖片辨識待校（無）',lines:[],result:[],imageReview:{images:0,labels:0,uncertain:0,untranslated:0}}))});
+ const nativeSkeleton=x.body.map((r,i)=>({p:i+1,label:r.label,view:geometry,units:r.lines.map(text=>({orig:text,text,boxes:[]}))}));
+ const pack={rawSHA:x.fileDigest,rawBytes:1024,recipe:x.recipe,pages:2,body:x.body,images:x.images,nativeSkeleton,nativeSkeletonSHA:sha(JSON.stringify(nativeSkeleton))};
+ const placedFragment={page:2,state:'ocr-image-text-replaced',source:'Accept',translation:'確認',sourceFragmentOnly:true,sourceRowOrdinal:0,fragmentIndex:0,sourceBox:[0,0,0.2,0.2],anchor:[0,0,1,1],box:[0,0,0.5,0.3],tightMask:true,previewDraft:true,sourceMaskPixels:1,semanticApproved:false,saveVerified:false};
+ const captures=await Promise.all([1,2].map(page=>createBundledCompletedVisualFrameRecord({pack,page,geometry,width:1,height:1,before:png(255),after:png(130+page),layout:page===2?[placedFragment]:[],rows:[{rowId:0,source:x.body[page-1].lines[0],translation:x.body[page-1].result[0],memberOrdinals:[0],boxes:[[0,0,1,1]]}],captureRecipe:x.recipe,packageSHA:null,localCapture:true})));
+ assert.ok(captures.every(Boolean));
+ let storage=store(),h=storage.open(),{generation}=await h.snapshot();
+ let valid=true;
+ const opts=p=>({generation,current:()=>valid,source:{sha:x.fileDigest,bytes:1024},body:x.body[p-1],image:x.images[p-1],geometry});
+ assert.equal((await h.saveVisualPage(x,captures[0],opts(1))).reason,'missing-document');
+ await h.save(x,{generation});
+ assert.equal((await h.saveVisualPage(x,captures[0],{...opts(1),source:{sha:x.fileDigest,bytes:1025}})).reason,'source');
+ const corrupted=structuredClone(captures[0]);corrupted.afterSHA='0'.repeat(64);assert.equal((await h.saveVisualPage(x,corrupted,opts(1))).reason,'digest');
+ assert.equal(await h.readVisualPage(x,1,{generation}),null);
+ assert.equal((await h.saveVisualPage(x,captures[0],opts(1))).saved,true);assert.equal((await h.saveVisualPage(x,captures[1],opts(2))).saved,true);
+ const saved=await h.get(x);assert.equal(saved.record.visualPages.length,2);assert.equal(storage.dump().meta.get('state').visualBytes,saved.record.visualPages.reduce((n,e)=>n+e.bytes,0));
+ assert.deepEqual(await h.readVisualPage(x,2,{generation}),captures[1]);
+ assert.equal((await h.saveVisualPage(x,captures[1],opts(2))).reused,true);
+ valid=false;assert.equal((await h.saveVisualPage(x,captures[0],opts(1))).saved,false);valid=true;
+ assert.equal(await h.readVisualPage({...x,recipe:sha('different')},1,{generation}),null);
+ h.close();h=storage.open();assert.deepEqual(await h.readVisualPage(x,2,{generation}),captures[1]);
+ const portable=await h.exportPortable(),folder=backupDocumentDTO(saved.record);assert.deepEqual(folder.visualPages,saved.record.visualPages);
+ const restored=store().open();await restored.importPortable(portable,{generation:0});assert.deepEqual(await restored.readVisualPage(x,1),captures[0]);
+ const folderRestored=store().open();await folderRestored.restoreFromBackup([folder],{generation:0});assert.deepEqual(await folderRestored.readVisualPage(x,2),captures[1]);
+ // A new current page one reading invalidates exactly that page's frame.
+ const changed=structuredClone(x);changed.body[0].result[0]='新譯文';await h.save(changed,{generation});
+ assert.equal(await h.readVisualPage(x,1,{generation}),null);assert.deepEqual(await h.readVisualPage(x,2,{generation}),captures[1]);
+ assert.equal((await h.saveVisualPage(x,captures[0],opts(1))).reason,'changed');
+ const stable=await h.get(x);assert.equal(storage.dump().meta.get('state').visualBytes,stable.record.visualPages[0].bytes);
+ // Snapshot/portable paths transport base64 without decoding any PNG.
+ const oldAtob=globalThis.atob;try{globalThis.atob=()=>{throw Error('no snapshot decoder');};assert.equal((await h.snapshot()).documents.length,1);assert.equal((await h.exportPortable()).rows[0].visualPages.length,1);}finally{globalThis.atob=oldAtob;}
+ ({generation}=await h.moveToRecycle(x.key,{generation}));assert.equal(await h.readVisualPage(x,2,{generation}),null);assert.equal((await h.saveVisualPage(x,captures[1],opts(2))).reason,'deleted');
+ const trash=(await h.recycleList())[0],retained=await h.exportPortable();assert.deepEqual(retained.rows[0].recycle.record.visualPages[0].record,captures[1]);
+ ({generation}=await h.restoreRecycle(x.key,{generation,deletedAt:trash.deletedAt,deletedGeneration:trash.deletedGeneration}));assert.deepEqual(await h.readVisualPage(x,2,{generation}),captures[1]);
+ ({generation}=await h.moveToRecycle(x.key,{generation}));const last=(await h.recycleList())[0];({generation}=await h.purgeRecycle(x.key,{generation,deletedAt:last.deletedAt,deletedGeneration:last.deletedGeneration,confirmed:true}));
+ assert.equal(storage.dump().meta.get('state').visualBytes,0);assert.equal(await h.readVisualPage(x,2,{generation}),null);
+ assert.equal((await h.importPortable(portable,{generation})).skipped,1);assert.equal(await h.readVisualPage(x,2),null);
+ assert.ok(validateCompletedVisualFrameRecord(captures[1],pack,{allowLocalCapture:true}));
+});
+
+test('actual source-bound native preview and both portable paths retain every frame beyond the former 24-page storage cutoff',async()=>{
+ const {createBundledCompletedVisualFrameRecord}=await import('../src/reviewed-results-pack.mjs');
+ const {backupDocumentDTO}=await import('../src/local-document-backup.mjs');
+ const {deflateSync}=await import('node:zlib');
+ const png=color=>{const table=Uint32Array.from({length:256},(_,i)=>{for(let k=0;k<8;k++)i=i&1?0xedb88320^(i>>>1):i>>>1;return i>>>0;});const chunk=(name,data)=>{const type=Buffer.from(name),buf=Buffer.concat([type,data]),head=Buffer.alloc(4),tail=Buffer.alloc(4);let c=0xffffffff;for(const x of buf)c=table[(c^x)&255]^(c>>>8);head.writeUInt32BE(data.length);tail.writeUInt32BE((c^0xffffffff)>>>0);return Buffer.concat([head,buf,tail]);};const ih=Buffer.alloc(13);ih.writeUInt32BE(1,0);ih.writeUInt32BE(1,4);ih[8]=8;ih[9]=2;return new Uint8Array(Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ih),chunk('IDAT',deflateSync(Buffer.from([0,color,color,color]))),chunk('IEND',Buffer.alloc(0))]));};
+ const pages=Array.from({length:25},(_,i)=>i+1),geometry={viewBox:[0,0,1,1],rotation:0,userUnit:1},x=doc(25,{status:'draft',body:pages.map(p=>({label:'PDF 第 '+p+' 頁',lines:['Source '+p],result:['譯文 '+p]})),images:pages.map(p=>({label:'PDF 第 '+p+' 頁 · 圖片辨識待校（無）',lines:[],result:[],imageReview:{images:0,labels:0,uncertain:0,untranslated:0}}))});
+ const nativeSkeleton=x.body.map((r,i)=>({p:i+1,label:r.label,view:geometry,units:r.lines.map(text=>({orig:text,text,boxes:[]}))})),pack={rawSHA:x.fileDigest,rawBytes:1024,recipe:x.recipe,pages:25,body:x.body,images:x.images,nativeSkeleton,nativeSkeletonSHA:sha(JSON.stringify(nativeSkeleton))},h=store().open();await h.save(x,{generation:0});
+ const capture=async page=>createBundledCompletedVisualFrameRecord({pack,page,geometry,width:1,height:1,before:png(255),after:png(130+page),rows:[{rowId:0,source:x.body[page-1].lines[0],translation:x.body[page-1].result[0],memberOrdinals:[0],boxes:[[0,0,1,1]]}],captureRecipe:x.recipe,packageSHA:null,localCapture:true});
+ const opts=page=>({generation:0,current:()=>true,source:{sha:x.fileDigest,bytes:1024},body:x.body[page-1],image:x.images[page-1],geometry});
+ for(const page of pages){const frame=await capture(page);assert.ok(frame);assert.equal((await h.saveVisualPage(x,frame,opts(page))).saved,true);}
+ const saved=await h.get(x);assert.equal(saved.record.visualPages.length,25);assert.deepEqual((await h.exportPortable()).rows[0].visualPages,saved.record.visualPages);assert.deepEqual(backupDocumentDTO(saved.record).visualPages,saved.record.visualPages);
+ const frame=await capture(25);assert.deepEqual(await h.readVisualPage(x,25),frame);assert.equal((await h.saveVisualPage(x,{...frame,afterSHA:'0'.repeat(64)},opts(25))).reason,'digest');
+});
+
+test('full source receipt SHA-256 above former short-input ceiling equals standard digest without changing bounded authority callers',async()=>{
+ const {exactSourceSHA256,boundedSourceSHA256}=await import('../src/bounded-source-sha.mjs');
+ const payload='完整原始來源'.repeat(20000);assert.ok(payload.length>65536);assert.equal(exactSourceSHA256(payload),sha(payload));assert.equal(boundedSourceSHA256(payload),null);
+});
+
+test('explicit chosen portable history restores after global clear while automatic stale imports remain blocked',async()=>{
+ const origin=store().open(),receiver=store().open();
+ await origin.save(doc(1),{generation:0});const raw=await origin.exportPortable();
+ let generation=(await receiver.snapshot()).generation;
+ await receiver.clear({generation});generation=(await receiver.snapshot()).generation;
+ assert.equal((await receiver.importPortable(raw,{generation})).restored,0);generation=(await receiver.snapshot()).generation;
+ assert.equal((await receiver.importPortable(raw,{generation,restoreCleared:true})).restored,1);
+ assert.ok(await receiver.read(doc(1).key));
+});

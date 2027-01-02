@@ -20,7 +20,7 @@ export function createRegionReceiver({id,pageCount,jobIsCurrent,verifiedCrop,ope
    const bound=await verifiedCrop(fixed.page,fixed.rect);
    crop=bound?.canvas;
    if(!crop||typeof bound.nativeText!=='string'||(bound.graphicsAbsent!==true&&!bound.layers)||
-      crop.width>1000||crop.height>250)return deny('unverified-native-region');
+      !Number.isSafeInteger(crop.width)||crop.width<1||!Number.isSafeInteger(crop.height)||crop.height<1||!Number.isSafeInteger(crop.width*crop.height*4))return deny('unverified-native-region');
    stage='ocr-init';
    ocr=await openOCR();
    stage='ocr-recognize';

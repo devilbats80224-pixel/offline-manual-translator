@@ -1,6 +1,7 @@
 import {isNativeLegacyCountedBomBox} from './pdf-legacy-counted-bom.mjs';
 import {renderDiWaterPlacement} from './cleaning-context.mjs';
 import {readNativeDowntimeObjectiveModel} from './native-contextual-heading.mjs';
+import {readCleaningCaption,readComparisonFigureCaption} from './supply-labels.mjs';
 // Distinguish table label/value rows from word spacing, and read wide centered text as a paragraph.
 // A printed timing heading owns a physical row; do not let the preceding
 // tools list or sentence absorb it. It may still wrap onto the next line.
@@ -22,6 +23,18 @@ export function isPdfRaisedUnitExponent(prior,run){
   run.height>=prior.height*.45&&run.height<=prior.height*.8&&run.width<=prior.height*.7;
 }
 export const pdfRaisedUnitExponentText=(prior,run)=>isPdfRaisedUnitExponent(prior,run)?(run.str.trim()==='2'?'²':'³'):null;
+// A printed clock after this exact authored note heading belongs to
+// its physical source line, not a standalone number or photo timestamp.
+export function isPdfAuthoredAdjacentClock(prior,run,{between=[]}={}){
+ if(prior?.str!=='Note time:'||typeof run?.str!=='string'||! /^(?:[01]?\d|2[0-3]):[0-5]\d$/u.test(run.str)||prior.hasEOL||prior.dir!=='ltr'||run.dir!=='ltr'||prior.fontName!==run.fontName||!prior.fontName||!Array.isArray(between)||between.length>2)return false;
+ const a=prior.transform,b=run.transform;
+ if(!Array.isArray(a)||!Array.isArray(b)||a.length!==6||b.length!==6||![...a,...b,prior.width,prior.height,run.width,run.height].every(Number.isFinite)||a[1]!==0||a[2]!==0||b[1]!==0||b[2]!==0||a[0]<=0||a[3]<=0||prior.height<=0||run.width<=0||Math.abs(a[0]-b[0])>.16||Math.abs(a[3]-b[3])>.16||Math.abs(a[5]-b[5])>.16||Math.abs(prior.height-run.height)>.16)return false;
+ const gap=b[4]-a[4]-prior.width;
+ if(gap<-.16||gap>prior.height*.85)return false;
+ let end=a[4]+prior.width;
+ for(const blank of between){const m=blank?.transform;if(typeof blank?.str!=='string'||!/^\s+$/u.test(blank.str)||blank.hasEOL||blank.dir!=='ltr'||blank.fontName!==prior.fontName||!Array.isArray(m)||m.length!==6||!m.every(Number.isFinite)||m[1]!==0||m[2]!==0||Math.abs(m[0]-a[0])>.16||Math.abs(m[3]-a[3])>.16||Math.abs(m[5]-a[5])>.16||Math.abs(m[4]-end)>.16||!Number.isFinite(blank.width)||blank.width<=0)return false;end=m[4]+blank.width;}
+ return end<=b[4]+.16;
+}
 export function hasPdfColumnBreak(prior,run,lineText=prior.str){
  const gap=run.transform[4]-prior.transform[4]-prior.width;
  if(/^fig(?:ure)?s?\.?\s+\d[^:：]{0,28}[:：]\s*$/iu.test(lineText.trim())&&gap<=Math.max(10,prior.height*1.15))return false;
@@ -31,12 +44,103 @@ export function sharesPdfAlignment(a,b){
  if(Math.abs(a.x-b.x)<=12)return true;
  return Math.min(a.w,b.w)>=225&&Math.min(a.w,b.w)>=Math.max(a.w,b.w)*.72&&Math.abs((a.x+a.w/2)-(b.x+b.w/2))<=8;
 }
-export function isPdfRaisedTrademark(prior,run){
+export function isPdfRaisedTrademark(prior,run,{authoredHigh=true}={}){
+ if(!prior?.transform||!run?.transform)return false;
  const rise=run.transform[5]-prior.transform[5],gap=run.transform[4]-prior.transform[4]-prior.width;
- return /[\p{L}\d]$/u.test(prior.str.trim())&&/^[®™℠]$/u.test(run.str.trim())&&rise>1&&rise<=prior.height*.67
-  &&gap>=-2&&gap<=Math.max(4,prior.height*.36)&&run.height<=prior.height*.85;
+ if(!/[\p{L}\d]$/u.test(prior.str.trim())||!/^[®™℠]$/u.test(run.str.trim())||rise<=0)return false;
+ const legacy=rise>1&&rise<=prior.height*.67&&gap>=-2&&gap<=Math.max(4,prior.height*.36)&&run.height<=prior.height*.85;
+ if(legacy)return true;
+ // High authored register marks can sit near the preceding em top. Their
+ // baseline is still in that same glyph interval, and the exact adjacent
+ // edge and font prove ownership; a remote mark/next column cannot join.
+ return authoredHigh&&prior.dir==='ltr'&&run.dir==='ltr'&&prior.fontName===run.fontName&&typeof prior.fontName==='string'&&
+  [...prior.transform,...run.transform,prior.width,prior.height,run.width,run.height].every(Number.isFinite)&&
+  prior.transform[1]===0&&prior.transform[2]===0&&run.transform[1]===0&&run.transform[2]===0&&
+  prior.transform[0]>0&&prior.transform[3]>0&&run.transform[0]>0&&run.transform[3]>0&&
+  run.height>0&&run.height<prior.height&&run.width>0&&rise<prior.height&&Math.abs(gap)<.001;
+}
+// This is one publisher's complete important-note sentence, not four
+// independently meaningful operations. Geometry/actual raw ownership is
+// checked at the native projection call site; this grammar alone is not
+// a source or paint authority.
+// A printed footnote marker belongs to the brand only when it has an
+// exact local adjacent registered-symbol owner and the actual corresponding
+// footnote exists on this same page. Do not attach a remote asterisk.
+export function isPdfAttachedTrademarkFootnote(brand,registered,marker,rawItems){
+ if(!isPdfRaisedTrademark(brand,registered)||marker?.str?.trim()!=='*'||!Array.isArray(rawItems)||registered.str.trim()!=='®'||
+  marker.dir!=='ltr'||registered.dir!=='ltr'||!marker.transform||!registered.transform||![...marker.transform,...registered.transform,marker.width,marker.height,registered.width].every(Number.isFinite))return false;
+ const a=registered.transform,b=marker.transform,edge=a[4]+registered.width;
+ if(a[1]!==0||a[2]!==0||b[1]!==0||b[2]!==0||marker.width<=0||marker.height<=0||Math.abs(a[5]-b[5])>.001||Math.abs(edge-b[4])>.005)return false;
+ const name=brand.str.trim();return rawItems.filter(r=>typeof r?.str==='string'&&r.str.trimStart().startsWith('*'+name+' is a registered trademark of ')).length===1;
+}
+export function isPdfMarkedPublisherFinalWipeGroup(lines){
+ if(!/^IMPORTANT NOTE:?$/iu.test(lines[0]??'')||!/^NOTE:$/iu.test(lines.at(-1)??''))return false;
+ const source=lines.slice(1,-1).join(' ');
+ return /^THE USE OF HT[0-9A-Z-]+ MiraWIPES[®™] DURING FINAL WIPE PORTION OF PROCEDURE IS A CRITICAL STEP TO EFFECTIVELY REMOVE PARTICLE DEFECTS FROM THE LAM \d+ METAL ETCH CHAMBER$/u.test(source)||
+  /^MUST USE HT[0-9A-Z-]+ MiraWIPES[®™] DURING FINAL WIPE PORTION OF PROCEDURE TO EFFECTIVELY REMOVE PARTICLE DEFECTS FROM DEGAS CHAMBER$/u.test(source)||
+  /^THE USE OF HT[0-9A-Z-]+ MiraWIPES[®™] DURING FINAL WIPE PORTION OF PROCEDURE IS A CRITICAL STEP TO EFFECTIVELY REMOVING PARTICLE DEFECTS FROM LAM \d+ METAL ETCH$/u.test(source);
 }
 export const isPdfFigureTail=text=>/^\d+[a-z]?(?:\s*(?:,|&|and|[-–])\s*\d+[a-z]?)*\s*\)\s*\.?$/iu.test(text.trim());
+// A wrapped source list may start its last physical line with a separator.
+// It is never a standalone reading: admission must own its actual adjacent
+// source item and the previous still-open printed figure reference.
+export const isPdfLeadingFigureTail=text=>typeof text==='string'&&/^&\s*\d+[a-z]?(?:\s*(?:,|&|and)\s*\d+[a-z]?)*\s*\)\.?$/iu.test(text.trim());
+const sameAuthoredTailFont=(prior,run)=>typeof prior?.styleRuns?.at(-1)?.fontName==='string'&&prior.styleRuns.at(-1).fontName&&Array.isArray(run?.styleRuns)&&run.styleRuns.length>0&&run.styleRuns.every(r=>r.fontName===prior.styleRuns.at(-1).fontName);
+export function isPdfAuthoredLeadingFigureTail(prior,run,{sourceAdjacent=false}={}){
+ if(!sourceAdjacent||!isPdfLeadingFigureTail(run?.text)||!/\(\s*(?:see|refer\s+to)\s+fig(?:ure)?s?\.?\s+\d+[a-z]?(?:\s*(?:,|&|and)\s*\d+[a-z]?)*\s*$/iu.test(prior?.text??'')||!sameAuthoredTailFont(prior,run)||![prior.x,prior.y,prior.h,prior.w,run.x,run.y,run.h,run.w].every(Number.isFinite))return false;
+ // A raised trademark expands the previous line envelope, not the
+ // normal text baseline. The following authored reference is the same
+ // font and paragraph; use the actual baseline rather than reject it
+ // solely because the enclosing font-height differs.
+ const normal=Math.abs(prior.h-run.h)<=.5;
+ const raised=/[®™℠]/u.test(prior.text)&&prior.h>run.h&&prior.styleRuns.at(-1)?.y===prior.y&&run.styleRuns[0]?.y===run.y;
+ const h=raised?run.h:prior.h,dy=prior.y-run.y;
+ return h>0&&(normal||raised)&&Math.abs(prior.x-run.x)<=.8&&dy>=h*.9&&dy<=h*1.35&&run.w>0;
+}
+// This exact caption grammar has a printed raised ® in the prior line;
+// its line envelope is taller than the same-font baseline continuation.
+// Own that real last word only, not independent water headings/photos.
+export function isPdfAuthoredUnloadingCaptionTail(prior,run,{sourceAdjacent=false}={}){
+ if(!sourceAdjacent||!/^Fig(?:ure)?\.?\s+\d{1,3}[a-z]?:\s*Unloading the UltraSOLV® Sponge with DI$/iu.test(prior?.text??'')||!/^water$/iu.test(run?.text??'')||!sameAuthoredTailFont(prior,run)||![prior.x,prior.y,prior.h,prior.w,run.x,run.y,run.h,run.w].every(Number.isFinite))return false;
+ const dy=prior.y-run.y;return run.h>=8&&run.h<=14&&prior.h>=run.h&&prior.h-run.h<=run.h*.11&&Math.abs(prior.x-run.x)<=.65&&dy>=run.h*1.12&&dy<=run.h*1.33&&run.w>=run.h*2&&run.w<=Math.min(run.h*3.6,prior.w*.35);
+}
+// Short authored photo-caption tails are not arbitrary small-print rows.
+// Require original adjacency, face, column and line rhythm. A numeric model
+// suffix additionally needs a distinct original page heading with the same
+// complete printed model identifier. No invented number or target text.
+export const isPdfCompactNumericCaptionTail=text=>typeof text==='string'&&/^\d{3,6}$/u.test(text.trim());
+export function isPdfCompactCaptionModelIdentity(prior,tail,nativePageLines){
+ if(!isPdfCompactNumericCaptionTail(tail))return false;
+ const model=prior?.match(/\b(?:wiping|cleaning|scrubbing|inspecting)\s+([A-Z][A-Z0-9-]{1,10})$/u)?.[1];
+ if(!model)return false;
+ const identity=model+' '+tail.trim();
+ return nativePageLines.some(t=>typeof t==='string'&&t.startsWith(identity+' ')&&/\b(?:MAINTENANCE|PM|PROCEDURE)\b/iu.test(t)&&!/^Fig/iu.test(t));
+}
+export function isPdfAuthoredCompactCaptionTail(prior,run,{sourceAdjacent=false,nativePageLines=[]}={}){
+ if(!sourceAdjacent||!/^fig(?:ure)?\.?\s+\d{1,3}[a-z]?\s*:\s*\S/iu.test(prior?.text??'')||!sameAuthoredTailFont(prior,run)||
+ ![prior.x,prior.y,prior.h,prior.w,run.x,run.y,run.h,run.w].every(Number.isFinite))return false;
+ const dy=prior.y-run.y,tail=run.text.trim();
+ if(run.h<8||run.h>16||prior.h<run.h-.6||prior.h-run.h>run.h*.12||Math.abs(prior.x-run.x)>.8||dy<run.h*1.12||dy>run.h*1.33||run.w<run.h*1.6||run.w>Math.min(run.h*4.3,prior.w*.62))return false;
+ if(/^wall$/iu.test(tail))return /\bchamber$/iu.test(prior.text)&&/\b(?:wip(?:e|ing)|wip(?:es|ed)|scrubb?ing|scrub|clean(?:ing|ed)?|remov(?:e|ing))\b/iu.test(prior.text);
+ return isPdfCompactCaptionModelIdentity(prior.text,tail,nativePageLines);
+}
+// A centered authored maintenance statement can wrap a short compound
+// noun into its own line. Do not absorb independent labels or numeric rows.
+export function isPdfAuthoredCenteredCompoundTail(prior,run,{sourceAdjacent=false}={}){
+ const defect=/^DEFECTS$/u.test(run?.text??'')&&/\b(?:REMOVING|REMOVAL OF|REDUCING|REDUCTION OF) PARTICLE$/u.test(prior?.text??'');
+ const decel=run?.text==='DECEL COLUMN'&&/\b(?:REMOVE|REMOVING) PARTICLE DEFECTS FROM IMPLANT$/u.test(prior?.text??'');
+ if(!sourceAdjacent||!(defect||decel)||
+ !/[A-Z][A-Z ]{12,}/u.test(prior.text)||!sameAuthoredTailFont(prior,run)||![prior.x,prior.y,prior.h,prior.w,run.x,run.y,run.h,run.w].every(Number.isFinite))return false;
+ const dy=prior.y-run.y;
+ return prior.h>=9&&prior.h<=20&&Math.abs(prior.h-run.h)<=.6&&dy>=prior.h*.96&&dy<=prior.h*1.22&&Math.abs(prior.x+prior.w/2-run.x-run.w/2)<=.8&&run.w>=prior.h*3.2&&run.w<=Math.min(prior.h*(decel?10:6),prior.w*(decel?.25:.18))&&prior.w>=prior.h*18;
+}
+// A separately authored Objective heading after a complete SOP title is
+// not a title continuation. Prove typography and the actual adjacent owner.
+export function isPdfAuthoredStandaloneSopHeading(prior,run,{sourceAdjacent=false}={}){
+ const last=prior?.boxes?.at(-1),title=prior?.text;
+ if(!sourceAdjacent||run?.text!=='Objective'||typeof title!=='string'||!/^Standard Operating Procedure \(SOP\) for .+ (?:Modules|Systems|Equipment|Tools)$/u.test(title)||prior.boxes.length!==2||!last||!sameAuthoredTailFont(last,run)||![last.x,last.y,last.h,last.w,run.x,run.y,run.h,run.w].every(Number.isFinite))return false;
+ const dy=last.y-run.y;return last.h>=15&&last.h<=28&&run.h>=last.h*.72&&run.h<=last.h*.94&&dy>=last.h*1.5&&dy<=last.h*2.2&&Math.abs(last.x-run.x)<=.5&&run.w<=last.w*.35;
+}
 export function isPdfWrappedReference(prior,run){
  const d=prior.y-run.y;
  return Math.abs(prior.x-run.x)<=7&&Math.abs(prior.h-run.h)<=3&&d>=prior.h*.65&&d<=prior.h*1.75
@@ -69,6 +173,24 @@ export function isPdfCaptionContinuation(prior,run){
    &&Math.abs(prior.x-run.x)<=8&&Math.abs(prior.h-run.h)<=2.5&&dy>=prior.h*.7&&dy<=prior.h*1.65
    &&/^[A-Za-z][^\n]{4,170}$/u.test(run.text.trim())
    &&!/^\s*(?:step\b|note\b|fig(?:ure)?\b|warning\b|caution\b|\d|press\b|remove\b|do\s+not\b)/iu.test(run.text);
+}
+
+// Recover a genuinely owned short DI-water continuation using the actual
+// recognized caption grammar, not the identity of a particular product or
+// source edition. The native extractor must prove raw item adjacency and
+// compatible source fonts, in addition to the narrow original geometry.
+export function isPdfBoundedDiCaptionTail(prior,run,{sourceAdjacent=false}={}){
+ const body=prior?.text?.trim()?.match(/^fig(?:ure)?\.?\s+\d{1,3}[a-z]?\s*:\s*(.{3,180}\bDI)$/iu)?.[1];
+ if(!sourceAdjacent||!body||!/^water$/iu.test(run?.text?.trim()??'')||
+    ![prior.x,prior.y,prior.h,prior.w,run.x,run.y,run.h,run.w].every(Number.isFinite))return false;
+ const dy=prior.y-run.y;
+ if(prior.h<8||prior.h>14||Math.abs(prior.x-run.x)>.65||Math.abs(prior.h-run.h)>.6||
+    dy<prior.h*1.12||dy>prior.h*1.33||run.w<prior.h*2||run.w>prior.h*3.6||run.w>prior.w*.35)return false;
+ const font=prior.styleRuns?.at(-1)?.fontName;
+ if(typeof font!=='string'||!font||!Array.isArray(run.styleRuns)||!run.styleRuns.length||run.styleRuns.some(s=>s?.fontName!==font))return false;
+ const recognized=t=>readComparisonFigureCaption(t)??readCleaningCaption(t);
+ const joined=recognized(body+' water'),prefix=recognized(body);
+ return typeof joined==='string'&&joined.length>0&&(!prefix||prefix===joined);
 }
 
 // A short centered maintenance heading can wrap over lines much narrower
@@ -275,4 +397,42 @@ export function joinPdfDiWaterPlacement(first,next,tail){
  const joined={...first,text:line,orig:line,w:spanEnd-first.x,h:Math.max(first.h,next.h),
   styleRuns:[...first.styleRuns,...next.styleRuns]};
  return {text,boxes:[joined,tail]};
+}
+
+// A source-owned line wrap is not bounded by a count of physical lines.
+// Additional joins require a continuous authored baseline/column, actual
+// same boundary face, and open English prose, never merely nearby text.
+// A short final line and an unpunctuated final instruction are legitimate.
+export function isPdfAuthoredProseContinuation(paragraph,next,{bareOutline=false}={}){
+ const rows=paragraph?.boxes,last=rows?.at(-1),first=rows?.[0];
+ if(!last||!first||!next||last.noOverlay||next.noOverlay)return false;
+ const a=last.text?.trim(),b=next.text?.trim(),source=paragraph.text?.trim();
+ if(!a||!b||!source||!/[A-Za-z]/u.test(b)||startsPdfIndependentRow(b)||
+    /^(?:[a-z][.)]|\(?\d+(?:[.)]|\.\d+\s)|[-–—•●]|(?:figure|table|appendix|section|chapter|heading)\b)/iu.test(b)||
+    /[.!?。:：;]$/u.test(a)||isPdfContentsRow(source)||isPdfContentsRow(b))return false;
+ const n=[first.x,first.w,first.h,last.x,last.y,last.w,last.h,next.x,next.y,next.w,next.h];
+ if(!n.every(Number.isFinite)||first.h<=0||last.h<=0||next.h<=0||next.w<=0)return false;
+ const h=Math.min(last.h,next.h),dy=last.y-next.y,edge=h*.30;
+ if(Math.abs(last.h-next.h)>h*.20||dy<h*.72||dy>Math.max(last.h,next.h)*1.65)return false;
+ const face=last.styleRuns?.at(-1)?.fontName;
+ if(typeof face!=='string'||!face||next.styleRuns?.[0]?.fontName!==face)return false;
+ // A hanging indent is admitted only from the actual separate printed
+ // list marker and body run; otherwise use the actual preceding column.
+ let left=first.x;
+ const marker=first.styleRuns?.[0],body=first.styleRuns?.[1];
+ if(marker&&body&&(/^(?:\(?\d+(?:\.\d+)*[.)]|[a-z][.)]|[•●])$/iu.test(marker.text.trim())||bareOutline&&/^\d+(?:\.\d+)+$/u.test(marker.text.trim()))&&body.x>marker.x+marker.w)left=body.x;
+ if(Math.abs(next.x-left)>edge||Math.abs(last.x-left)>edge&&last!==first)return false;
+ if(rows.length>1){const prior=rows.at(-2),leading=prior.y-last.y;
+   if(!Number.isFinite(leading)||leading<=0||Math.abs(dy-leading)>h*.25)return false;}
+ // Avoid a row of separate short labels or values, even at matching x/y.
+ // Strong unfinished syntax may admit a genuinely short continuation.
+ const open=/\b(?:the|a|an|of|to|with|from|in|on|by|for|and|or|that|which|before|after|when|while|until|unless|if|without|including|into|onto|than|as)\s*$/iu.test(a);
+ const prose=/\b(?:is|are|was|were|be|been|being|has|have|had|must|shall|should|may|can|cannot|will|would|do|does|did|use|set|place|load|remove|install|check|confirm|ensure|verify|record|select|press|close|open|wait|turn|adjust|apply|keep|allow|clean|wipe|rinse|inspect|hold|start|stop|switch|run|measure|repeat|avoid|prevent|perform)\b/iu.test(source);
+ if(!prose&&!open)return false;
+ if(!open&&!/^[a-z]/u.test(b))return false;
+ // Preserve a genuine column edge. A short tail is allowed, not a
+ // long line reaching into a separate neighboring column.
+ const right=Math.max(...rows.map(r=>r.x+r.w));
+ return next.x+next.w<=right+Math.max(last.h,next.h)&&
+   (open||last.w>=Math.min(first.w,next.w)*.72);
 }

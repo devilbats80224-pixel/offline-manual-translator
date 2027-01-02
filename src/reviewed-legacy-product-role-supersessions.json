@@ -1,0 +1,277 @@
+{
+  "schema": "exact-reviewed-legacy-product-role-supersession-v1",
+  "rows": [
+    {
+      "edition": "d2285e0fd8031c9102a7ea459e99b65864cef64b176aa470b36d1b3aad61e5e3",
+      "page": 3,
+      "ordinal": 5,
+      "sourceSHA": "bd94a0de77b60520012bd69f977638ee9a255c9f7cb0298c779c4a6d1277b98f",
+      "priorSHA": "59f0537bb8f0a30883d30b6b9e2c51c5b3bb82efd9d7ece87edf1594470e6914",
+      "targetSHA": "fcd339c1a01d1aa861014272eaed0fd09ae4fe7c15ce7bac0f8f99a285c749de",
+      "evidenceSHA": "15b89c8f34064e28043cf552ec5a50194126951dcf6d7dfc2d54417bcf26bfdd",
+      "role": "UltraSOLV Sponge"
+    },
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 1,
+      "ordinal": 26,
+      "sourceSHA": "d3bcc2530779d36b1fb935c0e11646700e1cd71ab57ff4eff5b2cff912ec35c6",
+      "priorSHA": "1dd2ee667a3e99859befb8f440aa971d1f81d58e575fb35e12875869e9d79fbb",
+      "targetSHA": "135be0ac4ca6904f19ea0aaa5122864122cf778511c8ae5a9dece4c7b2e2383b",
+      "evidenceSHA": "32b5ee7bc4eba5a29cd59307cc2de31f098354e99130212100fe0c9300ca97a2",
+      "role": "UltraSOLV Sponge"
+    },
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 2,
+      "ordinal": 11,
+      "sourceSHA": "76865f67c0cec2c9af3d4b30134f9b14147fc8e349e0a9bb1cb4be1343472ae9",
+      "priorSHA": "3ada88143cee9c7b0603abff0c16e0668f1a2a4991843d8549e320570434a62d",
+      "targetSHA": "7f209674c6e389f0df2ebdbcc7455bd992979d7a798760ee1e543b8819940969",
+      "evidenceSHA": "9e2a1f15b3e27c6ee3e5621ef0b85d8637061d8d68d795548dec0b2ddf7c5fd5",
+      "role": "UltraSOLV Sponge"
+    },
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 2,
+      "ordinal": 13,
+      "sourceSHA": "84f42d23d7a076a61170c2c77fe85b97c35d944a0a144e5317c5cfb9a774f7e2",
+      "priorSHA": "e1c4b1f4cbba352957b107f00bf3ff595fa80da8d443d6f71a7e01955be36006",
+      "targetSHA": "0de7ba454e9a9602c0a5f400b89508eb501fc8b84889221154f0a5439871ebea",
+      "evidenceSHA": "9e2a1f15b3e27c6ee3e5621ef0b85d8637061d8d68d795548dec0b2ddf7c5fd5",
+      "role": "UltraSOLV Sponge"
+    },
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 2,
+      "ordinal": 15,
+      "sourceSHA": "ae8e6bb5394b9f41c3cedd3b07513a7165144dfe94a9e5c2083b9aca31ddb103",
+      "priorSHA": "9e2294a18e34a67474d7941fac8a734e149bcae44dfa8d7aff0c20672f0fbe98",
+      "targetSHA": "d93be99d2bec4b0a16a44833701ecdd540ac0c396676b0cfe7dcf3c7400ce788",
+      "evidenceSHA": "9e2a1f15b3e27c6ee3e5621ef0b85d8637061d8d68d795548dec0b2ddf7c5fd5",
+      "role": "UltraSOLV Sponge"
+    },
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 3,
+      "ordinal": 4,
+      "sourceSHA": "2e49e54b1d78837ca87141bff72a36718dbb2264333f749d8d84b12d63e5e77d",
+      "priorSHA": "733e2b98c1d8f14fdce7bdbadbae29d3abc0b1a6bcc6dbf0c9c5b98c445aeab1",
+      "targetSHA": "fbb0296dfa6c25ba73f98b5cccc8cb90264c2969cd495e5911b3363ced3d19d6",
+      "evidenceSHA": "e4eec195bd59a5e0fc2fdc177f9af5fe065f69fb6136acd7db6126edb5c94d37",
+      "role": "UltraSOLV Sponge"
+    },
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 3,
+      "ordinal": 12,
+      "sourceSHA": "f36d56ecba6df86cea4f1cb118af0f4ddcfa682a61f48e4d09a2c1649bc84256",
+      "priorSHA": "7e7d1bc459cddd362b62cb67c0738df1cf43e39c1ff5a5628176a587ced7c84f",
+      "targetSHA": "d65d66a00777708ad4d6fd2ff7214f6e634b77b8348c41e206975fe152902ea1",
+      "evidenceSHA": "e4eec195bd59a5e0fc2fdc177f9af5fe065f69fb6136acd7db6126edb5c94d37",
+      "role": "UltraSOLV Sponge"
+    },
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 3,
+      "ordinal": 13,
+      "sourceSHA": "2e6711d47631e918742bcebdd34e857ee4915babcf73ae9f88b10f97467b0bd1",
+      "priorSHA": "e7bd6d98b8312499c34603e4f665232266a2ececf8f17c77ca9ea081100b0ee3",
+      "targetSHA": "e0b0f3f03b7940d6624d05b09d779e56f0f1ac92c2f04373c09cb523855da2fa",
+      "evidenceSHA": "e4eec195bd59a5e0fc2fdc177f9af5fe065f69fb6136acd7db6126edb5c94d37",
+      "role": "UltraSOLV Sponge"
+    },
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 3,
+      "ordinal": 14,
+      "sourceSHA": "c53584e4d186bd23d5182eed071dc27f258a7851f924d8b2a819d0d49d5ec075",
+      "priorSHA": "81ef62e010d3c926bece97dd83caf206cc5402f16eda185a280981aaffd609ee",
+      "targetSHA": "0ffec24b34815a23d76081fa0c602e696743636d1578a8611a4eed661dfc9082",
+      "evidenceSHA": "e4eec195bd59a5e0fc2fdc177f9af5fe065f69fb6136acd7db6126edb5c94d37",
+      "role": "UltraSOLV Sponge"
+    },
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 4,
+      "ordinal": 6,
+      "sourceSHA": "7e9115a78a28acb98f912e3a5e281824cb6becc92c913d57e7e01a725084311c",
+      "priorSHA": "ffac7576a9c226acd39e4450a5712fe7b14a46e1ff9f6129e53a699e1bc62614",
+      "targetSHA": "571b5cc0f2250bc0313f8b2c1a5dd25cb68630d16dd77a0c0c9969aa8d1a9d21",
+      "evidenceSHA": "5944c8d7ef026c18beaf983fa22cbbddf1bf00b70aa49aaff849f363dc081a51",
+      "role": "UltraSOLV Sponge"
+    },
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 4,
+      "ordinal": 10,
+      "sourceSHA": "b7037c7332132b40a5ab7b5b6697389024180a102c31dbacbc6bc76369bf67e8",
+      "priorSHA": "c2a755f7e89c0c4eabde6486507dd6d555593d76c36e06595c843a9ea755ec68",
+      "targetSHA": "36ca79c95e7c47aa5b5b6e8522021d348fe87f8adb3813d7a20355bed3701358",
+      "evidenceSHA": "5944c8d7ef026c18beaf983fa22cbbddf1bf00b70aa49aaff849f363dc081a51",
+      "role": "UltraSOLV Sponge"
+    },
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 4,
+      "ordinal": 12,
+      "sourceSHA": "a1de0c2875b44c179524d66ceed526eab861ae70e71df75c261682fcd3a31adb",
+      "priorSHA": "15ffa8aee15153ba25fa7a07de74bc05b099c0f10f01a3ad4b168d249185bc26",
+      "targetSHA": "3019d195a482def09dd9657f994e7ac915b20a8ca712b09f2c898535aa75b7f1",
+      "evidenceSHA": "5944c8d7ef026c18beaf983fa22cbbddf1bf00b70aa49aaff849f363dc081a51",
+      "role": "UltraSOLV Sponge"
+    },
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 5,
+      "ordinal": 6,
+      "sourceSHA": "0ac3e05411dc1c3840e640863ae808306c3cbc5774d1ad9ffad87e13209747e2",
+      "priorSHA": "38eb71519bf529d565e05ddd55f4d8bb4160a506e45a08ea19472b861e6f15bc",
+      "targetSHA": "442ed382e02a1577120f6dba56006419c6c3af857245f869e0c86557ec165cdf",
+      "evidenceSHA": "770aca8f9a8f0eb0051e5cbb0bf11a1cc679630886b1a5f7ebc0930da0ce5f57",
+      "role": "UltraSOLV Sponge"
+    },
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 6,
+      "ordinal": 8,
+      "sourceSHA": "bf07ca7579a5f2b8ac14ac9e826ab07ef2346577d89b703d5f9a833cc1317d12",
+      "priorSHA": "7fddb725f3c3fce513e8467f3e418a4b135b330a0855171335d2f918d5de514b",
+      "targetSHA": "6e88eb5ea05a685e1811eb0ad2959ea335d61829eb42208dd7c2767ccb8dafc3",
+      "evidenceSHA": "406472ba136161b22bce3483d208a1c913d9e876c2b391b63eace3b121cf2c84",
+      "role": "MiraWIPE"
+    },
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 6,
+      "ordinal": 10,
+      "sourceSHA": "644eaa8f802a024a6dcdfcc5c593cca66b00f30df4484ee19148b681f72830c3",
+      "priorSHA": "4e697be55379a87372980750a953d286962678b4045aef83f1e9a1b1480b6a03",
+      "targetSHA": "ac8682c757d4dd14ca1df92329ff5e9f1b238085be3de0537817582ca5aa2935",
+      "evidenceSHA": "406472ba136161b22bce3483d208a1c913d9e876c2b391b63eace3b121cf2c84",
+      "role": "MiraWIPE"
+    },
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 6,
+      "ordinal": 13,
+      "sourceSHA": "2bceaf1d4cf48456dcbec7ef2493647151e5c077906bf422a7a22f5d61c1a092",
+      "priorSHA": "1e3b9cc8a5436304b8a78b9aaf88d15e3b85797b2214a8d53c76ee29b13938a5",
+      "targetSHA": "9383610981adffb82cd671f2ffbf92d78dbde945bc6359b523fb6af5f1e8eb2c",
+      "evidenceSHA": "406472ba136161b22bce3483d208a1c913d9e876c2b391b63eace3b121cf2c84",
+      "role": "MiraWIPE"
+    },
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 7,
+      "ordinal": 4,
+      "sourceSHA": "951b153910b597aa33ceea7e0af455e31f6eb2988a84bb1271259ced1f683fcd",
+      "priorSHA": "bee9aa990f84d4bc1450a356c2d4d922b00f6e98d5818a8236883da952dd1b64",
+      "targetSHA": "9acf6830cfeff59d96a256e2cec61883515159f94ded912456aeb6466ffc6667",
+      "evidenceSHA": "7bd9a53dfdd1bf715236351a32939c68b15562457c198af1f2594f5505c4e341",
+      "role": "MiraWIPE"
+    },
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 7,
+      "ordinal": 10,
+      "sourceSHA": "4d090c6a61018eb5ec263dcc5e0be2587e1feef23b6457294540fb02f7a72716",
+      "priorSHA": "85376e74a8beafb9b7f8520d00176600b758155244dd9cfbaf2d81605dcef109",
+      "targetSHA": "8338ec29d36df1345ab3962f08ec0bf4541489eea3c31525443c55c0c560cb5c",
+      "evidenceSHA": "7bd9a53dfdd1bf715236351a32939c68b15562457c198af1f2594f5505c4e341",
+      "role": "MiraWIPE"
+    },
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 7,
+      "ordinal": 12,
+      "sourceSHA": "7c8866a2bd3442ecf965a165315fa330eb9f837cae3eb23bf04896938952d068",
+      "priorSHA": "ac8de4c0f4ce404c4a2872f0aca6afc78a32d6a745c9d0fedd23bdf612d08cf1",
+      "targetSHA": "76bf2e984e44e6b973b5892746c5d5946851ed744115b3530f621a5383ea5e3c",
+      "evidenceSHA": "7bd9a53dfdd1bf715236351a32939c68b15562457c198af1f2594f5505c4e341",
+      "role": "MiraWIPE"
+    },
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 7,
+      "ordinal": 13,
+      "sourceSHA": "9e6fb1e0590da6e6cf3782df5db34425867aa41c887e9a06ffa87ca779820ca4",
+      "priorSHA": "816c2cad0ae45b75d94d1aeadfa5664a1f9fc3d5dda71d2389f25ae24142fee6",
+      "targetSHA": "17d6e226db4c3614afe110ce4b762497201dc5f31330fa3ba0a75d4e7f339217",
+      "evidenceSHA": "7bd9a53dfdd1bf715236351a32939c68b15562457c198af1f2594f5505c4e341",
+      "role": "MiraWIPE"
+    },
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 7,
+      "ordinal": 17,
+      "sourceSHA": "29546dd1a9b1b3d0f15485b5f2b02f0dcd32ae31641c8ffca6b6cf66f2fc8010",
+      "priorSHA": "1fbd606ab5e1dcf6326699c8d431f688f5542a216364ca759bb88ea4f2a61689",
+      "targetSHA": "5a64d9ecb0cd6a45df60775872e1c9945e9ba579351bcc4197eed4200056bbb3",
+      "evidenceSHA": "7bd9a53dfdd1bf715236351a32939c68b15562457c198af1f2594f5505c4e341",
+      "role": "MiraWIPE"
+    },
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 8,
+      "ordinal": 4,
+      "sourceSHA": "bab2e9cf888749dcbd078ee2d0002dfbd0ab0c2c2e92d9aa73a5379798c1b5ce",
+      "priorSHA": "f68f773a12c197b7865a7ce9238aeea9dd85b55bcffa6603ec474d1ece9b0b11",
+      "targetSHA": "f3d2ceddd7e4cc4eed40e247203c54dc1293ea8ddced47cbceb775f9d737ea30",
+      "evidenceSHA": "521e9265d9075ca8ece5313713c3d288265d63ddb86a8583cccdbe04dadb968a",
+      "role": "MiraSWAB"
+    },
+    {
+      "edition": "5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630",
+      "page": 2,
+      "ordinal": 6,
+      "sourceSHA": "2e17d27a77cbb6b364df9f39674891e4fcaff312e6fafc897e0f0e7c9e94efe3",
+      "priorSHA": "bc0766a8e55ae2d6dca616ebae80b6a7d8fee841faca0c911799282525b1a8cf",
+      "targetSHA": "7c1587af9d93fb4fcbb656f8c5fec474283a2be62e6b53c498540b01649c5e1b",
+      "evidenceSHA": "2757081ade7668a88abe517f5e6197081359f1d0ff402f52144497841b4b6f7a",
+      "role": "UltraSOLV Sponge"
+    },
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 3,
+      "ordinal": 6,
+      "sourceSHA": "34cf645007dfca7fb160a8dc383a15e73f5b351492a9a2da937c90210be4042b",
+      "priorSHA": "dfd3e936710c5d4234bcbf4d4e7e9f87ebac240f04da14bf31008a0ff7714513",
+      "targetSHA": "465ac827707ad173489ad59976e2fa6e2f0d0d399318e3d8304077cd137a4366",
+      "evidenceSHA": "e4eec195bd59a5e0fc2fdc177f9af5fe065f69fb6136acd7db6126edb5c94d37",
+      "role": "UltraSOLV Sponge",
+      "brandRoleReorderProof": {
+        "role": "natural-zh-wipe-material-before-chamber-object",
+        "archiveProofSHA": "cb280226b9420a617de144035048985e795785b8957b42a7098e81a97d81ee5c",
+        "proofSHA": "45b57a2b9db4fd5d2cffcdb22f4a910d7a709f61808260affa75692e2d86e4cf"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 7,
+      "role": "complete-final-wipe-critical-warning",
+      "archiveProofSHA": "84c6beb1fc360f2845f82cf0065e1781661fdaa47d76a3836b73566220223e9b",
+      "wholeSourceSHA": "1fb851d5257cb52b97d9809a0565510a8a362c7b067fb26980907cc7e4e09d93",
+      "wholeTargetSHA": "636a00eec845e96d82384b97804fd11c565695bd95645a6c69f1ee7f7edbabca",
+      "members": [
+        {
+          "ordinal": 7,
+          "sourceSHA": "4be39350f8c552a26e35f9adfdf4c3181ba6cf77cc0f758753741c6ea59309a0",
+          "priorSHA": "d62324b3655b392e168a8c3a51885e1d29242e5d23331bc1badd76b761dd8e47",
+          "targetSHA": "b14831f39bb4b1bb6a69422d6af7f873c2c31213147499c3ed7b64b4ae729bad",
+          "evidenceSHA": "7bd9a53dfdd1bf715236351a32939c68b15562457c198af1f2594f5505c4e341"
+        },
+        {
+          "ordinal": 8,
+          "sourceSHA": "8b557294961cf6b6448e37e74a7202d6053c3f399da58656926679d59e71e02f",
+          "priorSHA": "a07ac12b11ac93dda3fb0dc8d53e6a0ef3893d78b9f1ed4133fea236c4758d04",
+          "targetSHA": "a9de1542880f6089addd77c9da6815daa3c5692a7d53eb84d59ab36bf2178ce1",
+          "evidenceSHA": "7bd9a53dfdd1bf715236351a32939c68b15562457c198af1f2594f5505c4e341"
+        }
+      ],
+      "proofSHA": "fcbb9a7f7e60124cbb3629a2354220c8dd76fb7bcee96623b1bb4bdf0560889e"
+    }
+  ]
+}

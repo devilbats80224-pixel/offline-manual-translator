@@ -60,7 +60,8 @@ test('native evidence rejects numeric and material-ID prefixes and wrong units',
  assert.equal(matchPublisherLiteral('(2) (10pc)','(10pc)'),true);
  const expected={terms:['清潔棒'],tokens:['HT4513','280','1','(2)'],roles:[null,'grade','liters',null],english:['Dampened','DI water']};
  const source='(2) Dampened HT4513 280 Grit 1-liter DI water';
- const pass='(2) 清潔棒 HT4513 280 號 1 公升';
+ const pass='(2) 清潔棒 HT4513 280 Grit 1 公升';
+ assert.equal(matchPublisherLiteral('280 號','280','target-grade'),false);
  assert.deepEqual(publisherBoxTextEvidence(source,pass,expected),{withoutEnglish:true,approved:true,literals:true});
  assert.equal(publisherBoxTextEvidence(source,pass+' DI water',expected).withoutEnglish,false);
  assert.equal(publisherBoxTextEvidence(source,pass.replace('HT4513','HT4513-1'),expected).literals,false);
@@ -84,4 +85,31 @@ test('damp pad requires the printed whole grade and brand, not the untranslated 
   assert.equal(publisherBoxTextEvidence(source,s,rule).literals,false);
  }
  assert.equal(publisherBoxTextEvidence(source,target+' '+source,rule).withoutEnglish,false);
+});
+
+test('publisher Save refusal reports the exact closed stage and bounded page work without private text',async()=>{
+ const {publisherSaveStageWitness}=await import('./publisher-stage-witness.mjs');
+ const previous=globalThis.document;
+ const save={disabled:true,dataset:{exportStage:'native-export-entered',exportFailure:'stale',
+  visualDraftPageTiming:JSON.stringify([{page:4,phase:'compose-start',elapsed:1000,source:'private text'},{page:5,phase:'layout-stage',stage:'ui-layout-compose-start',elapsed:1200},{page:6,phase:'adaptive-stage',stage:'ordinary-fast-source-ready',elapsed:1300},{page:6,phase:'adaptive-stage',stage:'local-multiline-target-fit-plan-held',elapsed:1301,source:'private text'},{page:6,phase:'adaptive-stage',stage:'local-multiline-target-fit-private-held',elapsed:1302},{page:7,phase:'private raw stage',elapsed:1400},{page:401,phase:'compose-end',elapsed:1500}])}};
+ globalThis.document={getElementById:()=>save};
+ try{
+  assert.deepEqual(publisherSaveStageWitness(),{available:true,disabled:true,stage:'native-export-entered',failure:'stale',timing:[{page:4,phase:'compose-start',elapsed:1000},{page:5,phase:'layout-stage',stage:'ui-layout-compose-start',elapsed:1200},{page:6,phase:'adaptive-stage',stage:'ordinary-fast-source-ready',elapsed:1300},{page:6,phase:'adaptive-stage',stage:'local-multiline-target-fit-plan-held',elapsed:1301}]});
+  save.dataset.exportStage='private raw stage';save.dataset.exportFailure='private raw failure';
+  assert.equal(publisherSaveStageWitness().stage,null);assert.equal(publisherSaveStageWitness().failure,null);
+  assert.doesNotMatch(JSON.stringify(publisherSaveStageWitness()),/private/);
+ }finally{globalThis.document=previous;}
+});
+
+test('independent native publisher reading follows exact current hashed owner across moved and wrapped target lines',async()=>{
+ const {findPublisherNativeReading,publisherBoxTextEvidence}=await import('./publisher-stage-witness.mjs'),{createHash}=await import('node:crypto');
+ const hash=s=>createHash('sha256').update(s).digest('hex'),compact=s=>s.replace(/\s/gu,'').normalize('NFC');
+ const old='MiraWIPE Wipers HT5790S-5 (5pc)',target='高纖無塵布 HT5790S-5 (5pc)',source=[{text:old,box:[.05,.1,.4,.12]}],saved=[{text:'高纖無塵布',box:[.5,.55,.65,.58]},{text:'HT5790S-5 (5pc)',box:[.5,.59,.75,.62]}];
+ const a=findPublisherNativeReading(source,hash(compact(old)),compact(old).length,hash),b=findPublisherNativeReading(saved,hash(compact(target)),compact(target).length,hash);
+ assert.equal(a.length,1);assert.equal(b.length,1);assert.deepEqual(b[0].box,[.5,.55,.75,.62]);
+ assert.deepEqual(publisherBoxTextEvidence(a[0].text,b[0].text,{terms:['高纖無塵布'],tokens:['HT5790S-5','(5pc)'],english:['MiraWIPE Wipers']}),{withoutEnglish:true,approved:true,literals:true});
+ assert.equal(findPublisherNativeReading(saved,hash(compact(old)),compact(old).length,hash).length,0);
+ assert.equal(findPublisherNativeReading([...saved,...saved],hash(compact(target)),compact(target).length,hash).length,2);
+ assert.equal(findPublisherNativeReading([{...saved[0],box:[.5,.55,1.1,.58]},saved[1]],hash(compact(target)),compact(target).length,hash).length,0);
+ assert.equal(findPublisherNativeReading(saved.slice(0,1),hash(compact(target)),compact(target).length,hash).length,0);
 });

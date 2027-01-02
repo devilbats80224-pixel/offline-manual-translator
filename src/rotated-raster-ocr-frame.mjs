@@ -25,7 +25,7 @@ export function rotatedRasterOcrFrame({viewport:v,rotation,box,figure,protectedB
  const pixelRect=[Math.max(Math.ceil(fl),Math.floor(l)),Math.max(Math.ceil(ft),Math.floor(t)),
   Math.min(Math.floor(fr),Math.ceil(r)),Math.min(Math.floor(fb),Math.ceil(b))];
  const [L,T,R,B]=pixelRect,w=R-L,h=B-T;
- if(L<0||T<0||R>v.width||B>v.height||w<14||h<12||w*h>350000||h/s>(reviewedWordmark?42:28)||w/s>520)return null;
+ if(L<0||T<0||R>v.width||B>v.height||w<1||h<1||!Number.isSafeInteger(w*h*4))return null;
  const pdfBox=bounds(corners(pixelRect).map(p=>toPdf(...p)));
  if(!goodBox(pdfBox)||!contains(figure,pdfBox)||protectedBoxes.some(x=>overlap(x,pdfBox)))return null;
  const [x,y]=toPdf(L,B), theta=rotation*Math.PI/180,
@@ -35,7 +35,7 @@ export function rotatedRasterOcrFrame({viewport:v,rotation,box,figure,protectedB
  return {pixelRect,pdfBox,stamp:{x,y,width:w/s,height:h/s,rotate:rotation}};
 }
 export function verifiedExclusiveRasterInk({w,h,original,withoutNative,withoutRaster}){
- if(!Number.isInteger(w)||!Number.isInteger(h)||w<14||h<12||w*h>350000||
+ if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||
     ![original,withoutNative,withoutRaster].every(p=>p?.length===w*h*4))return 0;
  let marked=0;
  for(let x=0,y=0,i=0;i<original.length;i+=4){

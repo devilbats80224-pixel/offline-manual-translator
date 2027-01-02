@@ -1,0 +1,2271 @@
+{
+  "schema": "exact-retained-combined-visual-archive-v1",
+  "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+  "rawBytes": 14783623,
+  "recipe": "15278c4a3e10711e37f0774093e93a07c01f3649f590b43477c9f81a5404e97a",
+  "sourceCaptureSHA": "a2300e7b2d2ac28743fef555946803e3f84c11204b336a766c1e2be9ba18dc79",
+  "basePackageSHA": "d8e737b9b66d8b2e4e9caae16254923e9acd2f3677778fe25e6a3eba7c179ac7",
+  "bodyEvidenceSHA": "dc8bf279fb5a453d5e3fd9a9c61435c1de62ad66f40998d9e62ecce4aefd9f0a",
+  "graphicEvidenceSHA": "0b6b9049583f6b01a56271a836c1fc60f4d3b80a2eefec5f0f1886f6db331061",
+  "originalCaptureEvidenceSHA": "7d052fe54abb726fbb1ca95fb9ef74bad763ae4d196bfa0fe257f7b1816b9620",
+  "sourceInventorySHA": "81b75b43508165fa0a1f826615258dcc823dfd4defc9dad40371a227700bf7e6",
+  "sourceOnly": true,
+  "automaticStore": false,
+  "paintAuthority": false,
+  "saveAuthority": false,
+  "pages": [
+    {
+      "page": 1,
+      "basePackageSHA": "44d7735403a2393d1a194e445203f35389c0cb4071134ae22cfe13fea1349099",
+      "legacyVisualStatus": "visible-incomplete",
+      "oldBodySHA": "5adb35fd9102bfbadcb30d8917b1e5804c5de5342c662ac5b1e30df864f035c5",
+      "oldImageSHA": "ebc8c211c623acac2a4fcb57324fa9708e0b9a0fe6bfb7e468e996e7daac1a9f",
+      "priorPlaced": [
+        1,
+        2,
+        3,
+        6,
+        10,
+        13
+      ],
+      "priorHeld": [
+        {
+          "state": "historical-visible-incomplete",
+          "body": [
+            0,
+            4,
+            5,
+            8,
+            9,
+            11,
+            12,
+            14
+          ],
+          "image": []
+        }
+      ],
+      "newPlaced": [
+        0,
+        4,
+        5,
+        8,
+        9,
+        11,
+        12,
+        14
+      ],
+      "beforeSHA": "294ed2de667f8ead75fd4ac9d5d83df6643bab9a2188445fb4679c03285103ff",
+      "previousVisualSHA": "9a378feaef12d1629a36706f52027bc1d50f82d8aa51e7ca770eed7e9345e4f9",
+      "bodyHostSHA": "dd17463c5774911f349f697e1a93267ecf9ffeb61918cc284ac93619e4784cb5",
+      "graphicHostSHA": "51a72b98b82a06c4e0ad17c2614093038a1ca45449d63ed32e6cabab4b2d6ce1",
+      "combinedSHA": "dd17463c5774911f349f697e1a93267ecf9ffeb61918cc284ac93619e4784cb5",
+      "graphicChangedPixels": 2013,
+      "outsideChanged": 0,
+      "photoChanged": 0,
+      "graphicRects": [
+        [
+          62,
+          136,
+          272,
+          174
+        ]
+      ],
+      "photos": [
+        {
+          "xref": 926,
+          "sourceBox": [
+            108.4800033569336,
+            261.5999755859375,
+            253.44000244140625,
+            406.5599670410156
+          ],
+          "interiorPixelBox": [
+            165,
+            397,
+            384,
+            615
+          ],
+          "extractedAssetSHA": "70742b39aa6be1b06bbc3fbb16c84c1f1ebe31b7bcef45ab153274e28c749158"
+        },
+        {
+          "xref": 927,
+          "sourceBox": [
+            306.7200012207031,
+            261.5999755859375,
+            451.20001220703125,
+            406.5599670410156
+          ],
+          "interiorPixelBox": [
+            465,
+            397,
+            683,
+            615
+          ],
+          "extractedAssetSHA": "84a2a41930d9d35a2df3a2cc57fc9152491bb4c7835ed68b29cad134f20c3234"
+        },
+        {
+          "xref": 928,
+          "sourceBox": [
+            383.5199890136719,
+            593.280029296875,
+            576,
+            706.0800170898438
+          ],
+          "interiorPixelBox": [
+            582,
+            899,
+            872,
+            1069
+          ],
+          "extractedAssetSHA": "13a273298d84aeb830445cb607ec51b710e923a02620b5ef51df83e6c1172c0a"
+        }
+      ],
+      "bodyRows": [
+        {
+          "ordinal": 0,
+          "rawSourceSHA": "8106ab8265e66a1e787b2bfd3a6d25a6f7a30e0474326f29b65f543f3668aee1",
+          "logicalSource": "Vacuum Chamber Preventive Maintenance Procedure to Wet Clean *TEL OXS® Modules",
+          "logicalSourceSHA": "120d50550b1a4646822e2c646548c5d70d1021fee84077f28df5c27ee954d866",
+          "target": "*TEL OXS® 模組濕式清潔的真空腔室預防保養程序",
+          "targetSHA": "426e981b8f93136da615f417fa6fef272694f40432373063a4564c4321c97d22",
+          "role": "actual-p1-cross-renderer",
+          "oldUnresolved": false,
+          "sourceWitness": [
+            "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+            1,
+            0,
+            "285ad9bc4917daf7987056c7ff02b3c45f31811de7adb025ae46c31148558b0c",
+            "8106ab8265e66a1e787b2bfd3a6d25a6f7a30e0474326f29b65f543f3668aee1",
+            "120d50550b1a4646822e2c646548c5d70d1021fee84077f28df5c27ee954d866",
+            "426e981b8f93136da615f417fa6fef272694f40432373063a4564c4321c97d22",
+            "426e981b8f93136da615f417fa6fef272694f40432373063a4564c4321c97d22"
+          ]
+        },
+        {
+          "ordinal": 1,
+          "rawSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "logicalSource": "*TEL OXS® is a registered trademark of Tokyo Electron Limited.",
+          "logicalSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "target": "* TEL OXS® 是 Tokyo Electron Limited（東京威力科創）的註冊商標。",
+          "targetSHA": "a207531c446ecf9ed8a48a60bcbb4e7508087614cca54e2c88c521e0a273786e",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 2,
+          "rawSourceSHA": "f5c77a3dd7cce5f41439a694d6ed7c49907060e976e2c81cedcc16be35e2db1d",
+          "logicalSource": "Page 1 of 7",
+          "logicalSourceSHA": "f5c77a3dd7cce5f41439a694d6ed7c49907060e976e2c81cedcc16be35e2db1d",
+          "target": "第 1 頁，共 7 頁",
+          "targetSHA": "fcc29b260bb7eccd5e6c6068fbbae28f995ebf9ed4af1fac174defd6148935a2",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 3,
+          "rawSourceSHA": "fab2f1c43219cb95c59a6b7c0b90c9b08db7a8b272f29365c51c6ff89deddf64",
+          "logicalSource": "2.0 Equipment and Materials",
+          "logicalSourceSHA": "fab2f1c43219cb95c59a6b7c0b90c9b08db7a8b272f29365c51c6ff89deddf64",
+          "target": "2.0 設備與材料",
+          "targetSHA": "334e1dbf886758f47fcfdd6f1ae8d8ad633ed5621d5c550678a3253aefd4f388",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 4,
+          "rawSourceSHA": "8bd133cfd550642d00ecb79a79b3c7186aa25775005ba1fbd4e9f03d11d0651b",
+          "logicalSource": "1.0 Objective",
+          "logicalSourceSHA": "94910b1979b43c724b10ea2dc2ace23d008dcc3b1cea6653068dc015cb42b05e",
+          "target": "1.0 目的",
+          "targetSHA": "5fd334f386e66c7c264ea7791c47fbfec56fa72145564f98d5c2864b631674ea",
+          "role": "actual-p1-cross-renderer",
+          "oldUnresolved": false,
+          "sourceWitness": [
+            "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+            1,
+            4,
+            "edf60a2bc967c0d65669f987587200551e6c46ed082d1fc053c25c703dfc799f",
+            "8bd133cfd550642d00ecb79a79b3c7186aa25775005ba1fbd4e9f03d11d0651b",
+            "94910b1979b43c724b10ea2dc2ace23d008dcc3b1cea6653068dc015cb42b05e",
+            "5fd334f386e66c7c264ea7791c47fbfec56fa72145564f98d5c2864b631674ea",
+            "5fd334f386e66c7c264ea7791c47fbfec56fa72145564f98d5c2864b631674ea"
+          ]
+        },
+        {
+          "ordinal": 5,
+          "rawSourceSHA": "07f6348232fa8fe7781d56d0db77330205eb126c30c5a0f8e5ecbf0f26b282e0",
+          "logicalSource": "The purpose of this document is to outline a detailed preventive maintenance (PM) procedure for TEL OXS (Tokyo Electron Limited Oxide Etch Systems) tools, focusing on vacuum chamber cleaning to enhance tool uptime, first-pass recovery rates, and particle performance. This procedure utilizes Foamtec's vacuum chamber cleaning products to achieve these goals efficiently and effectively.",
+          "logicalSourceSHA": "580fbf18d4232c86c4623a7949b42ca8943dbbd9c769625eb8cd41f631577c27",
+          "target": "本文件說明 TEL OXS（Tokyo Electron Limited Oxide Etch Systems，東京威力科創氧化層蝕刻系統）機台的詳細預防保養（PM）程序，著重真空腔室清潔，以提升機台正常運轉時間、首次復機成功率及微粒控制表現。本程序採用豐美國際（Foamtec）的真空腔室清潔產品，以高效達成上述目標。",
+          "targetSHA": "f5d7402fe866a9f5aa8c1be168a549747db53606bb374f54987f26f68dc732cd",
+          "role": "actual-p1-cross-renderer",
+          "oldUnresolved": false,
+          "sourceWitness": [
+            "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+            1,
+            5,
+            "b18de6d035eed763a7701df179703625aa89ef5930193286a20a0eca725ad382",
+            "07f6348232fa8fe7781d56d0db77330205eb126c30c5a0f8e5ecbf0f26b282e0",
+            "580fbf18d4232c86c4623a7949b42ca8943dbbd9c769625eb8cd41f631577c27",
+            "f5d7402fe866a9f5aa8c1be168a549747db53606bb374f54987f26f68dc732cd",
+            "29a19ebe9e7c82f80ac5be80e3c782d7612a91591c4a8c62659e84ff996c631e"
+          ]
+        },
+        {
+          "ordinal": 6,
+          "rawSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "logicalSource": "This Document is for Reference Only",
+          "logicalSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "target": "本文件僅供參考",
+          "targetSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 7,
+          "rawSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "logicalSource": "www.foamtecintlwcc.com",
+          "logicalSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "target": "www.foamtecintlwcc.com",
+          "targetSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "role": "original-literal-unchanged",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 8,
+          "rawSourceSHA": "9bb725005055412c75a8e8d1fb5a0780595174ac8bbe5a24f768647bd4e4debe",
+          "logicalSource": "Before",
+          "logicalSourceSHA": "9bb725005055412c75a8e8d1fb5a0780595174ac8bbe5a24f768647bd4e4debe",
+          "target": "清潔前",
+          "targetSHA": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
+          "role": "actual-p1-cross-renderer",
+          "oldUnresolved": false,
+          "sourceWitness": [
+            "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+            1,
+            8,
+            "9bb725005055412c75a8e8d1fb5a0780595174ac8bbe5a24f768647bd4e4debe",
+            "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
+            "76e519872dc2a5d79d67fce0b5c200dbbf0c1b9b12b75736a8cee132ec65884b"
+          ]
+        },
+        {
+          "ordinal": 9,
+          "rawSourceSHA": "4d745a714164f1b46bfa8dccd3c471f32952b3eb781b9fc1d9119f4bf8dd3939",
+          "logicalSource": "After",
+          "logicalSourceSHA": "7b68fe5510851da3d89100c569d3265e044d8656d95750c376b7a0972dea7330",
+          "target": "清潔後",
+          "targetSHA": "3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd",
+          "role": "actual-p1-cross-renderer",
+          "oldUnresolved": false,
+          "sourceWitness": [
+            "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+            1,
+            9,
+            "2c625935789984f3970fea8b3b980acf09a015ae055030e9124ac1ff7e88f116",
+            "4d745a714164f1b46bfa8dccd3c471f32952b3eb781b9fc1d9119f4bf8dd3939",
+            "7b68fe5510851da3d89100c569d3265e044d8656d95750c376b7a0972dea7330",
+            "3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd",
+            "3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd"
+          ]
+        },
+        {
+          "ordinal": 10,
+          "rawSourceSHA": "f2fbf1268cf40012a9114b27c19822af0b86e18a605f81d4e718aad10d625d30",
+          "logicalSource": "Vacuum Chamber Details",
+          "logicalSourceSHA": "f2fbf1268cf40012a9114b27c19822af0b86e18a605f81d4e718aad10d625d30",
+          "target": "真空腔室詳細資料",
+          "targetSHA": "32efc328a588e374b7e54581c2577336dcf18f4801d093ba68b6106866ddbe29",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 11,
+          "rawSourceSHA": "a10450e47a5eb4b5576be93e5da0c4c33a88078b18d222e3e18d9b45e309d949",
+          "logicalSource": "Model: TEL OXS ETCH Process Residue: Process-induced residue from etch process Vacuum Chamber Component: Electrostatic Chuck (ESC)",
+          "logicalSourceSHA": "9b9623820f01c15c4e95ce6c89e38b185ecfee7bbb5f6a787ec4398f13145d72",
+          "target": "機型：TEL OXS ETCH。製程殘留物：蝕刻製程產生的殘留物。真空腔室元件：靜電吸盤（ESC）。",
+          "targetSHA": "3c55d42bdc19c336b92581e346082ad95250bdfee7008ccf0d5e6fe324b42736",
+          "role": "actual-p1-cross-renderer",
+          "oldUnresolved": false,
+          "sourceWitness": [
+            "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+            1,
+            11,
+            "af867d4b628df5b4a2e20c691b50221e8cddc5e32b240121a0d3521b749738ef",
+            "a10450e47a5eb4b5576be93e5da0c4c33a88078b18d222e3e18d9b45e309d949",
+            "9b9623820f01c15c4e95ce6c89e38b185ecfee7bbb5f6a787ec4398f13145d72",
+            "3c55d42bdc19c336b92581e346082ad95250bdfee7008ccf0d5e6fe324b42736",
+            "3c55d42bdc19c336b92581e346082ad95250bdfee7008ccf0d5e6fe324b42736"
+          ]
+        },
+        {
+          "ordinal": 12,
+          "rawSourceSHA": "b0ba1e49ad1afe8c0ebf9322609851e6b3e735ca73a503f0eefb10a3cd63cbc6",
+          "logicalSource": "FoamTec PM Kit Components",
+          "logicalSourceSHA": "b0ba1e49ad1afe8c0ebf9322609851e6b3e735ca73a503f0eefb10a3cd63cbc6",
+          "target": "豐美國際（FoamTec）預防保養套件零組件",
+          "targetSHA": "48be3b5de1d70e20ba879230d573c8d6e199d399d94f747b734615db750f91f2",
+          "role": "actual-p1-cross-renderer",
+          "oldUnresolved": false,
+          "sourceWitness": [
+            "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+            1,
+            12,
+            "b0ba1e49ad1afe8c0ebf9322609851e6b3e735ca73a503f0eefb10a3cd63cbc6",
+            "48be3b5de1d70e20ba879230d573c8d6e199d399d94f747b734615db750f91f2",
+            "5115d1c9de0863207098dce30fda41559db4796cfce9545524490a381043ecc0"
+          ]
+        },
+        {
+          "ordinal": 13,
+          "rawSourceSHA": "11cbd63957afd6af053a163fb4ac65381ec966b492d3b78f03ccb8522fc3f6c3",
+          "logicalSource": "2x HT5790S100 MiraSAT® Presaturated w/ 100% IPA 2x HT4580D-10-1 800 Grit Diamond ScrubPAD® 1x FTPEN-1 ScrubWRIGHT™ PEN 1x HT4580DW-1 800 Grit Diamond ScrubBELT® 1x HT4754 UltraSOLV® Sponge 1x HT5291K-5 Black PolyCHECK® Wipers (5 wipers)",
+          "logicalSourceSHA": "11cbd63957afd6af053a163fb4ac65381ec966b492d3b78f03ccb8522fc3f6c3",
+          "target": "2x HT5790S100 MiraSAT® 預浸 100% 異丙醇（IPA）的無塵擦拭布；2x HT4580D-10-1 800 Grit 鑽石研磨墊（Diamond ScrubPAD®）；1x FTPEN-1 ScrubWRIGHT™ 研磨筆身；1x HT4580DW-1 800 Grit 鑽石研磨帶（Diamond ScrubBELT®）；1x HT4754 UltraSOLV® 無塵清潔海綿；1x HT5291K-5 黑色 PolyCHECK® 檢查用擦拭布（5 片擦拭布）。",
+          "targetSHA": "1d0c3387573b099eea7b9d894b9a868efbf22c52df37ff4bc73b5cffc913586c",
+          "role": "actual-prior-source-catalogue",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 14,
+          "rawSourceSHA": "05835ccb253f5efd06b65dbe4955b4976a2bb40d942e6653700062b56bf5dc13",
+          "logicalSource": "2x HT5723B-1 Large MiraWIPE® Wiper (24”x44”)",
+          "logicalSourceSHA": "05835ccb253f5efd06b65dbe4955b4976a2bb40d942e6653700062b56bf5dc13",
+          "target": "2x HT5723B-1 大型 MiraWIPE® 高纖無塵布 (24”x44”)",
+          "targetSHA": "7b494f9b0023807580a83ef87aaacd4a666bc18b882cbff91698393f1bec0fdc",
+          "role": "actual-p1-cross-renderer",
+          "oldUnresolved": false,
+          "sourceWitness": [
+            "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+            1,
+            14,
+            "05835ccb253f5efd06b65dbe4955b4976a2bb40d942e6653700062b56bf5dc13",
+            "7b494f9b0023807580a83ef87aaacd4a666bc18b882cbff91698393f1bec0fdc",
+            "7b494f9b0023807580a83ef87aaacd4a666bc18b882cbff91698393f1bec0fdc"
+          ]
+        }
+      ],
+      "imageRows": [
+        {
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "owner": "vector-wordmark",
+          "operatorSHA": "e1fcb3f5094d5dcc6dc9883c59d6c39e5e17faeee9dcea16f053c4921ba674f4",
+          "box": [
+            62,
+            136,
+            272,
+            174
+          ]
+        },
+        {
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "owner": "vector-wordmark",
+          "operatorSHA": "e1fcb3f5094d5dcc6dc9883c59d6c39e5e17faeee9dcea16f053c4921ba674f4",
+          "box": [
+            62,
+            136,
+            272,
+            174
+          ]
+        }
+      ],
+      "bodyPlacementReceiptSHA": "fc6bdb3821fedb44255a31308fe044736c0fe793c6ad52f6424a35e39ef40adf",
+      "graphicPlacementReceiptSHA": "a89af0ddf68329371171211840d9695a6230868e27050aac6833cd0a03ebdb60"
+    },
+    {
+      "page": 2,
+      "oldBodySHA": "082551fd8496646076269858b30ba10b8b3a520ea49884916191a57f57a89f10",
+      "oldImageSHA": "6f684a00990d4388f0f6b9f06899905cebe0c5216ad523e78d04ce8d5e7525a3",
+      "priorPlaced": [
+        1,
+        2,
+        6,
+        9
+      ],
+      "priorHeld": [
+        {
+          "state": "style-unresolved",
+          "body": [
+            10
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            0
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            3
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            4
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            5
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            8
+          ],
+          "image": []
+        }
+      ],
+      "newPlaced": [
+        0,
+        3,
+        4,
+        5,
+        8,
+        10
+      ],
+      "beforeSHA": "5477926f2a28a4de6e7fdf345f5d2ab74993f3bc7fc2c92380a7101fcb3f9080",
+      "previousVisualSHA": "87ee1ad011dc3c4f8c746e556b2383f4c64907b10e66ab06eb96c68d1752d2ff",
+      "bodyHostSHA": "415b7a246e188eee91c1b87a6b8e67970f9fe729aa29b1e164a10a4d2e64ccae",
+      "graphicHostSHA": "bf8c68441da54cf49be3d3e21b322eb0821d22add9b7e7c94388a4d4737529b5",
+      "combinedSHA": "a81fbb0ea69584f5429326ce5aa3f38074bd80b86e4bad676f7235bb53c96edf",
+      "graphicChangedPixels": 2032,
+      "outsideChanged": 0,
+      "photoChanged": 0,
+      "graphicRects": [
+        [
+          62,
+          136,
+          272,
+          174
+        ]
+      ],
+      "photos": [
+        {
+          "xref": 875,
+          "decodedSHA": "ff04656d6eb5b879726a6018dd90061c19ac5cad2247ec6c2c30dc729bae6876",
+          "sourceBox": [
+            110.4000015258789,
+            231.8400421142578,
+            238.55999755859375,
+            402.72003173828125
+          ],
+          "interiorPixelBox": [
+            168,
+            352,
+            361,
+            610
+          ]
+        },
+        {
+          "xref": 876,
+          "decodedSHA": "73b2ca4ecbc54597d48db8632596849697b74f232b95d57dd3c6aba9f92043ee",
+          "sourceBox": [
+            110.4000015258789,
+            514.0799560546875,
+            238.55999755859375,
+            684.9599609375
+          ],
+          "interiorPixelBox": [
+            168,
+            779,
+            361,
+            1037
+          ]
+        },
+        {
+          "xref": 877,
+          "decodedSHA": "0fb1b712c83ae2224173859b7700413e1b532c746f730727afb503247c00f3f1",
+          "sourceBox": [
+            252,
+            514.0799560546875,
+            380.6400146484375,
+            684.9599609375
+          ],
+          "interiorPixelBox": [
+            382,
+            779,
+            576,
+            1037
+          ]
+        }
+      ],
+      "bodyRows": [
+        {
+          "ordinal": 0,
+          "rawSourceSHA": "776db068e902d3576b837231a4604ca8bfc3e90b73c9005e4a51a885e80c5f97",
+          "logicalSource": "Vacuum Chamber Preventive Maintenance Procedure to Wet Clean TEL OXS Modules",
+          "logicalSourceSHA": "e4f7eadad43c336d48b59c26c42cafefc147490ab3790ff5c848312b82cd6302",
+          "target": "TEL OXS 模組濕式清潔的真空腔室預防保養程序",
+          "targetSHA": "2fe88ac8f4cd1255ddc086083db6fc44d464e2926c66d2cea1f625e6a34d2652",
+          "role": "actual-recovered-source",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 1,
+          "rawSourceSHA": "1c7fe3551107f6ef212db2fed2631f2c17335fdd0fd97415993df422589edaa7",
+          "logicalSource": "Page 2 of 7",
+          "logicalSourceSHA": "1c7fe3551107f6ef212db2fed2631f2c17335fdd0fd97415993df422589edaa7",
+          "target": "第 2 頁，共 7 頁",
+          "targetSHA": "853971d183334f16bf932bcfb4c0127f157b2c4f73bd22421e5711acdc0ac83a",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 2,
+          "rawSourceSHA": "6354a467f49b21c3bff6975a523e85338a61c28a6f23ff8fc70119fd356615e0",
+          "logicalSource": "4.0 Cleaning Process",
+          "logicalSourceSHA": "6354a467f49b21c3bff6975a523e85338a61c28a6f23ff8fc70119fd356615e0",
+          "target": "4.0 清潔流程",
+          "targetSHA": "4e47dd780992389e2568926b905179fedc192897c73460634ab41fd9a7e27070",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 3,
+          "rawSourceSHA": "e7218884ca5dbc80b2287c630964c8e50c0dd202970c39b1f874ccff95e679be",
+          "logicalSource": "3.0 Preparation",
+          "logicalSourceSHA": "0431dbae3d0284470b1600f43d9fbbc1c465d46d515b87b1cf87f0ec4b4d6e64",
+          "target": "3.0 準備工作",
+          "targetSHA": "2668cfbb7c50af12b7505f2fb1b8d0bb8ec19e0f1784a07b076f5f6c893c2094",
+          "role": "actual-recovered-source",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 4,
+          "rawSourceSHA": "4cdbc095f6f7ce1a44c499887492ec51ed6cd150dfc789547ab5852441a854d2",
+          "logicalSource": "Safety Preparation: Follow all relevant safety and procedural guidelines to prepare the TEL OXS for chamber cleaning.",
+          "logicalSourceSHA": "fa8f6bc1ef94266006f5af83fb980b36e0e703227178189da10560d45ced406c",
+          "target": "安全準備：遵循所有相關安全與程序規範，準備 TEL OXS 腔室清潔工作。",
+          "targetSHA": "e1425781c63d3e35cbef875abdf780a1245e66f412db09b68c3b2dcbd0a75d46",
+          "role": "actual-recovered-source",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 5,
+          "rawSourceSHA": "0ed5e26323f1cc083a120bbcf710833b0c6a172e65034c5fcbf9309b6c872a51",
+          "logicalSource": "Initial Setup: Position two large MiraWIPES® (HT5723B-1 | 22” x 44”) surrounding the ESC to capture any particles that may fall into the chamber during ESC cleaning.",
+          "logicalSourceSHA": "ff44ab7b7b0e5923425b2f15a491c2869bf6199fc0c550745e36a7caf6920ffa",
+          "target": "初始設定：將兩張大型 MiraWIPES®（HT5723B-1 | 22” x 44”）放置在 ESC 周圍，以收集清潔 ESC 時可能落入腔室的任何微粒。",
+          "targetSHA": "530ab141a47238bcb8042dcf556d852a6483ca5770ab4d26d9198ea6276afb74",
+          "role": "actual-recovered-source",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 6,
+          "rawSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "logicalSource": "This Document is for Reference Only",
+          "logicalSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "target": "本文件僅供參考",
+          "targetSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 7,
+          "rawSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "logicalSource": "www.foamtecintlwcc.com",
+          "logicalSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "target": "www.foamtecintlwcc.com",
+          "targetSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "role": "original-literal-unchanged",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 8,
+          "rawSourceSHA": "5443415ba4063c7a8986dd7900fe1f3deada39d7cb6a2994716ca443e1b9875b",
+          "logicalSource": "Initial Cleaning: Use a MiraSAT® (HT5790S100) to wipe around the edge of the ESC, removing any loose deposition. Repeat as necessary until no more deposition is visibly apparent on the MiraSAT® wipe.",
+          "logicalSourceSHA": "14f71d498c3da36bb69bf01d1064e6160a371b261262a772d317dd2923ab4443",
+          "target": "初步清潔：使用 MiraSAT®（HT5790S100）擦拭 ESC 周圍邊緣，清除鬆動的沉積物。視需要重複，直到 MiraSAT® 擦拭布上不再看得到沉積物。",
+          "targetSHA": "1199161d9710f76f9ec4f0fb2a8064e3a9a771c832b10abde382ef7dcd32d2aa",
+          "role": "actual-recovered-source",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 9,
+          "rawSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "logicalSource": "*TEL OXS® is a registered trademark of Tokyo Electron Limited.",
+          "logicalSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "target": "* TEL OXS® 是 Tokyo Electron Limited（東京威力科創）的註冊商標。",
+          "targetSHA": "a207531c446ecf9ed8a48a60bcbb4e7508087614cca54e2c88c521e0a273786e",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 10,
+          "rawSourceSHA": "23a6f0ef6cd578a782160e8be6639ac028569b571cc9d9a6f08bf2f6c9b3c88c",
+          "logicalSource": "Note: Use of polyester wipers in any wafer environment is not recommended.",
+          "logicalSourceSHA": "23a6f0ef6cd578a782160e8be6639ac028569b571cc9d9a6f08bf2f6c9b3c88c",
+          "target": "注意：不建議在任何晶圓環境使用聚酯纖維擦拭布。",
+          "targetSHA": "f8ba5d6a315aa6463dff6d23957eff3c7fda21e7581820bd6504139dba619e15",
+          "role": "actual-selected-current",
+          "oldUnresolved": false
+        }
+      ],
+      "imageRows": [
+        {
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "owner": "vector-wordmark",
+          "operatorSHA": "e1fcb3f5094d5dcc6dc9883c59d6c39e5e17faeee9dcea16f053c4921ba674f4",
+          "box": [
+            62,
+            136,
+            272,
+            174
+          ]
+        },
+        {
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "owner": "vector-wordmark",
+          "operatorSHA": "e1fcb3f5094d5dcc6dc9883c59d6c39e5e17faeee9dcea16f053c4921ba674f4",
+          "box": [
+            62,
+            136,
+            272,
+            174
+          ]
+        }
+      ]
+    },
+    {
+      "page": 3,
+      "oldBodySHA": "e9d1c19980c76115493ceae144ac73919fffe878bf5491ab7e39293953b5c464",
+      "oldImageSHA": "5b2b021f0395514092034c5b4305812b72def61b7a8d1b525ef14d4f1ae09392",
+      "priorPlaced": [
+        1,
+        6,
+        8
+      ],
+      "priorHeld": [
+        {
+          "state": "image-caption-unplaced",
+          "body": [],
+          "image": [
+            1
+          ]
+        },
+        {
+          "state": "style-unresolved",
+          "body": [
+            3
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            0
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            2
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            4
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            5
+          ],
+          "image": []
+        }
+      ],
+      "newPlaced": [
+        0,
+        2,
+        4,
+        5,
+        3
+      ],
+      "beforeSHA": "1495c1c7c244a766e12d588760efb56101919cb77fc3a2efc18f9c379db95eda",
+      "previousVisualSHA": "c1a21ee6202c727203db0ff9bf26c513cf07970e927fad12a679c68683ae41a3",
+      "bodyHostSHA": "e79d25757d1ea70b301b9d503958d29a26aee015208e145357b7488ab7ffcca6",
+      "graphicHostSHA": "7ddfd975c4627feccc87ffd6143c7df054d68333fe19d02dedce6db4fa9769af",
+      "combinedSHA": "95a9ff4f7e263dbd6e9bae4333b18ebb7b6d685c557287344f082bfc4f72566d",
+      "graphicChangedPixels": 4095,
+      "outsideChanged": 0,
+      "photoChanged": 0,
+      "graphicRects": [
+        [
+          62,
+          136,
+          272,
+          174
+        ],
+        [
+          60,
+          376,
+          159,
+          403
+        ],
+        [
+          577,
+          364,
+          711,
+          410
+        ]
+      ],
+      "photos": [
+        {
+          "xref": 806,
+          "decodedSHA": "119d02bbd61a14db6dc1507440afff94ab67ed7e4964798f7c39436d34c9d113",
+          "sourceBox": [
+            200.63999938964844,
+            199.67999267578125,
+            285.6000061035156,
+            312.9599914550781
+          ],
+          "interiorPixelBox": [
+            304,
+            303,
+            432,
+            474
+          ]
+        },
+        {
+          "xref": 807,
+          "decodedSHA": "f95d61c26575e3990b9cdbb28012cc23ba57a6ae445e82b980ef642686597392",
+          "sourceBox": [
+            291.8399963378906,
+            199.67999267578125,
+            376.79998779296875,
+            312.9599914550781
+          ],
+          "interiorPixelBox": [
+            443,
+            303,
+            570,
+            474
+          ]
+        },
+        {
+          "xref": 808,
+          "decodedSHA": "114c14310546510880b70b27754e39d86e76a5857c0135558f30878ca2d15b68",
+          "sourceBox": [
+            109.44000244140625,
+            391.67999267578125,
+            190.55999755859375,
+            500.15997314453125
+          ],
+          "interiorPixelBox": [
+            166,
+            594,
+            288,
+            757
+          ]
+        },
+        {
+          "xref": 809,
+          "decodedSHA": "472da2b3b862684b95c2c1a7311f3625182548d6978faf709a151ea7a96b7bdb",
+          "sourceBox": [
+            196.8000030517578,
+            391.67999267578125,
+            277.91998291015625,
+            500.15997314453125
+          ],
+          "interiorPixelBox": [
+            299,
+            594,
+            421,
+            757
+          ]
+        },
+        {
+          "xref": 810,
+          "decodedSHA": "03a8201f4a6be2c0d492ed89d7724b989c1481b8d6a63c8a6eec23d449afec2b",
+          "sourceBox": [
+            284.1600036621094,
+            391.67999267578125,
+            365.2799987792969,
+            500.15997314453125
+          ],
+          "interiorPixelBox": [
+            431,
+            594,
+            553,
+            757
+          ]
+        },
+        {
+          "xref": 811,
+          "decodedSHA": "fd8479bd8a2c66091e4e9b262a36e9a7f24576a128fbd9c854c678511cf883e7",
+          "sourceBox": [
+            371.5199890136719,
+            391.67999267578125,
+            452.6399841308594,
+            500.15997314453125
+          ],
+          "interiorPixelBox": [
+            563,
+            594,
+            685,
+            757
+          ]
+        },
+        {
+          "xref": 812,
+          "decodedSHA": "ba2aa948f8344fd9e1c457af61ab289f4216addfc5891ec2fdf74adb1d21e312",
+          "sourceBox": [
+            458.8800048828125,
+            391.67999267578125,
+            540,
+            500.15997314453125
+          ],
+          "interiorPixelBox": [
+            696,
+            594,
+            818,
+            757
+          ]
+        },
+        {
+          "xref": 813,
+          "decodedSHA": "7857948658a90d21830834a2b64b584d50f3bdcf54a8d4f15d6aa994d38da277",
+          "sourceBox": [
+            109.44000244140625,
+            573.6000366210938,
+            217.9199981689453,
+            718.0800170898438
+          ],
+          "interiorPixelBox": [
+            166,
+            870,
+            330,
+            1088
+          ]
+        },
+        {
+          "xref": 814,
+          "decodedSHA": "60d8d0eff846fc92aeb9010137343d8abf9331b329a0ad805900287fc53283c3",
+          "sourceBox": [
+            109.44000244140625,
+            199.67999267578125,
+            194.39999389648438,
+            312.9599914550781
+          ],
+          "interiorPixelBox": [
+            166,
+            303,
+            294,
+            474
+          ]
+        }
+      ],
+      "bodyRows": [
+        {
+          "ordinal": 0,
+          "rawSourceSHA": "776db068e902d3576b837231a4604ca8bfc3e90b73c9005e4a51a885e80c5f97",
+          "logicalSource": "Vacuum Chamber Preventive Maintenance Procedure to Wet Clean TEL OXS Modules",
+          "logicalSourceSHA": "e4f7eadad43c336d48b59c26c42cafefc147490ab3790ff5c848312b82cd6302",
+          "target": "TEL OXS 模組濕式清潔的真空腔室預防保養程序",
+          "targetSHA": "2fe88ac8f4cd1255ddc086083db6fc44d464e2926c66d2cea1f625e6a34d2652",
+          "role": "actual-recovered-source",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 1,
+          "rawSourceSHA": "0cb772f79399b9041f5b908e5655f1d41ba8fe70aad4f43e373b70709c1ba6e4",
+          "logicalSource": "Page 3 of 7",
+          "logicalSourceSHA": "0cb772f79399b9041f5b908e5655f1d41ba8fe70aad4f43e373b70709c1ba6e4",
+          "target": "第 3 頁，共 7 頁",
+          "targetSHA": "03ef25897e6372da34e6c9f3452c50eff1c2a5a549ff58e476cd35e7a87bdade",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 2,
+          "rawSourceSHA": "b69cf21fc422c69259c184ac4ce6f7e94b2e7d16c75fcb578785c79efb7ca4ba",
+          "logicalSource": "4.0 Cleaning Process (Continued)",
+          "logicalSourceSHA": "20b18654e88835414fb04e7856cdde69303a1e87207c58170d515d7df9c2f0e5",
+          "target": "4.0 清潔程序（續）",
+          "targetSHA": "de4b85c634308df1142b43842b82c211688c430365f31729a986c9efea99583a",
+          "role": "actual-recovered-source",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 3,
+          "rawSourceSHA": "6c23f8160981657e51aa292d3f9b7960af1661c2e19ef1eea647f49405aafc3b",
+          "logicalSource": "Moistening & Folding Wipes: Lightly dampen 4 MiraSAT® Wipes with IPA for enhanced cleaning efficiency. Fold the MiraSAT® in half to form a triangle, then fold in half again to double its thickness.",
+          "logicalSourceSHA": "6c23f8160981657e51aa292d3f9b7960af1661c2e19ef1eea647f49405aafc3b",
+          "target": "沾濕及折疊擦拭布：以 IPA 稍微沾濕 4 片 MiraSAT® 擦拭布，以提升清潔效率。將 MiraSAT® 對折成三角形，再對折一次，使厚度加倍。",
+          "targetSHA": "19bba17d0f2c3e17adf4ecbc1db0b46a14b229ddbc99f3fa2d95d0b4fdf3be7e",
+          "role": "actual-selected-current",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 4,
+          "rawSourceSHA": "c42b04f873fa3202b24c0cdba7311c88125ebefe4ebf76ce86373064422c1104",
+          "logicalSource": "Placement: Position the four double-folded MiraSAT® around the edge of the ESC, fully covering its top edge. Add more IPA to the groove area where the MiraSATS® are positioned.",
+          "logicalSourceSHA": "12e39fd9354c2918644e5b8d1a46c530e2c792223b741e8ac8cb194e72cfecd4",
+          "target": "放置：將四張對折兩次的 MiraSAT® 放置於 ESC 邊緣周圍，完整覆蓋其上緣。在放置 MiraSATS® 的溝槽區域加入更多 IPA。",
+          "targetSHA": "e06969a6da948c4ee50db4a05935d0857971b7fa708207e8929c3422953ed025",
+          "role": "actual-recovered-source",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 5,
+          "rawSourceSHA": "61915118a4700d28853be28d15101fdba2878818ff4d620c56cfbdcc1e5f8219",
+          "logicalSource": "ESC Cover Placement: Once MiraSATS® are saturated with IPA, place the ESC cover over the ESC to ensure full contact of the MiraSATS® to the ESC surface. This should fit semi-tightly.",
+          "logicalSourceSHA": "52bb100ca8e1c782cc8259a8b1c18eebb17b9163ecbe0682e245bd5774c31797",
+          "target": "放置 ESC 上蓋：MiraSATS® 已吸收足量 IPA 後，將 ESC 上蓋放在 ESC 上，確保 MiraSATS® 與 ESC 表面完整接觸，應略緊密地貼合。",
+          "targetSHA": "ad685aa05578c769db42fbbcc37f70e5b5aeb48089385884f5f8eea5db743bdf",
+          "role": "actual-recovered-source",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 6,
+          "rawSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "logicalSource": "This Document is for Reference Only",
+          "logicalSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "target": "本文件僅供參考",
+          "targetSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 7,
+          "rawSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "logicalSource": "www.foamtecintlwcc.com",
+          "logicalSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "target": "www.foamtecintlwcc.com",
+          "targetSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "role": "original-literal-unchanged",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 8,
+          "rawSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "logicalSource": "*TEL OXS® is a registered trademark of Tokyo Electron Limited.",
+          "logicalSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "target": "* TEL OXS® 是 Tokyo Electron Limited（東京威力科創）的註冊商標。",
+          "targetSHA": "a207531c446ecf9ed8a48a60bcbb4e7508087614cca54e2c88c521e0a273786e",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        }
+      ],
+      "imageRows": [
+        {
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "owner": "vector-wordmark",
+          "operatorSHA": "e1fcb3f5094d5dcc6dc9883c59d6c39e5e17faeee9dcea16f053c4921ba674f4",
+          "box": [
+            62,
+            136,
+            272,
+            174
+          ]
+        },
+        {
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "owner": "vector-wordmark",
+          "operatorSHA": "e1fcb3f5094d5dcc6dc9883c59d6c39e5e17faeee9dcea16f053c4921ba674f4",
+          "box": [
+            62,
+            136,
+            272,
+            174
+          ]
+        },
+        {
+          "source": "Isopropanol",
+          "target": "異丙醇（IPA）",
+          "owner": "oxs:p3:alcohol-814",
+          "assetSHA": "9d7cac56ffc31c374ca27e3e28af33e40b1e4a5203d48b8eb40cace2df1ff063",
+          "maskSHA": "a2293f74703e40b20add6639d7448c00553fac6490833b9f46dee1400840a9de",
+          "ownerKey": "rgba:177x236:b4e8cfca97a1ebdce59d2d1b0d057d3139ad97fd5cd26bd1b284314b661cdd40",
+          "box": [
+            60,
+            376,
+            159,
+            403
+          ]
+        },
+        {
+          "source": "EQUIPMENT LOCKED OUT",
+          "target": "原標籤：設備已能源隔離上鎖",
+          "owner": "oxs:p3:lockout-807",
+          "assetSHA": "b7c4b7e0de9c18ee2d25f8bdd395841647885567ed749fd464561ecc847a10de",
+          "maskSHA": "a2293f74703e40b20add6639d7448c00553fac6490833b9f46dee1400840a9de",
+          "ownerKey": "rgba:177x236:991f58d9a06b80f253293cdc1700eefe5d313acb4c6a520445056469fe6656b6",
+          "box": [
+            577,
+            364,
+            711,
+            410
+          ]
+        },
+        {
+          "source": "See Other Side",
+          "target": "請看另一側",
+          "owner": "oxs:p3:lockout-807",
+          "assetSHA": "b7c4b7e0de9c18ee2d25f8bdd395841647885567ed749fd464561ecc847a10de",
+          "maskSHA": "a2293f74703e40b20add6639d7448c00553fac6490833b9f46dee1400840a9de",
+          "ownerKey": "rgba:177x236:991f58d9a06b80f253293cdc1700eefe5d313acb4c6a520445056469fe6656b6",
+          "box": [
+            577,
+            364,
+            711,
+            410
+          ]
+        }
+      ],
+      "localSafetyCaptionRevision": {
+        "schema": "exact-local-safety-caption-revision-v1",
+        "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+        "page": 3,
+        "source": "EQUIPMENT LOCKED OUT",
+        "oldTarget": "原標籤：設備已上鎖",
+        "newTarget": "原標籤：設備已能源隔離上鎖",
+        "owner": "oxs:p3:lockout-807",
+        "oldProofSHA": "24ad3394e076f3a967b711b2f241111a1d2eca5b2c7ca941314320f2e4b788dc",
+        "beforeSHA": "1495c1c7c244a766e12d588760efb56101919cb77fc3a2efc18f9c379db95eda",
+        "priorAfterSHA": "e964e9ce2ee0df661670671a22df26daeac4b62be57c13456da46a351b1552c2",
+        "afterSHA": "95a9ff4f7e263dbd6e9bae4333b18ebb7b6d685c557287344f082bfc4f72566d",
+        "localRect": [
+          577,
+          364,
+          711,
+          410
+        ],
+        "boxes": [
+          [
+            581,
+            365,
+            661,
+            378
+          ],
+          [
+            581,
+            379,
+            650,
+            392
+          ]
+        ],
+        "inkCounts": [
+          536,
+          523
+        ],
+        "afterCropRGBASHA": [
+          "2cdc1d15a9f3c440500a0f94e8add1748db785efae2fd8951933778790587ae0",
+          "70d817281310b23dc9896df0acedf975b551f63fe5584101c2625684fc4c94f4"
+        ],
+        "secondSource": "See Other Side",
+        "secondTarget": "請看另一側",
+        "secondPriorBox": [
+          581,
+          389,
+          651,
+          404
+        ],
+        "secondMovedBox": [
+          581,
+          393,
+          651,
+          408
+        ],
+        "secondCropSHA": "bff109e54fc7282f5e28de072f81258e3f6f04e0afde3a10652516434f237722",
+        "changed": 2343,
+        "graphicChangedPixels": 4095,
+        "outside": 0,
+        "photoChanged": 0,
+        "sourceRenders": 0,
+        "fontSize": 11.5,
+        "unclipped": true,
+        "semanticApproved": false,
+        "paintAuthority": false,
+        "saveAuthority": false
+      }
+    },
+    {
+      "page": 4,
+      "oldBodySHA": "e50a2a3ef34797936d481f83e8617c0b6ace89237798e4afea3acd2ea52dbba4",
+      "oldImageSHA": "65ad1501f936a8768f71b7af24ad1249e33042225183de715bc062debee8623b",
+      "priorPlaced": [
+        1,
+        6,
+        8
+      ],
+      "priorHeld": [
+        {
+          "state": "image-caption-unplaced",
+          "body": [],
+          "image": [
+            0
+          ]
+        },
+        {
+          "state": "image-caption-unplaced",
+          "body": [],
+          "image": [
+            1
+          ]
+        },
+        {
+          "state": "image-caption-unplaced",
+          "body": [],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            0
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            2
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            3
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            4
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            5
+          ],
+          "image": []
+        }
+      ],
+      "newPlaced": [
+        0,
+        2,
+        3,
+        4,
+        5
+      ],
+      "beforeSHA": "7c7134fcdc00ce861774a68b02c5340615229f393bedfc99e0d0ae96ac66c108",
+      "previousVisualSHA": "9269362a7653526f8ee30a02b6babdea841f15a0ef3a31db14aae5c697f81d97",
+      "bodyHostSHA": "ec53ccfd5ba197feb556f6ded5ab27b66890a0c19875791ac97edc4028c7311d",
+      "graphicHostSHA": "e59999afd4d5a85c09847a804df46482124b8ffeff3e48806aeb05284c21d2d7",
+      "combinedSHA": "057c21f3eef18e434eb03b7f5e2aa2f153ccd74512c378f013e270230bdd109d",
+      "graphicChangedPixels": 3820,
+      "outsideChanged": 0,
+      "photoChanged": 0,
+      "graphicRects": [
+        [
+          62,
+          136,
+          272,
+          174
+        ],
+        [
+          6,
+          706,
+          158,
+          750
+        ]
+      ],
+      "photos": [
+        {
+          "xref": 751,
+          "decodedSHA": "5320b441212b9433eac81202bdd1fa2423ca931a3fbce162302e285b52d94183",
+          "sourceBox": [
+            108.4800033569336,
+            184.3200225830078,
+            216.95999145507812,
+            328.8000183105469
+          ],
+          "interiorPixelBox": [
+            165,
+            280,
+            328,
+            498
+          ]
+        },
+        {
+          "xref": 752,
+          "decodedSHA": "51df74c17de0854cfc8dba2b4dd9a0ad1501b083c14e548262eae13d2a37213f",
+          "sourceBox": [
+            108.4800033569336,
+            416.6400146484375,
+            204,
+            543.8400268554688
+          ],
+          "interiorPixelBox": [
+            165,
+            632,
+            309,
+            824
+          ]
+        },
+        {
+          "xref": 753,
+          "decodedSHA": "cfa63dc7c3eb8b3fe5ec24baf6b0f94b18fc37c238ba19324d15084027fda684",
+          "sourceBox": [
+            208.32000732421875,
+            416.6400146484375,
+            303.8399963378906,
+            543.8400268554688
+          ],
+          "interiorPixelBox": [
+            316,
+            632,
+            460,
+            824
+          ]
+        },
+        {
+          "xref": 754,
+          "decodedSHA": "3c19ec8c00cb96f613f73af5399da7d15d29de3faa71f46c3174a52c9bdd3c8a",
+          "sourceBox": [
+            308.6400146484375,
+            416.6400146484375,
+            403.6800231933594,
+            543.8400268554688
+          ],
+          "interiorPixelBox": [
+            468,
+            632,
+            611,
+            824
+          ]
+        },
+        {
+          "xref": 755,
+          "decodedSHA": "9f2e3a68ae8636971dbf62f9538efadeaa4569766f64a2f9fd6304c0c0bdd3c8",
+          "sourceBox": [
+            408,
+            416.6400146484375,
+            504,
+            543.8400268554688
+          ],
+          "interiorPixelBox": [
+            619,
+            632,
+            763,
+            824
+          ]
+        }
+      ],
+      "bodyRows": [
+        {
+          "ordinal": 0,
+          "rawSourceSHA": "776db068e902d3576b837231a4604ca8bfc3e90b73c9005e4a51a885e80c5f97",
+          "logicalSource": "Vacuum Chamber Preventive Maintenance Procedure to Wet Clean TEL OXS Modules",
+          "logicalSourceSHA": "e4f7eadad43c336d48b59c26c42cafefc147490ab3790ff5c848312b82cd6302",
+          "target": "TEL OXS 模組濕式清潔的真空腔室預防保養程序",
+          "targetSHA": "2fe88ac8f4cd1255ddc086083db6fc44d464e2926c66d2cea1f625e6a34d2652",
+          "role": "actual-recovered-source",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 1,
+          "rawSourceSHA": "1b276a6f3bcd07f058b209ab7f1682d324ce8cb3bb30d90ba90800ecc4796ff5",
+          "logicalSource": "Page 4 of 7",
+          "logicalSourceSHA": "1b276a6f3bcd07f058b209ab7f1682d324ce8cb3bb30d90ba90800ecc4796ff5",
+          "target": "第 4 頁，共 7 頁",
+          "targetSHA": "1a5ae170b0fa21947a1432269058ed81ab6a9598f589533e3a7df3f7475027f1",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 2,
+          "rawSourceSHA": "b69cf21fc422c69259c184ac4ce6f7e94b2e7d16c75fcb578785c79efb7ca4ba",
+          "logicalSource": "4.0 Cleaning Process (Continued)",
+          "logicalSourceSHA": "20b18654e88835414fb04e7856cdde69303a1e87207c58170d515d7df9c2f0e5",
+          "target": "4.0 清潔程序（續）",
+          "targetSHA": "de4b85c634308df1142b43842b82c211688c430365f31729a986c9efea99583a",
+          "role": "actual-recovered-source",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 3,
+          "rawSourceSHA": "46b0c435caa21e67dc951f89dc806cc55ad947135d66d509e23c7cbee7e0e9e0",
+          "logicalSource": "Deposition Removal: After 45 mins to 1 hour, remove the ESC cover and use the 4 MiraSATS® to clean any loosened deposition from the ESC.",
+          "logicalSourceSHA": "9265acea105384e558ffafc310c7d4b406388a2d0cc56b83575bfb0059576812",
+          "target": "移除沉積物：45 mins 至 1 hour 後，取下 ESC 上蓋，使用 4 張 MiraSATS® 清理 ESC 上已鬆動的沉積物。",
+          "targetSHA": "9af593a3ff1c8cc31095c4039e35c4c46b133644fc9196f362941bd91b1c0119",
+          "role": "actual-recovered-source",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 4,
+          "rawSourceSHA": "a965709ec13fcc1d8e8ea182757bd03570f1b8db8cd71e98c61f9e92f114861b",
+          "logicalSource": "Detailed Cleaning: For areas requiring further cleaning, use the 800 Grit Diamond ScrubPAD® (HT4580D-10-1), lightly dampened with IPA or DI Water, to scrub around the edge of the ESC. Use the UltraSOLV® Sponge (HT4754) to unload deposition from the 800 Grit Diamond ScrubPAD®.",
+          "logicalSourceSHA": "3efadc1b4be7793d851a821db56f6790ed7aa524e17206e960b0fcd768cdd09c",
+          "target": "細部清潔：需要進一步清潔的區域，使用 IPA 或 DI Water（去離子水）稍微潤濕 800 Grit Diamond ScrubPAD®（HT4580D-10-1），刷洗 ESC 周圍邊緣。使用 UltraSOLV® 海綿（HT4754）卸除 800 Grit Diamond ScrubPAD® 上的沉積物。",
+          "targetSHA": "6bbe9e2e732f194ae1d1f4eff5ab5472b935b6f04e143907cd8dbb7fdfe2f358",
+          "role": "actual-recovered-source",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 5,
+          "rawSourceSHA": "2f72d70c8359e9a8d0feb58ed6c34815984a44595859cdfb2afa0a2849fcf76b",
+          "logicalSource": "Note: The 800 Grit Diamond ScrubPAD® (HT4580D-10-1) is the correct tool for large cleaning areas. The 800 Grit Diamond ScrubPAD® may not remove 100% of the deposition from all areas. Finer, more precise instruments will most likely be necessary to completely remove all deposition from corners and tight areas.",
+          "logicalSourceSHA": "34e8c653dbafe1cd9b82ce39ada523bed9fb0e24e9a0de83727e688d5c99f0a4",
+          "target": "注意：800 Grit Diamond ScrubPAD® 鑽石研磨墊（HT4580D-10-1）適合大面積清潔。800 Grit Diamond ScrubPAD® 鑽石研磨墊不一定能清除所有區域 100% 的沉積物。角落與狹窄區域很可能需要使用更細小、精密的工具，才能徹底清除沉積物。",
+          "targetSHA": "d85c8f4bd5eaa9fc32980d6e4ecf9ac8d1152dea5a6269510091fb0c3712097d",
+          "role": "actual-recovered-source",
+          "oldUnresolved": true
+        },
+        {
+          "ordinal": 6,
+          "rawSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "logicalSource": "This Document is for Reference Only",
+          "logicalSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "target": "本文件僅供參考",
+          "targetSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 7,
+          "rawSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "logicalSource": "www.foamtecintlwcc.com",
+          "logicalSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "target": "www.foamtecintlwcc.com",
+          "targetSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "role": "original-literal-unchanged",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 8,
+          "rawSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "logicalSource": "*TEL OXS® is a registered trademark of Tokyo Electron Limited.",
+          "logicalSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "target": "* TEL OXS® 是 Tokyo Electron Limited（東京威力科創）的註冊商標。",
+          "targetSHA": "a207531c446ecf9ed8a48a60bcbb4e7508087614cca54e2c88c521e0a273786e",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        }
+      ],
+      "imageRows": [
+        {
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "owner": "vector-wordmark",
+          "operatorSHA": "e1fcb3f5094d5dcc6dc9883c59d6c39e5e17faeee9dcea16f053c4921ba674f4",
+          "box": [
+            62,
+            136,
+            272,
+            174
+          ]
+        },
+        {
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "owner": "vector-wordmark",
+          "operatorSHA": "e1fcb3f5094d5dcc6dc9883c59d6c39e5e17faeee9dcea16f053c4921ba674f4",
+          "box": [
+            62,
+            136,
+            272,
+            174
+          ]
+        },
+        {
+          "source": "UltraSOLV® ScrubPAD",
+          "target": "UltraSOLV® 研磨墊",
+          "owner": "oxs:p4:scrubpad-752",
+          "assetSHA": "c725ed18147b3e8c5679b95223fe94b4c880b3d7bf65d47c58d2fe1f404422e7",
+          "maskSHA": "9e0882593c55527dd59b8c524ea298c1850132bc2f041009cbef8a5b51491537",
+          "ownerKey": "rgba:199x265:6e168cb3203b506745ca9e286f81c16c0b7a8ab13e3f4c0e9088dede1f2a2b32",
+          "box": [
+            6,
+            706,
+            158,
+            750
+          ]
+        },
+        {
+          "source": "Foamtec International | cleaning critical surfaces",
+          "target": "豐美國際｜清潔關鍵表面",
+          "owner": "oxs:p4:scrubpad-752",
+          "assetSHA": "c725ed18147b3e8c5679b95223fe94b4c880b3d7bf65d47c58d2fe1f404422e7",
+          "maskSHA": "9e0882593c55527dd59b8c524ea298c1850132bc2f041009cbef8a5b51491537",
+          "ownerKey": "rgba:199x265:6e168cb3203b506745ca9e286f81c16c0b7a8ab13e3f4c0e9088dede1f2a2b32",
+          "box": [
+            6,
+            706,
+            158,
+            750
+          ]
+        }
+      ]
+    },
+    {
+      "page": 5,
+      "oldBodySHA": "e1801acfa535e222ab14ac60db41dc7219a4fddb0bf266d00203d77fcc2f4713",
+      "oldImageSHA": "ff9fb4e73e791fba483ce103abe505c3d093ae402ff8e735025f75c51e41c053",
+      "priorPlaced": [
+        1,
+        6,
+        8
+      ],
+      "priorHeld": [
+        {
+          "state": "style-unresolved",
+          "body": [
+            5
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            0
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            2
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            3
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            4
+          ],
+          "image": []
+        }
+      ],
+      "newPlaced": [
+        0,
+        2,
+        3,
+        4,
+        5
+      ],
+      "beforeSHA": "3988564a2ca67bef629f765d28b28c70efa3b0bc7f3a44b8b4e896d67a212d58",
+      "previousVisualSHA": "f89234c4279970084ec2c8c1c3d4508197e3d86f38a346879d459feda6bf6f70",
+      "bodyHostSHA": "5554d52d22964361eb700c824a9cef306ca651f056fbe1835c3376c695a12885",
+      "graphicHostSHA": "8991b89f3c231d04a2fc5fb2b23c72f28d4fc152fa2a2044ece57edef806ab9c",
+      "combinedSHA": "60d2028b1d6cbc0c6daa59d798804fa9faf88da06728be61d31a74767456cfc5",
+      "graphicChangedPixels": 2032,
+      "outsideChanged": 0,
+      "photoChanged": 0,
+      "graphicRects": [
+        [
+          62,
+          136,
+          272,
+          174
+        ]
+      ],
+      "photos": [
+        {
+          "xref": 683,
+          "decodedSHA": "66fa2fefcdd138bcbbd8a1e1d4eba8f8eff4f7a1629bb0d1711adeaf6f985eb0",
+          "sourceBox": [
+            208.8000030517578,
+            199.67999267578125,
+            304.79998779296875,
+            327.8399963378906
+          ],
+          "interiorPixelBox": [
+            317,
+            303,
+            461,
+            496
+          ]
+        },
+        {
+          "xref": 684,
+          "decodedSHA": "1710dd535a348920b7374ed56865b179939c5114aeeb0866232f351f8a09c534",
+          "sourceBox": [
+            108.4800033569336,
+            199.67999267578125,
+            204.48001098632812,
+            327.8399963378906
+          ],
+          "interiorPixelBox": [
+            165,
+            303,
+            309,
+            496
+          ]
+        },
+        {
+          "xref": 685,
+          "decodedSHA": "2e087ea33a4c6f1a4c9417ae876501fe7bfb093dd8160d4a8ee3acd09fdd090e",
+          "sourceBox": [
+            309.1199951171875,
+            199.67999267578125,
+            405.1199951171875,
+            327.8399963378906
+          ],
+          "interiorPixelBox": [
+            469,
+            303,
+            613,
+            496
+          ]
+        },
+        {
+          "xref": 686,
+          "decodedSHA": "83eb9413574e73b7a1cfbf3f7d7a030dbe011a43eb0c96acee36e47b8669caaa",
+          "sourceBox": [
+            408.9599914550781,
+            199.67999267578125,
+            504.9599914550781,
+            327.8399963378906
+          ],
+          "interiorPixelBox": [
+            620,
+            303,
+            765,
+            496
+          ]
+        },
+        {
+          "xref": 687,
+          "decodedSHA": "c66f23b562846f664265b2285c4aa7ddbc2b0686eb7c22c0842e738c0812d40a",
+          "sourceBox": [
+            109.44000244140625,
+            418.5599670410156,
+            205.44000244140625,
+            546.719970703125
+          ],
+          "interiorPixelBox": [
+            166,
+            635,
+            311,
+            828
+          ]
+        },
+        {
+          "xref": 688,
+          "decodedSHA": "f8f00fe743dfde134bee8273e10d028d3551196f44ce4e7224fd8be78847c906",
+          "sourceBox": [
+            409.44000244140625,
+            418.5599670410156,
+            505.91998291015625,
+            546.719970703125
+          ],
+          "interiorPixelBox": [
+            621,
+            635,
+            766,
+            828
+          ]
+        },
+        {
+          "xref": 689,
+          "decodedSHA": "beac1a4e8c3d4b1cd960b75a024569ccdb5cd295941c936a529baed2ea008e6d",
+          "sourceBox": [
+            209.27999877929688,
+            418.5599670410156,
+            305.760009765625,
+            546.719970703125
+          ],
+          "interiorPixelBox": [
+            318,
+            635,
+            463,
+            828
+          ]
+        },
+        {
+          "xref": 690,
+          "decodedSHA": "47b0db49849798ca2bd9c22a1d30d2a872febc2a7d9f8678b7ad2d0cd6d2f1bb",
+          "sourceBox": [
+            309.6000061035156,
+            418.5599670410156,
+            405.6000061035156,
+            546.719970703125
+          ],
+          "interiorPixelBox": [
+            470,
+            635,
+            614,
+            828
+          ]
+        }
+      ],
+      "bodyRows": [
+        {
+          "ordinal": 0,
+          "rawSourceSHA": "776db068e902d3576b837231a4604ca8bfc3e90b73c9005e4a51a885e80c5f97",
+          "logicalSource": "Vacuum Chamber Preventive Maintenance Procedure to Wet Clean TEL OXS Modules",
+          "logicalSourceSHA": "e4f7eadad43c336d48b59c26c42cafefc147490ab3790ff5c848312b82cd6302",
+          "target": "TEL OXS 模組濕式清潔的真空腔室預防保養程序",
+          "targetSHA": "2fe88ac8f4cd1255ddc086083db6fc44d464e2926c66d2cea1f625e6a34d2652",
+          "role": "actual-recovered-source",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 1,
+          "rawSourceSHA": "514559417b279dde6f956a9348cfd0cca06d5f8b720424a73b47bc4b9caee62b",
+          "logicalSource": "Page 5 of 7",
+          "logicalSourceSHA": "514559417b279dde6f956a9348cfd0cca06d5f8b720424a73b47bc4b9caee62b",
+          "target": "第 5 頁，共 7 頁",
+          "targetSHA": "cbc19d834820be1e2088467643cdeea41c9f55c9d750f76d54b8e1550900fb8d",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 2,
+          "rawSourceSHA": "b69cf21fc422c69259c184ac4ce6f7e94b2e7d16c75fcb578785c79efb7ca4ba",
+          "logicalSource": "4.0 Cleaning Process (Continued)",
+          "logicalSourceSHA": "20b18654e88835414fb04e7856cdde69303a1e87207c58170d515d7df9c2f0e5",
+          "target": "4.0 清潔程序（續）",
+          "targetSHA": "de4b85c634308df1142b43842b82c211688c430365f31729a986c9efea99583a",
+          "role": "actual-recovered-source",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 3,
+          "rawSourceSHA": "3cfcdad8f284c6fd5fd145d0fb75de14234817f8382ba03c817450c14e682e1e",
+          "logicalSource": "ScrubBELT® Assembly: Locate the RED identifier inside the ScrubBELT® (HT4580DW-1) and insert the tip of the ScrubWRIGHT™ (FTPEN-1). Stretch the ScrubBELT® until it fits over the ScrubWRIGHT™, the ScrubWRIGHT™ is spring-loaded allowing for a perfect fit.",
+          "logicalSourceSHA": "3fe1e9a1e98dbd5424b94fba8e4bf9ac1bc58bfb53ed55e7b4c1bdc774285c42",
+          "target": "ScrubBELT® 組裝：找到 ScrubBELT®（HT4580DW-1）內部的紅色標記，插入 ScrubWRIGHT™（FTPEN-1）的尖端。拉伸 ScrubBELT® 直到它套合 ScrubWRIGHT™；ScrubWRIGHT™ 採彈簧加壓設計，可使其貼合。",
+          "targetSHA": "02eaa3185893907703c495e6c63243c2c8a96048352a4c4104fb5d2436b1e433",
+          "role": "actual-recovered-source",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 4,
+          "rawSourceSHA": "eb2916714db67f2fbdbefa4aa3de41862870cd17e6634be02c844d914427dc8c",
+          "logicalSource": "Corner and Tight Areas Around Edge of ESC Cleaning: Utilize the ScrubWRIGHT™ (FTPEN-1) with the 800 Grit Diamond ScrubBELT® (HT4580DW-1) to clean corners, tight areas and the edge around the ESC. Apply only light pressure with the ScrubWRIGHT™ and ScrubBELT® for effective cleaning.",
+          "logicalSourceSHA": "597db6794f1873908a90cfc5406dc1b06988a67352ce5696a4c09bd6548f3e3e",
+          "target": "ESC 周邊角落及狹窄區域清潔：使用 ScrubWRIGHT™（FTPEN-1）搭配 800 Grit Diamond ScrubBELT®（HT4580DW-1），清潔角落、狹窄區域及 ESC 周圍邊緣。使用 ScrubWRIGHT™ 與 ScrubBELT® 時僅需輕壓即可有效清潔。",
+          "targetSHA": "57be7546c18e532f6a15fb9f06fa374c5ea0c24351ea83ceca195ec765705d0f",
+          "role": "actual-recovered-source",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 5,
+          "rawSourceSHA": "e74618d4f9bca0a110db2900afd44c7508b9f50737152aedca0b9ba5d6f18c4c",
+          "logicalSource": "Note: When the ScrubBELT® (HT4580DW-1) appears worn near edge of the ScrubWRIGHT® Pen, rotate the ScrubBELT® approximately ¼ inch to expose an unused area.",
+          "logicalSourceSHA": "e74618d4f9bca0a110db2900afd44c7508b9f50737152aedca0b9ba5d6f18c4c",
+          "target": "注意：當 ScrubBELT® 研磨帶（HT4580DW-1）靠近 ScrubWRIGHT® Pen 清潔研磨筆邊緣處出現磨耗時，將 ScrubBELT® 研磨帶轉動約 ¼ inch，露出尚未使用的區域。",
+          "targetSHA": "264e7ac7763dde7b96436aba3b914222b01f00e3e2971e811073eed93d8bdcfa",
+          "role": "actual-selected-current",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 6,
+          "rawSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "logicalSource": "This Document is for Reference Only",
+          "logicalSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "target": "本文件僅供參考",
+          "targetSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 7,
+          "rawSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "logicalSource": "www.foamtecintlwcc.com",
+          "logicalSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "target": "www.foamtecintlwcc.com",
+          "targetSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "role": "original-literal-unchanged",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 8,
+          "rawSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "logicalSource": "*TEL OXS® is a registered trademark of Tokyo Electron Limited.",
+          "logicalSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "target": "* TEL OXS® 是 Tokyo Electron Limited（東京威力科創）的註冊商標。",
+          "targetSHA": "a207531c446ecf9ed8a48a60bcbb4e7508087614cca54e2c88c521e0a273786e",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        }
+      ],
+      "imageRows": [
+        {
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "owner": "vector-wordmark",
+          "operatorSHA": "e1fcb3f5094d5dcc6dc9883c59d6c39e5e17faeee9dcea16f053c4921ba674f4",
+          "box": [
+            62,
+            136,
+            272,
+            174
+          ]
+        },
+        {
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "owner": "vector-wordmark",
+          "operatorSHA": "e1fcb3f5094d5dcc6dc9883c59d6c39e5e17faeee9dcea16f053c4921ba674f4",
+          "box": [
+            62,
+            136,
+            272,
+            174
+          ]
+        }
+      ]
+    },
+    {
+      "page": 6,
+      "oldBodySHA": "cfce7b9075f67da6989668e7bd713fa58760029a0ac7395f850d5150806e978a",
+      "oldImageSHA": "76abf34b808a9195ea9f671790707a544498a9f9edbd6f8e38f3d20d39f62760",
+      "priorPlaced": [
+        1,
+        3,
+        5
+      ],
+      "priorHeld": [
+        {
+          "state": "style-unresolved",
+          "body": [
+            7
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            0
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            2
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            6
+          ],
+          "image": []
+        }
+      ],
+      "newPlaced": [
+        0,
+        2,
+        6,
+        7
+      ],
+      "beforeSHA": "0d96d499de85c08792efea9bb6c3a53b9cd2301209994567b70c4bd3691fcf53",
+      "previousVisualSHA": "68a11a50e81e580cd23d8aa149bc4f69aa5db23392e68153cd04cf1eb7b75430",
+      "bodyHostSHA": "414d1c388c5d070b9471612ae64eab419270c65a47320e3835cda5cb15f212e2",
+      "graphicHostSHA": "37717d99705910e2c78c6c434dbd80170883e839547cd70de111643c8a0fd2cf",
+      "combinedSHA": "b0961c1022de4d54e80143726fc875121f944fa902e8b3ef0bfb2f8e04a90100",
+      "graphicChangedPixels": 2032,
+      "outsideChanged": 0,
+      "photoChanged": 0,
+      "graphicRects": [
+        [
+          62,
+          136,
+          272,
+          174
+        ]
+      ],
+      "photos": [
+        {
+          "xref": 629,
+          "decodedSHA": "0d522759cc5bf6bc48d16d764af68cc322d66a0458edf5d65b8d8265b9929a5f",
+          "sourceBox": [
+            308.1600036621094,
+            231.84002685546875,
+            498.239990234375,
+            484.8000183105469
+          ],
+          "interiorPixelBox": [
+            467,
+            352,
+            754,
+            734
+          ]
+        },
+        {
+          "xref": 630,
+          "decodedSHA": "41067daa5152836e3ee6ed6d6ba09d550c65082c9b9fea8edea4a9ee5302d98a",
+          "sourceBox": [
+            108.95999908447266,
+            231.84002685546875,
+            298.55999755859375,
+            484.8000183105469
+          ],
+          "interiorPixelBox": [
+            166,
+            352,
+            452,
+            734
+          ]
+        }
+      ],
+      "bodyRows": [
+        {
+          "ordinal": 0,
+          "rawSourceSHA": "776db068e902d3576b837231a4604ca8bfc3e90b73c9005e4a51a885e80c5f97",
+          "logicalSource": "Vacuum Chamber Preventive Maintenance Procedure to Wet Clean TEL OXS Modules",
+          "logicalSourceSHA": "e4f7eadad43c336d48b59c26c42cafefc147490ab3790ff5c848312b82cd6302",
+          "target": "TEL OXS 模組濕式清潔的真空腔室預防保養程序",
+          "targetSHA": "2fe88ac8f4cd1255ddc086083db6fc44d464e2926c66d2cea1f625e6a34d2652",
+          "role": "actual-recovered-source",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 1,
+          "rawSourceSHA": "8490bb402499a79af65e6d9170ac3e792d23877c437967c67d92ecab5d67479e",
+          "logicalSource": "Page 6 of 7",
+          "logicalSourceSHA": "8490bb402499a79af65e6d9170ac3e792d23877c437967c67d92ecab5d67479e",
+          "target": "第 6 頁，共 7 頁",
+          "targetSHA": "8f279d4e20bd9c454acf52db9eeec9c7bd9d689b0bbea46a78822dd0a8c5fbe7",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 2,
+          "rawSourceSHA": "b69cf21fc422c69259c184ac4ce6f7e94b2e7d16c75fcb578785c79efb7ca4ba",
+          "logicalSource": "4.0 Cleaning Process (Continued)",
+          "logicalSourceSHA": "20b18654e88835414fb04e7856cdde69303a1e87207c58170d515d7df9c2f0e5",
+          "target": "4.0 清潔程序（續）",
+          "targetSHA": "de4b85c634308df1142b43842b82c211688c430365f31729a986c9efea99583a",
+          "role": "actual-recovered-source",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 3,
+          "rawSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "logicalSource": "This Document is for Reference Only",
+          "logicalSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "target": "本文件僅供參考",
+          "targetSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 4,
+          "rawSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "logicalSource": "www.foamtecintlwcc.com",
+          "logicalSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "target": "www.foamtecintlwcc.com",
+          "targetSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "role": "original-literal-unchanged",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 5,
+          "rawSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "logicalSource": "*TEL OXS® is a registered trademark of Tokyo Electron Limited.",
+          "logicalSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "target": "* TEL OXS® 是 Tokyo Electron Limited（東京威力科創）的註冊商標。",
+          "targetSHA": "a207531c446ecf9ed8a48a60bcbb4e7508087614cca54e2c88c521e0a273786e",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 6,
+          "rawSourceSHA": "4269490199ac65b31b7bb245f5e45ec35027bd1bcdcc1a5e4dbbd399999c57e0",
+          "logicalSource": "Visual Inspection: Use the Black PolyCHECK® Wiper (HT5291K) for a “GO/NO-GO” test around the ESC. If the PolyCHECK® shows any residue, continue cleaning the ESC with MiraSAT® Wipes. Once PolyCHECK® shows no more residue, follow up with a MiraSAT® (HT5790S100) to ensure complete cleaning.",
+          "logicalSourceSHA": "56990213cf4122cbd8d7f38671833a956fffb838aa5594f1f3139c8f7968591f",
+          "target": "目視檢查：使用黑色 PolyCHECK® 擦拭布（HT5291K）在 ESC 周圍做「GO/NO-GO」測試。如果 PolyCHECK® 顯示有任何殘留物，繼續使用 MiraSAT® 擦拭布清潔 ESC。當 PolyCHECK® 不再顯示殘留物後，再以 MiraSAT®（HT5790S100）擦拭，確認清潔完成。",
+          "targetSHA": "61467f43496190f160c44f1a7dc7aa083370b9ea9e8cb7e980c0c296dfe5b7a0",
+          "role": "actual-recovered-source",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 7,
+          "rawSourceSHA": "c2561c860bc3bb00305e3240b1f59a1c4bb2c55ab73607300ba2fb733b9cd5b5",
+          "logicalSource": "Note: Before installing any parts from the kit into the chamber, use a MiraSAT® to perform a final wipedown to ensure parts are clean. Always perform a final wipedown using a MiraSAT® before closing the chamber.",
+          "logicalSourceSHA": "c2561c860bc3bb00305e3240b1f59a1c4bb2c55ab73607300ba2fb733b9cd5b5",
+          "target": "備註：將套件中的任何零件裝入腔室前，使用 MiraSAT® 進行最終擦拭，以確保零件潔淨。關閉腔室之前，務必使用 MiraSAT® 進行最終擦拭。",
+          "targetSHA": "f631fc1278941205251048eb892379c3a529fcac474b32fab06056d75ddecc80",
+          "role": "actual-selected-current",
+          "oldUnresolved": false
+        }
+      ],
+      "imageRows": [
+        {
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "owner": "vector-wordmark",
+          "operatorSHA": "e1fcb3f5094d5dcc6dc9883c59d6c39e5e17faeee9dcea16f053c4921ba674f4",
+          "box": [
+            62,
+            136,
+            272,
+            174
+          ]
+        },
+        {
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "owner": "vector-wordmark",
+          "operatorSHA": "e1fcb3f5094d5dcc6dc9883c59d6c39e5e17faeee9dcea16f053c4921ba674f4",
+          "box": [
+            62,
+            136,
+            272,
+            174
+          ]
+        }
+      ]
+    },
+    {
+      "page": 7,
+      "oldBodySHA": "8c4a0c7689cfc30266d86273b2eb6423c89c6478a7b377e676576e9df8cea776",
+      "oldImageSHA": "dacf78874948579a337ef36796ed9509941eb61af57f812fe0b4b188dd63236f",
+      "priorPlaced": [
+        1,
+        2,
+        3,
+        6,
+        8,
+        10
+      ],
+      "priorHeld": [
+        {
+          "state": "output-reading-pending",
+          "body": [
+            0
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            4
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            5
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            7
+          ],
+          "image": []
+        },
+        {
+          "state": "output-reading-pending",
+          "body": [
+            11
+          ],
+          "image": []
+        }
+      ],
+      "newPlaced": [
+        0,
+        5,
+        7,
+        11,
+        4
+      ],
+      "beforeSHA": "38bb2ffd3a02441fa2cd890c8e3c1d72c3a1eac09e0d6b47e3b84d62dfcdf61f",
+      "previousVisualSHA": "44952d3dcae3e92098b00bc72e0d1f33ff3804a9b83d2c97fbbd7ee4c6b5c252",
+      "bodyHostSHA": "50f5e707ff85d04d08f8b21cf1f0de5fe3eb255ce439c4d1f03fd8272d6d0b48",
+      "graphicHostSHA": "48d5d523bc7216de787f809f441b2cfe85b6e9e75ea322852d2b9ba8ac1a95cb",
+      "combinedSHA": "e941c2d35b3d9c7141109ba71b5d20d67ae46cf778a3f714609122e4aab5081f",
+      "graphicChangedPixels": 2032,
+      "outsideChanged": 0,
+      "photoChanged": 0,
+      "graphicRects": [
+        [
+          62,
+          136,
+          272,
+          174
+        ]
+      ],
+      "photos": [
+        {
+          "xref": 564,
+          "decodedSHA": "585898d9b235bf4fcf3cc316218138d2e9ccefdfa357545603f68209bb54032a",
+          "sourceBox": [
+            108.4800033569336,
+            448.79998779296875,
+            213.1199951171875,
+            588
+          ],
+          "interiorPixelBox": [
+            165,
+            680,
+            322,
+            890
+          ]
+        },
+        {
+          "xref": 565,
+          "decodedSHA": "736d167a8bbf2f41b1db0c9102548aa8f938c3bf090e7b040a82107329d1ce91",
+          "sourceBox": [
+            217.44000244140625,
+            448.79998779296875,
+            322.08001708984375,
+            588
+          ],
+          "interiorPixelBox": [
+            330,
+            680,
+            488,
+            890
+          ]
+        },
+        {
+          "xref": 566,
+          "decodedSHA": "4b308b8749a085fe3f62b7081e353dfc094f2c36f87597b49632b4c726983443",
+          "sourceBox": [
+            108.95999908447266,
+            246.24000549316406,
+            213.60000610351562,
+            385.44000244140625
+          ],
+          "interiorPixelBox": [
+            166,
+            374,
+            323,
+            584
+          ]
+        },
+        {
+          "xref": 567,
+          "decodedSHA": "1a28849d53e69f7e57c0e6df11be509a1b0d2f45cc6579c626d6a1389a05a0b7",
+          "sourceBox": [
+            217.9199981689453,
+            246.24000549316406,
+            322.55999755859375,
+            385.44000244140625
+          ],
+          "interiorPixelBox": [
+            331,
+            374,
+            488,
+            584
+          ]
+        },
+        {
+          "xref": 568,
+          "decodedSHA": "5a4ffe50b75479cdb78b3bb8534473e661b017d71388b4f9118d339e3a642d4a",
+          "sourceBox": [
+            326.3999938964844,
+            246.24000549316406,
+            431.03997802734375,
+            385.44000244140625
+          ],
+          "interiorPixelBox": [
+            495,
+            374,
+            653,
+            584
+          ]
+        },
+        {
+          "xref": 569,
+          "decodedSHA": "22c7b17d64b704a85103c3bac71a363e7191180a824826002893e2a82367e58c",
+          "sourceBox": [
+            326.3999938964844,
+            448.79998779296875,
+            431.03997802734375,
+            588
+          ],
+          "interiorPixelBox": [
+            495,
+            680,
+            653,
+            890
+          ]
+        }
+      ],
+      "bodyRows": [
+        {
+          "ordinal": 0,
+          "rawSourceSHA": "776db068e902d3576b837231a4604ca8bfc3e90b73c9005e4a51a885e80c5f97",
+          "logicalSource": "Vacuum Chamber Preventive Maintenance Procedure to Wet Clean TEL OXS Modules",
+          "logicalSourceSHA": "e4f7eadad43c336d48b59c26c42cafefc147490ab3790ff5c848312b82cd6302",
+          "target": "TEL OXS 模組濕式清潔的真空腔室預防保養程序",
+          "targetSHA": "2fe88ac8f4cd1255ddc086083db6fc44d464e2926c66d2cea1f625e6a34d2652",
+          "role": "actual-recovered-source",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 1,
+          "rawSourceSHA": "4a43556995bdf31fa9dfa94f2387ba900b0323b9738627d588036aa25a9b6431",
+          "logicalSource": "Page 7 of 7",
+          "logicalSourceSHA": "4a43556995bdf31fa9dfa94f2387ba900b0323b9738627d588036aa25a9b6431",
+          "target": "第 7 頁，共 7 頁",
+          "targetSHA": "c801715c96d7b29c2427e2bddaafa3a18568ce6672784ce31df552ce7a123553",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 2,
+          "rawSourceSHA": "0875b891e3f35e5ce923d1afd807633775f2bd1fc029e0541bd74fc5219849ed",
+          "logicalSource": "5.0 Final Cleaning Steps",
+          "logicalSourceSHA": "0875b891e3f35e5ce923d1afd807633775f2bd1fc029e0541bd74fc5219849ed",
+          "target": "5.0 最後清潔步驟",
+          "targetSHA": "bb3f887f77aa28611b5ce940d9f8497ab99b5fc051b869f1106cf7700d06620c",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 3,
+          "rawSourceSHA": "8219efad3932617c1683b8ca3e5f9e3bddebd23e0e3fc105ac9233b05cdb434d",
+          "logicalSource": "6.0 Notes",
+          "logicalSourceSHA": "8219efad3932617c1683b8ca3e5f9e3bddebd23e0e3fc105ac9233b05cdb434d",
+          "target": "6.0 注意事項",
+          "targetSHA": "bbb8aad4c5609fdd1f2e8ee1b63376aebaa127e2351bc7ff5ba80a3c4ea30552",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 4,
+          "rawSourceSHA": "62824fc258c73de454f0b82d4be5cdc47cfd286740eb560040c5d654270aafc7",
+          "logicalSource": "Final Wipedown: Use Black PolyCHECK Wiper (HT5291K) as a “GO/NOGO” test around the load lock chamber, then use a MiraSAT® as a final wipe.",
+          "logicalSourceSHA": "62824fc258c73de454f0b82d4be5cdc47cfd286740eb560040c5d654270aafc7",
+          "target": "最終擦拭：使用黑色 PolyCHECK 擦拭布（HT5291K）在裝卸載鎖腔周圍進行「GO/NOGO」測試，再使用 MiraSAT® 進行最後擦拭。",
+          "targetSHA": "b53c2ce3718a4895fd3d0b0ad6a9171ee6a6a5dbaab88a287c7edd05af2c7477",
+          "role": "actual-selected-current",
+          "oldUnresolved": true
+        },
+        {
+          "ordinal": 5,
+          "rawSourceSHA": "adb314426bc9718ecca891700b20dbf691de82783d345654367e8e3e1fa7d2b5",
+          "logicalSource": "Load Lock Area Cleaning: Wipedown load lock area with a MiraSAT® (HT5790S100) using proper HPM wiping techniques, top-to-bottom, back-to-front.",
+          "logicalSourceSHA": "6ee07e02341fa1ddb02e63ff415f67fa2588196d156fd46459424901bd052724",
+          "target": "裝卸載鎖腔區域清潔：使用 MiraSAT® 擦拭布（HT5790S100），依照正確的 HPM 擦拭手法，由上往下、由後往前擦拭裝卸載鎖腔區域。",
+          "targetSHA": "bef58637fa1116d6e64bb07b6cb0c1cb16ba4d57d5f652eb1fe21a8283079af5",
+          "role": "actual-recovered-source",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 6,
+          "rawSourceSHA": "c95304d376f44c7608a2f6ff73332252909529235db263c84f9452c390769f27",
+          "logicalSource": "Ensure all procedures are conducted in accordance with manufacturer and safety guidelines.",
+          "logicalSourceSHA": "c95304d376f44c7608a2f6ff73332252909529235db263c84f9452c390769f27",
+          "target": "確保所有程序均依照製造商及安全指引進行。",
+          "targetSHA": "e965bdd4c8c4fd1337420272ac32cc77e2ed97d54d8c8ddaea6986d1b0356310",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 7,
+          "rawSourceSHA": "b1149a5c8e1e915b8a4c532342122cb6e83bde81d73c101736ef3b9e8d5f5817",
+          "logicalSource": "The described materials and steps are specifically designed to reduce tool downtime and improve maintenance outcomes.",
+          "logicalSourceSHA": "876c58dc15507c697c9a6bfc5e74e9ce4aa22a930db4193d4970b18ac0ef00e5",
+          "target": "上述材料與步驟專為縮短機台停機時間及改善維護結果而設計。",
+          "targetSHA": "959100796a303bc0a32245abe50a084b051621b009a6f6ddbabd75f5b0639165",
+          "role": "actual-recovered-source",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 8,
+          "rawSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "logicalSource": "This Document is for Reference Only",
+          "logicalSourceSHA": "789b11334ac650ad0776bcf0d7982dcb2a1481b01b82dd23c7ee41c125b27103",
+          "target": "本文件僅供參考",
+          "targetSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 9,
+          "rawSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "logicalSource": "www.foamtecintlwcc.com",
+          "logicalSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "target": "www.foamtecintlwcc.com",
+          "targetSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+          "role": "original-literal-unchanged",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 10,
+          "rawSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "logicalSource": "*TEL OXS® is a registered trademark of Tokyo Electron Limited.",
+          "logicalSourceSHA": "4537665e9932ed6008725092fd10ebf033e134712b6f0f7f2222898bd4a78a4b",
+          "target": "* TEL OXS® 是 Tokyo Electron Limited（東京威力科創）的註冊商標。",
+          "targetSHA": "a207531c446ecf9ed8a48a60bcbb4e7508087614cca54e2c88c521e0a273786e",
+          "role": "actual-prior-visible-readback",
+          "oldUnresolved": false
+        },
+        {
+          "ordinal": 11,
+          "rawSourceSHA": "3a56a6028a88cd61e3c66f8aa7a541db368cf05c521f536d920387a6b86096e8",
+          "logicalSource": "Note: Prior to opening load lock chamber, use one (1) MiraSAT® (HT5790S100) to wipe down lid of chamber. This will remove particles from the lid of the chamber to prevent them from falling into the chamber when lid is opened.",
+          "logicalSourceSHA": "661c7b624cb322e8f4e9d37ccfe18bd99cbdb60d6bbdc81136e8e3b673f73bf1",
+          "target": "注意：開啟裝卸載鎖腔前，使用一（1）張 MiraSAT® 擦拭布（HT5790S100）擦拭腔室上蓋。這可清除上蓋上的微粒，防止上蓋開啟時微粒掉入腔室。",
+          "targetSHA": "41b5304824505eed18f92cb0705b37aa55ea360803cad87f1df13ed0243abd0d",
+          "role": "actual-recovered-source",
+          "oldUnresolved": true
+        }
+      ],
+      "imageRows": [
+        {
+          "source": "Foamtec International",
+          "target": "豐美國際",
+          "owner": "vector-wordmark",
+          "operatorSHA": "e1fcb3f5094d5dcc6dc9883c59d6c39e5e17faeee9dcea16f053c4921ba674f4",
+          "box": [
+            62,
+            136,
+            272,
+            174
+          ]
+        },
+        {
+          "source": "Wilshire Contamination Control Division",
+          "target": "Wilshire 污染管制部",
+          "owner": "vector-wordmark",
+          "operatorSHA": "e1fcb3f5094d5dcc6dc9883c59d6c39e5e17faeee9dcea16f053c4921ba674f4",
+          "box": [
+            62,
+            136,
+            272,
+            174
+          ]
+        }
+      ]
+    }
+  ]
+}

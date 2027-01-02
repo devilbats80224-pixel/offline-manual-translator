@@ -1,7 +1,7 @@
 import {pdfjs} from './read.mjs';
 import {pipePDF} from './layout.mjs';
 
-const MAX_BYTES=64*1024*1024;
+import {openLocalPdfBlob} from './local-pdf-range-source.mjs';
 export function initFinishedPair(){
  const $=id=>document.getElementById('pair-'+id);
  const root=document.getElementById('finished-pair'),source=$('source'),translation=$('translation'),
@@ -27,8 +27,12 @@ export function initFinishedPair(){
   try{
    const pages=await Promise.all(pdfs.map(pdf=>pdf.getPage(number)));
    if(version!==pairVersion||rendering!==renderVersion)return;
-   const original=pages[0].getViewport({scale:1});
-   const scale=Math.min(2,1600/Math.max(original.width,original.height));
+   const [original,translated]=pages.map(p=>p.getViewport({scale:1}));
+   if(original.rotation!==translated.rotation||Math.abs(original.width-translated.width)>0.5||Math.abs(original.height-translated.height)>0.5){say('第 '+number+' 頁的尺寸或方向不同，無法對照。');return;}
+   // Render at the actual available display width and device density. The
+   // page itself and the native browser allocation decide the usable size.
+   const displayWidth=stage.getBoundingClientRect().width||root.getBoundingClientRect().width||original.width;
+   const scale=displayWidth*(globalThis.devicePixelRatio||1)/original.width;
    const buffers=pages.map((pdfPage)=>{
     const canvas=document.createElement('canvas'),viewport=pdfPage.getViewport({scale});
     canvas.width=Math.max(1,Math.ceil(viewport.width));canvas.height=Math.max(1,Math.ceil(viewport.height));
@@ -60,22 +64,13 @@ export function initFinishedPair(){
   if(working)return;
   reset();const version=pairVersion,files=[source.files[0],translation.files[0]];
   if(files.some(file=>!file)){say('請同時選擇原文 PDF 和譯文 PDF。');return;}
-  if(files.some(file=>file.size>MAX_BYTES)){say('每份 PDF 上限為 64 MiB。');return;}
-  working=true;open.disabled=true;say('正在核對頁數和頁面尺寸…');
+  working=true;open.disabled=true;say('正在核對頁數…');
   try{
-   const data=await Promise.all(files.map(file=>file.arrayBuffer()));
-   if(version!==pairVersion)return;
-   documents=data.map(bytes=>pdfjs.getDocument({...pipePDF(),data:new Uint8Array(bytes)}));
+   documents=files.map(file=>openLocalPdfBlob(file,{PDFDataRangeTransport:pdfjs.PDFDataRangeTransport,getDocument:pdfjs.getDocument,options:pipePDF()}));
    const pdfs=await Promise.all(documents.map(task=>task.promise));
    if(version!==pairVersion)return;
    const total=pdfs[0].numPages;
    if(total!==pdfs[1].numPages)throw new Error('兩份 PDF 頁數不同，無法逐頁對照。');
-   for(let n=1;n<=total;n++){
-    const [a,b]=(await Promise.all(pdfs.map(pdf=>pdf.getPage(n)))).map(p=>p.getViewport({scale:1}));
-    if(version!==pairVersion)return;
-    if(a.rotation!==b.rotation||Math.abs(a.width-b.width)>0.5||Math.abs(a.height-b.height)>0.5)
-     throw new Error('第 '+n+' 頁的尺寸或方向不同，無法對照。');
-   }
    const options=document.createDocumentFragment();
    for(let n=1;n<=total;n++)options.append(new Option(String(n),String(n)));
    page.append(options);page.disabled=false;range.value='50';split();

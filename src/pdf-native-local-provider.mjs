@@ -13,7 +13,7 @@ const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256
 // Build one immutable reviewed result or no-op. No cached canonical PDFs,
 // externally supplied content, caller-provided proofs or protected writes.
 export async function produceLocalNativeReplacement({source,sourceSha,plan,allPageUnits,open,createCanvas,OPS,opaquePaperReview=false,signal,onMemory,fractionalPreview=false,onFractional,fractionalOriginalWitness,onPhase,ownershipChild}={}){
- if(signal?.aborted||!(source instanceof Uint8Array)||source.length<14||source.length>8*1024*1024)return null;
+ if(signal?.aborted||!(source instanceof Uint8Array)||source.length<14)return null;
  const sealed=source.slice();
  let intent,units,sourceCache,omission;try{intent=structuredClone(plan);units=structuredClone(allPageUnits);}catch{return null;}
  const note=phase=>{try{onPhase?.(phase);}catch{/* Phase observation cannot affect acceptance. */}};

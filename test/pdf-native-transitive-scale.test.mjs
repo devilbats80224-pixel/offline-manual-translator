@@ -148,7 +148,7 @@ test('fused measured scan rejects matching-but-translucent exterior and actual t
   const s=setup({mode,bad});assert.equal(await captureNativeTransitiveScale({...s,width,height,group}),null);assert.equal(s.metrics().live,0);
  }
  const s=setup({mode:'ownership'}),cap=await captureNativeTransitiveScale({...s,width,height,group,timing:true});
- assert.ok(cap);const m=cap.stats().timing;assert.equal(m.renderedPlanes,4);for(const k of ['renderMs','readbackMs','compareMs'])assert.ok(Number.isSafeInteger(m[k])&&m[k]>=0);
+ assert.ok(cap);const m=cap.stats().timing;assert.equal(m.renderedPlanes,4);for(const k of ['renderMs','readbackMs','compareMs','archiveAddMs','baselineReadMs','exteriorCompareMs','interiorCompareMs','roiMaterializeMs'])assert.ok(Number.isSafeInteger(m[k])&&m[k]>=0);
  cap.close();
 });
 
@@ -309,4 +309,149 @@ test('full native proof initializes readback-friendly canvas context before firs
   assert.equal(s.metrics().peak,1);assert.equal(s.metrics().live,0);
   cap?.close();
  }
+});
+
+test('fully interior exact retained reads elide the redundant root decode but partial, exterior and foreign changes remain exact',async()=>{
+ for(const mode of ['ownership','final']){
+  const s=setup({mode}),cap=await captureNativeTransitiveScale({...s,width,height,group});
+  assert.ok(cap);
+  const reader=cap.readers[mode==='ownership'?2:1],source=s.set[mode==='ownership'?2:1],before=cap.stats().elidedInteriorBaselineReads;
+  // Cross a source archive stripe boundary while entirely inside both axes.
+  for(const box of [[2,30,5,5],[1,21,7,18],[4,33,1,1]])assert.deepEqual(new Uint8ClampedArray(reader(...box)),source(...box));
+  assert.equal(cap.stats().elidedInteriorBaselineReads,before+3);
+  for(const box of [[0,30,5,5],[2,18,5,5],[0,0,9,32],[4,36,5,4]])assert.deepEqual(new Uint8ClampedArray(reader(...box)),source(...box));
+  assert.equal(cap.stats().elidedInteriorBaselineReads,before+3);
+  // Returned bytes are detached; no caller can alter the captured region.
+  const q=reader(2,30,5,5);q.fill(0);assert.deepEqual(new Uint8ClampedArray(reader(2,30,5,5)),source(2,30,5,5));
+  assert.equal(cap.stats().peakAppCanvases,1);assert.ok(cap.stats().peak<=cap.stats().limit);cap.close();assert.equal(cap.stats().bytes,0);assert.equal(reader(2,30,5,5),null);
+ }
+});
+
+test('actual timing-only scale detail measures every category without changing bytes or untimed clock use',async t=>{
+ let ticks=0;t.mock.method(performance,'now',()=>++ticks);
+ for(const mode of ['ownership','final']){
+  const before=ticks,plain=setup({mode}),untimed=await captureNativeTransitiveScale({...plain,width,height,group});
+  assert.ok(untimed);assert.equal(ticks,before);assert.equal(untimed.stats().timing,undefined);
+  const measured=setup({mode}),timed=await captureNativeTransitiveScale({...measured,width,height,group,timing:true});
+  assert.ok(timed);
+  for(const [i,read] of timed.readers.entries())for(const rect of [[0,0,width,32],[0,32,width,8],[2,30,5,5]])assert.deepEqual(read(...rect),untimed.readers[i](...rect));
+  const detail=timed.stats().timing;
+  for(const key of ['archiveAddMs','baselineReadMs','exteriorCompareMs','interiorCompareMs','roiMaterializeMs'])assert.ok(Number.isSafeInteger(detail[key])&&detail[key]>0,key);
+  assert.equal(timed.stats().peakAppCanvases,untimed.stats().peakAppCanvases);
+  timed.close();untimed.close();assert.equal(timed.stats().bytes,0);assert.equal(untimed.stats().bytes,0);
+ }
+});
+
+test('uniform baseline stripes intersecting the ROI avoid redundant source allocations at all five scales, with unchanged exact plane evidence',async()=>{
+ const W=64,H=96,G=[4,21,60,75],area=W*32*4;
+ // Middle stripe is nonuniform and carries actual old ink. The first and
+ // last stripes intersect this same target and are independently uniform.
+ for(const scale of [1,1.8,2.7,4,5]){
+  for(const failure of [null,'visual-exterior','final-exterior','final-interior','alpha']){
+   const original=canvasSource([10,45,old]),visible=canvasSource([14,45,chinese],...(failure==='visual-exterior'?[[0,24,foreign]]:[]),...(failure==='alpha'?[[15,50,[0,0,0,254]]]:[]));
+   const final=canvasSource([14,45,chinese],...(failure==='final-exterior'?[[63,70,foreign]]:[]),...(failure==='final-interior'?[[15,70,foreign]]:[]),...(failure==='alpha'?[[15,50,[0,0,0,254]]]:[]));
+   const paints=[original,visible,final];
+   let renders=0;
+   const planes=paints.map(paint=>({viewport:{width:W,height:H},page:{render({canvas}){renders++;canvas.paint=paint;return {promise:Promise.resolve()};}}}));
+   const createCanvas=(w,h)=>({width:w,height:h,getContext(){return {getImageData:(...r)=>({data:this.paint(...r)})};}});
+   const cap=await captureNativeTransitiveScale({planes,width:W,height:H,group:G,mode:'final',scale,binding,createCanvas});
+   assert.equal(!!cap,!failure);
+   if(!cap)continue;
+   assert.equal(renders,3);
+   // Before: zero bytes elided, since every stripe intersects the ROI.
+   // After: both independently uniform stripes on both comparison planes.
+   assert.equal(cap.stats().elidedBaselineBytes,4*area);
+   const [originalRead,visualRead,finalRead]=cap.readers;
+   const layer=bindExactTransitiveLayer(cap,{original:originalRead,visual:visualRead,final:finalRead,width:W,height:H,group:G,binding,scale});
+   assert.deepEqual(exactTransitiveProof(layer,{mode:'final',scale,binding}),{changed:2});
+   for(let y=0;y<H;y+=32)for(let i=0;i<3;i++)assert.deepEqual(new Uint8ClampedArray(cap.readers[i](0,y,W,32)),paints[i](0,y,W,32));
+   cap.close();assert.equal(cap.stats().bytes,0);
+  }
+ }
+});
+
+test('all five scales retain exact decoded source stripes across independent comparison planes with no more than existing budget',async()=>{
+ for(const mode of ['ownership','final'])for(const scale of [1,1.8,2.7,4,5]){
+  const s=setup({mode}),cap=await captureNativeTransitiveScale({...s,width,height,group,scale});
+  assert.ok(cap);
+  // Both source stripes are nonuniform; the second independent
+  // comparison reuses the same exact original bytes, not its output.
+  assert.equal(cap.stats().reusedBaselineStripeReads,2);
+  assert.equal(cap.stats().pairedBaselineHits,2);
+  assert.equal(cap.stats().pairedBaselineBytes,width*height*4);
+  assert.equal(cap.stats().baselineStripeScratchAllocations,1);
+  for(const [i,read] of cap.readers.entries())for(const xy of [[0,0,9,32],[0,32,9,8],[2,30,5,5]])assert.deepEqual(new Uint8ClampedArray(read(...xy)),s.set[i](...xy));
+  assert.ok(cap.stats().peak<=8*1024*1024);cap.close();assert.equal(cap.stats().bytes,0);
+ }
+});
+
+test('nonuniform complete exterior stripes compare each full source relation in a single exact batch at all proof scales',async()=>{
+ const W=64,H=96,G=[4,35,60,61];
+ for(const mode of ['ownership','final'])for(const scale of [1,1.8,2.7,4,5]){
+  const o=canvasSource([0,0,foreign],[63,95,foreign],[10,45,old]);
+  const retained=canvasSource([0,0,foreign],[63,95,foreign]),owned=canvasSource([10,45,old]),translated=canvasSource([0,0,foreign],[63,95,foreign],[14,45,chinese]);
+  const paints=mode==='ownership'?[o,owned,retained,retained]:[o,translated,translated];
+  const createCanvas=(w,h)=>({width:w,height:h,getContext(){return {getImageData:(...r)=>({data:this.paint(...r)})};}});
+  const planes=paints.map(paint=>({viewport:{width:W,height:H},page:{render({canvas}){canvas.paint=paint;return {promise:Promise.resolve()};}}}));
+  const cap=await captureNativeTransitiveScale({planes,width:W,height:H,group:G,mode,scale,binding,createCanvas});
+  assert.ok(cap);assert.equal(cap.stats().pairedExteriorBatchCalls,4);
+  for(let y=0;y<H;y+=32)for(let i=0;i<paints.length;i++)assert.deepEqual(new Uint8ClampedArray(cap.readers[i](0,y,W,32)),paints[i](0,y,W,32));
+  cap.close();assert.equal(cap.stats().bytes,0);
+ }
+});
+
+test('paired decoded source reuse is optional when idle budget cannot preserve full readback headroom',async()=>{
+ const {createNativeSourceRasterCache}=await import('../src/pdf-native-source-raster-cache.mjs');
+ for(const mode of ['ownership','final']){
+  const s=setup({mode}),open=()=>{},cache=createNativeSourceRasterCache({sourceSha:binding.sourceSha,pageNumber:binding.pageNumber,open,createCanvas:s.createCanvas,limit:256*1024});
+  for(const p of s.planes)p.viewport.transform=[1,0,0,-1,0,height];
+  const cap=await captureNativeTransitiveScale({...s,width,height,group,open,sourceCache:cache});
+  assert.ok(cap);assert.equal(cap.stats().pairedBaselineHits,0);assert.equal(cap.stats().pairedBaselineBytes,0);assert.equal(cap.stats().reusedBaselineStripeReads,4);
+  for(const [i,read] of cap.readers.entries())assert.deepEqual(new Uint8ClampedArray(read(0,0,width,32)),s.set[i](0,0,width,32));
+  assert.ok(cap.stats().peak<=256*1024);cap.close();cache.close();assert.equal(cap.stats().bytes,0);
+ }
+});
+
+test('dense original decode uses private compact run cache while every independent plane remains byte exact',async()=>{
+ const W=3060,H=320,G=[30,141,120,179],sc=4;
+ const images=Array.from({length:4},()=>new Uint8ClampedArray(W*H*4).fill(255));
+ const put=(img,x,y,v)=>img.set(v,(y*W+x)*4);
+ // Thousands of nonwhite pixels on each exterior stripe exceed the prior
+ // sparse source archive threshold. Their true runs still fit the same
+ // private decode arena without retaining another canvas or altering RGBA.
+ for(let stripe=0;stripe<10;stripe++)for(let dy=4;dy<16;dy++)for(let x=350;x<525;x++){
+  const color=[x%151,dy*13,91,255];for(const i of [0,2,3])put(images[i],x,stripe*32+dy,color);
+ }
+ put(images[0],40,150,old);put(images[1],40,150,old);
+ const source=img=>(x,y,w,h)=>{const result=new Uint8ClampedArray(w*h*4);for(let row=0;row<h;row++)result.set(img.subarray(((y+row)*W+x)*4,((y+row)*W+x+w)*4),row*w*4);return result;};
+ const paints=images.map(source);
+ const createCanvas=(w,h)=>({width:w,height:h,getContext(){return {getImageData:(...r)=>({data:this.paint(...r)})};}});
+ const make=()=>paints.map(paint=>({viewport:{width:W,height:H},page:{render({canvas}){canvas.paint=paint;return {promise:Promise.resolve()};}}}));
+ const input={width:W,height:H,group:G,mode:'ownership',scale:sc,binding,createCanvas},cap=await captureNativeTransitiveScale({...input,planes:make()});
+ assert.ok(cap);assert.ok(cap.stats().pairedPackedHits>0,'real compact cache hits, not raw-prefix or absent route');assert.ok(cap.stats().pairedPackedBytes>0);
+ assert.ok(cap.stats().pairedBaselineBytes<=2*1024*1024);assert.ok(cap.stats().peak<=8*1024*1024);assert.equal(cap.stats().peakAppCanvases,1);
+ for(let y=0;y<H;y+=32)for(let i=0;i<4;i++)assert.deepEqual(new Uint8ClampedArray(cap.readers[i](0,y,W,32)),paints[i](0,y,W,32));
+ cap.close();assert.equal(cap.stats().bytes,0);
+ // Any changed neighbor word (even alpha only) must fail despite cached original decode.
+ const at=(9*32+10)*W*4+351*4+3;images[2][at]=254;
+ assert.equal(await captureNativeTransitiveScale({...input,planes:make()}),null);
+});
+
+test('dense exact reopened source exceeding 8 MiB uses geometry-accounted archive instead of a proof hold',async()=>{
+ const width=1800,height=1800,group=[1,1,8,8],viewport={width,height,transform:[1,0,0,-1,0,height]};
+ const source=(target=false,foreignChanged=false)=>(x,y,w,h)=>{
+  const data=new Uint8ClampedArray(w*h*4);
+  for(let dy=0;dy<h;dy++)for(let dx=0;dx<w;dx++){
+   const X=x+dx,Y=y+dy,k=(dy*w+dx)*4;
+   let v=Math.imul(X+1,0x45d9f3b)^Math.imul(Y+1,0x119de1f3);v^=v>>>16;v=Math.imul(v,0x45d9f3b);v^=v>>>16;
+   if(X>=1&&X<8&&Y>=1&&Y<8)v=(target&&X===3&&Y===3)||(!target&&X===2&&Y===2)?0:0xffffff;
+   if(foreignChanged&&X===0&&Y===0)v^=255;
+   data[k]=v&255;data[k+1]=(v>>>8)&255;data[k+2]=(v>>>16)&255;data[k+3]=255;
+  }return data;
+ };
+ const createCanvas=(w,h)=>({width:w,height:h,getContext(){return {getImageData:(...r)=>({data:this.paint(...r)})};}});
+ const planes=(bad=false)=>[source(),source(true),source(true,bad)].map(paint=>({viewport,page:{render({canvas}){canvas.paint=paint;return {promise:Promise.resolve()};}}}));
+ const input={width,height,group,mode:'final',binding,scale,createCanvas};
+ const cap=await captureNativeTransitiveScale({...input,planes:planes()});assert.ok(cap);assert.ok(cap.stats().peak>8*1024*1024);assert.equal(cap.stats().peakAppCanvases,1);cap.close();assert.equal(cap.stats().bytes,0);
+ assert.equal(await captureNativeTransitiveScale({...input,planes:planes(true)}),null,'actual exterior difference still holds');
 });

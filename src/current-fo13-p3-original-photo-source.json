@@ -1,0 +1,118 @@
+{
+  "schema": "fo13-current-original-photo-source-role-v1",
+  "edition": "fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899",
+  "page": 3,
+  "sourceBytes": 862581,
+  "pageCount": 6,
+  "parentSourceProofSHA": "032364d8354618e74fa1b15aa4963d7cf4fce8c06f262d62c182961e237e48bd",
+  "sourceRowsSHA": "118c36bbcfd8337e92b4d29c19a88df48361270b6e12da5d1ba42d5a94558b41",
+  "sourceRowsCount": 15,
+  "geometry": {
+    "viewBox": [
+      0,
+      0,
+      612,
+      792
+    ],
+    "rotation": 0,
+    "userUnit": 1
+  },
+  "owners": [
+    {
+      "key": "rgba:600x450:1665ed48f0144ff43c63eafa5f519734f983114b6e0503bf414669e58a6a9e9a",
+      "operatorIndex": 805,
+      "box": [
+        121.9999924,
+        483.7503017,
+        310.4124978,
+        625.050293
+      ],
+      "matrix": [
+        188.4125054,
+        0,
+        0,
+        141.2999913,
+        121.9999924,
+        483.7503017
+      ]
+    },
+    {
+      "key": "rgba:450x180:80e560e56b01cd66934eced79a79458a63da0af352fdd5ca25c4eb59f9660789",
+      "operatorIndex": 883,
+      "box": [
+        125.8000717,
+        349.1511477,
+        329.7880084,
+        439.10113520000004
+      ],
+      "matrix": [
+        203.9879367,
+        0,
+        0,
+        89.9499875,
+        125.8000717,
+        349.1511477
+      ]
+    },
+    {
+      "key": "rgba:227x185:a854222e39fd3a3a2ca4b3bf6a0bd2429775ce0b9e5ac0bafd843f2a0df3c226",
+      "operatorIndex": 906,
+      "box": [
+        118.8999176,
+        34.3525579,
+        193.3614129,
+        95.0525513
+      ],
+      "matrix": [
+        74.4614953,
+        0,
+        0,
+        60.6999934,
+        118.8999176,
+        34.3525579
+      ]
+    },
+    {
+      "key": "rgba:193x189:35e6834d2d8aac2e42ccce91723297c37ba01785ad62dbe61cb12ce6c8a06fe4",
+      "operatorIndex": 918,
+      "box": [
+        225.1499023,
+        34.35499,
+        288.2998983,
+        96.20238499999999
+      ],
+      "matrix": [
+        63.149996,
+        0,
+        0,
+        61.847395,
+        225.1499023,
+        34.35499
+      ]
+    },
+    {
+      "key": "rgba:629x354:c3d34d31fc4d624695387bff32f2f8113f5b2e9c698de97ab2ad0724ee748dad",
+      "operatorIndex": 943,
+      "box": [
+        117,
+        113.2517762,
+        322.9204651,
+        229.0517731
+      ],
+      "matrix": [
+        205.9204651,
+        0,
+        0,
+        115.7999969,
+        117,
+        113.2517762
+      ]
+    }
+  ],
+  "role": "original-photo-no-independent-readable-procedure-text-preserve",
+  "sourceOnly": true,
+  "semanticApproved": false,
+  "paintAuthority": false,
+  "saveAuthority": false,
+  "automaticStore": false
+}

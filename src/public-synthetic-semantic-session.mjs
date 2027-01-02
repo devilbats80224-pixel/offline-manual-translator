@@ -110,7 +110,7 @@ export function openPublicSyntheticChild({mode,load,bind,render,activate,retire}
    try{
     const m=e.data;if(!live()){close();return;}
     if(stage==='open'&&exact(m,['type','request','intent'])&&m.type==='sop:public-synthetic-intent:v1'&&samePublicSyntheticRequest(m.request,request)&&sig(m.intent)){
-     stage='native';intent=m.intent;if(!await acceptedFullSopFile(d.file,{recoverHeader:focus})||!live()){close();return;}
+     stage='native';intent=m.intent;if(!await acceptedFullSopFile(d.file,{recoverHeader:focus,current:live})||!live()){close();return;}
      job=await load(d.file);token=job&&await bind(job);proof=publicSyntheticProof(token);
      if(!proof||await publicSyntheticIntentDigest(request,proof)!==intent||!publicSyntheticCurrent(token)||!live()){close();return;}
      stage='scope';port.postMessage({type:'sop:public-synthetic-proof:v1',intent,proof});return;

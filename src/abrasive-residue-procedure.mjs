@@ -11,7 +11,7 @@ const wetAndCleanDisc=String.raw`dampen (?:the )?(?<discused>ScrubDISK[®™]?) 
 const flat=parse(mountDisc+String.raw`\.\s*`+wetAndCleanDisc);
 const mountOnly=parse(mountDisc);
 const cleanOnly=parse(wetAndCleanDisc);
-const abrasive=(m,k,type)=>m[k]+' '+m[k+'grade']+' 號鑽石'+type+'（'+m[k+'tool']+'）';
+const abrasive=(m,k,type)=>m[k]+' '+m[k+'grade']+' Grit 鑽石'+type+'（'+m[k+'tool']+'）';
 export function readAbrasiveResidueProcedure(source){
  const s=source.trim().replace(/\s+/gu,' ');
  const a=continued.exec(s)?.groups;

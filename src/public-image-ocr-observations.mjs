@@ -3,8 +3,8 @@
 const descriptor=(o,k)=>o&&(typeof o==='object'||typeof o==='function')?Object.getOwnPropertyDescriptor(o,k):undefined;
 const hasValue=d=>Boolean(d&&Object.hasOwn(d,'value'));
 const val=(o,k)=>{const d=descriptor(o,k);return hasValue(d)?d.value:undefined;};
-function dense(a,max=8000){
- if(!Array.isArray(a)||a.length>max||Reflect.ownKeys(a).length!==a.length+1)return false;
+function dense(a){
+ if(!Array.isArray(a)||Reflect.ownKeys(a).length!==a.length+1)return false;
  for(let i=0;i<a.length;i++)if(!hasValue(descriptor(a,String(i))))return false;
  return true;
 }

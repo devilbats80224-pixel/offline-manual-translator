@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {pdfDirectSourceSession,beginPdfUploadIdentity} from '../src/pdf-preview-session.mjs';
+import {readAdaptiveUploadSourcePage,createAdaptivePreviewSourceSession,closeAdaptivePreviewSourceSession} from '../src/adaptive-preview-source-session.mjs';
+import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
+import {projectRetainedDraftAlignment} from '../src/retained-reading-alignment.mjs';
+import {prepareOrdinaryRetainedReconstructedSource,readOrdinaryRetainedReconstructedSource} from '../src/ordinary-retained-reconstructed-source.mjs';
+import packs from '../src/public-draft-result-pack.json' with{type:'json'};
+const source=new Uint8Array(await readFile(process.argv[2])),edition=createHash('sha256').update(source).digest('hex'),pack=packs.find(x=>x.id==='foamtec-10');
+assert.equal(edition,pack.rawSHA);const identity=beginPdfUploadIdentity(source);assert.equal(await identity.digest,edition);
+const counts={opens:0,raw:0,ops:0,paint:0,closes:0},seen=new WeakSet();
+const open=(data,extra={})=>{counts.opens++;const t=getDocument({data:new Uint8Array(data),disableFontFace:false,fontExtraProperties:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),wasmUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/wasm/',import.meta.url)),...extra});return {promise:t.promise.then(p=>{const get=p.getPage.bind(p);p.getPage=async n=>{const q=await get(n);if(!seen.has(q)){seen.add(q);for(const [method,key]of [['getTextContent','raw'],['getOperatorList','ops'],['render','paint']]){const f=q[method].bind(q);q[method]=(...a)=>{counts[key]++;return f(...a);};}}return q;};return p;}),destroy:async()=>{counts.closes++;await t.destroy();}};};
+const direct=pdfDirectSourceSession({open:()=>open(source),sourceBytes:source,readEdition:()=>edition,uploadIdentity:identity.token,openSource:open});let proof;
+try{await direct.withDocument(async(pdf,lease)=>{assert.equal(pdf.numPages,7);const sections=Array.from({length:7},(_,i)=>({p:i+1})),doc={fileDigest:edition,sections},initial=await readAdaptiveUploadSourcePage({directLease:lease,source,edition,page:1,sections,OPS});assert.ok(initial?.retained);sections[0]=initial.extracted.section;doc.nativeSourceItemAt=bindNativeItemOwnershipDocument(sections,edition);
+ const body=projectRetainedDraftAlignment({edition,body:pack.body}),page=await pdf.getPage(1),sourceSession=createAdaptivePreviewSourceSession({doc,source,page:1,edition,open,OPS,directLease:lease,borrowedPage:page,ordinaryVisual:true});
+ assert.ok(sourceSession);let live=true;
+ try{const args={doc,section:sections[0],body,ordinals:[4,21,32],target:body[0].result[4],source,edition,sourceSession,OPS,current:()=>live};
+  proof=await prepareOrdinaryRetainedReconstructedSource(args);assert.ok(proof?.current());
+  assert.deepEqual(proof.selectedRawIndices,[9,55,82]);assert.deepEqual(proof.selectedShows,[194,202,603,611,1119]);assert.deepEqual(proof.reconstruction.duplicateShows,[[202,603]]);assert.equal(proof.selectedShowHashes[1],proof.selectedShowHashes[2]);assert.equal(proof.source,'Old Procedure:');assert.equal(proof.rawMemberSource,'Old d Procedu re:');assert.equal(proof.target,'舊程序：');assert.deepEqual(proof.stylePlan.baseStyle,{ink:'#0070c0',bold:true,italic:false});assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);
+  assert.equal(readOrdinaryRetainedReconstructedSource(proof.token),proof);assert.equal(readOrdinaryRetainedReconstructedSource({}),null);
+  assert.equal(await prepareOrdinaryRetainedReconstructedSource({...args,target:'新程序：'}),null);assert.equal(await prepareOrdinaryRetainedReconstructedSource({...args,body:structuredClone(body)}),null);assert.equal(await prepareOrdinaryRetainedReconstructedSource({...args,blocked:(_page,i)=>i===21}),null);
+  live=false;assert.equal(proof.current(),false);live=true;assert.equal(proof.current(),false);assert.equal(readOrdinaryRetainedReconstructedSource(proof.token),null);
+ }finally{closeAdaptivePreviewSourceSession(sourceSession);}});}finally{await direct.close();}
+assert.equal(counts.paint,0);assert.equal(counts.opens,1);assert.equal(counts.raw,1);assert.equal(counts.ops,1);assert.equal(counts.closes,1);console.log(JSON.stringify({sourceOnly:true,actualOwner:true,sourceSHA:edition,sourceShows:proof.selectedShows,duplicateShows:proof.reconstruction.duplicateShows,counts,paintAuthority:false,saveAuthority:false}));

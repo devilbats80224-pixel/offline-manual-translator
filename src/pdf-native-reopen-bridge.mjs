@@ -6,7 +6,7 @@ const N=PDFName.of;
 const isHash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
 const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),a=>a.toString(16).padStart(2,'0')).join('');
 const contents=node=>{const v=node.get(N('Contents'));return v instanceof PDFArray?v.asArray():[v];};
-const isPdf=b=>b instanceof Uint8Array&&b.length>=14&&b.length<=32*1024*1024&&
+const isPdf=b=>b instanceof Uint8Array&&b.length>=14&&
  [37,80,68,70,45].every((v,i)=>b[i]===v);
 const open=b=>PDFDocument.load(b,{updateMetadata:false,throwOnInvalidObject:true});
 
@@ -14,15 +14,15 @@ const open=b=>PDFDocument.load(b,{updateMetadata:false,throwOnInvalidObject:true
 // caller. Resource admission is not proof of render ownership.
 async function openSealed(bytes,pageNumber,expected){
  const doc=await open(bytes),pages=doc.getPages();
- if(pages.length>2048||pageNumber>pages.length)return null;
+ if(pageNumber>pages.length)return null;
  const page=pages[pageNumber-1],refs=contents(page.node),ref=refs[0];
  if(refs.length!==1||!(ref instanceof PDFRef)||pages.some((p,i)=>i!==pageNumber-1&&
     contents(p.node).some(r=>r instanceof PDFRef&&String(r)===String(ref))))return null;
- const witness=await readNativePageResourceWitness({document:doc,pageNumber,expectedDecodedSha:expected});
+ const witness=await readNativePageResourceWitness({document:doc,pageNumber,expectedDecodedSha:expected,ordered:true,genericOwned:true});
  return witness?{doc,page,ref,witness}:null;
 }
 const valid=(source,pageNumber)=>isPdf(source)&&Number.isSafeInteger(pageNumber)&&pageNumber>=1&&
- pageNumber<=2048&&Boolean(globalThis.crypto?.subtle);
+ Boolean(globalThis.crypto?.subtle);
 export async function openNativePageSource(source,pageNumber){
  if(!valid(source,pageNumber))return null;
  const bytes=new Uint8Array(source);
@@ -38,7 +38,7 @@ export async function openNativePageSource(source,pageNumber){
 // sealed read; PDF.js must subsequently reopen and compare rendered evidence.
 export async function reopenNativeProbeBytes({source,pageNumber,sourceSha,streamRef,decodedSha,replacement,region}={}){
  if(!valid(source,pageNumber)||![sourceSha,decodedSha].every(isHash)||
-    typeof replacement!=='string'||replacement.length<1||replacement.length>65536||
+    typeof replacement!=='string'||replacement.length<1||
     Array.from(replacement).some(c=>c.charCodeAt(0)>255))return null;
  const bytes=new Uint8Array(source),box=Array.isArray(region)?region.slice():null;
  try{
@@ -47,7 +47,7 @@ export async function reopenNativeProbeBytes({source,pageNumber,sourceSha,stream
   if(!old||old.witness.streamRef!==streamRef)return null;
   const raw=Array.from(old.witness.decodedBytes,a=>String.fromCharCode(a)).join('');
   const spans=inspectNativeRawShowScope(raw,old.witness.graphics,box);
-  if(!spans?.length||spans.length>96)return null;
+  if(!spans?.length)return null;
   let marked=raw;
   for(const s of spans.toReversed())marked=marked.slice(0,s.from)+' 3 Tr 0 Tr '+marked.slice(s.from);
   if(replacement!==marked)return null;
@@ -66,7 +66,7 @@ export async function reopenNativeProbeBytes({source,pageNumber,sourceSha,stream
 }
 
 async function writeIndependentPlane(bytes,pageNumber,streamRef,decodedSha,replacement){
- if(replacement.length<1||replacement.length>65536)return null;
+ if(replacement.length<1)return null;
  const x=await openSealed(bytes,pageNumber,decodedSha);
  if(!x||x.witness.streamRef!==streamRef)return null;
  const ref=x.doc.context.register(x.doc.context.flateStream(Uint8Array.from(replacement,c=>c.charCodeAt(0))));
@@ -120,8 +120,8 @@ export async function buildNativeOwnershipPlanes({source,profile,binding}={}){
      JSON.stringify(original.graphics)!==JSON.stringify(intent.graphics))return null;
   const expected=await prepareNativeInkGroupForReview({...intent,decodedBytes:original.decodedBytes});
   if(!expected||await sha(Uint8Array.from(expected,c=>c.charCodeAt(0)))!==key.decodedSha)return null;
-  const raw=original.rawText,tokens=tokenize(raw),spans=inspectNativeRawShowScope(raw,original.graphics,intent.receipt.sourceRect);
-  if(!spans?.length||spans.length>96||tokens.some(t=>t.kind==='word'&&!planeWords.has(t.word)))return null;
+  const raw=original.rawText,tokens=tokenize(raw,{genericOwned:true}),spans=inspectNativeRawShowScope(raw,original.graphics,intent.receipt.sourceRect);
+  if(!spans?.length||tokens.some(t=>t.kind==='word'&&!planeWords.has(t.word)))return null;
   const chosen=new Set(intent.receipt.spans.map(s=>s.offset)),underlineEnd=intent.receipt.underline.offset+intent.receipt.underline.length;
   const own=[],keep=[];
   for(const s of spans){

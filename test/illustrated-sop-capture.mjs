@@ -1,3 +1,4 @@
+import {assertCurrentFixedUploadWorkflow} from './current-fixed-upload-workflow.mjs';
 import assert from 'node:assert/strict';
 import {createReadStream} from 'node:fs';
 import {readFile,mkdir,readdir,writeFile} from 'node:fs/promises';
@@ -35,9 +36,9 @@ try{for(const mobile of [false,true]){
   const name=file+'-'+mode+'.png',png=await page.screenshot({scale:'css',animations:'disabled'});await page.evaluate(()=>document.getElementById('guide-callout')?.remove());assert.ok(png.length>9000);await writeFile(join(out,name),png,{flag:'wx'});
   captures.push({name,sha256:H(png),bytes:png.length,dimensions:[png.readUInt32BE(16),png.readUInt32BE(20)],mode});
  }
- await shot('01-input',page.locator('#drop'),'① 選擇文件');await page.locator('#public-auto').evaluate(x=>{x.checked=false;x.dispatchEvent(new Event('change'));});await (await openAdvanced(page,'page-step')).check();
- await page.locator('#file').setInputFiles({name:'synthetic-guide.pdf',mimeType:'application/pdf',buffer:original});await shot('01-start',page.locator('#go'),'① 開始翻譯');await page.locator('#go').click();await expect(page.locator('#count')).toHaveText('正文 1 / 1',{timeout:45000});
- await expect(page.locator('#results pre[data-side=translation]').first()).toContainText(/第 3 代加熱器/u);await page.locator('#pdf-compare-open').click();const stage=page.locator('#pdf-compare-stage[data-ready="true"][data-page="1"][data-render-path="direct"]');await expect(stage).toBeVisible({timeout:25000});
+ await assertCurrentFixedUploadWorkflow(page,'ordinary');await shot('01-input',page.locator('#drop'),'① 選擇文件');
+ await page.locator('#file').setInputFiles({name:'synthetic-guide.pdf',mimeType:'application/pdf',buffer:original});await expect(page.locator('#count')).toHaveText('正文 1 / 1',{timeout:45000});await shot('01-start',page.locator('#count'),'① 自動翻譯進度');
+ await expect(page.locator('#results pre[data-side=translation]').first()).toContainText(/第 3 代加熱器/u);if(!await page.locator('#pdf-compare').isVisible())await page.locator('#pdf-compare-open').click();const stage=page.locator('#pdf-compare-stage[data-ready="true"][data-page="1"][data-render-path="direct"]');await expect(stage).toBeVisible({timeout:25000});
  await shot('02-preview',page.locator('#pdf-compare-range'),'② 原譯文對照');await shot('03-region',page.locator('#region-mode'),'③ 框選翻譯');await page.locator('#region-mode').click();
  await stage.evaluate(e=>e.scrollIntoView({block:'center'}));let b=await stage.boundingBox();let l=b.x+.20*b.width,t=b.y+.27*b.height,r=b.x+.80*b.width,d=b.y+.42*b.height;
  if(t<0||d>=await page.evaluate(()=>innerHeight)){await page.evaluate(v=>window.scrollBy(0,v-innerHeight*.5),(t+d)/2);b=await stage.boundingBox();l=b.x+.2*b.width;t=b.y+.27*b.height;r=b.x+.8*b.width;d=b.y+.42*b.height;}
@@ -45,9 +46,9 @@ try{for(const mobile of [false,true]){
  await shot('03-region-result',page.locator('#region-undo'),'③ 還原原文');await page.locator('#region-undo').click();await page.locator('#pdf-compare-close').click();
  // Show the genuine export control and history setting, not a fabricated
  // successful PDF download. Product-specific physical acceptance remains separate.
- await shot('04-export',page.locator('#save'),'④ 下載譯稿');await openUtility(page,'settings');await shot('04-history',page.locator('#saved-results-enabled'),'④ 本機紀錄');
+ await shot('04-export',await openAdvanced(page,'save'),'④ 下載譯稿');await openUtility(page,'settings');await shot('04-history',page.locator('.storage-choice').filter({has:page.locator('input[name=storage-category][value=history]')}),'④ 本機紀錄');
  assert.equal(outward,0);assert.deepEqual(errors,[]);
  }finally{await context?.close();await browser.close();}
 }}finally{await new Promise(r=>server.close(r));}
-await writeFile(join(out,'capture.json'),JSON.stringify({schema:'translator-illustrated-synthetic-v1',htmlSHA:expected,originalSHA:H(original),syntheticOnly:true,physicalPhone:false,outwardRequests:0,errors:0,verifiedTranslation:true,regionPreviewOnly:true,downloadNotClaimed:true,captures},null,2)+'\n',{flag:'wx'});
+await writeFile(join(out,'capture.json'),JSON.stringify({schema:'translator-illustrated-synthetic-current-workflow-v2',htmlSHA:expected,originalSHA:H(original),syntheticOnly:true,physicalPhone:false,outwardRequests:0,errors:0,verifiedTranslation:true,regionPreviewOnly:true,downloadNotClaimed:true,captures},null,2)+'\n',{flag:'wx'});
 console.log(JSON.stringify({captures:captures.length,htmlSHA:expected,syntheticOnly:true}));

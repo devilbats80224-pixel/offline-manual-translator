@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {createCanvas} from '@napi-rs/canvas';
+import {createVisualPageHistory} from '../src/visual-page-history.mjs';
+const H=x=>createHash('sha256').update(x).digest('hex');
+test('actual PNG paired page history stores once, exact local source+target reads without renderer, stale target cannot revive',async()=>{
+ const body={label:'PDF 第 1 頁',lines:['Source text'],result:['繁體中文']},image={label:'PDF 第 1 頁 · 圖片辨識待校（0 段）',lines:[],result:[],imageReview:{images:0,labels:0,uncertain:0,untranslated:0}};
+ const edition='a'.repeat(64),doc={fileDigest:edition,sections:[{p:1,label:body.label,view:{viewBox:[0,0,100,100],rotation:0,userUnit:1},units:[{orig:'Source text',text:'Source text'}]}]},job={doc,file:{size:1234},sections:[body],imageSections:[image],repairs:[]},identity={key:'b'.repeat(64),recipe:'c'.repeat(64),fileDigest:edition};
+ const ink=text=>{const c=createCanvas(100,100),g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,100,100);g.fillStyle='black';g.font='14px sans-serif';g.fillText(text,5,25);return new Uint8Array(c.toBuffer('image/png'));};
+ const originalPNG=ink('Source text'),png=ink('繁體中文'),frame={page:1,width:100,height:100,rotation:0,canvasWidth:100,canvasHeight:100,sourceSHA:edition,originalPNG,originalPNGSHA:H(originalPNG),png,pngSHA:H(png),rows:[{rowId:0,source:'Source text',translation:'繁體中文',memberOrdinals:[0],boxes:[[5,12,90,26]]}],layout:[],overflow:[],current:()=>true};
+ let record,writes=0,active=true;
+ const store={async readVisualPage(){return record;},async saveVisualPage(_id,r,ctx){assert.ok(ctx.current());record=structuredClone(r);writes++;return true;}};
+ const args={job,store,identity,generation:1,current:()=>active,pageCurrent:()=>()=>true};
+ const history=createVisualPageHistory(args);assert.equal(await history.write(frame),true);assert.equal(writes,1);
+ const fresh=createVisualPageHistory(args),reused=await fresh.read(1);assert.ok(reused?.current());assert.equal(reused.reusedArchive,true);assert.equal(H(reused.png),frame.pngSHA);assert.equal(H(reused.originalPNG),frame.originalPNGSHA);assert.equal(reused.rows[0].translation,'繁體中文');assert.equal(reused.saveVerified,false);
+ assert.equal(await fresh.write(reused),false);assert.equal(writes,1);
+ body.result[0]='修改';assert.equal(reused.current(),false);assert.equal(await fresh.read(1),null);body.result[0]='繁體中文';assert.equal(reused.current(),false);
+ active=false;assert.equal(await history.read(1),null);
+});

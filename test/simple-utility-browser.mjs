@@ -33,15 +33,24 @@ const profiles=[['desktop-chromium',chromium,{width:1280,height:800}],['mobile-w
 const selected=process.argv[2]?profiles.filter(p=>p[0]===process.argv[2]):profiles.slice(0,2);assert.ok(selected.length,'unknown actual UI test profile');
 try{
  for(const [name,engine,viewport] of selected){
-  const browser=await engine.launch({headless:true}),page=await browser.newPage({viewport});let outbound=0;
+  const browser=await engine.launch({headless:true,...engine===chromium&&process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}}),page=await browser.newPage({viewport});let outbound=0;
   try{
    await page.route('**/*',route=>{if(new URL(route.request().url()).origin===origin)return route.continue();outbound++;return route.abort();});
    await page.goto(origin);await page.waitForFunction(()=>typeof globalThis.readUIFixture==='function');
    for(const selector of ['#utility-panel','#finished-pair','#engine-recovery','#history-enabled','#repeat-enabled'])assert.equal(await page.locator(selector).isVisible(),false,selector);
    assert.equal(await page.locator('#storage-open').count(),1);assert.equal(await page.locator('#storage-open').isVisible(),false);assert.equal(await page.locator('#tools-open').count(),0);
+   assert.equal(await page.locator('#utility-close').textContent(),'翻譯');assert.equal(await page.locator('#utility-close').getAttribute('aria-pressed'),'true');
+   assert.equal(await page.locator('#utility-close').isVisible(),true);
+   const tabs=await page.evaluate(()=>['utility-close','relation-open','settings-open'].map(id=>{const e=document.getElementById(id),b=e.getBoundingClientRect(),c=getComputedStyle(e);return [e.textContent.trim(),b.width,b.height,c.fontSize,c.fontWeight,c.justifyContent,c.alignItems,c.textAlign];}));
+   assert.deepEqual(tabs.map(x=>x[0]),['翻譯','詞庫','設定']);assert.ok(tabs.every(x=>x[1]>0&&x[2]>0&&x[3]===tabs[0][3]&&x[4]===tabs[0][4]&&x.slice(5).every(v=>v==='center')));
    assert.equal(await page.locator('#pdf-compare-range').isVisible(),true);assert.equal(await page.locator('#region-mode').isVisible(),true);
    await page.locator('#region-mode').click();assert.equal(await page.locator('#region-mode').getAttribute('aria-pressed'),'true');
-   await page.locator('#settings-open').click();await page.locator('#storage-open').click();assert.equal(await page.locator('#storage-management').isVisible(),true);
+   await page.locator('#settings-open').click();assert.equal(await page.locator('#storage-management').isVisible(),true);
+   assert.equal(await page.locator('#utility-close').getAttribute('aria-pressed'),'false');
+   assert.equal(await page.locator('#utility-close').textContent(),'回翻譯');
+   const backups=await page.evaluate(()=>{const a=document.querySelector('#portable-backup-export'),b=document.querySelector('#portable-backup-import').closest('label');return [a,b].map(e=>{const c=getComputedStyle(e);return {text:e.textContent.trim(),height:e.getBoundingClientRect().height,border:c.borderTopStyle,align:c.alignItems,justify:c.justifyContent,decoration:c.textDecorationLine};});});
+   assert.deepEqual(backups.map(x=>x.text),['匯出完整備份','匯入完整備份']);assert.ok(backups.every(x=>x.height>0&&x.border==='solid'&&x.align==='center'&&x.justify==='center'&&x.decoration==='none'));
+   assert.equal(await page.locator('#portable-backup-import').evaluate(e=>e.tabIndex>=0),true);
    assert.equal(await page.locator('input[name="storage-category"]').count(),3);assert.equal(await page.locator('input[value="cache"]').isChecked(),true);
    await page.waitForFunction(()=>document.querySelector('#storage-compact').textContent.includes('估算'));
    assert.match(await page.locator('#storage-working').textContent(),/不是記憶體用量/u);
@@ -69,7 +78,8 @@ try{
    await page.waitForFunction(()=>document.querySelectorAll('.relation-row').length===0);
 
    const relationOverflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);assert.equal(relationOverflow,false);
-   await page.locator('#settings-open').click();assert.equal(await page.locator('#saved-results-enabled').isVisible(),true);assert.equal(await page.locator('#repeat-enabled').isVisible(),false);assert.equal(await page.locator('#history-enabled').isVisible(),false);
+   await page.locator('#settings-open').click();assert.equal(await page.locator('#saved-results-enabled').isVisible(),false);assert.equal(await page.locator('#repeat-enabled').isVisible(),false);assert.equal(await page.locator('#history-enabled').isVisible(),false);
+   await page.locator('#utility-close').click();assert.equal(await page.locator('#utility-panel').isVisible(),false);assert.equal(await page.locator('#utility-close').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#pdf-compare-range').isVisible(),true);assert.equal(await page.locator('#region-mode').isVisible(),true);
    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);assert.equal(overflow,false);assert.equal(outbound,0);
    const guidePage=await browser.newPage({viewport});let guide;try{guide=await verifyCurrentUtilityGuideViewport(guidePage,viewport.width);}finally{await guidePage.close();}
    console.log(JSON.stringify({name,width:viewport.width,storageChoices:3,relationRows:1,directControls:true,compactPaging:true,customCrud:true,overflow:false,otherOriginDataPreserved:true,outbound,guide}));

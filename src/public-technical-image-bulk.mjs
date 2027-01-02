@@ -1,3 +1,4 @@
+import {currentReviewedPublicGraphicTarget} from './current-public-graphic-target.mjs';
 // Reading-only exact physical source groups. Tokens are issued only by the
 // actual packaged native worker client; callers cannot authorize a candidate.
 import {publicImageReadingCatalog as catalog,publicImageReadingGroups as groupSizes,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts} from './public-technical-image-reading-catalog.mjs';
@@ -19,6 +20,18 @@ const partition=claims=>{
 };
 const completeGroup=(token,group,overridden)=>group.every(c=>catalog.includes(c)&&readVerifiedPublicImageOwner(token,c)&&!overridden(c))&&(!group[0]?.group||group.length===groupSizes[group[0].group]);
 const protectedAt=(edition,page,rotation)=>[...pageClaims(edition,page,rotation).map(c=>c.sourceReadingBox),...[...publicGraphicHeldRegions,...publicImageProtectedContexts].filter(([e,p])=>e===edition&&p===page).map(([, ,b])=>b)];
+// A different raster owner may have a complete grammatical OCR reading
+// even when this page also has exact reviewed graphic claims. Unknown
+// unlocalized sources and the entire claimed owner remain protected.
+export function disjointBulkClosedOcrOwner(label,edition,page,rotation){
+ try{
+  if(graphicSourceUnknownAt(edition,page)||!pageClaims(edition,page,rotation).length)return false;
+  const owner=own(label,'figure'),box=own(label,'box');
+  if(!rectangle(owner)||!rectangle(box)||box[0]<owner[0]||box[1]<owner[1]||box[2]>owner[2]||box[3]>owner[3])return false;
+  const regions=[...pageClaims(edition,page,rotation).map(c=>c.anchor),...protectedAt(edition,page,rotation)];
+  return regions.length>0&&regions.every(b=>rectangle(b)&&!overlap(owner,b));
+ }catch{return false;}
+}
 export function protectUnverifiedBulkImageLabels(labels,edition,page,rotation){
  const protectedBoxes=protectedAt(edition,page,rotation);
  const claims=pageClaims(edition,page,rotation);
@@ -73,7 +86,7 @@ export function recoverBulkPublicImageReadings(token,labels,edition,page,rotatio
 export function bulkPublicImageReading(token,entry){
  const p=entryProofs.get(entry),c=p?.c;
  if(!c||p.token!==token||!catalog.includes(c)||!readVerifiedPublicImageOwner(token,c)||entry.text!==c.source||!entry.readingOnly||entry.box||entry.figure)return null;
- return Object.freeze({target:c.target,marker:sourceMarker(c)});
+ return Object.freeze({target:currentReviewedPublicGraphicTarget(c),marker:sourceMarker(c)});
 }
 // Shared exact saved-source admission for revalidation and linked reading.
 // Every overlapping row must map to one reviewed group member. A same-text
@@ -85,13 +98,13 @@ function disjointSavedPlacement(group,i,markers,boxes){
   const {box,figure}=placements[0];
   return rectangle(box)&&rectangle(figure)&&box[0]>=figure[0]&&box[1]>=figure[1]&&box[2]<=figure[2]&&box[3]<=figure[3]&&!group.some(c=>overlap(box,c.sourceReadingBox));
 }
-function savedGroupStage(group,lines,result,flags,markers,boxes,observations){
+function savedGroupStage(group,lines,result,flags,markers,boxes,observations,retainedReading=null,allowHistorical=false){
  const validIndex=i=>Number.isSafeInteger(i)&&i>=0&&i<lines.length;
  const touches=b=>group.some(c=>overlap(b,c.sourceReadingBox));
  const insideMarkers=markers.filter(m=>touches(m.box)),insideBoxes=boxes.filter(b=>touches(b.box));
  const markerMap=new Map(),physicalMap=new Map(),stage=[];
  for(const m of insideMarkers){
-  const match=group.filter(c=>validIndex(m.i)&&m.owner===c.rgbaSHA&&same(m.box,c.sourceReadingBox)&&lines[m.i]===c.source&&result[m.i]===c.target&&!flags[m.i]);
+  const match=group.filter(c=>validIndex(m.i)&&m.owner===c.rgbaSHA&&same(m.box,c.sourceReadingBox)&&lines[m.i]===c.source&&(result[m.i]===currentReviewedPublicGraphicTarget(c)||allowHistorical&&result[m.i]===c.target)&&!flags[m.i]);
   if(match.length!==1||markerMap.has(match[0])||markers.filter(q=>q.i===m.i).length!==1)return null;
   markerMap.set(match[0],m);
  }
@@ -102,14 +115,25 @@ function savedGroupStage(group,lines,result,flags,markers,boxes,observations){
  }
 
  for(const c of group){
-  const m=markerMap.get(c),physical=physicalMap.get(c),i=m?.i??physical?.i??null;
+  const m=markerMap.get(c),physical=physicalMap.get(c);
+  // An exact installed prior row has no placement token. The current
+  // complete native group proof can nevertheless recover its unique
+  // source-only occurrence and use the current reviewed target.
+  const prior=!m&&!physical&&retainedReading?lines.flatMap((source,index)=>source===c.source&&!observations.includes(index)&&!markers.some(q=>q.i===index)&&!boxes.some(q=>q.i===index)&&retainedReading(c,index,source,result[index],flags[index])?[index]:[]):[];
+  // A verified current owner can emit its independently known reading
+  // once while retaining ambiguous extra archival OCR rows as observations.
+  // Do not classify an arbitrary workspace duplicate or a second placed
+  // occurrence as an observation. Exact current target selects at most one.
+  const exact=prior.filter(n=>result[n]===currentReviewedPublicGraphicTarget(c)&&!flags[n]);
+  const ambiguous=prior.length>1&&exact.length===1&&group.filter(x=>x.source===c.source).length===1?prior.filter(n=>n!==exact[0]):[];
+  const i=m?.i??physical?.i??(prior.length===1?prior[0]:ambiguous.length?exact[0]:null);
   // The same source can occur elsewhere on a control panel; do not delete
   // that independently placed occurrence. An unplaced duplicate cannot be
   // silently accepted by either the restored or renderer-only path.
-  if(lines.some((source,n)=>sourceMatches(c,source)&&n!==i&&!observations.includes(n)&&!disjointSavedPlacement(group,n,markers,boxes)))return null;
-  if(m&&!physical&&!boxes.some(b=>b.i===m.i))stage.push({c,i:m.i,retained:true,marker:m});
+  if(lines.some((source,n)=>sourceMatches(c,source)&&n!==i&&!observations.includes(n)&&!ambiguous.includes(n)&&!disjointSavedPlacement(group,n,markers,boxes)))return null;
+  if(m&&!physical&&!boxes.some(b=>b.i===m.i))stage.push({c,i:m.i,retained:result[m.i]===currentReviewedPublicGraphicTarget(c),marker:m});
   else if(!m&&physical&&!markers.some(q=>q.i===physical.i))stage.push({c,i:physical.i,physical});
-  else if(!m&&!physical)stage.push({c,i:null});
+  else if(!m&&!physical)stage.push({c,i,ambiguous});
   else return null;
  }
  const occupied=stage.filter(x=>x.i!==null);
@@ -119,12 +143,13 @@ function savedGroupStage(group,lines,result,flags,markers,boxes,observations){
 // require every member of each atomic group. A foreign old marker never
 // supplies new authority. Current source-only entries may be appended only
 // when the old page has no same-text/overlapping physical candidate.
-export function revalidateBulkImageSection(token,section,edition,page,rotation,overridden=()=>false){
+export function revalidateBulkImageSection(token,section,edition,page,rotation,overridden=()=>false,retainedReading=null){
  const claims=pageClaims(edition,page,rotation);
  if(!claims.length&&!graphicSourceUnknownAt(edition,page))return section;
  if(!section||!Array.isArray(section.lines)||!Array.isArray(section.result)||section.lines.length!==section.result.length)return null;
  const lines=section.lines.slice(),result=section.result.slice(),flags=section.unresolved?.slice()??section.lines.map(()=>false);
- const observations=readPublicImageOcrObservations(section);if(observations===null)return null;
+ const storedObservations=readPublicImageOcrObservations(section);if(storedObservations===null)return null;
+ const observations=[...storedObservations];
  const oldMarkers=section.publicImageSourceReadings??[],oldBoxes=section.labelBoxes??[],markers=[],boxes=oldBoxes.slice();
  let held=0,added=0;
  const touched=new Set();
@@ -139,7 +164,7 @@ export function revalidateBulkImageSection(token,section,edition,page,rotation,o
   else markers.push(m);
  }
  for(const group of partition(claims)){
-  const stage=completeGroup(token,group,overridden)?savedGroupStage(group,lines,result,flags,oldMarkers,oldBoxes,observations)??[]:[];
+  const stage=completeGroup(token,group,overridden)?savedGroupStage(group,lines,result,flags,oldMarkers,oldBoxes,observations,retainedReading,true)??[]:[];
   if(stage.length!==group.length||new Set(stage.filter(x=>x.i!==null).map(x=>x.i)).size!==stage.filter(x=>x.i!==null).length){
    held+=group.length;
    // An incomplete group or changed authority cannot keep a prior verified
@@ -157,10 +182,11 @@ export function revalidateBulkImageSection(token,section,edition,page,rotation,o
    }
    continue;
   }
-  for(const {c,i,retained,physical} of stage){
+  for(const {c,i,retained,physical,ambiguous=[]} of stage){
+   for(const n of ambiguous){holdRow(n);if(!observations.includes(n))observations.push(n);}
    const index=i??lines.length;
-   if(i===null){lines.push(c.source);result.push(c.target);flags.push(false);added++;touched.add(index);}
-   else if(!retained){touched.add(i);lines[i]=c.source;result[i]=c.target;flags[i]=false;}
+   if(i===null){lines.push(c.source);result.push(currentReviewedPublicGraphicTarget(c));flags.push(false);added++;touched.add(index);}
+   else if(!retained){touched.add(i);lines[i]=c.source;result[i]=currentReviewedPublicGraphicTarget(c);flags[i]=false;}
    if(physical){const j=boxes.indexOf(physical);if(j>=0)boxes.splice(j,1);}
    markers.push({i:index,...sourceMarker(c)});
   }
@@ -175,9 +201,9 @@ export function revalidateBulkImageSection(token,section,edition,page,rotation,o
   if(i<section.lines.length){
    const wasUnresolved=section.unresolved?.[i]===true||(!section.unresolved&&section.lines[i]===section.result[i]);
    if(wasUnresolved)oldUntranslated++;
-   else if(oldMarkers.some(m=>m.i===i)&&!oldBoxes.some(b=>b.i===i))oldUnplaced++;
+   else if((oldMarkers.some(m=>m.i===i)||retainedReading&&claims.some(c=>retainedReading(c,i,section.lines[i],section.result[i],section.unresolved?.[i])))&&!oldBoxes.some(b=>b.i===i))oldUnplaced++;
   }
-  if(flags[i])newUntranslated++;
+  if(flags[i]&&!observations.includes(i))newUntranslated++;
   else if(markers.some(m=>m.i===i)&&!boxes.some(b=>b.i===i))newUnplaced++;
  }
  const countable=n-observations.length;
@@ -185,7 +211,7 @@ export function revalidateBulkImageSection(token,section,edition,page,rotation,o
  const deferred=Math.min(review.deferred??0,countable-untranslated);
  const unplaced=Math.max(0,Math.min(countable-untranslated-deferred,Math.max(0,(review.unplaced??0)-oldUnplaced)+newUnplaced));
  return {...section,label:section.label.replace(/（\d+ 段）/u,'（'+n+' 段）'),lines,result,review:true,unresolved:flags,labelBoxes:boxes,publicImageSourceReadings:markers,
-  imageReview:{...review,labels:n,untranslated,unplaced,...(review.deferred!==undefined?{deferred}:{}),graphicSourceUnknown:unknown}};
+  ...(observations.length?{publicImageOcrObservations:observations}:{}),imageReview:{...review,labels:n,uncertain:review.uncertain+observations.length-storedObservations.length,untranslated,unplaced,...(review.deferred!==undefined?{deferred}:{}),graphicSourceUnknown:unknown}};
 }
 
 // A saved marker is not itself authority. For a linked reading note the
@@ -207,5 +233,40 @@ export function verifiedBulkSavedMarkers(token,section,edition,page,rotation,ove
  return verifiedBulkSavedMembers(token,section,edition,page,rotation,overridden).map(({marker})=>marker);
 }
 export function verifiedBulkSavedReadings(token,section,edition,page,rotation){
- return verifiedBulkSavedMembers(token,section,edition,page,rotation,()=>false).map(({c})=>({page,state:'image-caption-unplaced',blocker:'reviewed-bulk-source-reading-only',source:c.source,translation:c.target,sourceBox:c.sourceReadingBox,anchor:c.anchor,reason:'已核對原圖文字；繁中保留於閱讀對照，原圖不覆蓋。'}));
+ return verifiedBulkSavedMembers(token,section,edition,page,rotation,()=>false).map(({c})=>({page,state:'image-caption-unplaced',blocker:'reviewed-bulk-source-reading-only',source:c.source,translation:currentReviewedPublicGraphicTarget(c),sourceBox:c.sourceReadingBox,anchor:c.anchor,reason:'已核對原圖文字；繁中保留於閱讀對照，原圖不覆蓋。'}));
+}
+
+// A independently visually reviewed original photograph's label may use a
+// nearby blank-paper reading only after exact source-owner revalidation.
+// Never use this route for grouped controls, diagrams, or guessed OCR.
+export function verifiedBulkAdjacentPhotoReadings(token,section,edition,page,rotation){
+ const claims=pageClaims(edition,page,rotation);
+ return verifiedBulkSavedMembers(token,section,edition,page,rotation,()=>false).filter(({c,i})=>
+  c.photoAdjacentReading===true&&(!c.group||groupSizes[c.group]===1&&claims.filter(q=>q.group===c.group).length===1)&&!c.proofKind&&rotation===0&&claims.filter(q=>same(q.anchor,c.anchor)).length===1&&
+  section.lines[i]===c.source&&section.result[i]===currentReviewedPublicGraphicTarget(c)&&section.unresolved?.[i]===false&&
+  !(section.labelBoxes??[]).some(q=>q.i===i)
+ ).map(({c,i})=>Object.freeze({page,ordinal:i,source:c.source,translation:currentReviewedPublicGraphicTarget(c),sourceBox:c.sourceReadingBox,anchor:c.anchor}));
+}
+
+// These catalogue groups are independently reviewed screenshot fields or
+// menu/status labels, not warning diagrams or inferred physical procedures.
+// Keep their original controls visible. The bilingual notes may be drawn in
+// a separately proven adjacent blank region; this is not native Save proof.
+const adjacentControlGroups=new Set(['uic-form-fields','p3-status-and-selector','p1-monitor','pecvd-full-menu','pecvd-control-status','pecvd-atomic-table']);
+export function verifiedBulkAdjacentControlReadings(token,section,edition,page,rotation){
+ if(rotation!==0)return [];
+ const claims=pageClaims(edition,page,rotation),members=verifiedBulkSavedMembers(token,section,edition,page,rotation,()=>false),out=[];
+ for(const group of partition(claims)){
+  const root=group[0];if(!root)continue;
+  // Explicitly reviewed standalone native control (not every clear
+  // source crop or technical photograph). The actual crop and full
+  // original raster owner were independently authenticated above.
+  const standalone=root.nativeControlAdjacentReading===true&&root.nativeRegionClear===true&&!root.group&&group.length===1&&claims.filter(c=>same(c.anchor,root.anchor)).length===1;
+  if(!standalone&&(!adjacentControlGroups.has(root.group)||group.length!==groupSizes[root.group])||group.some(c=>c.proofKind||!same(c.anchor,root.anchor)||c.rgbaSHA!==root.rgbaSHA||c.operatorIndex!==root.operatorIndex))continue;
+  const staged=group.map(c=>members.find(m=>m.c===c));
+  if(staged.some(m=>!m||!Number.isInteger(m.i)||section.lines[m.i]!==m.c.source||section.result[m.i]!==currentReviewedPublicGraphicTarget(m.c)||section.unresolved?.[m.i]!==false||section.lines.filter(v=>v===m.c.source).length!==1))continue;
+  const rows=staged.map(({c,i})=>Object.freeze({page,ordinal:i,source:c.source,translation:currentReviewedPublicGraphicTarget(c),sourceBox:c.sourceReadingBox,anchor:c.anchor}));
+  out.push(Object.freeze({id:standalone?root.sourceSHA:root.group,anchor:root.anchor,members:Object.freeze(rows)}));
+ }
+ return Object.freeze(out);
 }

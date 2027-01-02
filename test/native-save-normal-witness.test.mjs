@@ -56,7 +56,55 @@ test('source binding subphase trace keeps only fixed post-dispatch timing metada
 
 test('per-scale measurements carry only exact bounded synthetic phase metadata',async()=>{
  const {readNormalSaveScaleTiming}=await import('../src/pdf-native-normal-witness.mjs');
- const x={phase:'omission',scale:5,renderedPlanes:4,renderMs:100,readbackMs:250,compareMs:45};
+ const x={phase:'omission',scale:5,renderedPlanes:4,renderMs:100,readbackMs:250,compareMs:45,archiveAddMs:8,baselineReadMs:12,exteriorCompareMs:14,interiorCompareMs:3,roiMaterializeMs:2};
  assert.deepEqual(readNormalSaveScaleTiming(x),x);
- for(const bad of [{source:'never log'},{scale:1.4},{phase:'private'},{renderedPlanes:5},{renderMs:-1},{compareMs:120000},{readbackMs:1.2}])assert.equal(readNormalSaveScaleTiming({...x,...bad}),null);
+ for(const bad of [{source:'never log'},{scale:1.4},{phase:'private'},{renderedPlanes:5},{renderMs:-1},{compareMs:120000},{readbackMs:1.2},{archiveAddMs:-1},{baselineReadMs:120000},{exteriorCompareMs:NaN},{interiorCompareMs:"1"},{roiMaterializeMs:0.5}])assert.equal(readNormalSaveScaleTiming({...x,...bad}),null);
+});
+
+test('expanded exact timing envelope fits both bounded browser observers',async()=>{
+ const {normalSaveScaleTag,readNormalSaveScaleTiming}=await import('../src/pdf-native-normal-witness.mjs');
+ const {readFile}=await import('node:fs/promises');
+ const fields=['archiveAddMs','baselineReadMs','compareMs','exteriorCompareMs','interiorCompareMs','readbackMs','renderMs','roiMaterializeMs'];
+ const max={phase:'omission',scale:1.8,renderedPlanes:4,...Object.fromEntries(fields.map(k=>[k,119999]))};
+ assert.ok(readNormalSaveScaleTiming(max));
+ const envelope=normalSaveScaleTag+' '+JSON.stringify(max);
+ for(const file of ['native-worker-normal-package-browser.mjs','native-worker-delayed-switch-browser.mjs']){
+  const src=await readFile(new URL(file,import.meta.url),'utf8'),limit=Number(src.match(/raw\.startsWith\(scalePrefix\)&&raw\.length<=(\d+)/u)?.[1]);
+  assert.ok(limit>=envelope.length&&limit<=320);
+ }
+});
+
+test('same worker isolates request shape and source digest from provider phases',async()=>{
+ const {verifyNormalNativeRequestSource}=await import('../src/pdf-native-normal-witness.mjs');
+ const source=new Uint8Array([1,2,3]),safe={source,sourceSha:'a'.repeat(64),renderMode:'standard'};
+ const observed=[];
+ let release;
+ const pending=verifyNormalNativeRequestSource({safe,hash:()=>new Promise(r=>{release=r;}),allowOpaque:false,note:p=>observed.push(p)});
+ assert.deepEqual(observed,['request-shaped','source-digest-dispatched']);
+ release(safe.sourceSha);
+ assert.equal(await pending,true);
+ assert.deepEqual(observed,['request-shaped','source-digest-dispatched','source-digest-resolved']);
+ const bad=[];
+ assert.equal(await verifyNormalNativeRequestSource({safe,hash:async()=> 'b'.repeat(64),allowOpaque:false,note:p=>bad.push(p)}),false);
+ assert.deepEqual(bad,['request-shaped','source-digest-dispatched','source-digest-resolved']);
+ assert.equal(await verifyNormalNativeRequestSource({safe:null,hash:()=>{throw Error('must not hash');},note:p=>bad.push(p)}),false);
+ assert.equal(await verifyNormalNativeRequestSource({safe:{...safe,renderMode:'opaque'},hash:()=>{throw Error('must not hash');},allowOpaque:false}),false);
+ for(const phase of observed)assert.ok(readNormalSavePhase({phase,at:1_700_000_000_000}));
+});
+
+test('actual native transcript separates pixel, asynchronous hash and original-task disposal before provenance',async()=>{
+ const {readFile}=await import('node:fs/promises'),src=await readFile(new URL('../src/pdf-native-browser-transcript.mjs',import.meta.url),'utf8');
+ const from=src.indexOf('async function observe('),to=src.indexOf('// Tiny raw marker',from);assert.ok(from>=0&&to>from);
+ const stages=[],hashed=Promise.withResolvers(),destroyed=Promise.withResolvers();let destroying=false;
+ const page={rotate:0,getViewport:()=>({width:2,height:2}),getOperatorList:async()=>({fnArray:[]}),render:()=>({promise:Promise.resolve()}),getTextContent:async()=>({items:[]}),cleanup(){},view:[0,0,2,2]};
+ const open=()=>({promise:Promise.resolve({numPages:1,getPage:async()=>page}),destroy(){destroying=true;return destroyed.promise;}});
+ const createCanvas=()=>({getContext:()=>({getImageData:()=>({data:new Uint8ClampedArray(16)})})});
+ const actual=new Function('maxPixels','transcript','pdfVectorMarks','sha',src.slice(from,to)+'return observe;')(100,()=>[],()=>[],()=>hashed.promise);
+ const work=actual({bytes:new Uint8Array([1]),pageNumber:1,open,createCanvas,OPS:{},fonts:{},raw:[],marked:false,note:s=>stages.push(s)});
+ await new Promise(r=>setImmediate(r));assert.equal(stages.at(-1),'source-baseline-hash-start');assert.equal(destroying,false);
+ hashed.resolve('a'.repeat(64));await new Promise(r=>setImmediate(r));assert.equal(stages.at(-1),'source-baseline-destroy-start');assert.equal(destroying,true);
+ destroyed.resolve();assert.equal((await work).ink,'a'.repeat(64));assert.equal(stages.at(-1),'source-baseline-destroy-end');
+ for(const phase of stages)assert.ok(readNormalSavePhase({phase,at:1_700_000_000_000}));
+ for(const phase of ['source-provenance-start','source-provenance-read-start','source-provenance-read-end','source-marker-await-start','source-marker-await-end'])assert.ok(readNormalSavePhase({phase,at:1_700_000_000_000}));
+ assert.equal(readNormalSavePhase({phase:'source-private-text',at:1_700_000_000_000}),null);
 });

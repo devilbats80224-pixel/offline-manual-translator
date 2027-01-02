@@ -30,7 +30,7 @@ function safelyRelease(holds){return Promise.allSettled(holds.map(t=>t.destroy()
 async function readPagePairs({sourcePdf,draftPdf,plan,open,createCanvas,final,targetOnly=false,signal}){
  const tasks=[],closed=new Set();
  const cancel=()=>{for(const task of tasks)if(!closed.has(task)){closed.add(task);void task.destroy().catch(()=>{});}};
- if(signal?.aborted)return null;
+ if(signal?.aborted||!Number.isSafeInteger(plan?.pageCount)||!Number.isSafeInteger(plan?.pageNumber)||plan.pageNumber<1||plan.pageNumber>plan.pageCount)return null;
  signal?.addEventListener('abort',cancel,{once:true});
  try{
   const pair=[];
@@ -39,7 +39,7 @@ async function readPagePairs({sourcePdf,draftPdf,plan,open,createCanvas,final,ta
    const t=open(bytes.slice());tasks.push(t);
    if(signal?.aborted){cancel();return null;}
    const doc=await t.promise;
-   if(doc.numPages!==plan.pageCount||doc.numPages>24)return null;
+   if(doc.numPages!==plan.pageCount)return null;
    pair.push(doc);
   }
   const {pageNumber,scope}=plan;
@@ -63,7 +63,7 @@ async function readPagePairs({sourcePdf,draftPdf,plan,open,createCanvas,final,ta
      }
     }else if(final){
      const v=a.getViewport({scale:1}),w=Math.ceil(v.width),h=Math.ceil(v.height);
-     if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>2_000_000||(used+=w*h)>siblingBudget)return null;
+     if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4))return null;
      const capture=await captureNativeRasterScale({planes:[a,b].map(page=>({page,viewport:page.getViewport({scale:1})})),
       width:w,height:h,createCanvas,signal,keepLastCanvas:true});
      if(!capture)return null;
@@ -89,8 +89,8 @@ export const rereadNativeFinal=x=>readPagePairs({...x,final:true,targetOnly:fals
 export const rereadWorkerNativeTarget=x=>readPagePairs({...x,final:true,targetOnly:true});
 
 export async function* reopenFinalPagePlanes({sourcePdf,finalPdf,visualPdf,binding,target,scales,open,createCanvas,signal,onMemory,sourceCache,timing=false}={}){
- const tasks=[],held=[];
- if(!same(scales,clip)||signal?.aborted)return;
+ const tasks=[],held=[];let pageCount=null;
+ if(!same(scales,clip)||signal?.aborted||!Number.isSafeInteger(binding?.pageNumber)||binding.pageNumber<1)return;
  try{
   const deferPageCleanup=await canRetainNativeFinalComparison({sourcePdf,visualPdf,finalPdf,binding,target});
   if(signal?.aborted)return;
@@ -98,12 +98,13 @@ export async function* reopenFinalPagePlanes({sourcePdf,finalPdf,visualPdf,bindi
    if(signal?.aborted)return;
    const t=open(bytes.slice());tasks.push(t);
    const doc=await t.promise;
-   if(doc.numPages<binding.pageNumber||doc.numPages>24)return;
+   if(!Number.isSafeInteger(doc.numPages)||doc.numPages<binding.pageNumber||pageCount!==null&&doc.numPages!==pageCount)return;
+   pageCount=doc.numPages;
    held.push(await doc.getPage(binding.pageNumber));
   }
   for(const scale of clip){
    const v=held[0].getViewport({scale}),width=Math.ceil(v.width),height=Math.ceil(v.height);
-   if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>13_000_000||
+   if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||
       held.some(p=>p.rotate!==0||!same(p.getViewport({scale}).transform,v.transform)))return;
    const [a,b]=[v.convertToViewportPoint(target[0],target[3]),v.convertToViewportPoint(target[2],target[1])],
     group=[Math.floor(a[0]),Math.floor(a[1]),Math.ceil(b[0]),Math.ceil(b[1])];

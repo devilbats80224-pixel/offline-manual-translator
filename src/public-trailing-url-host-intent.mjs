@@ -1,6 +1,11 @@
+import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 import {readMixedTrailingUrlPixelFailure} from './pdf-native-mixed-url-contract.mjs';
+import {conditionScreen} from './whole-source-operational-screen.mjs';
+import {printedNumericInvariant} from './printed-literal-policy.mjs';
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 // Exact public source cohort, no raw source lines. This is a host request
 // candidate only, not a worker receipt or permission to mark placement.
+const mintedUrlIntents=new WeakSet();
 const editions=new Map([
  ['5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630',[4,10]],
  ['fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f',[4,9]],
@@ -28,9 +33,40 @@ const exactKeys=(o,keys)=>o&&Object.getPrototypeOf(o)===Object.prototype&&Reflec
 const dense=a=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&Reflect.ownKeys(a).length===a.length+1&&Array.from({length:a.length},(_,i)=>Object.getOwnPropertyDescriptor(a,String(i))).every(d=>d&&Object.hasOwn(d,'value'));
 const boxKeys=['x','y','w','h'];
 function geometry(b){const v=boxKeys.map(k=>data(b,k));return v.every(finite)&&v[2]>0&&v[3]>0?v:null;}
+// Semantic acceptance for the two actual source roles. These checks do not
+// authorize painting, archive reuse or export. Bind the printed destination
+// and numerical step to the source, not to an older Chinese string.
+export function currentTrailingUrlReading(kind,source,target){
+ if(typeof source!=='string'||typeof target!=='string'||!printedNumericInvariant(source,target).exact||!conditionScreen(source,target))return false;
+ if(kind==='trailing-url-prefix'){
+  const m=/^View “How to” instructional videos on (https?:\/\/[^\s]+)$/u.exec(source);if(!m||!target.trimEnd().endsWith(m[1]))return false;
+  const prefix=target.trimEnd().slice(0,-m[1].length).trim();
+  return /(?:教學|操作說明|指導|指南)/u.test(prefix)&&/(?:影片|視頻|視訊|錄影)/u.test(prefix)&&!/(?:不要|禁止|無需|不必|無須|勿|切勿|不可|不得)/u.test(prefix)&&/\p{Script=Han}/u.test(prefix);
+ }
+ if(kind==='display'){
+  const n=/^Step\s+(\d+)\s*[:：]?$/iu.exec(source);if(!n)return false;
+  const v=/^\s*(?:步驟\s*(\d+)|第\s*(\d+)\s*(?:步|個步驟))\s*[:：]?\s*$/u.exec(target);
+  return !!v&&(v[1]??v[2])===n[1];
+ }
+ return false;
+}
 export function publicTrailingUrlRows(edition){
  const a=editions.get(edition);
  return a?Object.freeze(a.map((rowIndex,i)=>Object.freeze({rowIndex,kind:i?'display':'trailing-url-prefix',sourceSHA:i?ordinarySource:prefixSource,targetSHA:i?ordinaryTarget:prefixTarget}))):null;
+}
+// The exact installed default reading can still contain a superseded
+// source-qualified lexical decision. Project that single owner for display
+// before native hydration; the original archive receipt remains untouched.
+export function projectEarlyTrailingUrlBody(edition,body){
+ const role=publicTrailingUrlRows(edition)?.find(r=>r.kind==='trailing-url-prefix'),row=body?.[1];
+ if(!role||!Array.isArray(body)||!Array.isArray(row?.lines)||!Array.isArray(row?.result)||row.lines.length!==row.result.length)return body;
+ const matches=row.lines.flatMap((source,i)=>typeof source==='string'&&boundedSourceSHA256(source)===role.sourceSHA?[i]:[]);
+ if(matches.length!==1)return body;
+ const i=matches[0],source=row.lines[i],target=row.result[i];
+ if(row.unresolved?.[i]||typeof target!=='string'||currentTrailingUrlReading(role.kind,source,target))return body;
+ const next=projectRequiredTerminology(source,target);
+ if(next===target||!currentTrailingUrlReading(role.kind,source,next))return body;
+ const result=row.result.slice();result[i]=next;const output=body.slice();output[1]={...row,result};return output;
 }
 export function hasPublicTrailingUrlPage(edition,section){return editions.has(edition)&&data(section,'p')===2&&data(data(section,'view'),'rotation')===0;}
 function graph(section){
@@ -58,27 +94,40 @@ export async function preparePublicTrailingUrlHostIntent({edition,section,sectio
    }catch{return false;}
   };
   if(!live())return null;
-  const rows=[];
+  const rows=[],sourceIndexes=new Map();
+  for(const [i,r] of snapshot.rows.entries()){
+   if(!boundedText(r[0],240))continue;const key=boundedSourceSHA256(r[0]);
+   if(known.some(k=>k.sourceSHA===key))sourceIndexes.set(key,sourceIndexes.has(key)?null:i);
+  }
   for(const k of known){
-   const r=snapshot.rows[k.rowIndex];
-   if(!r||r[2].length!==1||r[2][0][4]||!boundedText(r[0],240)||!boundedText(r[1],96)||await sha(r[0])!==k.sourceSHA||!live()||await sha(r[1])!==k.targetSHA||!live())return null;
-   const [x,y,w,h]=r[2][0];rows.push(Object.freeze({...k,original:r[0],localized:r[1],current:r[1],boxes:Object.freeze([Object.freeze({x,y,w,h})])}));
+   const rowIndex=sourceIndexes.get(k.sourceSHA),r=Number.isSafeInteger(rowIndex)&&snapshot.rows[rowIndex];
+   if(!r||r[2].length!==1||r[2][0][4]||!boundedText(r[1],2048)||!live()||!currentTrailingUrlReading(k.kind,r[0],r[1]))return null;
+   const targetSHA=await sha(r[1]);if(!live())return null;
+   const [x,y,w,h]=r[2][0];rows.push(Object.freeze({...k,rowIndex,targetSHA,original:r[0],localized:r[1],current:r[1],boxes:Object.freeze([Object.freeze({x,y,w,h})])}));
   }
   const layoutSHA=await sha(snapshot.shape);if(!live())return null;
-  return Object.freeze({edition,pageNumber:2,displayRotation:0,layoutSHA,rows:Object.freeze(rows),current:live});
+  const intent=Object.freeze({edition,pageNumber:2,displayRotation:0,layoutSHA,rows:Object.freeze(rows),current:live});mintedUrlIntents.add(intent);return intent;
  }catch{return null;}
+}
+// A different-page URL transaction may follow an independently verified fit
+// candidate. This is ordering compatibility, not any authority to paint.
+// Require the real private host intent, original edition and still-current
+// graph; fabricated/same-page/expired intents remain incompatible.
+export function disjointFitUrlCompatibility(edition,fitPage,urlIntent){
+ if(urlIntent==null)return true;
+ try{return Number.isSafeInteger(fitPage)&&fitPage>=1&&fitPage<=24&&mintedUrlIntents.has(urlIntent)&&urlIntent.edition===edition&&urlIntent.pageNumber!==fitPage&&urlIntent.current()===true;}catch{return false;}
 }
 // Wire admission checks only immutable reviewed row descriptors; the real
 // worker independently validates source bytes, rows, and physical output.
 export function exactPublicTrailingUrlWireRows(edition,rows){
  const expected=publicTrailingUrlRows(edition);
- return !!expected&&dense(rows)&&rows.length===expected.length&&rows.every((r,i)=>exactKeys(r,['kind','rowIndex','sourceSHA','targetSHA','original','localized','current','boxes'])&&['kind','rowIndex','sourceSHA','targetSHA'].every(k=>data(r,k)===expected[i][k])&&boundedText(data(r,'original'),240)&&boundedText(data(r,'localized'),96)&&data(r,'current')===data(r,'localized')&&dense(data(r,'boxes'))&&data(r,'boxes').length===1&&exactKeys(data(r,'boxes')[0],boxKeys)&&!!geometry(data(r,'boxes')[0]));
+ return !!expected&&dense(rows)&&rows.length===expected.length&&rows.every((r,i)=>exactKeys(r,['kind','rowIndex','sourceSHA','targetSHA','original','localized','current','boxes'])&&['kind','sourceSHA'].every(k=>data(r,k)===expected[i][k])&&Number.isSafeInteger(data(r,'rowIndex'))&&data(r,'rowIndex')>=0&&data(r,'rowIndex')<1500&&rows.filter(q=>data(q,'rowIndex')===data(r,'rowIndex')).length===1&&hash(data(r,'targetSHA'))&&boundedText(data(r,'original'),240)&&boundedText(data(r,'localized'),2048)&&data(r,'current')===data(r,'localized')&&dense(data(r,'boxes'))&&data(r,'boxes').length===1&&exactKeys(data(r,'boxes')[0],boxKeys)&&!!geometry(data(r,'boxes')[0]));
 }
 export async function verifyPublicTrailingUrlWireText(edition,rows){
  if(!exactPublicTrailingUrlWireRows(edition,rows))return false;
  const snapshot=JSON.stringify(rows),refs=rows.slice(),live=()=>exactPublicTrailingUrlWireRows(edition,rows)&&rows.every((r,i)=>r===refs[i])&&JSON.stringify(rows)===snapshot;
- const fields=rows.map(r=>[r.original,r.localized,r.sourceSHA,r.targetSHA]);
- for(const [source,target,sourceSHA,targetSHA] of fields)if(await sha(source)!==sourceSHA||!live()||await sha(target)!==targetSHA||!live())return false;
+ const fields=rows.map(r=>[r.kind,r.original,r.localized,r.sourceSHA,r.targetSHA]);
+ for(const [kind,source,target,sourceSHA,targetSHA] of fields)if(await sha(source)!==sourceSHA||!live()||await sha(target)!==targetSHA||!live()||!currentTrailingUrlReading(kind,source,target))return false;
  return live();
 }
 
@@ -99,7 +148,7 @@ export function protectPublicTrailingUrlCanvas(canvas,viewport,scope){
 // Passive typed diagnostics only. No source strings, pixels or authority are
 // exposed; this also keeps arbitrary worker/renderer text out of CI logs.
 const urlStages=new Set(['intent-ready','intent-held','worker-dispatch','incompatible-owner','worker-held','worker-verified','scope-aborted','no-producer','source-size','unavailable']);
-const urlHostStages=new Set(['direct-witness-held','protected-crop-held','post-stamp-witness-held','generic-stamp-overlap','host-composition-exception','direct-tiles-composed']);
+const urlHostStages=new Set(['direct-witness-held','protected-crop-held','post-stamp-witness-held','generic-stamp-overlap','host-composition-exception','direct-tiles-composed','direct-independent-composed']);
 const urlWorkerStages=new Set(['request-admission','worker-reply-admission','worker-timeout','worker-request','source-page','source-layout-bind','url-wire-source','trailing-url-source','trailing-url-omission-raster','trailing-url-visible','trailing-url-carrier','trailing-url-reopen','trailing-url-pixel-proof','mixed-source-bind','mixed-joint-omission','mixed-original-clean','mixed-joint-visible','mixed-joint-carrier','mixed-independent-reopen','mixed-joint-transcript','mixed-joint-pixels','visible-source-font-probe','visible-fit-floor','visible-ink-boundary','visible-ink-density','visible-encoding']);
 const count=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
 export function publicTrailingUrlDiagnostic(value){

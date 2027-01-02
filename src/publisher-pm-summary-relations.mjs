@@ -4,8 +4,8 @@
 const equipment=new Map([
  ['AMAT DPS® CHAMBER','AMAT DPS® Chamber'],['AMAT WXZ/WXP CHAMBER','AMAT WxZ/WxP Chamber'],
  ['AMAT ENDURA® CVD / PVD LID','AMAT ENDURA® CVD / PVD 上蓋'],
- ['APPLIED MATERIALS®* ENDURA® PVD DEGAS CHAMBER 1ST GENERATION HEATER','APPLIED MATERIALS®* ENDURA® PVD Degas Chamber 1ST 代加熱器'],
- ['APPLIED MATERIALS®* ENDURA® PVD DEGAS CHAMBER 3RD GENERATION HEATER','APPLIED MATERIALS®* ENDURA® PVD Degas Chamber 3rd 代加熱器'],
+ ['APPLIED MATERIALS®* ENDURA® PVD DEGAS CHAMBER 1ST GENERATION HEATER','APPLIED MATERIALS®* ENDURA® PVD 除氣腔室第 1 代加熱器'],
+ ['APPLIED MATERIALS®* ENDURA® PVD DEGAS CHAMBER 3RD GENERATION HEATER','APPLIED MATERIALS®* ENDURA® PVD 除氣腔室第 3 代加熱器'],
  ['AMAT ETCH','AMAT 蝕刻設備'],['APPLIED MATERIALS®* QUANTUM® X PROCESS CHAMBER','APPLIED MATERIALS®* QUANTUM® X 製程 Chamber'],
  ['AMAT 5500 TXZ®','AMAT 5500 TxZ®'],['APPLIED MATERIALS QUANTUM – X™ PROCESS CHAMBER','APPLIED MATERIALS QUANTUM – X™ 製程 Chamber'],
  ['APPLIED MATERIALS®* XGEN CVD POLY CHAMBER','APPLIED MATERIALS®* XGEN CVD 多晶矽 Chamber'],
@@ -40,12 +40,35 @@ function objective(t){const m=t?.match(/^TO EFFECTIVELY PM THE (.+?) IN A TIMELY
  // The equipment map selects meaning only. Original identifiers and marks
  // carry their actual case; Chamber is the chosen domain display word.
  const token=/[A-Za-z0-9]+(?:[-/][A-Za-z0-9]+)*[®™*]*/gu,sourceTokens=m[1].match(token)??[];let ambiguous=false;
- const name=template.replace(token,v=>{if(v==='Chamber')return v;const matches=[...new Set(sourceTokens.filter(x=>up(x)===up(v)))];if(matches.length!==1){ambiguous=true;return v;}return matches[0];});
+ const name=template.replace(token,v=>{if(v==='Chamber')return v;
+  if(/^[13]$/u.test(v)&&sourceTokens.some(x=>up(x)===v+(v==='1'?'ST':'RD')))return v;
+  const matches=[...new Set(sourceTokens.filter(x=>up(x)===up(v)))];if(matches.length!==1){ambiguous=true;return v;}return matches[0];});
  return ambiguous?null:{name,tail:m[2].toUpperCase()};
 }
 export function readPublisherPmSummaryRelation(t,ctx){
  if(!ctx)return null;
  let m;
+ // The real maintenance cover uses a complete equipment-generation title.
+ // Preserve the printed model and ordinal, and require its own objective.
+ if((m=t.match(/^(AMAT ENDURA[®™*]* PVD) DEGAS CHAMBER ([1-9]\d?)(ST|ND|RD|TH) GENERATION HEATER$/iu))&&
+    /^VACUUM CHAMBER PM TECHNIQUE$/iu.test(ctx.prev??'')&&/^OBJECTIVE:$/iu.test(ctx.next??'')&&
+    (ctx.next2??'').toUpperCase().includes('ENDURA® PVD DEGAS CHAMBER '+m[2]+m[3].toUpperCase()+' GENERATION HEATER')){
+  const n=Number(m[2]),v=n%100>=11&&n%100<=13?'TH':({1:'ST',2:'ND',3:'RD'}[n%10]??'TH');
+  if(m[3].toUpperCase()===v)return m[1]+' 除氣腔室第 '+m[2]+' 代加熱器';
+ }
+ // A printed bullet wraps the material/component compound onto the next
+ // physical row. Preserve its order and translate both halves only when
+ // the exact neighboring material and component are independently present.
+ const graphite='• FOLLOW APPLICATION NOTE FOR CLEANING OF GRAPHITE';
+ if(t===graphite&&ctx.next==='ELECTRODE')return '• 依照應用說明清潔石墨';
+ if(t==='ELECTRODE'&&ctx.prev===graphite)return '電極。';
+ // Complete PM evaluation recommendation repeated in independently reviewed
+ // maintenance editions. The preceding original cleaning note establishes
+ // preventive-maintenance (not project-management) context. Preserve the
+ // printed increasing range and recommendation (not a mandatory action).
+ if((m=t.match(/^RECOMMEND: PERFORM A ROUND OF ([1-9]\d?)([-–])([1-9]\d?) PM[’']S ON SAME TOOL TO ESTABLISH SUFFICIENT DATA FOR EVALUATION$/u))&&
+    Number(m[1])<Number(m[3])&&/^NOTE: INITIAL CLEAN MAY REQUIRE THE USE OF ADDITIONAL PRODUCTS TO EFFECTIVELY CLEAN CHAMBER BACK TO BARE METAL[.]?$/u.test(ctx.prev??''))
+  return '建議：在同一台機台上執行一輪 '+m[1]+m[2]+m[3]+' 次 PM，以建立足夠的評估資料。';
  if((m=t.match(/^(AMAT DPS®\*) (\d+MM) CHAMBER SCRUB$/u))&&up(ctx.prev)==='VACUUM CHAMBER PM TECHNIQUE'&&up(ctx.next)==='OBJECTIVE:')return m[1]+' '+m[2]+' Chamber 刷洗保養';
  const o=objective(t);
  if(o&&up(ctx.prev)==='OBJECTIVE:'){

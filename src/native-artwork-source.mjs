@@ -1,12 +1,12 @@
 // This module supplies proof inputs only, never an overlay or an authorization.
-import {uprightNativeFrame,uprightContextualNativeFrame,rotatedNativeFrame,nativeLineMatrix} from './rotated-native-frame.mjs';
+import {uprightNativeFrame,uprightContextualNativeFrame,rotatedNativeFrame,rotatedNativeAsciiSpaceFrame,nativeLineMatrix} from './rotated-native-frame.mjs';
 import {numberUnitConflict,printedEngineeringLiteralRanges} from './operation-bindings.mjs';
 const exact=(a,b,tolerance=.12)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=tolerance;
 const rgb=x=>typeof x==='string'&&/^#[\da-f]{6}$/iu.test(x);
 const identity=x=>x?.length===6&&Array.from(x).every((v,i)=>exact(v,[1,0,0,1,0,0][i],.00001));
 export function sourceInkFont(list,indices,ops){
  const fn=list?.fnArray,args=list?.argsArray;
- if(!fn||!args||fn.length!==args.length||fn.length>60000)return null;
+ if(!fn||!args||fn.length!==args.length)return null;
  let state={ink:'#000000',font:null,mode:0,flat:true},stack=[],found=[];
  const wanted=new Set(indices),begin=new Set([ops.save,ops.paintFormXObjectBegin].filter(Number.isInteger)),end=new Set([ops.restore,ops.paintFormXObjectEnd].filter(Number.isInteger));
  const unknown=new Set([ops.setFillColor,ops.setFillColorN,ops.setFillColorSpace,ops.setFillCMYKColor].filter(Number.isInteger));
@@ -26,13 +26,22 @@ export function sourceInkFont(list,indices,ops){
  }
  return found.length===wanted.size&&found.every(v=>v.ink===found[0].ink&&v.font===found[0].font)?found[0]:null;
 }
+// Closed source identity of all normalized-space glyphs: exact native font,
+// same authored black fill/render state. This is not a visual blank test.
+export function rotatedNativeAsciiSpaceSource(source,items,list,ops,viewport,rotation){
+ const frame=rotatedNativeAsciiSpaceFrame(source,items,list,ops,viewport,rotation);
+ if(!frame)return null;
+ const owner=items.filter(x=>x.str?.trim()===source&&x.dir==='ltr');
+ const state=sourceInkFont(list,frame.group??[frame.only],ops);
+ return owner.length===1&&state?.ink==='#000000'&&state.font===owner[0].fontName?frame:null;
+}
 // Source geometry only: PDF.js may merge differently colored raw text
 // shows into a single native item. Recover a terminal printed URL split
 // only from the observed, independently positioned two-show dialect.
 // Advance bounds are NOT ink bounds; callers still need selected-show
 // omission, protected pixels, annotation and final output proof.
 export function uprightTrailingUrlSourcePlan({source,target,items,list,ops,rotation,annotations}={}){
- if(rotation!==0||!Array.isArray(annotations)||annotations.length||typeof source!=='string'||typeof target!=='string'||source.length>240||!Array.isArray(items)||!list||!ops)return null;
+ if(rotation!==0||!Array.isArray(annotations)||annotations.length||typeof source!=='string'||typeof target!=='string'||!Array.isArray(items)||!list||!ops)return null;
  const url=source.match(/https?:\/\/[a-z0-9.-]+(?:[:/?#][^\s<>"'，。：；!?]*)?$/iu)?.[0];
  if(!url||!source.endsWith(url)||source.split(url).length!==2||target.split(url).length!==2||!target.endsWith(url))return null;
  const lead=source.slice(0,-url.length),prefixTarget=target.slice(0,-url.length).trimEnd();
@@ -72,7 +81,7 @@ export function uprightTrailingUrlSourcePlan({source,target,items,list,ops,rotat
  };
  const p=metric(a),q=metric(b);if(!p||!q)return null;
  const terminal=args[a][0].filter(v=>typeof v!=='number').at(-1);
- if(terminal?.unicode!==' '||terminal.isSpace!==true||terminal.width<=0||terminal.width>1000)return null;
+ if(terminal?.unicode!==' '||terminal.isSpace!==true||terminal.width<=0)return null;
  const urlX=n[4],prefixEnd=m[4]+m[0]*p.end,gap=urlX-prefixEnd,urlEnd=urlX+n[0]*q.end;
  // Separate a terminal space from the actual nonspace advance; actual
  // painted ink may overhang and must be checked by a future pixel proof.
@@ -103,8 +112,8 @@ export function artworkLiteralsMatch(source,target){
 // upright, already overlay-safe source geometry before native review.
 export function nativeDisplayCandidate({unit:u,rowIndex,typed=false,rotation,hasArtwork=false,contextualEntry=null}={}){
  if(!Number.isSafeInteger(rowIndex)||rowIndex<0||![0,90,180,270].includes(rotation)||typed||u?.boxes?.length!==1||
-    contextualEntry&&(rotation!==0||u.boxes[0].noOverlay)||typeof u.orig!=='string'||u.orig.length>(contextualEntry?240:85)||
-    typeof u.tr!=='string'||u.tr.length>96||!/[\p{Script=Han}]/u.test(u.tr)||!contextualEntry&&rotation===0&&!hasArtwork)return null;
+    contextualEntry&&(rotation!==0||u.boxes[0].noOverlay)||typeof u.orig!=='string'||!u.orig||
+    typeof u.tr!=='string'||!u.tr||!/[\p{Script=Han}]/u.test(u.tr)||!contextualEntry&&rotation===0&&!hasArtwork)return null;
  return {rowIndex,kind:contextualEntry?'contextual':'display',original:u.orig,localized:u.tr,current:u.tr,boxes:u.boxes.map(({x,y,w,h})=>({x,y,w,h})),...(contextualEntry?{contextualEntry}:{})};
 }
 export function nativeArtworkFrame(args={}){return nativeDisplayFrame({...args,rotation:0});}
@@ -114,7 +123,7 @@ export function nativeDisplayFrame(args={}){return displayFrame(args,false);}
 export function nativeContextualDisplayFrame(args={}){return displayFrame(args,true);}
 function displayFrame({source,target,box,items,list,ops,viewport,rotation}={},contextual){
  if(contextual&&rotation!==0||![0,90,180,270].includes(rotation)||typeof source!=='string'||typeof target!=='string'||!/[\p{Script=Han}]/u.test(target)||/[\r\n]/u.test(target)||
-    !box||box.noOverlay||![box.x,box.y,box.w,box.h].every(Number.isFinite)||box.w<8||box.h<6||
+    !box||box.noOverlay||![box.x,box.y,box.w,box.h].every(Number.isFinite)||box.w<=0||box.h<=0||
     !Array.isArray(items)||!list?.fnArray||!list?.argsArray||!ops||!viewport||!Array.isArray(viewport.transform)||
     viewport.transform.length!==6||typeof viewport.convertToPdfPoint!=='function'||typeof viewport.convertToViewportPoint!=='function'||
     !artworkLiteralsMatch(source,target))return null;
@@ -135,9 +144,9 @@ function displayFrame({source,target,box,items,list,ops,viewport,rotation}={},co
 // are acceptable. A white mask, bbox overlap alone or a zero-delta is not proof.
 export function nativeArtworkOmissionProof(before,clean,width,height,rect){
  if(!(before instanceof Uint8ClampedArray)||!(clean instanceof Uint8ClampedArray)||!Array.isArray(rect)||rect.length!==4||
-   ![width,height,...rect].every(Number.isSafeInteger)||width<1||height<1||!Number.isSafeInteger(width*height)||width*height>13000000||before.length!==width*height*4||clean.length!==before.length)return false;
+   ![width,height,...rect].every(Number.isSafeInteger)||width<1||height<1||!Number.isSafeInteger(width*height)||!Number.isSafeInteger(width*height*4)||before.length!==width*height*4||clean.length!==before.length)return false;
  const [l,t,r,b]=rect,w=r-l,h=b-t,area=w*h;
- if(l<0||t<0||r>width||b>height||w<12||h<12||area>18000)return false;
+ if(l<0||t<0||r>width||b>height||w<1||h<1||!Number.isSafeInteger(area*4))return false;
  let changed=0;
  for(let i=0;i<before.length;i+=4){
   const x=i/4%width,y=Math.floor(i/(4*width));

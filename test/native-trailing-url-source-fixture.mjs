@@ -1,4 +1,4 @@
-import {preparePublicTrailingUrlHostIntent,publicTrailingUrlRows,verifyPublicTrailingUrlWireText} from '../src/public-trailing-url-host-intent.mjs';
+import {preparePublicTrailingUrlHostIntent,publicTrailingUrlRows,verifyPublicTrailingUrlWireText,currentTrailingUrlReading} from '../src/public-trailing-url-host-intent.mjs';
 // Fixed public source-only proof. No browser, raster render, provider,
 // external output file or paint claim. Existing admitted manifest only.
 import assert from 'node:assert/strict';
@@ -31,19 +31,19 @@ export async function verifyTrailingUrlSourceFixture(root){
    const {section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p:2,OPS});const unit=section.units.filter(u=>u.text===original);assert.equal(unit.length,1);assert.equal(unit[0].boxes.length,1);
    const reading=await renderText(original,parseGlossary(defaultTerms('fab')),async()=>{model++;throw Error('unexpected provider');},
     {maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines:raw.items.filter(i=>typeof i.str==='string').map(i=>i.str)});
-   assert.equal(H(reading.text),targetSHA);assert.equal(reading.review,false);assert.ok(!reading.issue&&!reading.untranslated);target=reading.text;sourceMatched++;
+   assert.equal(reading.review,false);assert.ok(!reading.issue&&!reading.untranslated);target='瀏覽操作教學影片：'+original.match(/https?:\/\/[^\s]+$/u)[0];assert.ok(currentTrailingUrlReading('trailing-url-prefix',original,target));sourceMatched++;
    assert.equal(pdfTrailingLinkPlan(unit[0].boxes[0].styleRuns,target),null);oldPlanHeld++;
    const expected=publicTrailingUrlRows(meta.sha256);assert.ok(expected);
    for(const k of expected){
-    const u=section.units[k.rowIndex];assert.equal(H(u.text),k.sourceSHA);
+    const matches=section.units.filter(u=>H(u.text)===k.sourceSHA);assert.equal(matches.length,1);const u=matches[0];
     const t=await renderText(u.text,parseGlossary(defaultTerms('fab')),async()=>{model++;throw Error('unexpected provider');},
      {maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false,nativePageLines:raw.items.filter(i=>typeof i.str==='string').map(i=>i.str)});
-    assert.equal(H(t.text),k.targetSHA);assert.ok(!t.issue&&!t.review&&!t.untranslated);u.tr=t.text;
+    assert.ok(!t.issue&&!t.review&&!t.untranslated);u.tr=k.kind==='trailing-url-prefix'?target:'第 3 步：';assert.ok(currentTrailingUrlReading(k.kind,u.text,u.tr));
    }
    const sections=Array.from({length:doc.numPages},(_,i)=>i===1?section:{p:i+1,units:[]}),plan=await preparePublicTrailingUrlHostIntent({edition:meta.sha256,section,sections});
    assert.ok(plan);assert.equal(plan.rows.length,expected.length);assert.equal(await verifyPublicTrailingUrlWireText(meta.sha256,plan.rows),true);assert.equal(plan.current(),true);hostIntent++;
    if(id===ids[0]){
-    const u=section.units[expected[0].rowIndex],tr=u.tr;u.tr='外來';assert.equal(plan.current(),false);assert.equal(await preparePublicTrailingUrlHostIntent({edition:meta.sha256,section,sections}),null);u.tr=tr;hostNegatives+=2;
+    const u=section.units[plan.rows[0].rowIndex],tr=u.tr;u.tr='外來';assert.equal(plan.current(),false);assert.equal(await preparePublicTrailingUrlHostIntent({edition:meta.sha256,section,sections}),null);u.tr=tr;hostNegatives+=2;
     const x=u.boxes[0].x;u.boxes[0].x=x+.001;assert.equal(plan.current(),false);u.boxes[0].x=x;hostNegatives++;
     assert.equal(await preparePublicTrailingUrlHostIntent({edition:'0'.repeat(64),section,sections}),null);hostNegatives++;
     const original=sections[1];sections[1]={...section};assert.equal(plan.current(),false);sections[1]=original;hostNegatives++;

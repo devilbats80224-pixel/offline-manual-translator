@@ -5,7 +5,7 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 // Two pages share the same verbatim list and the same maintenance family.
-const paper=resolve(process.env.PAPERFLOW_TEST_LITE_HTML??'dist/維修手冊_輕量翻譯.html');
+const paper=resolve(process.env.PAPERFLOW_TEST_NO_MODEL_FIXTURE_HTML??'dist/ci-no-model-test-fixture.html');
 const raw='SLIT VALVE, CHAMBER, PUMP PORT . . . .';
 const typed='Vacuum Chamber Components:',other='Other Field:';
 const expected='狹縫閥、Chamber、抽氣口……';
@@ -54,5 +54,5 @@ try{
   'method first: unrelated usage should not receive the verified list');
  assert.deepEqual(await run([other,method],'generic first then method',methodFixture),[genericMethod,expectedMethod],
   'generic first: an approved comparison still uses all typed names');
- console.log('Packaged Lite: scoped component lists and method comparisons remain distinct from ordinary fallback in both page orders (6 synthetic documents).');
+ console.log('Controlled CI fixture: scoped component lists and method comparisons remain distinct from ordinary fallback in both page orders (6 synthetic documents).');
 }finally{await browser.close();}

@@ -64,18 +64,27 @@ export function renderDiWaterPlacement(source){
  return (step?step+' ':'')+'將 '+spongeName+'和 '+grade+' '+padName+'放進裝有'+(approx?'約':'')+' '+quantity+' 去離子水的容器。'+(figure?'見圖 '+figure+'。':'');
 }
 
+export function readCompletedDomeBeltPreparation(input){
+ if(typeof input!=='string')return null;
+ // A complete authored reference may wrap to a short final native line.
+ // Keep every source figure number and exact printed part number.
+ const domeBelt=input.match(/^when completed with HDP Dome Scrub, take (HT4536DW?(?:-1)?) (\d+ grit) (Diamond ScrubBELT[®™]?) and place onto (FTPEN-1)\. Lightly dampen with DI water \(See Fig(?:ure)?s?\.? (\d+(?:\s*(?:,|&|and)\s*\d+)*)\)\.?$/iu);
+ if(domeBelt)return '完成 HDP 圓頂刷洗後，取 '+domeBelt[1]+' '+domeBelt[2].replace(/grit/iu,'Grit')+' 鑽石研磨帶（'+domeBelt[3]+'），裝到 '+domeBelt[4]+' 上。以去離子水稍微潤濕（見圖 '+domeBelt[5].match(/\d+/g).join('、')+'）。';
+
+ return null;
+}
 export function renderCleaningProcedure(input){
  const diWaterPlacement=renderDiWaterPlacement(input);
  if(diWaterPlacement)return diWaterPlacement;
  // Final wiping with a count and a named cleaning medium explicitly keeps
  // the two consumables separate. No wetting, concentration or material may
  // be inferred, and a warning/exception is not dropped by a partial match.
- const finalRange=input.match(/^finally,?\s+wipe down (?:the )?([A-Za-z ]{2,48}?) with ([1-9]\d{0,2})\s*[-–—]\s*([1-9]\d{0,2})\s+([A-Z]{2,6}\d[A-Z0-9-]*\s+[A-Za-z][A-Za-z®™ ]{2,42}\s+wipers?) and (IPA|isopropyl alcohol|DI water|UPW)$/iu);
- if(finalRange&&+finalRange[2]<=+finalRange[3]){
-   const [,object,low,high,material,medium]=finalRange;
+ const finalRange=input.match(/^finally,?\s+wipe down (?:the )?([A-Za-z ]{2,48}?) with ([1-9]\d{0,2})(\s*[-–—]\s*)([1-9]\d{0,2})\s+([A-Z]{2,6}\d[A-Z0-9-]*\s+[A-Za-z][A-Za-z®™ ]{2,42}\s+wipers?) and (IPA|isopropyl alcohol|DI water|UPW)$/iu);
+ if(finalRange&&+finalRange[2]<=+finalRange[4]){
+   const [,object,low,separator,high,material,medium]=finalRange;
    const component=cleaningPart(object),tool=cleaningTool(material);
    const liquid=cleaningLiquid(/^isopropyl alcohol$/iu.test(medium)?'IPA':medium);
-   if(component&&tool&&liquid)return '最後，用 '+low+'～'+high+' 片 '+tool+'搭配'+liquid+'，擦拭'+component+'。';
+   if(component&&tool&&liquid)return '最後，用 '+low+separator+high+' 片 '+tool+'搭配'+liquid+'，擦拭'+component+'。';
  }
 
  // Keep inch marks paired with both exact dimensions; a mismatched unit,
@@ -102,12 +111,12 @@ export function renderCleaningProcedure(input){
  // never inherits this stopping condition. Do not relax "saturated".
  const replace=input.match(/^replace (deposition|residue)[ -]saturated (.+?) with a fresh (.+?) as (?:necessary|needed),?\s*and (?:continue|keep) wiping (?:the )?(.+?) until (.+?) (?:is no longer able to remove|no longer removes) process film from (?:the )?(.+)$/iu);
  if(replace){
-  const tool=cleaningTool(replace[2]),part=cleaningPart(replace[4]);
-  if(tool&&part&&/miraWIPE[®™]?$/iu.test(replace[2])&&/chamber$/iu.test(replace[4])
+  const tool=cleaningTool(replace[2]),fresh=cleaningTool(replace[3]),stopping=cleaningTool(replace[5]),part=cleaningPart(replace[4]);
+  if(tool&&fresh&&stopping&&part&&/miraWIPE[®™]?$/iu.test(replace[2])&&/chamber$/iu.test(replace[4])
     &&same(replace[2],replace[3])&&same(replace[2],replace[5])
     &&(same(replace[4],replace[6])||same(replace[6],'chamber'))){
    const dirt=/^residue$/iu.test(replace[1])?'殘留物':'沉積物';
-   return '視需要更換沾滿'+dirt+'的'+tool+'，換上新的後繼續擦拭'+part+'，直到擦拭布不再從腔室擦下製程薄膜。';
+   return '視需要更換沾滿'+dirt+'的'+tool+'，換上新的'+fresh+'後繼續擦拭'+part+'，直到'+stopping+'不再從腔室擦下製程薄膜。';
   }
  }
  const reinstall=input.match(/^when (?:the )?lift ring has been properly reinstalled into (?:the )?(.+?),\s*perform a final wipe using (?:an? )?(DI water|IPA|UPW)[ -]saturated (.+)$/iu);
@@ -128,7 +137,7 @@ export function renderCleaningProcedure(input){
  if(rotate){
   const belt=cleaningTool(rotate[1]),pen=cleaningTool(rotate[2]);
   if(belt&&pen&&/\bscrubbelt[®™]?$/iu.test(rotate[1])&&/\bscrubwright[®™]? pen$/iu.test(rotate[2]))
-   return '刷洗時務必把 '+belt+'繞著'+pen+'轉動，讓研磨帶各處輪流受力，避免某一處一直受力而斷裂。';
+   return '刷洗時務必把 '+belt+'繞著'+pen+'轉動，使各處輪流受力，避免 '+rotate[3]+' 研磨帶的單一區域一直受力而斷裂。';
  }
  const ports=input.match(/^1[.)] make sure to wipe all pump ports, slit valves and o[- ]ring surfaces[.]?\s+2[.)] wipe (?:the )?top reflector plate with (?:an? )?freshly (DI water|IPA|UPW)[ -]saturated (.+)$/iu);
  if(ports){
@@ -188,11 +197,13 @@ export function renderCleaningProcedure(input){
  const loose=input.match(/^after vacuuming the chamber, wipe it with (?:a |the )?lightly dampened (UltraSOLV[®™]?) sponge to remove loose (particles|residue)$/iu);
  if(loose)return '先把腔室吸塵，再用微濕的 '+loose[1]+' 海綿墊擦拭，清掉鬆脫的'+(/^particles$/iu.test(loose[2])?'微粒':'殘留物')+'。';
 
+ const domeBelt=readCompletedDomeBeltPreparation(input);if(domeBelt!==null)return domeBelt;
+
  // The two printed 360-grit belt SKUs are distinct; never normalize the W.
  const attachBelt=input.match(/^put (HT4536DW?-1) (360 grit Diamond ScrubBELT[®™]?) onto (?:the )?(FTPEN-1) (ScrubWRIGHT[®™]? Pen),? and (?:proceed to )?scrub the edges and tight corners throughout (?:the )?(Degas Chamber)$/iu);
- if(attachBelt)return '把 '+attachBelt[1]+' 360 號鑽石研磨帶（'+attachBelt[2]+'）套在 '+attachBelt[3]+' 清潔筆（'+attachBelt[4]+'）上，再刷洗除氣腔室（'+attachBelt[5]+'）各處的邊緣和狹窄角落。';
+ if(attachBelt)return '把 '+attachBelt[1]+' 360 號鑽石研磨帶（'+attachBelt[2].replace(/^360 grit /iu,'')+'）套在 '+attachBelt[3]+' 清潔筆（'+attachBelt[4]+'）上，再刷洗除氣腔室（'+attachBelt[5]+'）各處的邊緣和狹窄角落。';
  const pen=input.match(/^put (HT4536DW-1) (360 grit Diamond ScrubBELT[®™]?) onto (?:the )?(FTPEN-1) (ScrubWRIGHT[®™]? Pen) and,? using the same technique as (Diamond ScrubPAD[®™]?),? scrub the edges and tight corners throughout (?:the )?(Degas Chamber)$/iu);
- if(pen)return '把 '+pen[1]+' 360 號鑽石研磨帶（'+pen[2]+'）套在 '+pen[3]+' 筆身（'+pen[4]+'）上。照前面用鑽石研磨墊（'+pen[5]+'）的方式，握住筆身，用研磨帶那一端刷洗除氣腔室（'+pen[6]+'）各處的邊緣和狹窄角落。';
+ if(pen)return '把 '+pen[1]+' 360 號鑽石研磨帶（'+pen[2].replace(/^360 grit /iu,'')+'）套在 '+pen[3]+' 筆身（'+pen[4]+'）上。照前面用鑽石研磨墊（'+pen[5]+'）的方式，握住筆身，用研磨帶那一端刷洗除氣腔室（'+pen[6]+'）各處的邊緣和狹窄角落。';
  const pads=input.match(/^carefully place \(?(\d{1,2})\)? to \(?(\d{1,2})\)? standard fab wipers underneath (?:the )?(Degas Heater Assembly) to capture any excess moisture$/iu);
  if(pads&&+pads[1]>0&&+pads[1]<=+pads[2]){
   const count=pads[1]===pads[2]?pads[1]:pads[1]+'～'+pads[2];
@@ -313,4 +324,16 @@ export function readVerifiedAbrasivePreparation(source,pageLines){
   if(x&&y&&z)matches.push({text:t===a?captionStart(x.slice(1)):t===b?captionMiddle(y.slice(1)):captionEnd(z.slice(1)),caution:false});
  }
  return matches.length===1?matches[0]:null;
+}
+
+// Complete final-wiping combination. Every printed SKU and material role,
+// both swab models, and the referenced document title remain literal.
+export function readFinalWipingCombination(source){
+ if(typeof source!=='string'||source.length>650)return null;
+ const parts=source.trim().replace(/\s+/gu,' ').split(/\.\s+/u);
+ if(parts.length!==2||!parts[1].endsWith('.'))return null;
+ const m=parts[0].match(/^(?:for final wiping|for the final wipe), a combination of (HT\s*\d{3,6}[A-Z]?) (MiraWIPES?[®™]?) wiper, (HT\s*\d{3,6}[A-Z]?) (UltraSOLV[®™]?) wiper, (HT\s*\d{3,6}[A-Z]?) and (HT\s*\d{3,6}[A-Z]?) (UltraSOLV[®™]?) swabs should be used$/iu);
+ const ref=parts[1].match(/^please (?:be sure to|ensure you) follow the usage procedures as outlined in the (\d{3,6}) [“"](How to)[”"] document\.$/iu);
+ if(!m||!ref||m[4]!==m[7]||new Set([m[1],m[3],m[5],m[6]]).size!==4)return null;
+ return '最後一道擦拭應搭配使用 '+m[1]+' '+m[2]+' 高纖無塵布、'+m[3]+' '+m[4]+' 擦拭布，以及 '+m[5]+' 和 '+m[6]+' '+m[7]+' 清潔拭子。請務必依照 '+ref[1]+'「'+ref[2]+'（操作方法）」文件所列的使用程序。';
 }

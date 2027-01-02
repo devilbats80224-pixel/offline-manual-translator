@@ -1,8 +1,12 @@
-import {openUtility} from './open-advanced.mjs';
+import {exactReviewedOcrScriptBlock} from './packaged-reviewed-ocr.mjs';
+import {reviewedFixtureLocalRequest} from './reviewed-fixture-local-request.mjs';
+import {navigateToFixtureReady} from './fixture-ready-navigation.mjs';
+import {openUtility,assertTestWorkflowState} from './open-advanced.mjs';
+import {contextualSeedCount,verifyContextualBackfillBoot} from './contextual-backfill-browser-proof.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
-import {readFile} from 'node:fs/promises';
+import {readFile,open as openFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {build} from 'esbuild';
@@ -11,6 +15,9 @@ import {chromium,webkit,devices} from '@playwright/test';
 import {reviewedResultUnitKey} from '../src/reviewed-results-pack.mjs';
 import {atlasDigest} from '../src/reviewed-preview-atlas.mjs';
 import {activeReviewedBrowserPool,compileReviewedFixture,bindReviewedFixture} from './reviewed-browser-pool.mjs';
+import {coreDraftCataloguePlugin} from '../scripts/core-draft-catalog-pack.mjs';
+import {createCoreFrameHtmlTransport} from '../scripts/core-frame-html-transport.mjs';
+import {splitSharedFrames} from '../scripts/shared-frame-assets.mjs';
 
 const partialMode=process.env.PARTIAL_PACK_MODE==='1';
 const fullOcr=partialMode&&process.env.PARTIAL_PACK_FULL_MODE==='1';
@@ -19,6 +26,10 @@ const rasterPack=partialMode||protectedMode||process.env.FIGURE_PACK_MODE==='1';
 const atlasMode=process.env.ATLAS_PACK_MODE==='1';
 const conflictMode=process.env.CONFLICT_PACK_MODE==='1';
 const conflictSku='HT99123';
+// The isolated recovery-time row must preserve its actual printed unit.
+const conflictRecoverySource='Recovery Time: 135 hours.';
+const conflictRecoveryTarget='恢復時間：135 小時。';
+const conflictRecoveryOrdinary='機台恢復時間：135 小時';
 const nPages=conflictMode?5:atlasMode||protectedMode||partialMode?18:2;
 const atlasReference=atlasMode?JSON.parse(await readFile(new URL('./reviewed-atlas-18page-synthetic.fixture.json',import.meta.url),'utf8')):null;
 const pair=['UklGRioAAABXRUJQVlA4TB4AAAAvF8ADAA8w//M///MfeCCTtqH+PS/3HET0P9A+AAA=','UklGRiwAAABXRUJQVlA4TB8AAAAvF8ADAA8w//M///MfeCDMNsr8Zc+g7zOI6H+gfQAAAA=='].map(x=>Buffer.from(x,'base64'));
@@ -32,19 +43,23 @@ const html=await readFile('src/shell.html','utf8');
 // include the model; this fixture uses known text and measures OCR separately.
 async function readPackagedOcr(){
  const bytes=await readFile(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html');
- const tail=bytes.indexOf('data-resource="onnx/decoder_model_merged_quantized.onnx"');
- const close=bytes.indexOf('</script>',tail);
- const end=bytes.indexOf('<script type="text/plain" data-license="pdf-jbig2">',close);
- assert.ok(tail>0&&close>tail&&end>close,'the exact CI artifact must contain authentic OCR assets');
- const ocr=bytes.toString('utf8',close+'</script>'.length,end);
- for(const script of ['worker.js','core.js','eng.gz'])assert.ok(ocr.includes('data-ocr="'+script+'"'));
- return ocr;
+ return exactReviewedOcrScriptBlock(bytes);
 }
 const packagedOcr=fullOcr?await readPackagedOcr():'';
 const lite={name:'lite',setup(b){b.onResolve({filter:/^\.\/engine\.mjs$/},()=>({path:path.resolve('src/engine-lite.mjs')}));}};
 const def={__LITE__:JSON.stringify(!fullOcr),'import.meta.url':'location.href'};
 const config={bundle:true,minify:true,write:false,platform:'browser',define:def,format:'iife',loader:{'.wasm':'binary'}};
-let probe=await compileReviewedFixture('probe',async ()=>(await build({...config,stdin:{contents:`
+// Same lazy core archive as the checked artifact, not the raw 209 MB
+// source shards embedded as executable JavaScript in every fixture. The
+// pool owns the archive once; page navigations fetch only selected data.
+const sharedCore=await compileReviewedFixture('shared-core-archive',async()=>{
+ const file=await openFile(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html','r');let recipe;
+ try{const buf=Buffer.alloc(4096),read=await file.read(buf,0,buf.length,0);recipe=/name="paperflow-build" content="([a-f0-9]{64})"/u.exec(buf.toString('utf8',0,read.bytesRead))?.[1];}finally{await file.close();}
+ assert.ok(recipe,'exact checked bundle recipe required');
+ const transport=createCoreFrameHtmlTransport(),plugin=coreDraftCataloguePlugin({recipe,htmlFrameTransport:transport});let ready;
+ return {plugin,assets:()=>ready??=(async()=>{const tags=[];await transport.writeTags(async s=>tags.push(s));const staged=splitSharedFrames('<meta http-equiv="Content-Security-Policy" content="connect-src blob:;">'+tags.join(''));assert.ok(staged.assets);return new Map([...staged.entries.values()].map(e=>['/offline-manual-translator/assets/core-frames/'+e.name,e.payload]));})()};
+});
+let probe=await compileReviewedFixture('probe',async ()=>(await build({...config,plugins:[sharedCore.plugin],stdin:{contents:`
 import {openLayout} from './layout.mjs';
 import {reviewedPdfPageProof} from './reviewed-pdf-page-proof.mjs';
 import {pdfjs} from './read.mjs';
@@ -64,7 +79,11 @@ window.inspectFixture=async (data,allowOcr)=>{
  return {key:await publicPdfIdentity(pages),visual:await reviewedPdfPageProof(source),lines:j.sections.map(s=>s.units.map(u=>u.text)),
   ...(allowOcr===true?{graphics:j.sections.map(s=>j.graphicInventoryAt(s.p))}:{})};
 };`,resolveDir:path.resolve('src'),loader:'js'}})).outputFiles[0].text);
-let app='';
+const sharedFrames=await sharedCore.assets();
+let app='',appEntry='';
+const integrity=s=>'sha256-'+createHash('sha256').update(s).digest('base64');
+let frameGets=0;
+
 const reference={
  key:'ed88d69fa15708ff931dc92cd843e218b92282d16b84a906ae689ccf0655518f',
  visual:['7c2b466c5d3f8b32346c7ecc4fabd5bacba87ec903c35e1456e00e230d1023f1','ac17263d2b26754ffba017a901ba6ed8974811956593649fe6485580445000c4'],
@@ -73,11 +92,15 @@ const reference={
 const server=createServer((req,res)=>{
  if(req.method!=='GET')return res.writeHead(405).end();
  if(atlasMode&&req.url===atlasPath)return res.writeHead(200,{'content-type':'application/octet-stream'}).end(atlasBytes);
- if(req.url==='/probe')return res.writeHead(200,{'content-type':'text/html; charset=utf-8'}).end('<script>'+guard(probe)+'</script>');
+ if(req.url==='/probe')return res.writeHead(200,{'content-type':'text/html; charset=utf-8'}).end('<meta name="paperflow-shared-frames" content="'+sharedRoot+'"><script src="/probe.js" integrity="'+integrity(probe)+'"></script>');
+ if(req.url==='/probe.js')return res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'}).end(probe);
+ if(req.url==='/fixture-app.js')return res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'}).end(appEntry);
+ if(sharedFrames.has(req.url)){frameGets++;return res.writeHead(200,{'content-type':'application/octet-stream'}).end(sharedFrames.get(req.url));}
  if(req.url==='/')return res.writeHead(200,{'content-type':'text/html; charset=utf-8'}).end(app);
  res.writeHead(404).end();
 });
 server.listen(0,'127.0.0.1');await once(server,'listening');const url='http://127.0.0.1:'+server.address().port+'/';
+const sharedRoot=url+'offline-manual-translator/assets/core-frames/';
 async function make(editedText=false,editedFigure=false){
  const d=await PDFDocument.create(), f=await d.embedFont(StandardFonts.Helvetica);
  for(let i=0;i<nPages;i++){
@@ -85,7 +108,7 @@ async function make(editedText=false,editedFigure=false){
   if(conflictMode&&i===0){
    p.drawText(conflictSku+' 360 Grit Diamond ScrubPAD',{x:24,y:210,font:f,size:14});
    p.drawText(conflictSku+' 800 Grit Diamond ScrubPAD',{x:24,y:160,font:f,size:14});
-  }else if(conflictMode&&i===1)p.drawText(editedText?'Recovery Time: 136 hours.':'Recovery Time: 135 hours.',{x:24,y:210,font:f,size:14});
+  }else if(conflictMode&&i===1)p.drawText(editedText?'Recovery Time: 136 hours.':conflictRecoverySource,{x:24,y:210,font:f,size:14});
   else p.drawText(i===0?(protectedMode?'Do not proceed until the access cover is installed.':'Flow cell'):partialMode?'Recovery Time: '+(i===7&&editedText?136:135+i)+' hours.':editedText?'Blue label 136':'Blue label 135',{x:24,y:210,font:f,size:14});
   p.drawRectangle({x:24,y:90,width:20,height:20,color:rgb(i===1&&editedFigure&&!rasterPack?.2:.7,.2,.5)});
   if(rasterPack&&(i===(partialMode?7:1)||fullOcr&&i===8))p.drawImage(await d.embedPng(Buffer.from(rasterData[+(editedFigure&&i===(partialMode?7:1))],'base64')),{x:110,y:60,width:70,height:46});
@@ -104,13 +127,12 @@ try {
   const b=await (shared?shared.acquire(name,open):open());
   try{
    const producerContext=await b.newContext({serviceWorkers:'block'});
-   const producer=await producerContext.newPage();await producer.goto(url+'probe');
-   await producer.waitForFunction(()=>Boolean(window.inspectFixture));
-   const proof=await producer.evaluate(({bytes,allowOcr})=>window.inspectFixture(bytes,allowOcr),{bytes:[...orig],allowOcr:fullOcr});await producerContext.close();
+   const producer=await producerContext.newPage();await navigateToFixtureReady(producer,url+'probe',()=>Boolean(window.inspectFixture));
+   const proof=await producer.evaluate(({bytes,allowOcr})=>window.inspectFixture(bytes,allowOcr),{bytes:[...orig],allowOcr:fullOcr});await producerContext.close();assert.equal(frameGets,0,"invented probe never requests unrelated original page frames");
    const fixed=protectedMode||partialMode||conflictMode?proof:atlasMode?atlasReference:rasterPack?{...reference,visual:[reference.visual[0],'d3debbb428c09218b2fcdaf99e84ca4d64fe979e165a8721332513c561086a3e']}:reference;
    assert.deepEqual(proof,fixed,name+' must use the same fixed pack');
    const id={id:'test-build-only',kind:'PDF',count:nPages,key:fixed.key,title:'自製測試'};
-   const pack={schema:rasterPack||conflictMode?2:1,id:id.id,edition:id.key,revision:'fixture-v1',distribution:'approved',pages:await Promise.all(fixed.lines.map(async (p,i)=>({visual:fixed.visual[i],units:await Promise.all(p.map(async l=>[await reviewedResultUnitKey(l),i===0?(protectedMode?'裝好護蓋前，不得繼續。':'測試用流槽'):'測試用藍色標籤 135']))})))};
+   const pack={schema:rasterPack||conflictMode?2:1,id:id.id,edition:id.key,revision:'fixture-v1',distribution:'approved',pages:await Promise.all(fixed.lines.map(async (p,i)=>({visual:fixed.visual[i],units:await Promise.all(p.map(async l=>[await reviewedResultUnitKey(l),i===0?(protectedMode?'裝好護蓋前，不得繼續。':'測試用流槽'):conflictMode&&i===1?conflictRecoveryTarget:'測試用藍色標籤 135']))})))};
    if(rasterPack){
     for(const p of pack.pages)p.figureCoverage='none';
     if(fullOcr){
@@ -143,16 +165,20 @@ try {
     builder.onLoad({filter:/reviewed-preview-atlas\.mjs$/},async ({path})=>({loader:'js',contents:(await readFile(path,'utf8')).replace('Object.freeze([])','Object.freeze('+binding('ATLAS')+')')}));
     builder.onLoad({filter:/reviewed-results-pack\.mjs$/},async ({path})=>({loader:'js',contents:(await readFile(path,'utf8')).replace('Object.freeze([])','Object.freeze('+binding('RESULT')+')')}));
    }};
-   const template=await compileReviewedFixture(fullOcr?'full-app':'lite-app',async ()=>(await build({...config,entryPoints:['src/app.mjs'],plugins:fullOcr?[fixtures]:[lite,fixtures]})).outputFiles[0].text);
+   const template=await compileReviewedFixture(fullOcr?'full-app':'lite-app',async ()=>(await build({...config,entryPoints:['src/app.mjs'],plugins:fullOcr?[fixtures,sharedCore.plugin]:[lite,fixtures,sharedCore.plugin]})).outputFiles[0].text);
    const entry=bindReviewedFixture(template,[[binding('IDENTITY'),id],[binding('ATLAS'),atlasMode?[atlas]:[]],[binding('RESULT'),[pack]]]);
-   app=html.replace('@@APP@@',()=>guard(entry)).replace('@@ASSETS@@',()=>packagedOcr);
+   appEntry=entry;
+   app=html.replace('<script>@@APP@@</script>',()=>'<script src="/fixture-app.js" integrity="'+integrity(entry)+'"></script>').replace('@@ASSETS@@',()=>packagedOcr)
+    .replace("script-src 'unsafe-inline'","script-src 'self' 'unsafe-inline'")
+    .replace('connect-src blob:','connect-src blob: '+sharedRoot)
+    .replace('<meta name="paperflow-build"', '<meta name="paperflow-shared-frames" content="'+sharedRoot+'"><meta name="paperflow-build"');
    if(atlasMode)app=app.replace('https://devilbats80224-pixel.github.io/offline-manual-translator/assets/reviewed-atlas/',url+'assets/reviewed-atlas/');
    const results=[];
    for(const [label,payload,reused] of [['fresh-rename',orig,true],['fresh-resave',resaved,true],['changed-number',changedText,false],['changed-diagram',changedDiagram,false]]){
     if(fullOcr&&reused)continue;
     const cx=await b.newContext({...ios?devices['iPhone 13']:name==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
     let network=0,workers=0,atlasGets=0;
-    await cx.route(/^https?:/u,r=>{if(r.request().url()===url&&r.request().isNavigationRequest())return r.continue();if(atlasMode&&r.request().url()===new URL(atlasPath,url).href&&r.request().method()==='GET'){atlasGets++;return r.continue();}network++;return r.abort();});
+    await cx.route(/^https?:/u,r=>{if(reviewedFixtureLocalRequest(r.request(),url))return r.continue();if(atlasMode&&r.request().url()===new URL(atlasPath,url).href&&r.request().method()==='GET'){atlasGets++;return r.continue();}network++;return r.abort();});
     const seedsLegacy=(reused&&label==='fresh-rename')||(partialMode&&label==='changed-number');
     if(seedsLegacy)await cx.addInitScript(entries=>localStorage.setItem('paperflow.private-corrections.v1',JSON.stringify({schema:'paperflow-corrections-v1',items:entries})),[
      {scope:'fab',source:'Inspect the chamber with a lamp.',translation:'用照明燈檢查腔室。'},
@@ -160,12 +186,13 @@ try {
     ]);
     const p=await cx.newPage();p.on('worker',()=>workers++);
     await p.goto(url);
-    assert.equal(await p.evaluate(()=>localStorage.length),seedsLegacy?1:0,'only legacy migration fixture may pre-seed one key');
-    await openUtility(p,'settings');await p.locator('#saved-results-enabled').uncheck();await p.locator('#settings-open').click();assert.equal(await p.locator('#repeat-enabled').isChecked(),false);
+    assert.equal(await p.locator('#saved-results-enabled').count(),0);assert.equal(await p.locator('#repeat-enabled').count(),0);
+    await assertTestWorkflowState(p,'repeat-enabled',true);await assertTestWorkflowState(p,'saved-results-enabled',true);
+    assert.equal(await p.evaluate(()=>localStorage.getItem('paperflow.private-corrections.v1.enabled')),null,'obsolete write preference retired; actual original legacy record separately validated');
     if(seedsLegacy){
-     assert.equal(await p.locator('#memory-enabled').isChecked(),true);
+     await assertTestWorkflowState(p,'memory-enabled',true);
      await p.waitForFunction(()=>/1 筆可套用的修正.*1 筆舊記錄/u.test(document.getElementById('memory-count').textContent));
-     assert.match(await p.locator('#memory-count').textContent(),/0 筆自動驗過的句子/u,'old unscoped record must not become automatically learned memory');
+     const base=await verifyContextualBackfillBoot(p,{fresh:true});assert.equal(base.verified,contextualSeedCount);assert.match(await p.locator('#memory-count').textContent(),new RegExp(contextualSeedCount+' 筆自動驗過的句子','u'),'old unscoped record must not add to independently approved base');
     }
     const start=performance.now();
     await p.locator('#file').setInputFiles({name:label+'.pdf',mimeType:'application/pdf',buffer:payload});
@@ -201,7 +228,8 @@ try {
      const translatedConflict=await p.locator('#results section').first().locator('pre[data-side="translation"]').innerText();
      assert.match(translatedConflict,/360 Grit[^\n]*鑽石研磨墊/u);assert.match(translatedConflict,/800 Grit[^\n]*鑽石研磨墊/u);assert.equal((translatedConflict.match(new RegExp(conflictSku,'gu'))??[]).length,2);
      const changedSection=p.locator('#results section').nth(1).locator('pre[data-side="translation"]');
-     assert.doesNotMatch(await changedSection.innerText(),/測試用藍色標籤 135/u,'changed page cannot copy approved overlay');
+     assert.equal((await changedSection.innerText()).trim(),conflictRecoveryOrdinary,'changed page must use its actual ordinary unit-preserving reading, never the old approved overlay');
+     assert.notEqual(conflictRecoveryOrdinary,conflictRecoveryTarget);
     }else if(reused){
      const candidate=p.locator('.doc-tab[data-reviewed-pack-check]');
      await candidate.waitFor({timeout:15000});
@@ -218,6 +246,7 @@ try {
       assert.match(await warning.innerText(),new RegExp(conflictSku));
       const row=await p.locator('#results section').first().locator('pre[data-side="translation"]').innerText();
       assert.notEqual(row,fixed.lines[0].join('\n'));assert.match(row,/360 Grit[^\n]*鑽石研磨墊/u);assert.match(row,/800 Grit[^\n]*鑽石研磨墊/u);assert.equal((row.match(new RegExp(conflictSku,'gu'))??[]).length,2);
+      assert.equal((await p.locator('#results section').nth(1).locator('pre[data-side="translation"]').innerText()).trim(),conflictRecoveryTarget,'disjoint reviewed recovery-time page retains the exact printed unit');
       assert.equal(await p.locator('[data-public-atlas]').count(),0);
       await p.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:10000});
       assert.equal(await p.evaluate(()=>document.querySelector('#pdf-compare-before').toDataURL()!==document.querySelector('#pdf-compare-after').toDataURL()),true,'printed product descriptions visibly replace English while exact disputed SKU and grit survive');
@@ -244,7 +273,10 @@ try {
       for(let pageNo=2;pageNo<nPages;pageNo++){
        await p.locator('#pdf-compare-page').selectOption(String(pageNo));
        await p.locator('#pdf-compare-stage[data-ready="true"][data-page="'+pageNo+'"]').waitFor({timeout:10000});
-       assert.notEqual(await p.locator('#pdf-compare-before').evaluate(c=>c.toDataURL()),await p.locator('#pdf-compare-after').evaluate(c=>c.toDataURL()));
+       assert.equal(await p.evaluate(pageNo=>{
+        const stage=document.getElementById('pdf-compare-stage'),a=document.getElementById('pdf-compare-before'),b=document.getElementById('pdf-compare-after');
+        return stage?.dataset.page===String(pageNo)&&stage.dataset.ready==='true'&&a?.width>0&&a.width===b?.width&&a.height===b?.height&&a.toDataURL()!==b.toDataURL();
+       },pageNo),true,'disjoint reviewed page '+pageNo+' must visibly translate at unchanged geometry');
       }
      }
      if(rasterPack)assert.match(await p.locator('#repair-results').textContent(),/圖中的量測標記/u);
@@ -266,7 +298,7 @@ try {
    }
    if(protectedMode){
     const local=await b.newContext({...ios?devices['iPhone 13']:name==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
-    await local.route(/^https?:/u,r=>r.request().url()===url&&r.request().isNavigationRequest()?r.continue():r.abort());
+    await local.route(/^https?:/u,r=>reviewedFixtureLocalRequest(r.request(),url)?r.continue():r.abort());
     // Prove actual UI readiness instead of bypassing the disabled file input.
     await local.addInitScript(()=>{
      const open=IDBFactory.prototype.open;let delayed=false;
@@ -281,7 +313,7 @@ try {
       return req;
      };
     });
-    const page=await local.newPage();await page.goto(url);
+    const page=await local.newPage();await navigateToFixtureReady(page,url,()=>document.querySelector('#memory-import')?.onchange instanceof Function);
     const scope='fab:document-'+createHash('sha256').update(orig).digest('hex');
     const correction={scope,source:'Do not proceed until the access cover is installed.',translation:'外蓋還沒裝好前，不可繼續。'};
     await page.waitForFunction(()=>document.querySelector('#memory-import')?.disabled===false,null,{timeout:10000}).catch(async cause=>{

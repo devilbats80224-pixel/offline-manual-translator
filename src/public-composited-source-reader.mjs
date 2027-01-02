@@ -37,7 +37,7 @@ export function exactAlphaCompositedRegion(claim,group,index,box){
  return !!claim&&!!r&&group.kind==='alpha-inclusive'&&group.owners.length===1&&owner.opaque===false&&claim.proofKind==='alpha-composited-reading-only'&&claim.compositeRegion===index&&claim.group===group.id&&claim.document===group.document&&claim.edition===group.edition&&claim.page===group.page&&claim.rotation===group.rotation&&claim.sourceGeometrySHA===group.sourceGeometrySHA&&claim.operatorIndex===owner.operatorIndex&&eq(claim.anchor,owner.anchor)&&eq([claim.width,claim.height],owner.dimensions)&&claim.rgbaSHA===owner.rgbaSHA&&eq(claim.regionPixels,r.rawPixelBox)&&claim.regionRGBAsha===r.rawRegionRGBAsha&&same(claim.sourceReadingBox,box)&&same(nativeBox(owner,r.rawPixelBox),box);
 }
 async function compareActualComposite(pg,part,createCanvas){
- const {box,w,h,data}=part;if(!rect(box)||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<=0||h<=0||w*h>100_000||data.length!==w*h*4)return null;
+ const {box,w,h,data}=part;if(!rect(box)||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<=0||h<=0||!Number.isSafeInteger(w*h*4)||data.length!==w*h*4)return null;
  const v=pg.getViewport({scale:1}),a=v.convertToViewportPoint(box[0],box[3]),b=v.convertToViewportPoint(box[2],box[1]),sx=w/(b[0]-a[0]),sy=h/(b[1]-a[1]);
  if(![...a,...b,sx,sy].every(Number.isFinite)||sx<=0||sy<=0)return null;
  let original,composed,asset;
@@ -67,7 +67,7 @@ async function groupProof(pg,g,positions,wait,createCanvas){
   const [width,height]=o.dimensions,expected={operatorIndex:o.operatorIndex,anchor:o.anchor,width,height};
   const hits=positions.filter(x=>sameUprightRasterPlacement(x,expected));if(hits.length!==1)return [];
   const x=hits[0],image=await wait.read(x.name.startsWith('g_')?pg.commonObjs:pg.objs,x.name),n=width*height;
-  if(!image||image.bitmap||image.width!==width||image.height!==height||!Number.isSafeInteger(n)||n<=0||n>2_000_000)return [];
+  if(!image||image.bitmap||image.width!==width||image.height!==height||!Number.isSafeInteger(n)||n<=0||!Number.isSafeInteger(n*4))return [];
   let rgba;if(image.data?.length===n*4)rgba=new Uint8Array(image.data);else if(image.data?.length===n*3){rgba=new Uint8Array(n*4);for(let i=0;i<n;i++){rgba.set(image.data.subarray(i*3,i*3+3),i*4);rgba[i*4+3]=255;}}else return [];
   if(await hash(rgba)!==o.rgbaSHA||opaque(rgba)!==o.opaque)return [];
   for(const r of o.regions){const data=cut(rgba,width,height,r.rawPixelBox);if(!data||await hash(data)!==r.rawRegionRGBAsha||opaque(data)!==r.subRegionOpaque)return [];

@@ -4,7 +4,7 @@ import {captureNativeTransitiveScale,bindExactTransitiveLayer,exactTransitivePro
 // normal PDF renderer, not byte claims or producer-provided pixel buffers.
 import {ownershipScales as scales,ownerOwnershipScales,childOwnershipScales} from './pdf-native-ownership-parallel.mjs';
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
-const isPdf=b=>b instanceof Uint8Array&&b.length>=14&&b.length<=32*1024*1024&&[37,80,68,70,45].every((v,i)=>b[i]===v);
+const isPdf=b=>b instanceof Uint8Array&&b.length>=14&&[37,80,68,70,45].every((v,i)=>b[i]===v);
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const box=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isFinite)&&r[0]<r[2]&&r[1]<r[3];
 const encloses=(a,b)=>a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3];
@@ -51,7 +51,7 @@ export function reopenPdfInkPlanes(input){return reopenPartition(input,scales);}
 
 async function* reopenPartition({source,owned,omitted,retained,binding,sourceRect,paperRect,requiredScales,open,createCanvas,signal,onMemory,sourceCache,onPreparedReferences,timing=false}={},selected){
  const files=[source,owned,omitted,retained], pageNumber=binding?.pageNumber;
- if(!files.every(isPdf)||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>2048||
+ if(!files.every(isPdf)||!Number.isSafeInteger(pageNumber)||pageNumber<1||
     !box(sourceRect)||paperRect!==undefined&&(!box(paperRect)||!encloses(sourceRect,paperRect))||!same(scales,requiredScales)||
     typeof open!=='function'||typeof createCanvas!=='function'||signal?.aborted)return;
  const payload=files.map(b=>b.slice()),target=sourceRect.slice(),paper=paperRect?.slice(),key=Object.freeze({...binding});
@@ -66,7 +66,7 @@ async function* reopenPartition({source,owned,omitted,retained,binding,sourceRec
    if(signal?.aborted)return;
    const task=open(bytes);held.push({task});
    const doc=await task.promise;
-   if(doc.numPages<pageNumber||doc.numPages>2048)return;
+   if(doc.numPages<pageNumber)return;
    if(held.length>1&&doc.numPages!==held[0].count)return;
    Object.assign(held.at(-1),{page:await doc.getPage(pageNumber),count:doc.numPages});
   }
@@ -75,7 +75,7 @@ async function* reopenPartition({source,owned,omitted,retained,binding,sourceRec
   for(const scale of selected){
    const vp=first.getViewport({scale}),width=Math.ceil(vp.width),height=Math.ceil(vp.height);
    if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||
-      width>4096||height>4096||width*height>13_000_000)return;
+      !Number.isSafeInteger(width*height*4))return;
    const group=projectNativePdfRect(vp,target,width,height),paperPixels=paper&&projectNativePdfRect(vp,paper,width,height);
    if(!group||paper&&!paperPixels)return;
    const planes=held.map(({page})=>({page,viewport:page.getViewport({scale})}));

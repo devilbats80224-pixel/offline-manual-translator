@@ -8,7 +8,7 @@ const controls=new Map(Object.entries({
  'Home all Robot Axes':'所有機器人軸歸原點','Offline for Maintenance':'離線維護',
  'Start Chamber pump down':'開始腔室抽真空','Put Online for Process':'切換為製程上線',
  'Online for Process':'製程上線','Put Offline for Maintenance':'切換為離線維護',
- 'System':'系統','Control System':'系統控制','Monitor Facilities':'設施監視','Chamber Service':'腔室服務',
+ 'System':'系統','Control System':'系統控制','Monitor Facilities':'設施監視','Monitor Remote Panel':'遠端監視面板','Chamber Service':'腔室服務',
  'Job Definition':'工作定義','Modify Job':'修改工作','Accept':'接受','Apply':'套用','Exit':'離開',
  'Add':'新增','Next':'下一個','New':'新增','Copy':'複製','Read 1':'讀取',
  'Specify':'指定','1-Run Test':'執行測試','6-Test Manager':'測試管理員','2-Sensor Module Commands':'感測器模組指令',
@@ -17,14 +17,76 @@ const controls=new Map(Object.entries({
  'Destination for Move':'移動目的地','Cleaning Process':'清潔製程','Wafer Process':'晶圓製程',
  'Process Data':'製程資料','Main Menu':'主選單','Unlock':'解鎖','Utilities':'工具程式',
 }));
+// Reuse the actual shared interface vocabulary, not a second hand-written list.
+export const publisherEquipmentUiChamberLabels=Object.freeze([...controls.keys()].filter(x=>/\bChamber\b/u.test(x)));
 const label=x=>controls.has(x)?controls.get(x)+'（'+x+'）':null;
+// A complete already-known authored UI label keeps its approved current
+// target role; equipment terms here are only consumed after the entire
+// published procedure, not an isolated word, matches the current target.
+export function publisherEquipmentUiAuthoredTerm(text){
+ if(controls.has(text))return Object.freeze({gloss:controls.get(text),literal:text});
+ const chamber=text.match(/^Chamber ([A-D])$/u);
+ if(chamber)return Object.freeze({gloss:'腔室 '+chamber[1],literal:null});
+ if(text==='lamps')return Object.freeze({gloss:'燈管',literal:null});
+ return null;
+}
 const path=x=>{
  const parts=x.split(/,\s+and |,\s+| and /u),labels=parts.map(label);
  return labels.every(Boolean)?labels.join(' → '):null;
 };
 const printed=(prefix,text)=>prefix+text;
 const match=(v,s)=>v===s;
+// Complete adjacent UI role only. Individual PDF cells or OCR words do
+// not confer authority; consumers must bind the original native page.
+const denseReticleLines=lines=>Array.isArray(lines)&&lines.length<=1500&&Array.from({length:lines.length},(_,i)=>Object.getOwnPropertyDescriptor(lines,String(i))).every(d=>!!d&&Object.hasOwn(d,'value')&&typeof d.value==='string');
+const nextReticleStep=(first,following)=>{
+ const next=following.match(/^(\d+(?:\.\d+)+) Remove the box by lifting straight up /u);
+ if(!next)return false;
+ const steps=first.split('.'),n=next[1].split('.');
+ return n.length===steps.length&&steps.slice(0,-1).every((x,i)=>x===n[i])&&Number(n.at(-1))===Number(steps.at(-1))+1;
+};
+const reticleExchange=(number,exchange,unlock)=>'再選取「'+number+' – '+exchange+'」（更換光罩匣）。點選畫面中央的'+label(unlock)+'按鈕，解除光罩匣鎖定。';
+export function readReticleUnloadUiPair(lines,index){
+ if(!denseReticleLines(lines)||!Number.isSafeInteger(index)||index<1||index+2>=lines.length||
+  new Set(lines.slice(index-1,index+3)).size!==4)return null;
+ const [heading,first,second,following]=lines.slice(index-1,index+3);
+ const lead=first.match(/^(\d+(?:\.\d+)+) To remove the reticle box from the machine, under (Main Menu), select (Mat Hdl)$/u);
+ const tail=second.match(/^from the top of the screen and then (3) – (Exchange Reticle Box)\. Click the (Unlock) button in the middle of the screen to unlock the reticle box\.$/u);
+ if(heading!=='Unloading Reticles'||!lead||!tail||lines.filter(x=>x===first).length!==1||lines.filter(x=>x===second).length!==1||!nextReticleStep(lead[1],following))return null;
+ return Object.freeze([lead[1]+' 若要從機台取出光罩匣，在'+label(lead[2])+'中選取'+label(lead[3]),
+  '（位於畫面上方），'+reticleExchange(tail[1],tail[2],tail[3])]);
+}
+// The loading section's complete printed removal sentence omits the menu
+// after "under". Never infer Main Menu from its neighboring workflow.
+export function readReticleUnloadUiWhole(lines,index){
+ if(!denseReticleLines(lines)||!Number.isSafeInteger(index)||index<1||index+1>=lines.length)return null;
+ const [heading,source,following]=lines.slice(index-1,index+2);
+ const m=source.match(/^(\d+(?:\.\d+)+) To remove the reticle box from the machine, under select (Mat Hdl) from the top of the screen and then (3) – (Exchange Reticle Box)\. Click the (Unlock) button in the middle of the screen to unlock the reticle box\.$/u);
+ if(heading!=='Loading the Reticles'||!m||lines.filter(x=>x===source).length!==1||!nextReticleStep(m[1],following))return null;
+ return m[1]+' 若要從機台取出光罩匣，從畫面上方選取'+label(m[2])+'，'+reticleExchange(m[3],m[4],m[5]);
+}
+// Keep the source's complete operation and its parameter-recipe relation
+// together, including when the English sentence spans two native owners.
+export function readPublisherWaferProcessRunPair(first,second){
+ const m=typeof first==='string'&&first.match(/^(\d+(?:\.\d+)+) Select System and Control System\. Under Wafer Process select Run next to your$/u);
+ if(!m||second!=='recipe to run the process. Wait for the process to complete.')return null;
+ return Object.freeze([m[1]+' 選取系統（System）與系統控制（Control System）。在晶圓製程（Wafer Process）中，','選取你的配方旁的執行（Run），開始製程。等待製程完成。']);
+}
 export function readPublisherEquipmentUiRelation(t,ctx){
+ const recipeRun=readPublisherWaferProcessRunPair(t,ctx?.next);if(recipeRun)return recipeRun[0];
+ const recipeRunTail=readPublisherWaferProcessRunPair(ctx?.prev,t);if(recipeRunTail)return recipeRunTail[1];
+
+ if(ctx){
+  const shutdown=t.match(/^(\d+(?:\.\d+)+) Shutdown$/u);
+  if(shutdown&&ctx.next?.startsWith(shutdown[1]+'.1 Go to Service, Vacuum Service'))return shutdown[1]+' 停機';
+  const usage=t.match(/^(?:(\d{1,3}) )?APPROPRIATE USES OF THE TOOL$/u);
+  if(usage&&/^\d+(?:\.\d+)+ For stuck or broken wafers, please contact a staff member[.]$/u.test(ctx.prev??'')&&
+     (ctx.next??'').startsWith((usage[1]?usage[1]+'.1 ':'')+'The maximum deposition in a single run is '))
+   return (usage[1]?usage[1]+' ':'')+'設備的適用範圍';
+  const maximum=t.match(/^(?:(\d+(?:\.\d+)+) )?The maximum deposition in a single run is (\d+(?:\.\d+)?um)\. For depositions greater than (\d+(?:\.\d+)?um), the wafer must be removed for a chamber clean after every (\d+(?:\.\d+)?um) of deposition\.$/u);
+  if(maximum&&ctx.prev===(maximum[1]?maximum[1].split('.')[0]+' ':'')+'APPROPRIATE USES OF THE TOOL'&&ctx.next==='REVISION RECORD')
+   return (maximum[1]?maximum[1]+' ':'')+'單次執行的最大沉積厚度為 '+maximum[2]+'。沉積厚度超過 '+maximum[3]+' 時，每沉積 '+maximum[4]+' 必須取出晶圓並清潔腔室。';
+ }
  if(!ctx)return null;
  let m;
  const lead=t.match(/^(\d+(?:\.\d+)+)(?:\s+|(?=On the ))/u);
@@ -84,4 +146,59 @@ export function readPublisherEquipmentUiRelation(t,ctx){
  ];
  for(const [first,second,a,b] of halves){if(t===first&&match(ctx.next,second))return a;if(t===second&&match(ctx.prev,first))return b;}
  return null;
+}
+
+// Closed complete operational roles. Numbering is a printed source fact;
+// never resolve an incomplete clause or a competing menu label as a whole.
+export function readPublisherClosedMaintenanceProcedure(source){
+ if(typeof source!=='string')return null;
+ const split=source.match(/^(.+ next to your) (recipe to run the process\. Wait for the process to complete\.)$/u);
+ if(split){const pair=readPublisherWaferProcessRunPair(split[1],split[2]);if(pair)return pair.join('');}
+ const m=source.trim().match(/^(\d+(?:\.\d+)+)\s+(.+)$/u);if(!m)return null;
+ const [_,step,t]=m,prefix=step+' ';
+ if(/^Contamination - Process only clean wafers in the system\. No photoresist, gold or copper\. If you are not sure about a wafer please ask a staff member\.$/u.test(t))return prefix+'污染：在系統中僅能處理乾淨的晶圓。禁止光阻、金或銅。若不確定晶圓狀況，請詢問工作人員。';
+ if(t==='Chamber Pump Down - Make sure that chamber is pumped down before turning on the lamps.')return prefix+'腔室抽真空：開啟燈管前，務必確認腔室已完成抽真空。';
+ const deposition=t.match(/^Excessive Deposition – The maximum deposition in a single run is (\d+(?:\.\d+)?(?:um|μm|µm))\. For depositions greater than (\d+(?:\.\d+)?(?:um|μm|µm)), the wafer must be removed for a chamber clean after every (\d+(?:\.\d+)?(?:um|μm|µm)) of deposition\.$/u);
+ if(deposition)return prefix+'過量沉積：單次執行的最大沉積厚度為 '+deposition[1]+'。沉積厚度超過 '+deposition[2]+' 時，每沉積 '+deposition[3]+' 必須取出晶圓並清潔腔室。';
+ if(t==='Select Start Chamber pump down. Chamber will pump down. When complete it will indicate Ch A has completed pumpdown service program. Click on border at top to confirm.')return prefix+'選取開始腔室抽真空（Start Chamber pump down）。腔室將抽真空。當抽真空完成時，畫面將顯示 Ch A has completed pumpdown service program（A 腔室已完成抽真空服務程序）。點選上方邊框確認。';
+ const recipe=t.match(/^Edit time in desired recipe, if needed\. Select Program, Process Programs, choose recipe from list and change the time in Step (\d+)\.$/u);
+ if(recipe)return prefix+'如果需要，編輯所需配方的時間。選取程式（Program）、製程程式（Process Programs），從清單中選取配方並變更步驟 '+recipe[1]+' 的時間。';
+ return null;
+}
+
+
+// Whole figure captions with the printed figure number, material, part
+// number and attachment state. Only complete grammatical source roles
+// are recognized; an isolated "water" or "attached" is not a new caption.
+export function readPublisherClosedFigureCaption(source){
+ if(typeof source!=='string')return null;
+ const wet=source.match(/^Fig (\d+): Dampen (HT\d+[A-Z]?) UltraSOLV® Sponge in DI water$/u);
+ if(wet)return '圖 '+wet[1]+'：以去離子水沾濕 '+wet[2]+' UltraSOLV® 無塵清潔海綿。';
+ const wipes=source.match(/^Fig (\d+): Standard fab wipes soaked with DI water$/u);
+ if(wipes)return '圖 '+wipes[1]+'：廠內標準擦拭布以去離子水浸濕。';
+ const attached=source.match(/^Fig (\d+) & (\d+): (FT\d+) handle w\/(\d+Grit) Diamond ScrubTIP® attached$/u);
+ if(attached)return '圖 '+attached[1]+'、'+attached[2]+'：'+attached[3]+' 握柄已裝上 '+attached[4]+' Diamond ScrubTIP®（鑽石研磨頭）。';
+ return null;
+}
+
+// Two separately visible native rows form one source-bound operational condition.
+// The caller must authenticate both physical owners; a detached prefix is not proof.
+export function sourceBoundPublisherSplitReading(lines,results,i,ownerPresent){
+ if(!Array.isArray(lines)||!Array.isArray(results)||!Number.isSafeInteger(i)||i<0||typeof ownerPresent!=='function'||!ownerPresent(i)||!ownerPresent(i+1))return false;
+ const first=lines[i],next=lines[i+1];if(typeof first!=='string'||typeof next!=='string'||!(/\bWhen complete it$/iu.test(first)&&/^will indicate\b/iu.test(next)||/\bcheck if\b[^.!?]*[.!?]\s*If$/iu.test(first)&&/^this step is working\b/iu.test(next)))return false;
+ const a=readPublisherEquipmentUiRelation(first,{prev:lines[i-1],next}),b=readPublisherEquipmentUiRelation(next,{prev:first,next:lines[i+2]});
+ const norm=x=>String(x??'').normalize('NFC').replace(/\s+/gu,'');
+ return typeof a==='string'&&typeof b==='string'&&norm(results[i])===norm(a)&&norm(results[i+1])===norm(b);
+}
+
+// A printed hardware term has been physically split at its hyphen across
+// complete source-bound figure caption members. The last English fragment
+// is not a standalone instruction. All three original/translated visible
+// owners must be present, with the correct whole equipment and action.
+export function sourceBoundPublisherHardwareCaptionContinuation(lines,results,i,ownerPresent){
+ if(!Array.isArray(lines)||!Array.isArray(results)||!Number.isSafeInteger(i)||i<2||typeof ownerPresent!=='function'||![i-2,i-1,i].every(ownerPresent))return false;
+ const lead=lines[i-2]?.match(/^Fig\s+(\d+):\s+Diamond ScrubPAD removing$/iu);
+ if(!lead||!/^deposition from bottom of e-$/iu.test(lines[i-1]??'')||!/^chuck$/iu.test(lines[i]??''))return false;
+ const a=String(results[i-2]??''),b=String(results[i-1]??''),c=String(results[i]??'');
+ return new RegExp('^圖\\s*'+lead[1]+'[：:]','u').test(a)&&/Diamond\s*ScrubPAD/iu.test(a)&&/鑽石研磨墊/u.test(a)&&/(?:清除|去除)/u.test(a)&&/靜電吸盤.*底部.*沉積物/u.test(b)&&/[（(]e-$/iu.test(b.trim())&&/^chuck[）)]$/iu.test(c.trim());
 }

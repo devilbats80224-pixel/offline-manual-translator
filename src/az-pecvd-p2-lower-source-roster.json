@@ -1,0 +1,282 @@
+{
+  "schema": "exact-verified-original-camera-additional-label-source-v1",
+  "id": "amat-p5000-arizona-pecvd",
+  "edition": "817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc",
+  "page": 2,
+  "sourceBytes": 1125909,
+  "pageCount": 4,
+  "rotation": 0,
+  "owners": [
+    {
+      "xref": 9,
+      "operatorIndex": 11,
+      "ref": "9R",
+      "width": 749,
+      "height": 1331,
+      "box": [
+        56.7,
+        415.65,
+        236.7,
+        735.3499999999999
+      ],
+      "rgbaSHA": "b4cf24b10937c5ef6e297ff5b91fa9862cd83c40599e71e8cda407b06865c4a5",
+      "originalRGBSHA": "8b5581a2c611dc974e15452b86221b2ab2a35fe545cb499a58491eb8ea39c5c9",
+      "rawAssetSHA": "60fe5ffb7f2275e8b5291028ca5c71eed1d81e68efd7e01afc43ab54a23a2e37"
+    },
+    {
+      "xref": 10,
+      "operatorIndex": 154,
+      "ref": "10R",
+      "width": 1331,
+      "height": 749,
+      "box": [
+        56.7,
+        114.1,
+        376.4,
+        294.1
+      ],
+      "rgbaSHA": "1fed709cc9892b7c5ca19ac9c288fff96eaf81e8eb4792ada250c575563664f9",
+      "originalRGBSHA": "754d925ea919644fa26126ada3539d3e8cf32246a5f168938f3545c71091c011",
+      "rawAssetSHA": "8d90b5f0f7f1e26756bc4decd08942474cb248447700e1e6a2bc3766288f9425"
+    }
+  ],
+  "priorSourceReviewSHA": "9d8437562e75989ee6721909b51002644482a9ef06f836b312c1d09ec47bc884",
+  "toolbarSourceReviewSHA": "8214f4dbea07caa2ce32b78872b3a43191996e1e43f8d7970dfcde2057d78c86",
+  "rows": [
+    {
+      "ownerXref": 9,
+      "source": "Lot",
+      "target": "批次",
+      "sourceAssetBox": [
+        31,
+        1013,
+        88,
+        1050
+      ],
+      "sourceAssetCropSHA": "9502ed3a0249be1b663b9d8265ba7e5f2a0ff2941f174c2a281e7991ead225a4"
+    },
+    {
+      "ownerXref": 9,
+      "source": "Quit",
+      "target": "離開（Quit）",
+      "sourceAssetBox": [
+        410,
+        1080,
+        501,
+        1106
+      ],
+      "sourceAssetCropSHA": "01903708fe1b41e568d126cf6719afbd0eb92fbbb47474b6ab6eab27bb90a12a"
+    },
+    {
+      "ownerXref": 9,
+      "source": "Top",
+      "target": "頂端",
+      "sourceAssetBox": [
+        585,
+        795,
+        663,
+        840
+      ],
+      "sourceAssetCropSHA": "b845de9cc2293f89f3eaac367166a26d93a9b07315ea7c39374a673731677eac"
+    },
+    {
+      "ownerXref": 10,
+      "source": "(Clean,Any)",
+      "target": "（清潔，任意）",
+      "sourceAssetBox": [
+        930,
+        60,
+        1068,
+        96
+      ],
+      "sourceAssetCropSHA": "45bf436fb4e52cfc1e5789a7022405cc15adfc1f2bd3047cb95c038302a46b51"
+    },
+    {
+      "ownerXref": 10,
+      "source": "Servo",
+      "target": "伺服控制",
+      "sourceAssetBox": [
+        443,
+        276,
+        520,
+        306
+      ],
+      "sourceAssetCropSHA": "dad84b1db8bf0899b5b93886f6153357db41e0aefc58dec6ac6988a4ee14d83e"
+    },
+    {
+      "ownerXref": 10,
+      "source": "Servo",
+      "target": "伺服控制",
+      "sourceAssetBox": [
+        687,
+        274,
+        762,
+        304
+      ],
+      "sourceAssetCropSHA": "98f467d8fe8de478dbe530da35f3efa70b9b77f3d0511483771476180d7c77f0"
+    },
+    {
+      "ownerXref": 10,
+      "source": "Servo",
+      "target": "伺服控制",
+      "sourceAssetBox": [
+        918,
+        267,
+        990,
+        297
+      ],
+      "sourceAssetCropSHA": "c6a2a87a7505c67a8ed2d5d84f1847cffaa581ba739ea3a05530572c67a27494"
+    },
+    {
+      "ownerXref": 10,
+      "source": "Page 3: gas info",
+      "target": "第 3 頁：氣體資訊",
+      "sourceAssetBox": [
+        258,
+        520,
+        427,
+        551
+      ],
+      "sourceAssetCropSHA": "0e16cc7c16270c15427d9e619eb1d1bf1eb60ce7cd4ab5df460b4a4f4d3416eb"
+    },
+    {
+      "ownerXref": 10,
+      "source": "Step status/command",
+      "target": "步驟狀態／指令",
+      "sourceAssetBox": [
+        263,
+        540,
+        459,
+        573
+      ],
+      "sourceAssetCropSHA": "9dc3545b418efd968acaf25ba715f5e08ab1b20b0b9bb8dc579ceae3dc6716ea"
+    },
+    {
+      "ownerXref": 10,
+      "source": "Chart cntl",
+      "target": "圖表控制",
+      "sourceAssetBox": [
+        477,
+        532,
+        594,
+        558
+      ],
+      "sourceAssetCropSHA": "11702bd169de63515c6b135fc9791fa6c4eea5708e63112a647f54d28e5662d8"
+    },
+    {
+      "ownerXref": 10,
+      "source": "Chart cntl",
+      "target": "圖表控制",
+      "sourceAssetBox": [
+        687,
+        528,
+        800,
+        556
+      ],
+      "sourceAssetCropSHA": "e4586ad5eb0b89f998a555abe28ccef306ca873de0cc000ec88938d40843e11b"
+    },
+    {
+      "ownerXref": 10,
+      "source": "Chart cntl",
+      "target": "圖表控制",
+      "sourceAssetBox": [
+        888,
+        508,
+        1001,
+        537
+      ],
+      "sourceAssetCropSHA": "9a31485a37e3d4e8eb87a9bd4a68c5d1de478dec694f2ffec6ab6f57004652da"
+    },
+    {
+      "ownerXref": 10,
+      "source": "Valid Step / Copy",
+      "target": "有效步驟／複製",
+      "sourceAssetBox": [
+        478,
+        548,
+        668,
+        574
+      ],
+      "sourceAssetCropSHA": "3afb773b4087b1124b3f17efd67578dd62e071504da18a5a454e658c6ccef1c1"
+    },
+    {
+      "ownerXref": 10,
+      "source": "Valid Step / Copy",
+      "target": "有效步驟／複製",
+      "sourceAssetBox": [
+        690,
+        542,
+        865,
+        570
+      ],
+      "sourceAssetCropSHA": "5c9531f4fbe17eb620c940497bc0c535d74ade5c7751ba5bf7bd533ff27026c2"
+    },
+    {
+      "ownerXref": 10,
+      "source": "Valid Step / Copy",
+      "target": "有效步驟／複製",
+      "sourceAssetBox": [
+        888,
+        519,
+        1060,
+        550
+      ],
+      "sourceAssetCropSHA": "cd65ebb12ef7bf141684c835f70d99d477f8fcdef862f055c5848505e0ede320"
+    },
+    {
+      "ownerXref": 10,
+      "source": "Directory",
+      "target": "目錄",
+      "sourceAssetBox": [
+        442,
+        562,
+        544,
+        585
+      ],
+      "sourceAssetCropSHA": "53b25d41b33d319375c9f833fd23ed2f7108e04ea874bf91bce7393c03256853"
+    },
+    {
+      "ownerXref": 10,
+      "source": "Delete",
+      "target": "刪除",
+      "sourceAssetBox": [
+        679,
+        557,
+        749,
+        583
+      ],
+      "sourceAssetCropSHA": "f1a273809521760b9604349aaecce87e198f8d7b16dd466e941e7c9308e86633"
+    },
+    {
+      "ownerXref": 10,
+      "source": "Add before",
+      "target": "在前方新增",
+      "sourceAssetBox": [
+        759,
+        548,
+        870,
+        582
+      ],
+      "sourceAssetCropSHA": "3bb433d2e63193920b1937a496ee2a948971e9761f1fc8dbed193ffff8017378"
+    },
+    {
+      "ownerXref": 10,
+      "source": "Add after",
+      "target": "在後方新增",
+      "sourceAssetBox": [
+        870,
+        537,
+        962,
+        570
+      ],
+      "sourceAssetCropSHA": "25287f2684b7da4f409057c929e361aa1d1cad62c94005c71d4b81221b3b0d83"
+    }
+  ],
+  "sourceOnly": true,
+  "semanticApproved": false,
+  "automaticStore": false,
+  "paintAuthority": false,
+  "saveAuthority": false,
+  "complete": false,
+  "role": "verified readable original UI label only; no OEM action implication; clipped and ambiguous controls retained unknown"
+}

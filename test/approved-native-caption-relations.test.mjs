@@ -39,3 +39,23 @@ test('no inferred load status, missed neighboring figure, changed source conditi
  assert.equal(readApprovedDomainRelation(loaded,['Fig 6: Clean, unloaded Diamond ScrubPAD','Fig 5: Unloading technique','onto UltraSOLV® Sponge',loaded,'Fig 3: Diamond ScrubPAD removing deposition from ETCH Chamber']),'圖 4：已沾附沉積物的鑽石研磨墊（Diamond ScrubPAD）。');
  assert.equal(readApprovedDomainRelation(loaded,['Fig 6: Clean, unloaded Diamond ScrubPAD','Fig 5: Unloading technique','onto another object',loaded]),null);
 });
+
+test('installed Fo16 duration reading is not superseded by a partially English approved semantic relation',async()=>{
+ const {readFile}=await import('node:fs/promises'),{projectRequiredTerminology}=await import('../src/required-chamber-terminology.mjs'),{printedNumericInvariant}=await import('../src/printed-literal-policy.mjs');
+ const pack=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url))),d=pack.find(x=>x.id==='foamtec-16'),b=d.body[0],source=b.lines[16],target=b.result[16],context={nativePageLines:b.lines,maintenanceContext:true,documentMaintenanceContext:true,sourcePage:1,sourceOrdinal:16,documentDigest:d.rawSHA};
+ assert.equal(source,'2.5 HOURS, Foamtec PM Kit with DI water');assert.equal(target,'2.5 小時，使用豐美國際保養套件搭配去離子水。');
+ const actual=projectRequiredTerminology(source,readApprovedDomainRelation(source,b.lines,context),new Map(),{retainHeldReading:true});assert.equal(actual,target);assert.equal(printedNumericInvariant(source,actual).exact,true);
+ for(const quantity of ['1','6.25','12']){const s=quantity+' Hours, Foamtec PM Kit with DI water',q=readApprovedDomainRelation(s,[s]);assert.equal(q,quantity+' 小時，使用豐美國際保養套件搭配去離子水。');assert.equal(printedNumericInvariant(s,q).exact,true);}
+ assert.equal(readApprovedDomainRelation('2.5 MINUTES, Foamtec PM Kit with DI water'),null);assert.equal(readApprovedDomainRelation('2.5 HOURS, Foamtec PM Kit with IPA'),null);
+});
+
+test('four exact retained actual maintenance units resolve without a fresh model and preserve action, order and quantity',async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{parseGlossary}=await import('../src/core.mjs'),{defaultTerms}=await import('../src/glossary.mjs'),{conditionScreen}=await import('../src/whole-source-operational-screen.mjs'),{printedNumericInvariant}=await import('../src/printed-literal-policy.mjs');
+ for(const [id,p,i] of [['foamtec-15',2,16],['foamtec-28',2,14],['foamtec-28',4,8],['mit-lam-rainbow',2,4]]){
+  const q=packs.find(x=>x.id===id),row=q.body[p-1],source=row.lines[i],terms=parseGlossary(defaultTerms('fab')),ctx={nativePageLines:row.lines,maintenanceContext:true,documentMaintenanceContext:true,sourcePage:p,documentDigest:q.rawSHA};
+  const target=id==='mit-lam-rainbow'?'注意：蝕刻製程完成後，必須在去除光阻前先進行排放式沖洗。若未進行排放式沖洗，就難以去除晶圓上的光阻。6 英吋晶圓的濕式鈍化可編入製程程式。':row.result[i];
+  const r=await renderText(source,terms,()=>assert.fail('known complete source needs no provider'),ctx);
+  assert.equal(r.text,target);assert.equal(r.verifiedProcedure,false);assert.equal(r.sourceOnlyCandidate,true);assert.equal(r.positiveApprovedSense,'exact-source-origin');assert.equal(conditionScreen(source,target),true);assert.equal(printedNumericInvariant(source,target).exact,true);assert.equal(await verifySavedProcedure(source,target,terms,ctx),false);
+  assert.equal(await verifySavedProcedure(source,target+' 切勿執行。',terms,ctx),false);
+ }
+});

@@ -1,13 +1,14 @@
+import {localFullSopByteBridge} from './local-sop-byte-bridge.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {chromium,webkit,devices,expect} from '@playwright/test';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
-import {localFullSopBundle} from '../scripts/stage-pages.mjs';
+
 
 const ios=process.argv[2]==='ios-webkit';
-const raw=await readFile(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html','utf8');
-const html=Buffer.from(raw.includes('data-sop-full-bridge="v1"')?raw:localFullSopBundle(raw));
+const raw=await readFile(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html');
+const bridge=raw.includes('data-sop-full-bridge="v1"')?null:localFullSopByteBridge(raw),html=bridge?Buffer.concat([bridge.prefix,bridge.tail]):raw;
 const cut=html.indexOf('<script type="application/octet-stream" data-translation-worker>');
 assert.ok(cut>0 && cut<html.indexOf('<script type="application/octet-stream" data-ocr="worker.js">'));
 const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica);

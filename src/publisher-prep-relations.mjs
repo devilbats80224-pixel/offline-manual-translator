@@ -12,7 +12,7 @@ const equipment=new Map([
  ['LAM2300 METAL ETCH CHAMBER','LAM2300 金屬蝕刻 Chamber'],
  ['LAM 4520 CHAMBER','LAM 4520 Chamber'],['TEL RIE-PC','TEL RIE-PC'],['WXP CHAMBER','WxP Chamber'],
 ]);
-const purposes=new Map([['DOME SCRUB PM','Dome 刷洗保養'],['WET CLEAN','濕式清潔'],['HEATER CLEAN','加熱器清潔'],['THE CHAMBER SCRUB','Chamber 刷洗'],['PM','保養（PM）']]);
+const purposes=new Map([['DOME SCRUB PM','圓頂刷洗保養'],['WET CLEAN','濕式清潔'],['HEATER CLEAN','加熱器清潔'],['THE CHAMBER SCRUB','Chamber 刷洗'],['PM','保養（PM）']]);
 const literalCase=(source,template)=>{const token=/[A-Za-z0-9]+(?:[-/–][A-Za-z0-9]+)*[®™*]*/gu,orig=source.match(token)??[];let ok=true;const out=template.replace(token,v=>{if(['Chamber','PM','Dome'].includes(v))return v;const matches=[...new Set(orig.filter(x=>x.toUpperCase()===v.toUpperCase()))];if(matches.length!==1){ok=false;return v;}return matches[0];});return ok?out:null;};
 const figure=s=>s?'（見圖 '+s.replace(/\s*(?:,\s*(?:&|and)|&|and|,)\s*/giu,'、')+'）':'';
 const prefix='依正確程序及安全規範，';
@@ -20,6 +20,7 @@ function figures(t){const m=t.match(/^(.*?)(?:\s*\(See Fig(?:ure)?s?\.?\s+(\d+[a
 export function readPublisherPrepRelation(t,ctx){
  if(!ctx)return null;
  let m;
+ if(t==='Using all safety procedures and guidelines, prepare AMAT 5200 Centura®* HDP Tool for chamber scrub')return '遵循所有安全程序與準則，準備 AMAT 5200 Centura®* HDP 設備以進行腔室刷洗。';
  if((m=t.match(/^Using proper procedures and safety guidelines,? (.+)$/iu))){
   const pair=figures(m[1]);if(!pair)return null;const [b,fig]=pair;
   if((m=b.match(/^(shutdown and prepare|shutdown, vent and prep|(?:properly )?prepare) (.+?) for (Dome Scrub PM|wet clean|Heater clean|the chamber scrub|PM)$/iu))){const e=equipment.get(m[2].toUpperCase()),p=purposes.get(m[3].toUpperCase());if(!e||!p)return null;const name=literalCase(m[2],e);if(!name)return null;const action=/^shutdown, vent/iu.test(m[1])?'停機、破真空並準備 ': /^shutdown/iu.test(m[1])?'停機並準備 ':'準備 ';return prefix+action+name+' 進行'+p+fig+'。';}

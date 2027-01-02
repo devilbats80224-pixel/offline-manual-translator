@@ -16,6 +16,18 @@ const opticalRole=/\b(?:reticle|stepper|lithograph|exposure|wafer)\b/iu;
 
 export function readApprovedNativeCaptionRelation(t,ctx){
  let m;
+ // Complete printed maintenance operations. Preserve the precise action,
+ // SKU, material/grit, optional fold and mandatory full wipe sequence.
+ if((m=t.match(/^(\d+)\. Scrub chamber walls using (HT[0-9A-Z-]+) (Diamond ScrubPAD[®™]?)\.$/iu)))
+  return m[1]+'. 使用 '+m[2]+' 鑽石研磨墊（'+m[3]+'）刷洗腔室壁。';
+ if((m=t.match(/^Fig(?:ure)?\.? (\d+): Use (\d+ Grit) (Diamond ScrubPAD[®™]?) to clean chamber walls and bottom\. It may help to fold the (ScrubPAD[®™]?) in half\.?$/iu)))
+  return '圖 '+m[1]+'：使用 '+m[2]+' 鑽石研磨墊（'+m[3]+'）清潔腔室內壁及底部。可將 '+m[4]+' 研磨墊對折，以利清潔。';
+ if((m=t.match(/^MUST FOLLOW ENTIRE FOAMTEC INTERNATIONAL FINAL WIPE PROCEDURE WITH (HT[0-9A-Z-]+) (MiraWIPES[®™]?) IN ORDER TO HELP WITH AN EFFECTIVE TOOL RECOVERY\.$/iu)))
+  return '為有助於機台有效復機，務必使用 '+m[1]+' '+m[2]+' 高纖無塵布，完整遵循豐美國際的最終擦拭程序。';
+ // Keep the explicit before/after and conditional-not sequence, including
+ // the printed misspelling of passivation; do not infer a new chemistry.
+ if((m=t.match(/^Note: After the etch process is complete you must perform a dump rinse before a resist strip\. If the dump rinse is not performed you will have a difficult time removing the photo resist from your wafers\. Wet passavation for (\d+) inch wafers can be programmed into your process\.$/iu)))
+  return '注意：蝕刻製程完成後，必須在去除光阻前先進行排放式沖洗。若未進行排放式沖洗，就難以去除晶圓上的光阻。'+m[1]+' 英吋晶圓的濕式鈍化可編入製程程式。';
  if((m=t.match(preciseReticleStart))&&hit(ctx?.next,preciseReticleTail))
   return m[1]+' 將光罩盒垂直提高 '+m[2]+'，讓前端向上傾斜，再';
  if((m=t.match(preciseReticleTail))&&hit(ctx?.prev,preciseReticleStart))
@@ -43,8 +55,8 @@ export function readApprovedNativeCaptionRelation(t,ctx){
   return m[1]+' 金屬蝕刻 Chamber 保養套件';
  if((m=t.match(/^TO EFFECTIVELY PM THE (LAM\s+\d{3,5}) METAL ETCH CHAMBER IN A TIMELY MANNER, WHILE IMPROVING TOOL RECOVERY AND PARTICLE PERFORMANCE$/iu)))
   return '及時且有效地完成 '+m[1]+' 金屬蝕刻 Chamber 的保養，同時改善機台復機與微粒表現。';
- if((m=t.match(/^(\d+(?:\.\d+)? HOURS?), (Foamtec) PM Kit with DI water$/iu)))
-  return m[1]+'，豐美泰克保養套件搭配去離子水。';
+ if((m=t.match(/^(\d+(?:\.\d+)?) HOURS?, (Foamtec) PM Kit with DI water$/iu)))
+  return m[1]+' 小時，使用豐美國際保養套件搭配去離子水。';
  if((m=t.match(/^(UltraSOLV[®™]?) (ScrubPAD[®™]?)$/iu)))
   return m[1]+' 清潔研磨墊（'+m[2]+'）';
  if((m=t.match(/^Remove (DPS[®™]?) chamber from ETCH tool and replace with a clean (DPS[®™]?) chamber\. Use (\d+) to (\d+) wipes with DI water and IPA to wipe out the lower ETCH chamber and ASP chamber[.]?$/iu)))
@@ -57,7 +69,16 @@ export function readApprovedNativeCaptionRelation(t,ctx){
  if((m=t.match(/^out (UltraSOLV[®™]?) Sponge$/iu))&&hit(ctx?.prev,unloadedSpongeFragment)&&hit(ctx?.prev2,/^Sponge$/iu)&&hit(ctx?.prev3,loadedSpongeFragment))
   return m[1]+' 無塵清潔海綿。';
  if(/^rinse$/iu.test(t)&&hit(ctx?.prev,afterSpongeFragment)&&hit(ctx?.prev2,/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Loaded UltraSOLV[®™]? Sponge$/iu))return '沖洗後。';
- if((m=t.match(/^onto (UltraSOLV[®™]?) Sponge$/iu))&&hit(ctx?.prev,/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Unloading technique$/iu)&&hit(ctx?.next,/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Loaded Diamond ScrubPAD[®™]?$/iu)&&hit(ctx?.prev2,/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Clean, unloaded Diamond ScrubPAD[®™]?$/iu))
+
+ const scrubComplete=/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Chamber Scrub Complete$/iu;
+ const scrubPrep=/^After (?![^,]{0,100}\b(?:not|never|without|avoid)\b)(?=[^,]{1,100}\bchamber\b)[^,]{1,100}\bcleaned,\s*(?:take|use) (?:freshly )?rinsed(?: out)? UltraSOLV[®™]? Sponge and (?:thoroughly )?wipe(?: out)? and prep(?:are)? (?:the )?chamber for FINAL IPA WIPE(?: PROCEDURE)? \(See Fig\.?\s+\d+[a-z]?\)$/iu;
+ const scrubTools=/^Diamond ScrubPAD[®™]? (?:&|and) UltraSOLV[®™]? Sponge (?:are )?ONLY (?:the )?products (?:used for|for) (?:the )?scrub portion of PM\. Note time:(?: (?:[01]?\d|2[0-3]):[0-5]\d)?$/iu;
+ const measuredScrub=t.match(/^Diamond (ScrubPAD[®™]?) (?:&|and) (UltraSOLV[®™]?) Sponge (?:are )?ONLY (?:the )?products (?:used for|for) (?:the )?scrub portion of PM\. Note time: ((?:[01]?\d|2[0-3]):[0-5]\d)$/iu);
+ if(measuredScrub)return 'PM 刷洗階段僅使用鑽石研磨墊（Diamond '+measuredScrub[1]+'）與 '+measuredScrub[2]+' 無塵清潔海綿。請注意所需時間：'+measuredScrub[3];
+ const unloaded=/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Clean, unloaded Diamond ScrubPAD[®™]?$/iu;
+ const followingScrubComplete=hit(ctx?.next,scrubComplete)&&hit(ctx?.next2,scrubTools)&&hit(ctx?.prev2,unloaded)&&hit(ctx?.prev3,scrubPrep);
+ const wholeScrubComplete=hit(ctx?.next2,scrubComplete)&&hit(ctx?.next3,scrubTools)&&hit(ctx?.prev,unloaded)&&hit(ctx?.prev2,scrubPrep);
+ if((m=t.match(/^onto (UltraSOLV[®™]?) Sponge$/iu))&&hit(ctx?.prev,/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Unloading technique$/iu)&&(hit(ctx?.next,/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Loaded Diamond ScrubPAD[®™]?$/iu)||followingScrubComplete)&&hit(ctx?.prev2,/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Clean, unloaded Diamond ScrubPAD[®™]?$/iu))
   return '至 '+m[1]+' 無塵清潔海綿上。';
  const f=t.match(fig);
  if(!f)return null;
@@ -65,7 +86,7 @@ export function readApprovedNativeCaptionRelation(t,ctx){
  if(/^Unloading technique$/iu.test(b)&&
   hit(ctx?.prev,/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Clean, unloaded Diamond ScrubPAD[®™]?$/iu)&&
   hit(ctx?.next,/^onto UltraSOLV[®™]? Sponge$/iu)&&
-  hit(ctx?.next2,/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Loaded Diamond ScrubPAD[®™]?$/iu))
+  (hit(ctx?.next2,/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Loaded Diamond ScrubPAD[®™]?$/iu)||wholeScrubComplete))
   return p+'卸除研磨墊上沾附的殘留物';
  if((m=b.match(/^Loaded (Diamond ScrubPAD[®™]?)$/iu))){
   const comparison=hit(ctx?.prev,/^onto UltraSOLV[®™]? Sponge$/iu)&&
@@ -121,9 +142,9 @@ export function readApprovedNativeCaptionRelation(t,ctx){
  if((m=b.match(/^(\d+ Grit) (Diamond ScrubTIP[®™]?) used to effectively clean view port$/iu)))
   return p+'使用 '+m[1]+' 鑽石研磨頭（'+m[2]+'）有效清潔觀察窗。';
  if((m=b.match(/^(Foamtec International) products staged for source chamber clean$/iu)))
-  return p+'為清潔 Source Chamber 備妥的豐美泰克國際（'+m[1]+'）用品。';
+  return p+'為清潔源腔室備妥的豐美國際用品。';
  if((m=b.match(/^(Foamtec International) (UltraSOLV[®™]?) Sponge pre-wiping decel column[.]?$/iu)))
-  return p+'使用豐美泰克國際（'+m[1]+'）的 '+m[2]+' 無塵清潔海綿預先擦拭減速柱。';
+  return p+'使用豐美國際的 '+m[2]+' 無塵清潔海綿預先擦拭減速柱。';
  if(/^Process buildup on (?:the )?edge of Heater$/iu.test(b))
   return p+'加熱器邊緣的製程沉積物。';
  if(/^Process buildup on the edge of heater missed during initial scrub of Degas Chamber$/iu.test(b))

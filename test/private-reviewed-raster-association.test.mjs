@@ -40,7 +40,9 @@ test('fallback preview shares the exact source-specific rendering input, separat
  const prior={lines:['Other'],result:['其他'],labelBoxes:[{i:0,box:[100,92,130,102],figure:[90,90,140,104]}]};
  const reviewed={lines:[source],result:[translation],labelBoxes:[{i:0,box:base.association.box,figure:base.association.figure}]};
  const combined=combineReviewedRasterNotes(prior,reviewed);
- const job={doc:{sections:[{p:1}],export:async notes=>notes},sections:[],imageSections:[prior],reviewedRasterFigurePreview:new Map([[1,combined]])};
+ const job={doc:{sections:[{p:1}],export:async notes=>notes},sections:[],imageSections:[prior]};
+ const {captureReviewedFigureInput,retainReviewedFigure}=await import('../src/current-render-generation.mjs');
+ retainReviewedFigure(job,1,combined,captureReviewedFigureInput(job,1,prior,()=>'fixture'));
  const output=await getPdfPreviewOutput(job,1);
  assert.deepEqual(output[0].result,[translation,'其他']);assert.deepEqual(output[0].labelBoxes.map(x=>x.i),[0,1]);
  assert.strictEqual(job.imageSections[0],prior);
@@ -83,4 +85,23 @@ test('combined candidate retains same-text same-page native slot and distinct ra
  const doc=JSON.parse(serializeCorrections(entries));
  assert.throws(()=>readCorrections(JSON.stringify({...doc,reviewedSlots:[...doc.reviewedSlots,picture]})),/重複/u);
  assert.equal(findScopedCorrection(entries,scope,native.source),null);
+});
+
+test('reviewed source roster and merged visual captions retain every distinct owner past prior limits',async()=>{
+ const entries=Array.from({length:35},(_,i)=>({...base,source:'Instructions '+i,association:{...base.association,unitSha:hash('Instructions '+i),box:[42,80+i*72,55,130+i*72],figure:[38,70+i*72,62,150+i*72]}}));
+ const other=Array.from({length:510},()=>native);
+ const seen=[];const doc={fileDigest:edition,sections:[{view:{rotation:90}}],prepareReviewedRotatedRasterSlot:async q=>{seen.push(q);return q;}};
+ const reviewed=await resolveReviewedRasterPage([...other,...entries],doc,1);
+ assert.equal(seen.length,35);assert.equal(reviewed.labelBoxes.length,35);
+ const prior={lines:['Other'],result:['其他'],labelBoxes:[{i:0,box:[100,92,130,102],figure:[90,90,140,104]}]};
+ assert.equal(combineReviewedRasterNotes(prior,reviewed).labelBoxes.length,36);
+ assert.equal(await resolveReviewedRasterPage(entries,{...doc,fileDigest:'f'.repeat(64)},1),null);
+});
+test('reviewed raster source words have no arbitrary character limit; actual source occurrence still required by the caller',async()=>{
+ const {validReviewedRasterWords}=await import('../src/private-reviewed-raster-association.mjs');
+ const source='Clean the roller and inspect the entire surface for any remaining particles before continuing.';
+ const target='清潔滾輪並檢查整個表面是否有殘留微粒，再繼續操作。'.repeat(4);
+ assert.ok(source.length>85&&target.length>70);assert.equal(validReviewedRasterWords(source,target),true);
+ assert.equal(validReviewedRasterWords(source+'\nforeign',target),false);
+ assert.equal(validReviewedRasterWords(source,target+'\nforeign'),false);
 });

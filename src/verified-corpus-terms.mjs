@@ -228,10 +228,10 @@ const groups=[
  {
   "ft1301": "帶蓋清潔桶",
   "ht4754": "UltraSOLV® 海綿墊",
-  "ht4536d-10-1": "360 號鑽石研磨墊",
-  "ht4580d-10-1": "800 號鑽石研磨墊",
-  "ht4580dc3-1": "800 號鑽石研磨盤",
-  "ht4580dw-1": "800 號鑽石研磨帶",
+  "ht4536d-10-1": "360 Grit 鑽石研磨墊",
+  "ht4580d-10-1": "800 Grit 鑽石研磨墊",
+  "ht4580dc3-1": "800 Grit 鑽石研磨盤",
+  "ht4580dw-1": "800 Grit 鑽石研磨帶",
   "ht5790s-ehs": "預浸超純水的 MiraSAT™ 無塵擦拭布",
   "ft901": "ErgoSCRUB® 研磨盤手柄",
   "ftpen-1": "ScrubWRIGHT® 研磨筆身",
@@ -313,12 +313,11 @@ const groups=[
    "slit valve": "狹縫閥",
    "spare part": "備品",
    "ht4754": "UltraSOLV® 海綿墊",
-   "ht4536d-10-1": "360 號鑽石研磨墊",
-   "ht4536d": "360 號鑽石研磨墊",
-   "ht4513pd-10-1": "1350 號鑽石研磨墊",
-   "ht5790s-25": "MiraWIPES® 無塵擦拭布",
-   "ht5790s": "MiraWIPES® 無塵擦拭布"
-  }
+   "ht4536d-10-1": "360 Grit 鑽石研磨墊",
+   "ht4536d": "360 Grit 鑽石研磨墊",
+   "ht4513pd-10-1": "1350 Grit 鑽石研磨墊",
+  },
+  {"sha256":"0aa5585ccffa3e70552d4dbcc369b586236a35f64cf7c2db72a8575f43b1ff5a","pages":{"ipa":[1],"final wipe":[1],"hazmat bag":[2]}}
  ],
  [
   "amat-etchers",
@@ -332,15 +331,12 @@ const groups=[
    "baffle": "擋板",
    "di water": "去離子水",
    "ipa / isopropyl alcohol": "異丙醇（IPA）",
-   "ht4532a-10": "320 號 UltraSOLV® 研磨墊",
-   "ht4580a-10": "800 號 UltraSOLV® 研磨墊",
-   "ht4520pa-10": "2000 號 UltraSOLV® 研磨墊",
+   "ht4532a-10": "320 Grit UltraSOLV® 研磨墊",
+   "ht4580a-10": "800 Grit UltraSOLV® 研磨墊",
+   "ht4520pa-10": "2000 Grit UltraSOLV® 研磨墊",
    "ht4754": "UltraSOLV® 海綿墊",
-   "ht4790-5": "UltraSOLV® 無塵布",
-   "ht4580d-10": "800 號 UltraSOLV® 鑽石研磨墊",
    "ht174813pd": "研磨頭（ScrubTIP®）",
    "ht179060": "研磨頭（ScrubTIP®）",
-   "ht4536d-10": "360 號 UltraSOLV® 鑽石研磨墊"
   }
  ],
  [
@@ -360,7 +356,6 @@ const groups=[
    "heater chuck": "加熱器承載盤",
    "o-ring groove": "O 型環溝槽",
    "ultrasolv swab": "UltraSOLV 泡棉拭子",
-   "ultrasolv sponge": "UltraSOLV 海綿墊",
    "scrubpad": "研磨墊"
   }
  ],
@@ -380,14 +375,12 @@ const groups=[
    "chamber wall": "腔壁",
    "final wipe": "最後一道擦拭",
    "tool recovery": "機台恢復運轉",
-   "ht4580d": "800 號鑽石研磨墊（ScrubPAD）",
    "ht4790": "UltraSOLV® 擦拭布",
    "ht4754": "UltraSOLV® 海綿墊",
-   "ftpen-1": "ScrubWRIGHT™ 研磨筆",
-   "ht4580dw-5": "800 號鑽石研磨帶（ScrubBelt®）",
+   "ht4580dw-5": "800 Grit 鑽石研磨帶（ScrubBelt®）",
    "ht5790s-5": "MiraWIPES® 無塵擦拭布",
-   "ht5790s": "MiraWIPES® 無塵擦拭布"
-  }
+  },
+  {"sha256":"f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677","pages":{"ipa":[1],"tool recovery":[1]}}
  ],
  [
   "lam-9600",
@@ -405,8 +398,7 @@ const groups=[
    "o-ring groove": "O 型環溝槽",
    "sealing surface": "密封面",
    "ht4754": "UltraSOLV® 海綿墊",
-   "ht4528d-10-1": "280 號鑽石研磨墊",
-   "ht5790s-25": "MiraWIPES® 無塵擦拭布"
+   "ht4528d-10-1": "280 Grit 鑽石研磨墊",
   }
  ],
  [
@@ -414,7 +406,7 @@ const groups=[
   "\\bLAM\\s+9600\\s*PTX\\b",
   "https://www.foamtecintlwcc.com/wp-content/uploads/2023/09/metal-etch-chamber-pm.pdf",
   {
-   "metal etch chamber": "金屬蝕刻腔體",
+   "metal etch chamber": "金屬蝕刻腔室",
    "chamber lid": "腔體上蓋",
    "process-induced residue": "製程產生的殘留物",
    "bare metal": "露出金屬底材",
@@ -426,14 +418,12 @@ const groups=[
    "pump-down": "抽真空",
    "final wipe": "最後一道擦拭",
    "ht4754": "UltraSOLV® 海綿墊",
-   "ht4528d-10": "280 號鑽石研磨墊",
-   "ht4528d": "280 號鑽石研磨墊",
-   "ht4580d-10": "800 號鑽石研磨墊",
-   "ht4580d": "800 號鑽石研磨墊",
-   "ht179028d": "280 號 ScrubTIP® 研磨棒",
-   "ht1000": "CleanWIPE® 泡棉清潔拭子",
-   "ht5790s-25": "MiraWIPE® 無塵擦拭布",
-   "ht5790s": "MiraWIPE® 無塵擦拭布"
+   "ht4528d-10": "280 Grit 鑽石研磨墊",
+   "ht4528d": "280 Grit 鑽石研磨墊",
+   "ht4580d-10": "800 Grit 鑽石研磨墊",
+   "ht179028d": "280 Grit ScrubTIP® 研磨棒",
+   "ht1000": "CleanWIPE® 清潔拭子",
+   "ht5790s": "MiraWIPE® 高纖無塵布"
   }
  ],
  [
@@ -451,7 +441,6 @@ const groups=[
    "leveling cursor": "調平游標",
    "measurement cursor": "量測游標",
    "st height": "段差高度",
-   "export graph": "匯出圖形",
    "automatic calibration": "自動校正"
   }
  ],
@@ -471,7 +460,6 @@ const groups=[
    "meas": "量測",
    "calc": "計算",
    "stats": "統計",
-   "export graph": "匯出圖表",
    "stylus": "觸針",
    "range/resolution": "量測範圍／解析度"
   }
@@ -492,8 +480,8 @@ const groups=[
    "ceramic focus ring": "陶瓷聚焦環",
    "di water": "去離子水",
    "ht4754": "UltraSOLV® 海綿墊",
-   "ht4790-5": "UltraSOLV® 無塵擦拭布"
-  }
+  },
+  {sha256:"5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630",pages:{baffle:[3]}}
  ],
  [
   "asml-duv",
@@ -528,9 +516,9 @@ const groups=[
    "center hole": "中央孔",
    "ht4500-dgas4": "除氣腔室保養套件",
    "ht9423": "CushionPAD® 緩衝墊",
-   "ht4536d-10-1": "360 號鑽石研磨墊",
-   "ht4536d": "360 號鑽石研磨墊",
-   "ht4536dw-1": "360 號鑽石研磨帶",
+   "ht4536d-10-1": "360 Grit 鑽石研磨墊",
+   "ht4536d": "360 Grit 鑽石研磨墊",
+   "ht4536dw-1": "360 Grit 鑽石研磨帶",
    "ftpen-1": "ScrubWRIGHT™ 研磨筆身",
    "ht4754": "UltraSOLV® 海綿墊",
    "ht1732-5": "UltraSOLV® 清潔拭子",
@@ -615,9 +603,9 @@ const groups=[
    "wet wipe": "濕擦",
    "re-adhesion": "再次附著",
    "final wiping": "最後一道擦拭",
-   "ht4536ds-10": "360 號開槽式鑽石研磨墊",
-   "ht4536d-10": "360 號鑽石研磨墊",
-   "ht4540s-10": "400 號開槽式碳化矽研磨墊",
+   "ht4536ds-10": "360 Grit 開槽式鑽石研磨墊",
+   "ht4536d-10": "360 Grit 鑽石研磨墊",
+   "ht4540s-10": "400 Grit 開槽式碳化矽研磨墊",
    "ht4790": "UltraSOLV® 擦拭布",
    "ht5790s": "MiraWIPE® 無塵擦拭布",
    "ht1700": "UltraSOLV® 清潔拭子",
@@ -741,8 +729,8 @@ const groups=[
   "https://www.foamtecintlwcc.com/wp-content/uploads/2026/06/tel-oxs-app-note-by-foamtec-international.pdf",
   {
    "load lock": "裝載室",
-   "ht4580d-10-1": "800 號鑽石研磨墊",
-   "ht4580dw-1": "800 號鑽石研磨帶",
+   "ht4580d-10-1": "800 Grit 鑽石研磨墊",
+   "ht4580dw-1": "800 Grit 鑽石研磨帶",
    "ftpen-1": "ScrubWRIGHT™ 研磨筆身",
    "ht4754": "UltraSOLV® 海綿墊",
    "ht5291k": "黑色 PolyCHECK® 檢查用擦拭布",
@@ -796,8 +784,8 @@ const groups=[
    "electrostatic chuck": "靜電吸盤",
    "load lock": "裝載室",
    "loose deposition": "鬆動的沉積物",
-   "ht4580d-10-1": "800 號鑽石研磨墊",
-   "ht4580dw-1": "800 號鑽石研磨帶",
+   "ht4580d-10-1": "800 Grit 鑽石研磨墊",
+   "ht4580dw-1": "800 Grit 鑽石研磨帶",
    "ftpen-1": "ScrubWRIGHT™ 研磨筆身",
    "ht4754": "UltraSOLV® 海綿墊",
    "ht5291k-5": "黑色 PolyCHECK® 檢查用擦拭布",
@@ -956,12 +944,14 @@ const displayProcessByCorpus={
 // hashes are intentionally omitted; applicability remains in runtime proofs.
 export function reviewedCorpusRelationRows(){
  const rows=groups.flatMap(([id,_heading,url,terms,evidence])=>Object.entries(terms).map(([source,target])=>({source,target,kind:'equipment',context:id.replaceAll('-',' '),url,pages:evidence?.pages?.[source]??[],processes:[...(displayProcessByCorpus[id]??['未分類'])]})));
+ rows.push({source:'ht4790-5',target:'UltraSOLV® 無塵泡棉擦拭片',kind:'equipment',context:'amat etchers',url:'https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-etch.pdf',pages:[1],processes:['蝕刻']});
  for(const [source,[target,pages]] of Object.entries(amatTxzDeepCleanTerms))rows.push({source,target,kind:'equipment',context:'AMAT 5500 TxZ 深度清潔',pages,processes:['清洗']});
  return rows;
 }
-export const verifiedCorpusTermCount=groups.reduce((n,row)=>n+Object.keys(row[3]).length,0)+Object.keys(amatTxzDeepCleanTerms).length+1;
-export function reviewedCorpusTerms(sections,documentDigest){
- const headings=(sections??[]).slice(0,3).flatMap(s=>(s.units??[]).slice(0,28)).map(x=>String(x.text??'').replace(/[®™*]/gu,'').normalize('NFKC').replace(/\s+/gu,' ').trim());
+export const verifiedCorpusTermCount=groups.reduce((n,row)=>n+Object.keys(row[3]).length,0)+Object.keys(amatTxzDeepCleanTerms).length+2;
+function reviewedCorpusHeadings(sections){return (sections??[]).slice(0,3).flatMap(s=>(s.units??[]).slice(0,28)).map(x=>String(x.text??'').replace(/[®™*]/gu,'').normalize('NFKC').replace(/\s+/gu,' ').trim());}
+export function reviewedCorpusScopeId(sections){
+ const headings=reviewedCorpusHeadings(sections);
  const ids=new Set();
  const utahP10Revision=sections?.length===7&&[0,1].every(i=>{
   const h=(sections[i]?.units??[]).slice(0,5).map(u=>String(u.text??'').trim().replace(/\s+/gu,' '));
@@ -986,8 +976,26 @@ export function reviewedCorpusTerms(sections,documentDigest){
  const reference=/^(?:see also|related(?: equipment| models?)?|other (?:equipment|models?)|compatible with|reference(?: only)?)(?:\b|:)/iu;
  for(const [id,rule] of groups)if((id!=='utah-tencor-p10'||utahP10Revision)&&(id!=='amat-cmp-tungsten-oxide'||cmpGuide)&&(id!=='penn-profilm3d-met05-v1'||pennProfilmRev)&&(id!=='lam-2300-exelan-graphite-electrode'||lamGraphiteEdition)&&(id!=='cornell-asml-job-cheat-sheet'||cornellJobGuide)&&headings.some(h=>h.length<=140&&!reference.test(h)&&
    !(id==='amat-hdp'&&/\b(?!200\s*mm\b)\d{2,4}\s*mm\b/iu.test(h))&&new RegExp(rule,'iu').test(h)))ids.add(id);
- if(ids.size!==1)return new Map();
- const [id]=ids,seen=new Map(),conflicts=new Set();
+ return ids.size===1?[...ids][0]:null;
+}
+// Reprove a lexical value from its exact independently documented
+// corpus edition, page and unique live equipment scope. This is not a
+// general glossary match or a permission to publish a target sentence.
+// Each reviewed graded HT descriptor now stores the current printed Grit
+// reading directly; obsolete 號 spellings are not a second lookup option.
+export function verifiedReviewedCorpusLexicalOccurrence(sections,edition,page,key,value){
+ try{
+  if(!/^[a-f0-9]{64}$/u.test(edition??'')||!Number.isSafeInteger(page)||page<1||
+     typeof key!=='string'||!key.length||typeof value!=='string'||!value.length)return null;
+  const id=reviewedCorpusScopeId(sections);if(!id)return null;
+  if(id==='amat-etchers'&&page===1&&key==='ht4790-5'&&value==='UltraSOLV® 無塵泡棉擦拭片'&&exactAmatEtchersWiper(sections,edition))return id;
+  const found=groups.filter(row=>row[0]===id&&row[4]?.sha256===edition&&row[4].pages?.[key]?.includes(page)&&Object.hasOwn(row[3],key)&&row[3][key]===value);
+  return found.length===1?id:null;
+ }catch{return null;}
+}
+export function reviewedCorpusTerms(sections,documentDigest){
+ const id=reviewedCorpusScopeId(sections);if(!id)return new Map();
+ const seen=new Map(),conflicts=new Set();
  for(const [candidate,,,entries] of groups)if(candidate===id){
   for(const [key,value] of Object.entries(entries)){
    if(seen.has(key)&&seen.get(key)!==value)conflicts.add(key);
@@ -995,14 +1003,14 @@ export function reviewedCorpusTerms(sections,documentDigest){
   }
  }
  for(const k of conflicts)seen.delete(k);
- if(id==='amat-etchers'&&seen.get('ht4790-5')==='UltraSOLV® 無塵布'&&exactAmatEtchersWiper(sections,documentDigest))
+ if(id==='amat-etchers'&&exactAmatEtchersWiper(sections,documentDigest))
   seen.set('ht4790-5','UltraSOLV® 無塵泡棉擦拭片');
  if(id==='amat-5500-txz'&&sections?.length===5&&documentDigest===amatTxzDeepCleanEdition)
   for(const [en,[zh]] of Object.entries(amatTxzDeepCleanTerms))if(!seen.has(en)&&!conflicts.has(en))seen.set(en,zh);
  if(id==='lam-9600'&&sections?.length===6&&documentDigest===lam9600MetalEtchEdition&&
-  headings.some(h=>/^LAM 9600 METAL ETCH(?: PM PROCEDURE:?)?$/iu.test(h))&&
+  reviewedCorpusHeadings(sections).some(h=>/^LAM 9600 METAL ETCH(?: PM PROCEDURE:?)?$/iu.test(h))&&
   !seen.has('ht174936d-1')&&!conflicts.has('ht174936d-1'))
-  seen.set('ht174936d-1','360 號鑽石研磨頭（ScrubTIP®）');
+  seen.set('ht174936d-1','360 Grit 鑽石研磨頭（ScrubTIP®）');
  return seen;
 }
 

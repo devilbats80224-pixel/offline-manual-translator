@@ -10,8 +10,8 @@ test('controlled affected-area wipe preserves source liquid, moisture, brand, sp
  let n=0;
  const a=await renderText(shaped,terms,async()=>{n++; return '';},{maintenanceContext:true});
  assert.equal(n,0);
- assert.equal(a.text,'用去離子水沾濕的無塵清潔海綿（UltraSOLV™ HT 6098）擦拭 Chamber 受影響的區域。');
- assert.equal(readVerifiedCleaningClause(hit),'用去離子水沾濕的無塵清潔海綿（UltraSOLV® HT6098）擦拭 Chamber 受影響的區域。');
+ assert.equal(a.text,'用去離子水沾濕的無塵清潔海綿（UltraSOLV™ HT 6098）擦拭腔室受影響的區域。');
+ assert.equal(readVerifiedCleaningClause(hit),'用去離子水沾濕的無塵清潔海綿（UltraSOLV® HT6098）擦拭腔室受影響的區域。');
 });
 test('plain water stays plain, including with DI in a separate unit',async()=>{
  const plain=hit.replace('DI-water-','water-');
@@ -33,9 +33,9 @@ test('reuses the same verified wipe phrase when part number comes before sponge 
  let called=0;
  const r=await renderText(line,terms,async()=>{called++;return '';},{maintenanceContext:true});
  assert.equal(called,0);
- assert.equal(r.text,'用去離子水沾濕的無塵清潔海綿（UltraSOLV™ HT 6098）擦拭 Chamber 受影響的區域。');
+ assert.equal(r.text,'用去離子水沾濕的無塵清潔海綿（UltraSOLV™ HT 6098）擦拭腔室受影響的區域。');
  assert.equal(r.issue,undefined);
- assert.equal(readVerifiedCleaningClause(line.replace('DI water','water')),'用水沾濕的無塵清潔海綿（UltraSOLV™ HT 6098）擦拭 Chamber 受影響的區域。');
+ assert.equal(readVerifiedCleaningClause(line.replace('DI water','water')),'用水沾濕的無塵清潔海綿（UltraSOLV™ HT 6098）擦拭腔室受影響的區域。');
  assert.equal(readVerifiedCleaningClause(line.replace('dampened','saturated')),null);
  assert.equal(readVerifiedCleaningClause(line.replace('HT 6098','HT 6098 and HT 6099')),null);
  assert.equal(readVerifiedCleaningClause(line.replace('sponge.','brush.')),null);

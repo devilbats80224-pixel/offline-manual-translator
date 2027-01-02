@@ -33,8 +33,16 @@ test('requires a whole original sentence and enforces persisted byte quota acros
  const run=createPublicSentenceFallback({storage,fetcher});
  assert.equal(await run({...input(),sections:[{units:[{text:src+' Adjacent unrelated notes.'}]}]}),null);
  assert.equal(await run(input('Wafer scan reference chart')),null);
- storage.setItem('paperflow.public-sentence-budget.v1',JSON.stringify({day:new Date().toISOString().slice(0,10),bytes:1599}));
+ storage.setItem('paperflow.public-sentence-budget.v1',JSON.stringify({day:new Date().toISOString().slice(0,10),bytes:4999}));
  assert.equal(await run(input()),null);
  assert.equal(await createPublicSentenceFallback({storage,fetcher})(input()),null);
  assert.equal(calls,0);
+});
+
+test('offline verified public excerpt never spends a quota or attempts a request; later real connection may continue',async()=>{
+ const storage=fresh(),unavailable=[];let online=false,calls=0;
+ const run=createPublicSentenceFallback({storage,online:()=>online,fetcher:async()=>{calls++;return mock('零件 AB-995 上的薄膜厚度為 30 nm。');}});
+ assert.equal(await run({...input(),onUnavailable:r=>unavailable.push(r)}),null);assert.deepEqual(unavailable,['network']);assert.equal(calls,0);
+ assert.equal(storage.getItem('paperflow.public-sentence-budget.v1'),null);
+ online=true;assert.equal(await run(input()),'零件 AB-995 上的薄膜厚度為 30 nm。');assert.equal(calls,1);
 });

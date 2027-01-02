@@ -12,7 +12,7 @@
 // Four small raster strips are compared at a time.
 export function proveIndependentNativeInkGroup({width,height,group,original,owned,omitted,retained}={}){
  const readers=[original,owned,omitted,retained],dimensions=[width,height];
- if(dimensions.some(v=>!Number.isSafeInteger(v)||v<1)||width*height>20_000_000||
+ if(dimensions.some(v=>!Number.isSafeInteger(v)||v<1)||!Number.isSafeInteger(width*height*4)||
     !Array.isArray(group)||group.length!==4||group.some(v=>!Number.isSafeInteger(v))||
     group[0]<0||group[1]<0||group[2]>width||group[3]>height||group[0]>=group[2]||group[1]>=group[3]||
     readers.some(f=>typeof f!=='function'))return null;

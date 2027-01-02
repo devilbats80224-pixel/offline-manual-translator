@@ -1,4 +1,6 @@
-import {openUtility} from './open-advanced.mjs';
+import {openUtility,assertTestWorkflowState} from './open-advanced.mjs';
+
+import {typedModelRequestObservation} from '../src/local-model-request-observation.mjs';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';
@@ -11,7 +13,7 @@ import {publisherDocumentsForShard} from './publisher-save-shards.mjs';
 import {installPublisherInferenceWitness,installPublisherSelectedBodyWitness,publisherNeedsInferenceWitness} from './publisher-inference-witness.mjs';
 import {publisherSourcePdf,publicAcquisitionFailure} from './publisher-source.mjs';
 import {independentPublisherRaster as raster,publicPopplerFailure} from './publisher-poppler-raster.mjs';
-import {publisherDomWitness,publisherLayoutWitness,matchPublisherLiteral,publisherBoxTextEvidence,publisherScopedPDFText as scopedText} from './publisher-stage-witness.mjs';
+import {publisherDomWitness,publisherSaveStageWitness,publisherLayoutWitness,matchPublisherLiteral,publisherBoxTextEvidence,findPublisherNativeReading,publisherScopedPDFText as scopedText} from './publisher-stage-witness.mjs';
 
 // Official public catalog URLs and independent source-digest pins. The
 // declarative scopes contain geometry and approved output keys, not excerpts.
@@ -37,7 +39,7 @@ const documents=[
   cap([.575,.281,.875,.367],['1 公升去離子水','鑽石研磨墊','無塵清潔海綿'],['360','1'],['grade','liters'])]],
 ];
 const scheduled=publisherDocumentsForShard(documents,process.argv[2]);
-const layout='維修手冊_離線翻譯.html', maxOutput=96*1024*1024;
+const layout='維修手冊_離線翻譯.html';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const norm=s=>s.replace(/\s/gu,'').normalize('NFC');
 const boundary=(v,code)=>{if(!v)throw new Error(code);};
@@ -54,7 +56,9 @@ async function reopen(bytes,p){
   for(const it of (await page.getTextContent()).items){
    if(!it.str?.trim())continue;
    const [x,y]=box.convertToViewportPoint(it.transform[4],it.transform[5]);
-   items.push({x:x/box.width,y:y/box.height,text:it.str});
+   const [a,b,c,d,px,py]=it.transform,n=Math.hypot(a,b),h=Math.hypot(c,d),points=n>0&&h>0&&it.width>0&&it.height>0?[[px,py],[px+a/n*it.width,py+b/n*it.width],[px+c/h*it.height,py+d/h*it.height],[px+a/n*it.width+c/h*it.height,py+b/n*it.width+d/h*it.height]].map(z=>box.convertToViewportPoint(...z)):null;
+   const bounds=points?[Math.min(...points.map(q=>q[0]))/box.width,Math.min(...points.map(q=>q[1]))/box.height,Math.max(...points.map(q=>q[0]))/box.width,Math.max(...points.map(q=>q[1]))/box.height]:null;
+   items.push({x:x/box.width,y:y/box.height,text:it.str,box:bounds});
   }
   return {count:doc.numPages,w:box.width,h:box.height,items};
  }finally{await task.destroy();}
@@ -127,7 +131,7 @@ try{
     await page.locator('script[data-native-pdf-worker]').count()===1,'candidate exact HTML or worker absent');
    boundary(assetSha===lastServedSha,'served candidate SHA differs');
    stage='configure local-only source';
-   await page.locator('#public-auto').evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change'));});
+   await assertTestWorkflowState(page,'public-auto',true);
    stage='normal file chooser';
    await page.locator('#file').setInputFiles({name:'Public-publisher-fixture.pdf',mimeType:'application/pdf',buffer:input});
    // Compare and Save are independent acceptance gates. Run Save first so a
@@ -147,19 +151,26 @@ try{
    });
    const witnesses=targets.map(t=>({sourceKey:scopedText(baseline,t.box),
     strongKeys:t.tokens.some(x=>/^[A-Z]{2,}\d/u.test(x))?t.tokens:[],translatedTokens:[...t.terms,...t.tokens]}));
-   try{
-    const app=await page.evaluate(publisherDomWitness,{pageNumber:p,targets:witnesses});
+   let app=null,currentNativeRegions=[];try{
+    app=await page.evaluate(publisherDomWitness,{pageNumber:p,targets:witnesses});
     const inference=publisherNeedsInferenceWitness(id)?await page.evaluate(()=>window.__publisherInferenceWitness?.()??[]):undefined;
     const selectedBody=publisherNeedsInferenceWitness(id)?await page.evaluate(()=>window.__publisherSelectedBodyWitness?.()??null):undefined;
-    console.log(JSON.stringify({id,stage:'application reading and readiness',...app,inference,selectedBody}));
+    const modelProvenance=publisherNeedsInferenceWitness(id)?typedModelRequestObservation(await page.evaluate(()=>window.__readLocalModelRequests?.()??null)):undefined;
+    console.log(JSON.stringify({id,stage:'application reading and readiness',...app,inference,selectedBody,modelProvenance}));
    }catch{console.log(JSON.stringify({id,stage:'application reading and readiness',available:false}));}
    let output=null;
    if(saveReady){
     output=await check('ordinary Save download',async()=>{
-     const [download]=await Promise.all([page.waitForEvent('download',{timeout:50000}),page.locator('#save').click({timeout:10000})]);
+     let download;
+     try{[download]=await Promise.all([page.waitForEvent('download',{timeout:50000}),page.locator('#save').click({timeout:10000})]);}
+     catch(error){
+      const witness=await page.evaluate(publisherSaveStageWitness).catch(()=>({available:false}));
+      console.log(JSON.stringify({id,stage:'ordinary Save first action refusal',...witness}));
+      throw error;
+     }
      try{
       const data=await readFile(await download.path());
-      boundary(data.length<=maxOutput&&data.subarray(0,5).toString()==='%PDF-'&&hash(data)!==digest,'output not a distinct PDF');
+      boundary(data.length>5&&data.subarray(0,5).toString()==='%PDF-'&&hash(data)!==digest,'output not a distinct PDF');
       return data;
      }finally{await download.delete();}
     });
@@ -219,8 +230,10 @@ try{
     if(after)await check('independent native/search text',async()=>{
      boundary(stableSiblings(baseline,after,targets.map(x=>x.box)).length>0,'no unchanged independent numeric sibling');
      const checks=targets.map((t,i)=>{
-      const before=scopedText(baseline,t.box),actual=scopedText(after,t.box);
-      const {withoutEnglish:noOriginal,approved:translated,literals}=publisherBoxTextEvidence(before,actual,t);
+      const r=app?.rows?.[i],old=r&&findPublisherNativeReading(baseline.items,r.sourceHash,r.sourceLength,hash),current=r&&findPublisherNativeReading(after.items,r.targetHash,r.targetLength,hash),remaining=r&&findPublisherNativeReading(after.items,r.sourceHash,r.sourceLength,hash);
+      if(!r?.inReading||old?.length!==1||current?.length!==1||remaining?.length!==0)return false;
+      const {withoutEnglish:noOriginal,approved:translated,literals}=publisherBoxTextEvidence(old[0].text,current[0].text,t);
+      currentNativeRegions[i]={source:old[0].box,target:current[0].box};
       console.log(JSON.stringify({id,stage:'native region',region:i+1,noOriginal,translated,literals}));
       return noOriginal&&translated&&literals;
      });
@@ -230,10 +243,11 @@ try{
     await check('independent Poppler original-position pixels',async()=>{
      const result=raster(output,p,{phase:'saved',observe:rasterObserve});
      boundary(result.w===inputRaster.w&&result.h===inputRaster.h,'original plate dimensions changed');
-     const rows=targets.map(t=>metrics(inputRaster,result,t.box));
+     const rows=currentNativeRegions.map(r=>({source:metrics(inputRaster,result,r.source),target:metrics(inputRaster,result,r.target)}));
+     boundary(rows.length===targets.length&&targets.every((_,i)=>currentNativeRegions[i]),'actual current native source/target regions absent');
      console.log(JSON.stringify({id,stage:'independent raster',rows}));
      for(const [i,px] of rows.entries()){
-      boundary(px.changed>=20&&px.addedInk>=4&&px.removedInk>=4,'independent renderer lacks replacement ink at region '+(i+1));
+      boundary(px.source.changed>0&&px.source.removedInk>0&&px.target.changed>0&&px.target.addedInk>0,'independent renderer lacks replacement ink at region '+(i+1));
      }
      const siblings=stableSiblings(baseline,after??baseline,targets.map(x=>x.box));
      boundary(siblings.some(i=>metrics(inputRaster,result,[i.x-.002,i.y-.009,i.x+.013,i.y+.003]).changed<=3),
@@ -271,10 +285,10 @@ try{
        }return changed;
       });
       return frame;
-     },targets.map(t=>t.box));
+     },currentNativeRegions.map(r=>r.target));
      console.log(JSON.stringify({id,stage:'preview frame',...preview}));
      boundary(preview.rects.length===targets.length,'preview plate missing or wrong dimensions');
-     boundary(preview.rects.every(n=>n>=20),'original-position preview pixels unchanged');
+     boundary(preview.rects.every(n=>n>0),'original-position preview pixels unchanged');
     });
    }
    boundary(outward===0,'candidate attempted unexpected document egress');

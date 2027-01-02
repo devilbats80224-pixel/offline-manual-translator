@@ -1,3 +1,4 @@
+import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createReadStream,statSync} from 'node:fs';
@@ -27,6 +28,7 @@ let browser,resumeRoute;
 try{
  browser=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.env.CHROME_PATH});
  const ctx=await browser.newContext({...ios?devices['iPhone 13']:android?devices['Pixel 7']:{},serviceWorkers:'block'});
+ await installFixtureTranslationReply(ctx);
  await ctx.addInitScript(({fixtureDigest,allowedDigest})=>{
   const original=crypto.subtle.digest.bind(crypto.subtle);
   crypto.subtle.digest=async(...args)=>{
@@ -37,10 +39,11 @@ try{
   window.Worker=function(url,options){
    if(!options?.name?.startsWith('offline-translation'))return new Native(url,options);
    return {onmessage:null,onerror:null,terminate(){},postMessage(msg){
-    if(msg.type==='translate')window.fixtureTranslationCalls.push(msg.text);
-    const value=msg.type==='prepare'?true:
-     msg.text==='Safety check'?'安全檢查':msg.text?.includes('Quartz')?'檢查石英承座。':msg.text?.includes('Plasma')?'電漿蝕刻腔室':msg.text;
-    queueMicrotask(()=>this.onmessage?.({data:{type:'result',id:msg.id,value}}));
+    const reply=globalThis.fixtureTranslationReply(msg,text=>{
+     window.fixtureTranslationCalls.push(text);
+     return text==='Safety check'?'安全檢查':text?.includes('Quartz')?'檢查石英承座。':text?.includes('Plasma')?'電漿蝕刻腔室':text;
+    });
+    if(reply.handled)queueMicrotask(()=>this.onmessage?.({data:{type:'result',id:msg.id,value:reply.value}}));
    }};
   };
   window.Worker.prototype=Object.create(Native.prototype);
@@ -78,9 +81,10 @@ try{
  // A late DOI/title is reference evidence only. The standalone separate
  // label lacks its own approved role: do not create an active relation or
  // repaint the already-visible original. Wait for real candidate persistence,
- // the final status and the next render frames, after the retry microtask.
+ // its actual durable reference-only row and next render frames. The shared
+ // status may already describe an unrelated queued lookup.
  await page.waitForFunction(({key,candidateKey})=>[key,candidateKey].every(k=>JSON.parse(localStorage.getItem(k)??'[]').some(x=>x.learned?.some(y=>y.en==='defect reduction'))),{key,candidateKey},{timeout:30000});
- await page.waitForFunction(()=>document.querySelector('#public-excerpt-status')?.textContent.includes('不自動核准譯法'),null,{timeout:25000});
+ await page.locator('#public-excerpt-results li[data-evidence-authority=reference-only]').filter({hasText:/文獻術語線索，非譯法核准：[^）]*defect reduction/u}).waitFor({state:'attached',timeout:25000});
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  assert.equal(await page.evaluate(k=>localStorage.getItem(k),legacyKey),null,'citation cannot mint approved vocabulary');
  assert.equal(await field.textContent(),unapproved,'unapproved late title must not repaint the dependent field');

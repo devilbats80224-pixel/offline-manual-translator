@@ -4,7 +4,7 @@ import {renderText} from '../src/core.mjs';
 import {readVerifiedCleaningClause} from '../src/verified-maintenance-phrases.mjs';
 
 const example='Fully submerge the quartz piece in DI water or place it under a steady flow of DI water. Use HT4513PD-10-1 1350 grit Diamond ScrubPAD to gently remove deposits from the quartz piece.';
-const reading='將石英零件完全浸在去離子水中，或置於持續流動的去離子水下。用 HT4513PD-10-1 1350 號鑽石研磨墊（Diamond ScrubPAD）輕輕刷掉石英零件上的沉積物。';
+const reading='將石英零件完全浸在去離子水中，或置於持續流動的去離子水下。用 HT4513PD-10-1 1350 Grit 鑽石研磨墊（Diamond ScrubPAD）輕輕刷掉石英零件上的沉積物。';
 
 test('verified quartz procedure applies a complete local reading before the model', async()=>{
  assert.equal(readVerifiedCleaningClause(example),reading);

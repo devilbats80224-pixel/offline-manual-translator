@@ -10,7 +10,7 @@ export function reviewedRasterAssociation(value,scope){
   ![edition,unitSha,approvalSha].every(x=>typeof x==='string'&&hex.test(x))||
   (embeddedOwner?cropSha!==undefined||cropWitnesses!==undefined:(cropSha===undefined)===(cropWitnesses===undefined))||cropSha!==undefined&&(typeof cropSha!=='string'||!hex.test(cropSha))||
   cropWitnesses!==undefined&&!reviewedRasterWitnesses(cropWitnesses)||
-  !Number.isInteger(page)||page<1||page>400||![90,180,270].includes(rotation)||!rect(box)||!rect(figure)||
+  !Number.isInteger(page)||page<1||![90,180,270].includes(rotation)||!rect(box)||!rect(figure)||
   (scope!=='fab:document-'+edition&&scope!=='litho:document-'+edition)||
   inwardPad!==undefined&&(!Array.isArray(inwardPad)||inwardPad.length!==4||inwardPad.some(x=>!Number.isFinite(x)||x<.5||x>2.4))||
   glyphInk!==undefined&&(!Array.isArray(glyphInk)||glyphInk.length!==3||glyphInk.some(x=>!Number.isInteger(x)||x<0||x>255))||
@@ -36,7 +36,7 @@ export function validCurrentRasterWitness({pdfjs,canvas,cropHash},legacy,witness
 }
 export function reviewedEmbeddedOwner(value){
  if(!value||Object.keys(value).sort().join()!=='digest,height,matrix,width'||!hex.test(value.digest??'')||
-  ![value.width,value.height].every(x=>Number.isSafeInteger(x)&&x>=12&&x<=2048)||value.width*value.height>1000000||
+  ![value.width,value.height].every(x=>Number.isSafeInteger(x)&&x>0)||!Number.isSafeInteger(value.width*value.height*4)||
   value.matrix?.length!==6||!value.matrix.every(x=>Number.isFinite(x)&&Math.abs(x)<=16384))return null;
  const [a,b,c,d]=value.matrix,axis=(x,y)=>(Math.abs(x)<1e-7)!==(Math.abs(y)<1e-7);
  return axis(a,b)&&axis(c,d)&&a*d-b*c>1e-7?{...value,matrix:value.matrix.slice()}:null;
@@ -45,10 +45,10 @@ const wordmarkLineShape=rows=>Array.isArray(rows)&&rows.length===2&&rows.every(x
 export const reviewedWordmarkLines=(rows,translation)=>wordmarkLineShape(rows)&&rows.join('')===translation?rows.slice():null;
 const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,'0')).join('');
 export const validReviewedRasterWords=(source,translation)=>
- typeof source==='string'&&/^[\p{L}\d*＊][^\r\n]{1,84}$/u.test(source)&&
- typeof translation==='string'&&/^[^\r\n]{1,70}$/u.test(translation)&&/\p{Script=Han}/u.test(translation);
+ typeof source==='string'&&/^[\p{L}\d*＊][^\r\n]+$/u.test(source)&&
+ typeof translation==='string'&&/^[^\r\n]+$/u.test(translation)&&/\p{Script=Han}/u.test(translation);
 export async function resolveReviewedRasterPage(entries,doc,page){
- if(!Array.isArray(entries)||entries.length>500||typeof doc?.prepareReviewedRotatedRasterSlot!=='function'||
+ if(!Array.isArray(entries)||typeof doc?.prepareReviewedRotatedRasterSlot!=='function'||
   !hex.test(doc.fileDigest??'')||!Number.isSafeInteger(page)||!doc.sections?.[page-1]||!globalThis.crypto?.subtle)return null;
  const accepted=[];
  for(const row of entries){
@@ -58,7 +58,6 @@ export async function resolveReviewedRasterPage(entries,doc,page){
   const p=await doc.prepareReviewedRotatedRasterSlot({sourceSha:a.edition,page,rotation:a.rotation,source:row.source,translation:row.translation,
    cropSha:a.cropSha,cropWitnesses:a.cropWitnesses,box:a.box,figure:a.figure,inwardPad:a.inwardPad,glyphInk:a.glyphInk,rasterGroup:a.rasterGroup,rasterGroupSignature:a.rasterGroupSignature,wordmarkLines:a.wordmarkLines,embeddedOwner:a.embeddedOwner}).catch(()=>null);
   if(p)accepted.push(p);
-  if(accepted.length===12)break;
  }
  if(!accepted.length)return null;
  return {label:'PDF 第 '+page+' 頁 · 圖片辨識待校（'+accepted.length+' 段）',
@@ -70,5 +69,5 @@ export function combineReviewedRasterNotes(prior,reviewed){
  if(!prior)return reviewed;
  const kept=(prior.labelBoxes??[]).filter(o=>!reviewed.labelBoxes.some(v=>v.box.every((x,j)=>Math.abs(x-o.box[j])<.5)));
  return {...prior,lines:[...reviewed.lines,...prior.lines],result:[...reviewed.result,...prior.result],
-  labelBoxes:[...reviewed.labelBoxes,...kept.map(o=>({...o,i:o.i+reviewed.lines.length}))].slice(0,24)};
+  labelBoxes:[...reviewed.labelBoxes,...kept.map(o=>({...o,i:o.i+reviewed.lines.length}))]};
 }

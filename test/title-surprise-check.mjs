@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {openAdvanced,openUtility} from './open-advanced.mjs';
+import {openAdvanced,openUtility,setTestWorkflowState,readTestWorkflowState,assertTestWorkflowState} from './open-advanced.mjs';
 import {learningKey,addLearningHints,serializeLearningQueue} from '../src/learning-queue.mjs';
 
 export async function verifyTitleSurprise(p){
@@ -11,7 +11,7 @@ export async function verifyTitleSurprise(p){
  assert.equal(await learning.isVisible(),false);
  assert.equal(await research.isVisible(),false);
  for(const id of ['ordinary-network-option','short-network-option'])assert.equal(await p.locator('#'+id).isVisible(),false,'manual network consent remains hidden for a fresh document-free session: '+id);
- assert.equal(await p.locator('#learning-collect').isChecked(),false);
+ assert.equal(await readTestWorkflowState(p,'learning-collect'),false);
  assert.equal(await start.innerText(),'翻譯翻譯');
  assert.equal(await start.getAttribute('title'),null,'pointer users must not see a hint');
  assert.equal(await start.evaluate(e=>getComputedStyle(e).cursor),await start.evaluate(e=>getComputedStyle(e.parentElement).cursor));
@@ -60,27 +60,31 @@ export async function verifyFlatToolsOptIn(browser,profile,url){
   await c.addInitScript(({key,blob})=>{localStorage.setItem(key+'.enabled','on');localStorage.setItem(key,blob);},{key:learningKey,blob});
   await c.route(/^https?:/u,r=>{if(r.request().url()===url&&r.request().isNavigationRequest())return r.continue();outbound.push(r.request().method());return r.abort();});
   const p=await c.newPage();p.on('pageerror',e=>errors.push(e.name));await p.goto(url,{timeout:90000});
-  const settings=p.locator('#settings-open'),queue=p.locator('#learning-list li');
+  const queue=p.locator('#learning-list li');
   assert.equal(await p.locator('#learning-review').isVisible(),false,'No review queue on first-run main view');
-  await openAdvanced(p,'learning-export');
+  await openUtility(p,'storage');
   const learn=p.locator('#learning-review');
-  assert.equal(await learn.isVisible(),true);
+  assert.equal(await learn.isVisible(),false,'The retired review queue is not a user action even in data management');
   assert.equal(await p.locator('#public-research').isVisible(),false,'No unrelated lookup form on a user setting page');
-  assert.equal(await p.locator('#learning-collect').isChecked(),true);
+  assert.equal(await readTestWorkflowState(p,'learning-collect'),false,'Legacy opt-in cannot activate optional queue capture by itself');
+  assert.equal(await p.locator('#learning-collect').count(),0);
   assert.match(await p.locator('#learning-count').textContent(),/待核對 1 筆/u);
-  assert.equal(await queue.count(),1);
-  assert.match(await queue.first().textContent(),/Synthetic item for optional local review\./);
+  assert.equal(await queue.count(),0,'No retired review rows displayed even when underlying diagnostic storage is on');
+  assert.equal(await p.evaluate(key=>localStorage.getItem(key),learningKey),blob,'Legacy local data remains intact');
   assert.equal(await p.locator('#learning-export').isEnabled(),true);
   await openUtility(p,'relations');
   await p.locator('#relation-search').fill(source);
   assert.equal(await p.locator('.relation-row').count(),0,'review evidence is not a verified pair');
-  await openAdvanced(p,'learning-export');
-  assert.equal(await queue.count(),1,'reopening the relevant pane retains opt-in records');
-  await openAdvanced(p,'learning-collect');await p.locator('#learning-collect').uncheck();
+  await openUtility(p,'storage');
+  assert.equal(await learn.isVisible(),false);
+  assert.match(await p.locator('#learning-count').textContent(),/待核對 1 筆/u);
+  assert.equal(await p.evaluate(key=>localStorage.getItem(key),learningKey),blob,'Reopening does not erase old local records');
+  await assertTestWorkflowState(p,'learning-collect',false);
   assert.equal(await queue.count(),0);
-  assert.equal(await p.locator('#learning-export').isEnabled(),false);
-  assert.equal(await p.evaluate(key=>localStorage.getItem(key+'.enabled'),learningKey),'off');
+  assert.equal(await p.locator('#learning-export').isEnabled(),true);
+  assert.equal(await p.evaluate(key=>localStorage.getItem(key+'.enabled'),learningKey),null);
+  assert.equal(await p.evaluate(key=>localStorage.getItem(key),learningKey),blob,'Disabling the legacy diagnostic does not delete the original stored review evidence');
   assert.deepEqual(outbound,[]);assert.deepEqual(errors,[]);
-  console.log('Verified contextual optional review visibility, opted-in queue refresh, no unverified relation or network request');
+  console.log('Verified retired review queue invisible, legacy local records retained, no unverified relation or network request');
  }finally{await c.close();}
 }
