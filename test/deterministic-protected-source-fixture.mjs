@@ -8,7 +8,8 @@ import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
-import {nativeItemOwnershipForPage} from '../src/native-item-ownership.mjs';
+import {nativeItemOwnershipForPage,bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
+import {prepareAcceptedNativeBodyPage} from '../src/reviewed-accepted-page-associations.mjs';
 import {parseGlossary,renderText,verifySavedProcedure} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import {translationIssues,maintenanceContext} from '../src/translation-quality.mjs';
@@ -37,6 +38,7 @@ export async function verifyDeterministicProtectedSourceFixture(root){
   try{
    const pdf=await task.promise,historical=cases.filter(r=>r[0]===id),sections=[];
    for(let page=1;page<=pdf.numPages;page++){const pg=await pdf.getPage(page),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:page,OPS});sections.push(section);}
+   const doc={fileDigest:m.sha256,sections,renderComparison(){throw Error('source-only fixture; no raster');},nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,m.sha256)};
    const selected=historical.map(r=>{const ordinal=resolveProtectedSourceOrdinal(sections[r[1]-1]?.units.map(u=>u.text),r[3]);assert.ok(ordinal,id+':'+r[1]+' unique current source owner');return [r[0],r[1],ordinal,r[3],r[4]];});
    for(const page of new Set(selected.map(r=>r[1]))){
     const section=sections[page-1],lines=section.units.map(u=>u.text),owner=nativeItemOwnershipForPage(section);assert.ok(owner);
@@ -46,7 +48,21 @@ export async function verifyDeterministicProtectedSourceFixture(root){
      const a=await renderText(u.text,terms,()=>{provider++;throw Error('closed original relation cannot invoke provider');},opts);
      assert.ok(acceptsProtectedReading(sourceSHA,a.text,targetSHA),'source-bound operational meaning or previously approved wording');assert.notEqual(a.text,u.text);assert.equal(!!a.untranslated,false);
      assert.deepEqual(translationIssues(u.text,a.text,true),[]);assert.equal(printedNumericInvariant(u.text,a.text).exact,true);assert.equal(acceptsApprovedBrandText(u.text,a.text),true);
-     assert.equal(await verifySavedProcedure(u.text,a.text,terms,opts),true);assert.equal(u.tr,null);
+     if(a.sourceOnlyCandidate===true&&a.positiveApprovedSense==='exact-source-origin'){
+      // An exact current approved source reading is not a generic
+      // verified procedure. Reprove its actual original native owner in
+      // this same already parsed document; keep generic verification off.
+      const context={...opts,nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units,nativePageView:section.view,nativePageRotation:section.view.rotation,sourceOrdinal:ordinal-1};
+      let active=true;
+      const args={doc,section,terms,context,current:()=>active,blocked:()=>false,ordinals:[ordinal-1]};
+      const claim=prepareAcceptedNativeBodyPage(args).get(u);
+      assert.ok(claim?.current(),id+':'+page+' exact source owner '+sourceSHA);assert.equal(claim.text,a.text);
+      assert.equal(claim.paintAuthority,false);assert.equal(claim.saveAuthority,false);assert.equal(claim.automaticStore,false);assert.equal(a.verifiedProcedure,false);
+      assert.equal(await verifySavedProcedure(u.text,a.text,terms,opts),false);
+      assert.equal(prepareAcceptedNativeBodyPage({...args,blocked:()=>true}).get(u),undefined);
+      active=false;assert.equal(claim.current(),false);
+     }else assert.equal(await verifySavedProcedure(u.text,a.text,terms,opts),true);
+     assert.equal(u.tr,null);
      // A changed target cannot pass the same current verified recipe.
      assert.equal(await verifySavedProcedure(u.text,a.text+'額外操作。',terms,opts),false);negatives++;
      const mark=a.text.match(/[A-Za-z][A-Za-z0-9-]*[®™℠]/u)?.[0];
