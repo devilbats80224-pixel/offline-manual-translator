@@ -220,7 +220,11 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
    return Object.freeze({section,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
   }
   const sourceLinks=inventory?.annotation===true?readOrdinaryGraphicLinkSource(inventory,edition,page):null;
-  const reviewedLinks=sourceLinks?.current()===true&&sourceEntries.some(e=>e.edition===edition&&e.page===page&&e.sourceMatches===true&&e.inventory?.annotation===true&&e.inventory.annotationCount===sourceLinks.linkCount);
+  // An exact source-only reviewed photo roster can independently carry
+  // its original passive header link. It does not need a stale target frame
+  // or an unrelated catalogue row to establish annotation custody.
+  const linkedPhoto=sourceLinks?.current()===true?currentPhotoSourceDisposition(doc,page,bytes,inventory):null;
+  const reviewedLinks=sourceLinks?.current()===true&&(sourceEntries.some(e=>e.edition===edition&&e.page===page&&e.sourceMatches===true&&e.inventory?.annotation===true&&e.inventory.annotationCount===sourceLinks.linkCount)||linkedPhoto?.current()===true&&linkedPhoto.sourcePhotoPassiveLinkCount===sourceLinks.linkCount);
   if(!origin||native?.p!==page||native.view?.rotation!==0||!inventory||inventory.annotation!==false&&!reviewedLinks||inventory.annotationUnknown!==false||inventory.unboundRaster!==false)return null;
   const stable=()=>current()===true&&(!sourceLinks||sourceLinks.current())&&doc.fileDigest===edition&&doc.sections===sections&&sections[page-1]===native&&doc.graphicInventoryAt(page)===inventory;
   const compact=readCompactReviewedWordmarkOriginalSource({doc,page,bytes,current:stable,overridden});
@@ -250,7 +254,7 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
   }
   // A true independent source-only photo disposition, not a previously
   // completed/painted page, is sufficient for source-only date/no-text reads.
-  const photo=currentPhotoSourceDisposition(doc,page,bytes,inventory);
+  const photo=sourceLinks?linkedPhoto:currentPhotoSourceDisposition(doc,page,bytes,inventory);
   if(photo?.currentPhotoSourceOnly&&photo.current()){
    const rows=(photo.printedLiteralRows??[]).map(source=>({source,target:source}));
    if(rows.some(r=>overridden(r.source)))return null;
