@@ -452,7 +452,7 @@ export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,
     physical.push({b,indices,ordinal:n});selected.push(...indices);
    }
   }
-  const interleaved=localProof?.candidate?.interleavedCell,compound=localProof?.candidate?.nativeCompound,actualRows=compound?composeOrdinaryNativeCompoundRows(physical,a.raw.items,trace,compound,logicalCurrent):interleaved?composeInterleavedOwnedCellRows(physical,a.raw.items,interleaved):local?localPhysicalRows(physical,a.raw.items):physical;if(!actualRows)return hold("physical-rows");
+  const interleaved=localProof?.candidate?.interleavedCell,compound=localProof?.candidate?.nativeCompound,actualRows=compound?composeOrdinaryNativeCompoundRows(physical,a.raw.items,trace,compound,logicalCurrent):interleaved?composeInterleavedOwnedCellRows(physical,a.raw.items,interleaved):(local||group[0]?.approvedCurrentGroup===true)?localPhysicalRows(physical,a.raw.items):physical;if(!actualRows)return hold("physical-rows");
   for(const [physicalRow,{b,indices,joined,ordinal}] of actualRows.entries()){
     let scope=[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88],refusal,detail,matched=matchBoundedNativeLineShows(trace.out,scope,b.text,{microIdentity:true,onRefusal:(x,y)=>{refusal=x;detail=y;}});
     if(matched?.length===0&&refusal==='m7'&&detail==='n10'){const shifted=matchOwnedShiftedNativeLineShows(trace.out,scope,b,a.raw.items,indices)??matchOwnedAlignedMixedRunShows(trace.out,scope,b,a.raw.items,indices);if(shifted){scope=shifted.scope;matched=shifted.matches;}}

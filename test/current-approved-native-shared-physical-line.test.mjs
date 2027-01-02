@@ -1,0 +1,16 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFile}from'node:fs/promises';
+import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import {localPhysicalRows,composeOrdinaryNativeCompoundRows,composeInterleavedOwnedCellRows} from '../src/ordinary-complete-supplement-source.mjs';
+import {matchBoundedNativeLineShows}from'../src/native-recovered-line-matching.mjs';
+const scope=b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88];
+test('exact current Lithius whole selects both owned same-baseline pieces of a shared native SHOW, foreign gaps stay held',async()=>{
+ const source=await readFile(new URL('../src/ordinary-complete-supplement-source.mjs',import.meta.url),'utf8'),start=source.indexOf('  const interleaved=localProof?.candidate?.interleavedCell,compound=localProof?.candidate?.nativeCompound,actualRows='),end=source.indexOf(';if(!actualRows)',start);assert.ok(start>0&&end>start);
+ const select=new Function('localProof','physical','a','trace','logicalCurrent','local','group','composeOrdinaryNativeCompoundRows','composeInterleavedOwnedCellRows','localPhysicalRows',source.slice(start,end)+';return actualRows;');
+ const p=packs.find(x=>x.id==='tel-lithius-pm'),physical=[11,12,13].map((ordinal,i)=>({b:p.nativeSkeleton[7].units[ordinal].boxes[0],indices:[[25],[27],[28]][i],ordinal})),raw=Array.from({length:29},()=>({str:'',hasEOL:false}));
+ for(const q of physical){const {b,indices}=q;raw[indices[0]]={str:b.text,transform:[11.0191,0,0,11.04,b.x,b.y],width:b.w,height:b.h,fontName:'native-current',hasEOL:q.ordinal===12};}raw[26]={str:' ',hasEOL:false};
+ const shows=[{i:451,text:'Return Developer Module back to normal',bounds:[117.12,98.13119756,344.27741642,110.27519753],eligible:true},{i:459,text:'operating condition and repeat     steps ',bounds:[348,98.13119756,566.86116080,110.27519753],eligible:true},{i:463,text:'1 ',bounds:[117.12,84.69120275,124.12815047,96.83520271],eligible:true},{i:469,text:'–',bounds:[127.92,84.69120275,134.92814589,96.83520271],eligible:true},{i:478,text:'9 for remaining Developer Modules',bounds:[138.72,84.69120275,332.86113663,96.83520271],eligible:true}];
+ assert.equal(matchBoundedNativeLineShows(shows,scope(physical[0].b),physical[0].b.text,{microIdentity:true}).length,0,'the first owner slice is not a complete SHOW');
+ const rows=select(null,physical,{raw:{items:raw}},{out:shows},()=>true,null,[{approvedCurrentGroup:true}],composeOrdinaryNativeCompoundRows,composeInterleavedOwnedCellRows,localPhysicalRows);assert.equal(rows.length,2);assert.deepEqual(rows.map(r=>r.memberOrdinals),[[11,12],[13]]);assert.deepEqual(rows.map(r=>matchBoundedNativeLineShows(shows,scope(r.b),r.b.text,{microIdentity:true}).map(a=>a.map(n=>shows[n].i))),[[[451,459]],[[463,469,478]]]);
+ const foreign=raw.slice();foreign[26]={str:'foreign',hasEOL:false};assert.equal(select(null,physical,{raw:{items:foreign}},{out:shows},()=>true,null,[{approvedCurrentGroup:true}],composeOrdinaryNativeCompoundRows,composeInterleavedOwnedCellRows,localPhysicalRows).length,3);
+ assert.equal(select(null,physical,{raw:{items:raw}},{out:shows},()=>true,null,[{approvedCurrentGroup:false}],composeOrdinaryNativeCompoundRows,composeInterleavedOwnedCellRows,localPhysicalRows).length,3);
+});
