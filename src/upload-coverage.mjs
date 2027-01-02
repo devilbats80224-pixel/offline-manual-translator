@@ -580,7 +580,7 @@ export function outputCoverageCurrent(token,doc,body,images,revision){
 }
 export function uploadCoverage(doc,sections,imageSections,{maintenance=false,revision=[],reviewedBitmapReading}={}){
  const graphicReadingReviewedPages=[];
- const counts={};let body=0,placementHeld=0,nativeGroupReview=0,graphicSourceUnknown=0,imageUncertain=0,imageUntranslated=0,imageUnplaced=0,imageObserved=0,imageSourceUnknown=0;const imageCounts={},imagePlacementCounts={},imagePlacementReasonCounts={},imagePreviewReasonCounts={},sourceMemo=new Map();let imageOwnerBound=0,imageReasonRows=null;
+ const counts={};let body=0,placementHeld=0,nativeGroupReview=0,graphicSourceUnknown=0,graphicSourceUnreadable=0,imageUncertain=0,imageUntranslated=0,imageUnplaced=0,imageObserved=0,imageSourceUnknown=0;const imageCounts={},imagePlacementCounts={},imagePlacementReasonCounts={},imagePreviewReasonCounts={},sourceMemo=new Map();let imageOwnerBound=0,imageReasonRows=null;
  const placementStages=new Set(["reading-only","retained-reference","unverified","anchor-blocked","budget-deferred","candidate","preview-draft-candidate","existing-wordmark-reading","printed-literal-preserved","unplaced"]);
  for(const [i,s] of (doc?.sections??[]).entries()){
   const p=pageCoverage(doc,i,sections?.[i],{maintenance});if(p){body+=p.rows.length;placementHeld+=p.placementHeld;nativeGroupReview+=p.nativeGroupReview;for(const [k,n] of Object.entries(p.counts))counts[k]=(counts[k]??0)+n;}
@@ -595,7 +595,10 @@ export function uploadCoverage(doc,sections,imageSections,{maintenance=false,rev
    if(!actual||actual.needsQuickScan!==false){
     graphicSourceUnknown++;
     const reading=readFreshReviewedGraphicSourceCoverage(imageSections?.[i],{doc,page:s.p??i+1,revision})??(typeof reviewedBitmapReading==='function'?reviewedBitmapReading(s.p??i+1,actual):null);
-    if(reading?.sourceOnly===true&&reading.complete!==false&&reading.paintAuthority===false&&reading.saveAuthority===false&&reading.page===(s.p??i+1)&&Number.isSafeInteger(reading.reviewedCount)&&reading.reviewedCount===actual?.rasterCount)graphicReadingReviewedPages.push(reading.page);
+    if(reading?.sourceOnly===true&&reading.paintAuthority===false&&reading.saveAuthority===false&&reading.page===(s.p??i+1)&&Number.isSafeInteger(reading.reviewedCount)){
+     if(reading.complete!==false&&reading.reviewedCount===actual?.rasterCount)graphicReadingReviewedPages.push(reading.page);
+     else if(reading.readableComplete===true&&Number.isSafeInteger(reading.sourceUnreadable)&&reading.sourceUnreadable>0&&reading.reviewedCount+reading.sourceUnreadable===actual?.rasterCount){graphicReadingReviewedPages.push(reading.page);graphicSourceUnreadable+=reading.sourceUnreadable;}
+    }
    }
    if(r&&observations){imageUncertain+=r.uncertain;imageUntranslated+=r.untranslated;imageUnplaced+=(r.unplaced??0)+(r.deferred??0);}
   }
@@ -604,5 +607,5 @@ export function uploadCoverage(doc,sections,imageSections,{maintenance=false,rev
  const pageCount=doc?.sections?.length??0;
  for(const extra of (sections??[]).slice(pageCount)){const n=Math.max(extra.lines?.length??0,extra.result?.length??0);body+=n;counts['foreign-output-row']=(counts['foreign-output-row']??0)+n;}
  imageSourceUnknown+=Math.max(0,(imageSections?.length??0)-pageCount);
- return {body,counts,placementHeld,nativeGroupReview,graphicSourceUnknown,...(graphicReadingReviewedPages.length?{graphicReadingReviewedPages}:{}),imageObserved,imageSourceUnknown,imageCounts,imagePlacementCounts,imagePlacementReasonCounts,imagePreviewReasonCounts,imageReasonRows,imageOwnerBound,imageUncertain,imageUntranslated,imageUnplaced,semanticAccepted:false,visualAccepted:false};
+ return {body,counts,placementHeld,nativeGroupReview,graphicSourceUnknown,...(graphicSourceUnreadable?{graphicSourceUnreadable}:{}),...(graphicReadingReviewedPages.length?{graphicReadingReviewedPages}:{}),imageObserved,imageSourceUnknown,imageCounts,imagePlacementCounts,imagePlacementReasonCounts,imagePreviewReasonCounts,imageReasonRows,imageOwnerBound,imageUncertain,imageUntranslated,imageUnplaced,semanticAccepted:false,visualAccepted:false};
 }

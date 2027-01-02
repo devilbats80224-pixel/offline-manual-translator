@@ -236,12 +236,14 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
    const partial=readCompactFo13PartialPhotoSource({doc,page,bytes,inventory,current});
    if(!partial?.current())return null;
    const owners=partial.owners,section=noteSection(page,owners.length,[]);
-   section.review=true;section.imageReview.graphicSourceUnknown=1;
-   section.result[0]='已核對 5 個原圖位置，無可辨識的待翻圖字；另有 2 張設備照片的警示文字因原圖解析度不足而無法辨讀，保留原圖，不推測內容。';
+   const unreadable=owners.filter(o=>o.role==='original-warning-text-unreadable-preserve'),reviewed=owners.filter(o=>o.role==='no-independent-readable-text-preserve');
+   if(!unreadable.length||unreadable.length+reviewed.length!==owners.length)return null;
+   section.imageReview.sourceUnreadable=unreadable.length;
+   section.result[0]='已核對 '+reviewed.length+' 個原圖位置，無可辨識的待翻圖字；另有 '+unreadable.length+' 張設備照片的警示文字因原圖解析度不足而無法辨讀，保留原圖，不推測內容。';
    const stamp=JSON.stringify(section);let valid=true;
    const live=()=>{try{return valid=valid&&partial.current()&&current()===true&&JSON.stringify(section)===stamp;}catch{return valid=false;}};
    if(!live())return null;
-   sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),rows:Object.freeze([]),reviewedCount:owners.filter(o=>o.role==='no-independent-readable-text-preserve').length,complete:false,live});
+   sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),rows:Object.freeze([]),reviewedCount:reviewed.length,complete:false,readableComplete:true,sourceUnreadable:unreadable.length,preservedUnreadable:Object.freeze(unreadable.slice()),live});
    return Object.freeze({section,current:live,sourceOnly:true,partialOriginalSource:partial,paintAuthority:false,saveAuthority:false,automaticStore:false});
   }
   if(hasCompactTiledOrPhotoSource(edition,page)){
@@ -476,10 +478,17 @@ export function readFreshReviewedUISourceCoveredClaims(section,{doc,page,revisio
  }catch{return null;}
 }
 export function readFreshReviewedGraphicSourceCoverage(section,{doc,page,revision}={}){
- try{const r=sourceNotes.get(section);return r&&r.doc===doc&&r.page===page&&r.revisionPin&&Array.isArray(revision)&&r.revisionPin.length===revision.length&&r.revisionPin.every((v,i)=>Object.is(v,revision[i]))&&r.live()?Object.freeze({page,reviewedCount:r.reviewedCount,rows:r.rows,complete:r.complete!==false,current:r.live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false}):null;}catch{return null;}
+ try{const r=sourceNotes.get(section);return r&&r.doc===doc&&r.page===page&&r.revisionPin&&Array.isArray(revision)&&r.revisionPin.length===revision.length&&r.revisionPin.every((v,i)=>Object.is(v,revision[i]))&&r.live()?Object.freeze({page,reviewedCount:r.reviewedCount,rows:r.rows,complete:r.complete!==false,...(r.readableComplete===true?{readableComplete:true,sourceUnreadable:r.sourceUnreadable}:{}),current:r.live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false}):null;}catch{return null;}
 }
 
 // Printed current original UI identifiers are retained, never painted.
 export function hasCurrentFreshReviewedGraphicLiteral(section,{doc,page,index,source,target}={}){
  try{const r=sourceNotes.get(section),row=r?.rows[index];return !!row&&r.complete===false&&r.doc===doc&&r.page===page&&row.literal===true&&row.unresolved!==true&&row.source===source&&source===target&&section.lines[index]===source&&section.result[index]===target&&section.unresolved[index]===false&&r.live();}catch{return false;}
+}
+
+
+// Source-resolution exception is tied to current private exact original
+// roster and unchanged source-only note, never a caller-provided count.
+export function readCurrentPreservedUnreadableGraphicSource(section,{doc,page}={}){
+ try{const r=sourceNotes.get(section);return r?.doc===doc&&r.page===page&&r.readableComplete===true&&r.complete===false&&r.rows.length===0&&r.sourceUnreadable===section.imageReview?.sourceUnreadable&&r.live()?Object.freeze({owners:r.preservedUnreadable,current:r.live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false}):null;}catch{return null;}
 }

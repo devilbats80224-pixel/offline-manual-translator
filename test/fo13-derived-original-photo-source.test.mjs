@@ -40,6 +40,6 @@ test('derived-only exact Fo13p3 source photos remain complete without archived i
 });
 test('derived-only exact Fo13p5 source affine roster preserves real unreadable warning photos, not spurious generic OCR rows',()=>{
  const doc=p5(),proof=readFreshReviewedGraphicSource({doc,page:5,bytes:862581,revision:[1],current:()=>true,overridden:()=>false});assert.ok(proof?.current());
- assert.equal(proof.section.imageReview.images,7);assert.equal(proof.section.imageReview.labels,0);assert.equal(proof.section.imageReview.graphicSourceUnknown,1);assert.equal(proof.partialOriginalSource.sourceComplete,false);assert.equal(proof.saveAuthority,false);assert.match(proof.section.result[0],/2 張.*無法辨讀/);
- const coverage=readFreshReviewedGraphicSourceCoverage(proof.section,{doc,page:5,revision:[1]});assert.ok(coverage?.current());assert.equal(coverage.reviewedCount,5);assert.equal(coverage.complete,false);
+ assert.equal(proof.section.imageReview.images,7);assert.equal(proof.section.imageReview.labels,0);assert.equal(proof.section.imageReview.graphicSourceUnknown,0);assert.equal(proof.section.imageReview.sourceUnreadable,2);assert.equal(proof.partialOriginalSource.sourceComplete,false);assert.equal(proof.saveAuthority,false);assert.match(proof.section.result[0],/2 張.*無法辨讀/);
+ const coverage=readFreshReviewedGraphicSourceCoverage(proof.section,{doc,page:5,revision:[1]});assert.ok(coverage?.current());assert.equal(coverage.reviewedCount,5);assert.equal(coverage.complete,false);assert.equal(coverage.readableComplete,true);assert.equal(coverage.sourceUnreadable,2);
 });
