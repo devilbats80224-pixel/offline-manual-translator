@@ -864,6 +864,17 @@ export function readCurrentSourceArchiveOrigin(prior,documentSHA,rawBytes){
   return !!pack&&issued.edition===documentSHA&&issued.recipe===prior.revision&&pack.rawSHA===documentSHA&&pack.rawBytes===rawBytes&&matchesCanonicalPublicRawOrigin(pack,verifiedCanonicalPublicSourceOrigin(documentSHA,rawBytes,pack.pages),pack.pages);
  }catch{return false;}
 }
+// Early reading and later current-parser restoration legitimately issue
+// distinct editable prior objects. Compare their privately registered
+// exact selected canonical archive record, not the wrapper identity and
+// not caller supplied source hashes. No different sibling gains authority.
+export function sameCurrentInstalledArchivePageOrigin(early,restored,documentSHA,rawBytes,page){
+ try{
+  if(!Number.isSafeInteger(page)||page<1||!readCurrentSourceArchiveOrigin(early,documentSHA,rawBytes)||!readCurrentSourceArchiveOrigin(restored,documentSHA,rawBytes))return false;
+  const a=completedVisualFrames.get(early),b=completedVisualFrames.get(restored),record=a.records.get(page);
+  return !!record&&a.pack===b.pack&&a.recipe===b.recipe&&a.edition===b.edition&&early.completedFramePages?.includes(page)&&restored.completedFramePages?.includes(page)&&record===b.records.get(page);
+ }catch{return false;}
+}
 // Exact private archive membership, not caller-controlled public page
 // numbers. A partial source-current archive can preserve its independently
 // registered frames without implying that the missing page is translated.
