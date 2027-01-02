@@ -26,3 +26,14 @@ test('whole source guard exposes only closed first refusal, without falsely admi
  for(let i=0;i<80;i++)appendOrdinaryVisualStageEvidence(stages,ordinaryVisualStageEvidence({stage:'ordinary-owner-2-attempted'},10+i));assert.equal(stages.filter(e=>e.stage.includes('source-proof')).length,6);
  assert.equal(ordinaryVisualStageEvidence({stage:'complete-supplement-source-proof-secret-held'},0),null);
 });
+
+test('whole group actual closed refusals survive sanitized evidence, including previously silent crop or reading failures',async()=>{
+ const {ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence}=await import('../src/ordinary-visual-completion.mjs');
+ const stages=[],causes=['source','reading','crop','shared-native-source','shared-native-renderer','shared-native-crop','empty','natural-fit','target-geometry','target-member','foreign-target-pixel','current','exception'];
+ for(const reason of causes){
+  const s='complete-supplement-'+reason+'-held',e=ordinaryVisualStageEvidence({stage:s,source:'must not leak',detail:'must not leak'},7);
+  assert.deepEqual(e,{stage:s,elapsedMs:7});appendOrdinaryVisualStageEvidence(stages,e);
+ }
+ assert.equal(stages.length,causes.length);
+ assert.equal(ordinaryVisualStageEvidence({stage:'complete-supplement-secret-held'},7),null);
+});
