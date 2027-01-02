@@ -18,6 +18,7 @@ import nativeContamination from './current-photo-native-contamination-correction
 import sourceReviewedRecords from './recovered-reviewed-preview-data.mjs';
 import {readExactRetainedCameraLiterals} from './retained-camera-literals.mjs';
 import {boundedSourceSHA256 as sourceHash} from './bounded-source-sha.mjs';
+import {readFo13P3OriginalPhotoSourceRecord} from './fo13-exact-original-graphic-archive.mjs';
 const sourcePhotoReceipts=new WeakMap(),nativeContaminationReceipts=new WeakMap(),currentCameraSections=new WeakMap(),sourceCameraClosureReceipts=new WeakMap(),sourceEquipmentLiteralReceipts=new WeakMap();
 const contaminationRows=nativeContamination.entries.map(x=>x.sourceRecord);
 const cameraRows=cameraCorrections.entries.map(x=>x.sourceRecord);
@@ -71,7 +72,21 @@ const eligibleRetrospectivePhoto=e=>valid(e)&&e.objects.every(o=>retrospectiveNo
 const retrospectiveSourcePhotoKeys=new Set(entries.filter(eligibleRetrospectivePhoto).map(e=>e.edition+':'+e.page));
 const currentPhotoKeys=new Set(currentPhotoSources.map(e=>e.edition+':'+e.page));
 export const hasCurrentRetrospectivePhotoSourcePage=(edition,page)=>retrospectiveSourcePhotoKeys.has(edition+':'+page)&&!currentPhotoKeys.has(edition+':'+page)&&!exactReviewedMixedSourcePin(edition,page);
-export const hasCurrentPhotoSourceDispositionPage=(edition,page)=>currentPhotoKeys.has(edition+':'+page)||!!exactReviewedMixedSourcePin(edition,page)||retrospectiveSourcePhotoKeys.has(edition+':'+page);
+const exactFo13P3PhotoEdition='fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899';
+const exactFo13P3PhotoPage=(edition,page)=>edition===exactFo13P3PhotoEdition&&page===3;
+function currentFo13P3PhotoSource(doc,page,bytes,inventory){
+ try{
+  const edition=doc?.fileDigest;
+  if(!exactFo13P3PhotoPage(edition,page)||bytes!==862581||!matchesCanonicalPublicRawOrigin({id:'foamtec-13',rawSHA:edition,rawBytes:bytes},verifiedCanonicalPublicSourceOrigin(edition,bytes,6),6))return null;
+  const r=readFo13P3OriginalPhotoSourceRecord(edition,page),sections=doc.sections,native=sections?.[page-1],units=native?.units,view=native?.view,raster=doc.rasterAt?.(page),named=doc.namedRasterOwnersAt?.(page),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  if(!r||sections?.length!==6||native?.p!==page||!Array.isArray(units)||!same(units.map(u=>u.orig),r.sourceRows)||units.some(u=>u.text!==u.orig)||!same(view?.viewBox,r.geometry.viewBox)||view.rotation!==r.geometry.rotation||view.userUnit!==r.geometry.userUnit||doc.graphicInventoryAt?.(page)!==inventory||inventory?.annotation!==false||inventory.annotationCount!==0||inventory.annotationUnknown!==false||inventory.unboundRaster!==false||inventory.rasterCount!==5||!closed(raster,5)||!closed(named,5))return null;
+  const usedRaster=new Set(),usedNamed=new Set();for(const o of r.owners){const dimensions=o.key.match(/^rgba:(\d+)x(\d+):[a-f0-9]{64}$/u);if(!dimensions)return null;const ri=raster.findIndex((b,i)=>!usedRaster.has(i)&&near(b,o.box)),ni=named.findIndex((n,i)=>!usedNamed.has(i)&&n.operatorIndex===o.operatorIndex&&n.width===+dimensions[1]&&n.height===+dimensions[2]&&near(n.anchor,o.box));if(ri<0||ni<0)return null;usedRaster.add(ri);usedNamed.add(ni);}
+  const refs=units.slice(),stamp=JSON.stringify([inventory,raster,named]);let live=true;
+  const current=()=>{try{return live=live&&doc.fileDigest===edition&&doc.sections===sections&&sections.length===6&&sections[page-1]===native&&native.p===page&&native.units===units&&units.length===refs.length&&units.every((u,i)=>u===refs[i]&&u.orig===r.sourceRows[i]&&u.text===u.orig)&&native.view===view&&view.rotation===r.geometry.rotation&&view.userUnit===r.geometry.userUnit&&same(view.viewBox,r.geometry.viewBox)&&doc.graphicInventoryAt(page)===inventory&&doc.rasterAt(page)===raster&&doc.namedRasterOwnersAt(page)===named&&JSON.stringify([inventory,raster,named])===stamp;}catch{return live=false;}};
+  return current()?Object.freeze({page,sourceOnly:true,semanticApproved:false,automaticStore:false,paintAuthority:false,saveAuthority:false,currentPhotoSourceOnly:true,reviewedCount:5,ambiguousOriginal:0,current,sourcePhotoIdentifiersAndDistantBackground:true}):null;
+ }catch{return null;}
+}
+export const hasCurrentPhotoSourceDispositionPage=(edition,page)=>exactFo13P3PhotoPage(edition,page)||currentPhotoKeys.has(edition+':'+page)||!!exactReviewedMixedSourcePin(edition,page)||retrospectiveSourcePhotoKeys.has(edition+':'+page);
 export function readCurrentRetrospectivePhotoSource(doc,page,bytes,inventory){
  try{
   const same=(x,y)=>Array.isArray(x)&&Array.isArray(y)&&x.length===y.length&&x.every((v,i)=>v===y[i]);
@@ -183,6 +198,7 @@ function currentReviewedOriginalNonTextClosure(e,native){
  }catch{return null;}
 }
 export function currentPhotoSourceDisposition(doc,page,bytes,inventory){
+ if(exactFo13P3PhotoPage(doc?.fileDigest,page))return currentFo13P3PhotoSource(doc,page,bytes,inventory);
  const exactMixed=readExactReviewedMixedPhotoSource(doc,page,bytes,inventory);if(exactMixed)return exactMixed;
  const edition=doc?.fileDigest,e=currentPhotoSources.find(r=>r.edition===edition&&r.sourceBytes===bytes&&r.page===page);
  if(!e)return exactReviewedMixedSourcePin(edition,page)?null:readCurrentRetrospectivePhotoSource(doc,page,bytes,inventory);

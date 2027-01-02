@@ -21,3 +21,14 @@ export function readExactFo13OriginalGraphicPage(pack,page){
   return {body:structuredClone(raw),images:image,rows:r.rows,proofSHA:h(r),record:r,basePackageSHA:r.basePackageSHA};
  }catch{return null;}
 }
+
+// A reviewed unreadable original nameplate is not a missing readable graphic
+// translation. Bind the original page and its five unchanged photo occurrences;
+// the retired historical target/body is not needed or returned.
+export function readFo13P3OriginalPhotoSourceRecord(edition,page){
+ try{
+  const r=records.find(x=>x.edition===edition&&x.page===page),c=catalog.pages.find(x=>x.edition===edition&&x.page===page);
+  if(page!==3||!r||h(r)!=='032364d8354618e74fa1b15aa4963d7cf4fce8c06f262d62c182961e237e48bd'||!r.photoOnly||r.sourceOnly!==true||r.paintAuthority!==false||r.saveAuthority!==false||r.automaticStore!==false||r.graphics.length||r.exactVisibleGraphicRows.length||r.retainedPrintedLiterals.length||r.preservedOriginalUnconfirmedObservations.length!==1||r.preservedOriginalUnconfirmedObservations[0].disposition!=='old-observation-not-independent-readable-source-do-not-infer'||r.originalOwners.length!==5||c?.sourceOwners?.length!==5||!r.originalOwners.every((o,i)=>same(o.sourceOwner,c.sourceOwners[i])&&hex(o.sourceCropRGBASHA)&&o.sourceCropRGBASHA===o.afterCropRGBASHA&&o.changedPixels===0&&o.changedOutsideKnownRegions===0))return null;
+  return Object.freeze({geometry:structuredClone(r.geometry),sourceRows:r.rows.map(x=>x.source),owners:r.originalOwners.map(x=>structuredClone(x.sourceOwner))});
+ }catch{return null;}
+}
