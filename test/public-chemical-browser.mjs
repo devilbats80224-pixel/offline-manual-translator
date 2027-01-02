@@ -90,14 +90,14 @@ try{
  const title='Filmetrics Profilm3D White Light Interferometer';
  for(const [tool,want] of [['(MET-05)','19'],['(MET-06)','0']]){
   phase=want==='19'?'profile-matching-source':'profile-other-source';
-  await p.locator('#auto-start').evaluate(el=>{el.checked=false;});
+  assert.equal(await p.locator('#auto-start').count(),0,'automatic intake is no longer an optional control');
   const manual=await PDFDocument.create(),f=await manual.embedFont(StandardFonts.Helvetica);
   for(let i=0;i<10;i++){
    const page=manual.addPage([480,350]);
    for(const [j,t] of (i===0?[title,tool,'Version 1.0.0, Updated 4/19/2023']:['Synthetic UI fixture '+i]).entries())page.drawText(t,{x:20,y:300-j*35,font:f,size:11});
   }
   await p.locator('#file').setInputFiles({name:'same-named-manual.pdf',mimeType:'application/pdf',buffer:Buffer.from(await manual.save())});
-  await p.waitForFunction(()=>!document.querySelector('#file').disabled&&document.querySelector('.doc-tab'),null,{timeout:30000});
+  await p.waitForFunction(()=>!document.querySelector('#file').disabled&&document.querySelector('.doc-tab')?.hasAttribute('data-reviewed-terms'),null,{timeout:30000});
   assert.equal(await p.locator('.doc-tab').getAttribute('data-reviewed-terms'),want,tool+' compiled scope match');
   await p.locator('.remove').first().click();
  }

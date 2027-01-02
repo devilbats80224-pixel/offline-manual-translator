@@ -1,7 +1,7 @@
 import {exactReviewedOcrScriptBlock} from './packaged-reviewed-ocr.mjs';
 import {reviewedFixtureLocalRequest} from './reviewed-fixture-local-request.mjs';
 import {navigateToFixtureReady} from './fixture-ready-navigation.mjs';
-import {openUtility,setTestWorkflowState} from './open-advanced.mjs';
+import {openUtility,assertTestWorkflowState} from './open-advanced.mjs';
 import {contextualSeedCount,verifyContextualBackfillBoot} from './contextual-backfill-browser-proof.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -186,10 +186,11 @@ try {
     ]);
     const p=await cx.newPage();p.on('worker',()=>workers++);
     await p.goto(url);
-    assert.equal(await p.evaluate(()=>localStorage.length),seedsLegacy?1:0,'only legacy migration fixture may pre-seed one key');
-    await setTestWorkflowState(p,'saved-results-enabled',false);assert.equal(await p.locator('#repeat-enabled').isChecked(),false);
+    assert.equal(await p.locator('#saved-results-enabled').count(),0);assert.equal(await p.locator('#repeat-enabled').count(),0);
+    await assertTestWorkflowState(p,'repeat-enabled',true);await assertTestWorkflowState(p,'saved-results-enabled',true);
+    assert.equal(await p.evaluate(()=>localStorage.getItem('paperflow.private-corrections.v1.enabled')),null,'obsolete write preference retired; actual original legacy record separately validated');
     if(seedsLegacy){
-     assert.equal(await p.locator('#memory-enabled').isChecked(),true);
+     await assertTestWorkflowState(p,'memory-enabled',true);
      await p.waitForFunction(()=>/1 筆可套用的修正.*1 筆舊記錄/u.test(document.getElementById('memory-count').textContent));
      const base=await verifyContextualBackfillBoot(p,{fresh:true});assert.equal(base.verified,contextualSeedCount);assert.match(await p.locator('#memory-count').textContent(),new RegExp(contextualSeedCount+' 筆自動驗過的句子','u'),'old unscoped record must not add to independently approved base');
     }

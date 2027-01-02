@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {currentReusePageReady} from './current-reuse-preview-evidence.mjs';
 import {openAdvanced,setTestWorkflowState,assertTestWorkflowState,armRealStopAfterBody} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
@@ -28,7 +29,7 @@ try{
  browser=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.env.CHROME_PATH});
  const profile=ios?devices['iPhone 13']:selected==='android-chromium'?devices['Pixel 7']:{};
  const c=await browser.newContext({...profile,serviceWorkers:'block'});
- const requests=[],publicModelQueries=[],errors=[];let workerStarts=0;
+ const requests=[],publicModelQueries=[],errors=[];let workerStarts=0,sourcePhase="initial";
  await c.addInitScript(installKnownReuseWorkerWitness);
  await c.route(/^https?:/u,r=>{
   const req=r.request(),u=new URL(req.url());
@@ -39,7 +40,7 @@ try{
   if(req.method()==='GET'&&u.origin==='https://www.foamtecintlwcc.com'&&u.pathname==='/wp-json/wp/v2/media'&&keys==='_fields,per_page,search'&&u.searchParams.get('search')==='amat-p5000'&&u.searchParams.get('per_page')==='20'&&u.searchParams.get('_fields')==='slug,source_url,mime_type'&&req.postData()===null){
    publicModelQueries.push('AMAT P5000');return r.abort();
   }
-  requests.push(req.method());return r.abort();
+  requests.push({phase:sourcePhase,method:req.method(),provider:u.origin,path:u.pathname,queryKeys:[...u.searchParams.keys()].sort().join(','),querySHA:createHash('sha256').update(u.search).digest('hex')});return r.abort();
  });
  const p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));
  p.on('worker',()=>workerStarts++);
@@ -117,7 +118,7 @@ try{
   new MutationObserver(()=>{if(!panel.hidden&&!window.firstProgressivePreviewOffer)window.firstProgressivePreviewOffer=document.getElementById('count').textContent;}).observe(panel,{attributes:true,attributeFilter:['hidden']});
  });
  const t=performance.now();
- await p.locator('#file').setInputFiles({name:'unseen-degas-maintenance-example.pdf',mimeType:'application/pdf',buffer:Buffer.from(await doc.save())},{timeout:20000});
+ sourcePhase="known-degas";await p.locator('#file').setInputFiles({name:'unseen-degas-maintenance-example.pdf',mimeType:'application/pdf',buffer:Buffer.from(await doc.save())},{timeout:20000});
  const terminal=await p.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'||document.querySelector('#status')?.dataset.bad==='true',null,{polling:250,timeout:45000});
  assert.equal(await terminal.jsonValue(),true);
  assert.equal(await p.locator('.doc-tab').getAttribute('data-stage'),'ready',await p.locator('#status').textContent());
@@ -167,7 +168,7 @@ try{
   await p.locator('.remove').first().click();
   const single=await PDFDocument.create(),f=await single.embedFont(StandardFonts.Helvetica),pg=single.addPage([520,360]);
   for(const [i,line] of [head,...source].entries())pg.drawText(line,{x:40,y:315-i*38,size:13,font:f});
-  await p.locator('#file').setInputFiles({name:'fresh-scope-example.pdf',mimeType:'application/pdf',buffer:Buffer.from(await single.save())},{timeout:20000});
+  sourcePhase="fresh-scope";await p.locator('#file').setInputFiles({name:'fresh-scope-example.pdf',mimeType:'application/pdf',buffer:Buffer.from(await single.save())},{timeout:20000});
   await p.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'||document.querySelector('#status')?.dataset.bad==='true',null,{polling:250,timeout:45000});
   assert.equal(await p.locator('.doc-tab').getAttribute('data-stage'),'ready',await p.locator('#status').textContent());
   const text=await p.locator('#results pre[data-side=translation]').innerText();
@@ -185,7 +186,7 @@ try{
   await assertTestWorkflowState(p,'auto-start',true);
   const oem=await PDFDocument.create(),f=await oem.embedFont(StandardFonts.Helvetica),pg=oem.addPage([500,310]);
   pg.drawText(title,{x:24,y:270,size:12,font:f});
-  await p.locator('#file').setInputFiles({name:'local-oem-context-fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from(await oem.save())});
+  sourcePhase="oem-context";await p.locator('#file').setInputFiles({name:'local-oem-context-fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from(await oem.save())});
   await p.waitForFunction(()=>!document.querySelector('#file').disabled&&document.querySelector('.doc-tab'));
   await expect(p.locator('#oem-context-sources a')).toHaveCount(want);
   if(want)await expect(p.locator('#oem-context-sources a')).toHaveAttribute('href','https://www.tel.com/product/lithius.html');
@@ -200,7 +201,7 @@ try{
    for(const [j,line] of ['Tencor Profilometer SOP','Page '+(i+1)+' of 7','Revision '+revision,'Stylus Force'].entries())
     pg.drawText(line,{x:24,y:270-38*j,size:12,font});
   }
-  await p.locator('#file').setInputFiles({name:'clean-scope-probe.pdf',mimeType:'application/pdf',buffer:Buffer.from(await issue.save())});
+  sourcePhase="clean-scope";await p.locator('#file').setInputFiles({name:'clean-scope-probe.pdf',mimeType:'application/pdf',buffer:Buffer.from(await issue.save())});
   await p.waitForFunction(()=>!document.querySelector('#file').disabled&&document.querySelector('.doc-tab'));
   assert.equal(await p.locator('.doc-tab').getAttribute('data-reviewed-terms'),String(want),'Utah P-10 terms scope / revision '+revision);
  }
@@ -214,7 +215,7 @@ try{
    const lines=i===0?['AMAT CMP','TUNGSTEN AND OXIDE SLURRY CLEAN']:i===4?['LEXAN PANEL CLEAN',sku+' ScrubCLEAN Sponge']:['CMP glossary scope sample'];
    for(const [k,line] of lines.entries())pg.drawText(line,{x:25,y:273-k*35,size:12,font:f});
   }
-  await p.locator('#file').setInputFiles({name:'cmp-corpus-scope-synthetic.pdf',mimeType:'application/pdf',buffer:Buffer.from(await cmp.save())});
+  sourcePhase="cmp-scope";await p.locator('#file').setInputFiles({name:'cmp-corpus-scope-synthetic.pdf',mimeType:'application/pdf',buffer:Buffer.from(await cmp.save())});
   await p.waitForFunction(()=>!document.querySelector('#file').disabled&&document.querySelector('.doc-tab'));
   assert.equal(await p.locator('.doc-tab').getAttribute('data-reviewed-terms'),String(want),'CMP scope and exact manufacturer SKU '+sku);
  }
@@ -228,7 +229,7 @@ try{
    const lines=i===0?['LAM 2300 EXELAN FLEX','OXIDE ETCH '+hardware]:i===1?['LAM 2300 EXELAN '+hardware+' PM PROCEDURE:']:['Fixture only'];
    for(const [j,line] of lines.entries())pg.drawText(line,{x:25,y:300-j*32,font,size:12});
   }
-  await p.locator('#file').setInputFiles({name:'same-vendor-near-miss.pdf',mimeType:'application/pdf',buffer:Buffer.from(await lam.save())});
+  sourcePhase="near-miss-scope";await p.locator('#file').setInputFiles({name:'same-vendor-near-miss.pdf',mimeType:'application/pdf',buffer:Buffer.from(await lam.save())});
   await p.waitForFunction(()=>!document.querySelector('#file').disabled&&document.querySelector('.doc-tab'),null,{timeout:15000});
   assert.equal(await p.locator('.doc-tab').getAttribute('data-reviewed-terms'),String(want),hardware+' scope in shipped bundle');
  }
@@ -243,7 +244,7 @@ try{
   pg.drawText('Insert the HT1732 UltraSOLV® swab into the center hole of the Degas Heater Assembly to keep moisture out of the heater (See Fig '+(i+8)+').',{x:35,y:255,size:12,font:h});
  }
  const inFile={name:'seed.pdf',mimeType:'application/pdf',buffer:Buffer.from(await four.save())};
- await p.locator('#file').setInputFiles(inFile);
+ sourcePhase='seed';await p.locator('#file').setInputFiles(inFile);
  await p.waitForFunction(()=>JSON.parse(localStorage.getItem('paperflow.private-repeat.v1')||'{}').rows?.some(r=>r.pageProof?.keys?.length===4),null,{timeout:25000}).catch(async cause=>{
   const state=await p.evaluate(()=>{const num=id=>document.querySelector('#'+id)?.textContent.match(/\d+\s*\/\s*\d+/u)?.[0]??null;let proofs=[];try{proofs=(JSON.parse(localStorage.getItem('paperflow.private-repeat.v1')||'{}').rows??[]).slice(0,20).map(r=>r.pageProof?.keys?.length??0);}catch{}return {queue:document.querySelector('.doc-tab')?.dataset.stage,body:num('count'),images:num('ocr-count'),repeatEnabled:!!document.querySelector('#repeat-enabled')?.checked,running:document.querySelector('#stop')?.disabled===false,error:document.querySelector('#status')?.dataset.bad==='true',proofs};}).catch(()=>null);
   console.log('REPEAT_SEED_FIRST_FAILURE',JSON.stringify(state));throw cause;
@@ -252,7 +253,7 @@ try{
  four.setSubject('New producer metadata only');
  const repacked=Buffer.from(await four.save());
  assert.notDeepEqual(repacked,inFile.buffer);
- await p.locator('#file').setInputFiles({...inFile,name:'same-page-content.pdf',buffer:repacked});
+ sourcePhase='same-content';await p.locator('#file').setInputFiles({...inFile,name:'same-page-content.pdf',buffer:repacked});
  await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('已沿用'),null,{timeout:25000});
  // Check the actual currently selected completed page, not a specific
  // renderer or a forced two-canvas eviction policy. Reuse must not copy
@@ -292,7 +293,7 @@ try{
  edited.getPages()[2].drawRectangle({x:70,y:30,width:28,height:18,color:rgb(1,0,0)});
  const editedBytes=Buffer.from(await edited.save());
  assert.notDeepEqual(editedBytes,repacked);
- await p.locator('#file').setInputFiles({...inFile,name:'one-page-edited.pdf',buffer:editedBytes});
+ sourcePhase='edited-one-page';await p.locator('#file').setInputFiles({...inFile,name:'one-page-edited.pdf',buffer:editedBytes});
  await p.waitForFunction(()=>document.querySelector('#progress').dataset.reusedBody==='3'&&document.querySelector('#count').textContent.includes('4 / 4'),null,{timeout:25000}).catch(async error=>{
    const phase=await p.locator('#status').textContent().catch(()=> 'unavailable');
    const pageReuse=await p.locator('#repeat-note').textContent().catch(()=> 'unavailable');
@@ -313,7 +314,7 @@ try{
  const rp=rotated.addPage([1100,420]);rp.setRotation(degrees(90));
  rp.drawText('Using DI water, lightly dampen UltraSOLV® sponge and HT4536D 360 grit diamond ScrubPAD. Ensure items are only lightly dampened and not dripping with DI water (See Fig 6).',{x:40,y:340,size:10,font:rotatedFont});
  await p.locator('.remove').first().click();
- await p.locator('#file').setInputFiles({name:'rotated-native-fallback.pdf',mimeType:'application/pdf',buffer:Buffer.from(await rotated.save())});
+ sourcePhase="rotated-known";await p.locator('#file').setInputFiles({name:'rotated-native-fallback.pdf',mimeType:'application/pdf',buffer:Buffer.from(await rotated.save())});
  await p.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:15000});
  assert.equal(await p.locator('#pdf-compare-stage').getAttribute('data-render-path'),'pdf','90-degree original must keep the supported PDF preview fallback');
  assert.equal(await p.evaluate(()=>{const a=document.querySelector('#pdf-compare-before'),b=document.querySelector('#pdf-compare-after');return a.height>a.width&&a.height===b.height&&a.width===b.width;}),true,'rotated fallback preserves source orientation and matching geometry');

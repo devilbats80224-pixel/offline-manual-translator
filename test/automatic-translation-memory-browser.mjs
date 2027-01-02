@@ -1,5 +1,6 @@
 import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
 import {setTestWorkflowProfile,setTestWorkflowState,readTestWorkflowState,clearTestLocalHistory,setFixtureGlossary} from './open-advanced.mjs';
+import {localNativeActionIdentity,localNativeActionKey} from '../src/local-native-action-format.mjs';
 import {namedCorrectionHeading} from '../src/translation-memory.mjs';
 import {expectedFixtureContextualKey} from './expected-fixture-contextual-key.mjs';
 import {contextualSeedCount,verifyContextualBackfillBoot} from './contextual-backfill-browser-proof.mjs';
@@ -195,9 +196,21 @@ try{
   const hits=await page.locator('#progress').getAttribute('data-auto-memory-hits');
   throw Error(JSON.stringify({phase:'automatic memory after browser-tab reopen',expectedHits:1,actualHits:hits,durableRows:(await automaticRows(page)).length,memoryStatus:await page.locator('#memory-status').textContent()}),{cause});
  });
- assert.equal(await page.evaluate(readVetted,key),initial,'repeat sentence should not add another row');
- const secondTerminal=await waitTerminal(page,secondEdition),reopened=await page.evaluate(readAssociationStorage,secondEdition);
- assert.ok(secondTerminal.historySaved===true&&secondTerminal.state!=='readback-confirmed'&&reopened.records===1&&reopened.rows.length===contextualSeedCount+1&&reopened.rows.some(r=>r.key===expectedKey&&r.targetSHA===targetSHA)&&before.rows.every(r=>reopened.rows.some(v=>v.key===r.key&&v.targetSHA===r.targetSHA)),'distinct PDF reuse must not become a new admission');
+ const secondTerminal=await waitTerminal(page,secondEdition),reopened=await page.evaluate(readAssociationStorage,secondEdition),secondRaw=await page.evaluate(readVetted,key);
+ // Reusing an existing approved meaning may add only the independently
+ // re-proved exact native owner metadata to THE SAME canonical row.
+ const secondRows=JSON.parse(secondRaw).rows,priorRows=JSON.parse(initial).rows,deltaNative=[];
+ assert.deepEqual(secondRows.map(({key,translation,blocked})=>({key,translation,blocked})),priorRows.map(({key,translation,blocked})=>({key,translation,blocked})),'repeat sentence must not add/change any semantic row');
+ for(const [i,row] of secondRows.entries()){
+  const old=priorRows[i],prior=old.nativeActions??[],next=row.nativeActions??[];
+  assert.deepEqual(row.pendingNativeActions??[],old.pendingNativeActions??[]);
+  assert.ok(next.every(localNativeActionIdentity));assert.equal(new Set(next.map(localNativeActionKey)).size,next.length);
+  assert.ok(prior.every(a=>next.some(b=>localNativeActionKey(a)===localNativeActionKey(b))));
+  for(const action of next.filter(a=>!prior.some(b=>localNativeActionKey(a)===localNativeActionKey(b))))deltaNative.push({key:row.key,action});
+ }
+ assert.ok(deltaNative.every(({key,action})=>key===expectedKey&&action.edition===secondEdition&&action.sourceSHA===sourceSHA&&action.page===1&&action.role==='body'&&action.profile==='fab'&&JSON.stringify(action.ordinals)==='[1]'),'only exact new same-source occurrence native metadata allowed: '+JSON.stringify(deltaNative.map(({key,action})=>({key,edition:action.edition,page:action.page,ordinals:action.ordinals,sourceSHA:action.sourceSHA}))));
+ assert.ok(deltaNative.length<=1,'exact native owner must not duplicate');
+ assert.ok(secondTerminal.historySaved===true&&!(secondTerminal.batch?.newPairs>0)&&reopened.records===1&&reopened.rows.length===contextualSeedCount+1&&reopened.rows.some(r=>r.key===expectedKey&&r.targetSHA===targetSHA)&&before.rows.every(r=>reopened.rows.some(v=>v.key===r.key&&v.targetSHA===r.targetSHA)),'distinct PDF reuse must not become a new semantic admission');
  assert.ok(reopened.receipts.some(r=>r.sourceSHA===sourceSHA&&r.targetSHA===targetSHA&&r.storedTargetSHA===targetSHA&&r.edition===secondEdition&&r.state!=='verified-current-relation'),'second exact edition must not impersonate fresh relation');
  console.log(JSON.stringify({stage:'actual-current-association',freshHistory:actual.length,historicalSeedRows:boot.verified,newDurableRows:after.rows.length-before.rows.length,providerCalls:0,staleTerminalRevoked:true,distinctEditionReuse:true,automaticPromotion:false}));
  if(firstOnly){
@@ -206,16 +219,16 @@ try{
    // target before this stale ordinary page can claim its own fresh CAS.
    const foreignScope=namedCorrectionHeading('AMAT P5000 Chamber A TEOS SOP');assert.ok(foreignScope&&foreignScope!=='fab:amat-p5000-pecvd');
    const otherKey=sha(JSON.stringify(['verified-automatic-phrase-v1',foreignScope,source.trim().replace(/\s+/gu,' ')])),foreignEdition=sha(foreign);
-   const baseRows=JSON.parse(initial).rows;assert.ok(!baseRows.some(r=>r.key===otherKey));
+   const baseRows=JSON.parse(secondRaw).rows;assert.ok(!baseRows.some(r=>r.key===otherKey));
    const other=await c.newPage();try{
     await loadLoopback(other);
-    assert.equal(await other.evaluate(readVetted,key),initial);
+    assert.equal(await other.evaluate(readVetted,key),secondRaw);
     await other.evaluate(replaceVettedAutomaticForCapacityTest,JSON.stringify({version:1,rows:[...baseRows,{key:otherKey,translation:target}]}));
     const written=await other.evaluate(readAssociationStorage,foreignEdition);
     assert.equal(written.rows.length,contextualSeedCount+2);assert.ok(written.rows.some(r=>r.key===otherKey&&r.targetSHA===targetSHA));
    }finally{await other.close();}
    await translate(foreign);const externalTerminal=await waitTerminal(page,foreignEdition),afterExternal=await page.evaluate(readAssociationStorage,foreignEdition);
-   assert.ok(externalTerminal.historySaved===true&&externalTerminal.state!=='readback-confirmed'&&!(externalTerminal.batch?.newPairs>0),'an independent exact durable row cannot attest this job as its writer');
+   assert.ok(externalTerminal.historySaved===true&&!(externalTerminal.batch?.newPairs>0),'an independent exact durable row cannot attest this job as its writer');
    assert.equal(afterExternal.rows.length,contextualSeedCount+2);assert.ok(afterExternal.rows.some(r=>r.key===otherKey&&r.targetSHA===targetSHA));
    console.log(JSON.stringify({stage:'actual-other-tab-association',ownFreshCredit:false,exactExternalTarget:true,duplicateRows:false}));
   }
