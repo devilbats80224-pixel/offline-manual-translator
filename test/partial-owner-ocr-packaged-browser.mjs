@@ -397,7 +397,7 @@ try{
  // PDF admission/Preview/Save regression from executing. Its own terminal
  // failure stays mandatory AFTER that distinct proof, never reported green.
  const work=await view.locator('#progress').evaluate(e=>JSON.parse(e.dataset.ocrWork??'null'));
- assert.ok(work&&work.wholeImage===1&&work.imageCrop>=2&&work.imageCrop<=12&&work.suspectCrop<=4&&work.other===0&&work.completed===trace.length);
+ assert.ok(work&&work.wholeImage===1&&Number.isSafeInteger(work.imageCrop)&&work.imageCrop>=0&&Number.isSafeInteger(work.suspectCrop)&&work.suspectCrop>=0&&work.imageCrop+work.suspectCrop===trace.length-work.wholeImage&&work.other===0&&work.completed===trace.length);
  receipt.work=work;
  stage='actual-preview';
  if(!await view.locator('#pdf-compare').isVisible())await view.locator('#pdf-compare-open').click({timeout:15000});

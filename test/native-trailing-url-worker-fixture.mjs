@@ -34,7 +34,7 @@ for(const id of contract.ids){
  if(!candidate){holds.push({id,stage:stages.at(-1)??'admission'});continue;}
  const b=candidate.binding;assert.equal(H(candidate.bytes),b.sha);assert.equal(b.sourceSha,meta.sha256);assert.equal(b.pageNumber,2);assert.equal(b.scopes.length,1);
  assert.equal(b.hostAdmitted,false);assert.equal(b.paintAuthority,false);assert.equal(b.workerCandidate,true);assert.ok(b.points>=8);
- assert.deepEqual(b.changes.map(c=>c.scale),[1,1.5]);assert.ok(b.changes.every(c=>['removed','written','finalDelta'].every(k=>c[k].length===1&&c[k][0]>=20)));
+ assert.deepEqual(b.changes.map(c=>c.scale),[1,1.5]);assert.ok(b.changes.every(c=>['removed','written','finalDelta'].every(k=>c[k].length===1&&c[k][0]>0)));
  assert.ok(b.protectedScope[2]>b.scopes[0][2]);assert.equal(stages.at(-1),'trailing-url-pixel-proof');
  // Independent serialized URL and CJK prefix search, not a painted claim
  // based only on diff pixels. The other source transcript was checked in

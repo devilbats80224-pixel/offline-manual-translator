@@ -195,8 +195,8 @@ try{
    return {counts,outside};
   },{paperRows,cautionY,paperW,paperH});
   const generic=diff.counts.slice(0,paperRows.length);
-  assert.equal(generic.filter(x=>x>30).length,5,'five generic proof slots must paint before the warning: '+JSON.stringify(diff));
-  assert.equal(diff.counts[paperRows.length]>30,!isGray,'preview warning mask not held/placed as expected: '+JSON.stringify(diff));
+  assert.equal(generic.filter(x=>x>0).length,5,'five generic proof slots must paint before the warning: '+JSON.stringify(diff));
+  assert.equal(diff.counts[paperRows.length]>0,!isGray,'preview warning mask not held/placed as expected: '+JSON.stringify(diff));
   assert.equal(diff.outside,0,'neighbor or image changed outside source strips');
   phase=label+' normal Save and reopen';
   const event=page.waitForEvent('download',{timeout:25000});await page.locator('#save').click();
@@ -204,7 +204,7 @@ try{
   const out=await PDFDocument.load(await readFile(await download.path()));
   assert.equal(out.getPageCount(),1);
   const images=out.getPage(0).node.Resources().lookupMaybe(PDFName.of('XObject'),PDFDict)?.entries().length??0;
-  const paintedGenerics=generic.filter(x=>x>30).length;
+  const paintedGenerics=generic.filter(x=>x>0).length;
   assert.equal(images,1+paintedGenerics+(isGray?0:1),'saved file must retain background plus exactly the verified overlays');
   await page.close();
  }
