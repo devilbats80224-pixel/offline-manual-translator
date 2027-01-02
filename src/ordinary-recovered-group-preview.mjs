@@ -3,7 +3,7 @@ import {bindOrdinarySelectedProductUnderlines,bindOrdinarySelectedProductUnderli
 import {ordinaryInlineEmphasisRequired,bindOrdinaryInlineEmphasis,bindOrdinaryInlineEmphasisDisplay,clearOrdinaryInlineEmphasis} from './ordinary-inline-emphasis-source.mjs';
 import {ordinarySourceStage,ordinaryPhysicalFirstRefusalStage} from './ordinary-source-stage-diagnostic.mjs';
 import {ordinaryLocalVacantArea,ordinarySourceGroupCrop,reflowOrdinaryLocalTarget,reflowOrdinaryMixedBackdropTarget,reflowOrdinaryDistinctSourceRows,separateNativeSourceWritingBands} from './ordinary-local-target-reflow.mjs';
-import {reconcileRetainedSelectedSourceCrop,quantizedOrdinaryAuthoredInk,exactApprovedNativeSharedPixel} from './ordinary-selected-source-delta.mjs';
+import {reconcileRetainedSelectedSourceCrop,quantizedOrdinaryAuthoredInk,exactApprovedNativeSharedPixel,ordinarySharedNativeCounterfactualCandidate} from './ordinary-selected-source-delta.mjs';
 import {readOrdinaryWhiteRenderedShowRoles} from './native-adaptive-authored-font.mjs';
 import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
 // Visual draft only. Exact recovered run-in source membership plus one
@@ -121,9 +121,9 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   // Preserve the actual original/host for every foreign exterior difference.
   const sharedApproved=new Set();
   if(proof.exactApprovedNativeVisual===true){
-   const foreignNative=native.filter(r=>r.kind==='native').map(r=>project(r.scope)),nonNative=[...native.filter(r=>r.kind!=='native').map(r=>project(r.scope)),...rasters.map(project),...links.scopes.map(project),...protect],chosen=new Set(proof.selectedShows),unselected=trace.out.filter(r=>!chosen.has(r.i)&&rect(r.bounds)).map(r=>({r,scope:project(r.bounds)})),shared=[];
+   const foreignNative=native.filter(r=>r.kind==='native').map(r=>project(r.scope)),nonNative=[...native.filter(r=>r.kind!=='native').map(r=>project(r.scope)),...rasters.map(project),...links.scopes.map(project),...protect],sameShowForeign=sharedShowSources.flatMap(p=>p.foreign.map(f=>project(f.rect))),shared=[];
    for(let k=0;k<cleaned.length;k+=4){if(inlineOffsets.has(k)||white(original.data,k)||eq(original.data.subarray(k,k+4),cleaned.subarray(k,k+4)))continue;const x=L+k/4%w,y=T+Math.floor(k/4/w);if(!blocked(x,y)||!supports.some(q=>contains(q,x,y)))continue;
-    if(!foreignNative.some(q=>contains(q,x,y))||nonNative.some(q=>contains(q,x,y))||!unselected.some(q=>q.r.eligible&&contains(q.scope,x,y))||unselected.some(q=>!q.r.eligible&&contains(q.scope,x,y)))continue;
+    if(!ordinarySharedNativeCounterfactualCandidate({x,y,selectedSupports:supports,foreignNative,nonNative,sameShowForeign}))continue;
     const ids=shows.filter((r,i)=>contains(supports[i],x,y)).map(r=>r.i),roles=savedRoles(),inks=ids.map(id=>roles?.roles.find(r=>r.index===id)?.ink);if(!ids.length||!inks[0]||inks.some(v=>v!==inks[0])||!/^#[0-9a-f]{6}$/iu.test(inks[0]))continue;
     shared.push({k,x,y,ink:inks[0].slice(1).match(/../gu).map(v=>parseInt(v,16))});
    }

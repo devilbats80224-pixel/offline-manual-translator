@@ -59,6 +59,16 @@ export function reconcileRetainedSelectedSourceCrop({original,clean,width:w,heig
  }catch{return null;}
 }
 
+// A conservative foreign native envelope is not itself proof of visible
+// foreign ink at a point. Select only candidates inside the already-bound
+// selected SHOW support, with every separately protected non-native and
+// same-SHOW retained raw owner excluded. This is an attempt predicate only;
+// the caller MUST independently retain every unselected SHOW and verify
+// its actual opaque clean pixel and the original/current host equality.
+export function ordinarySharedNativeCounterfactualCandidate({x,y,selectedSupports,foreignNative,nonNative,sameShowForeign}={}){
+ return int(x)&&int(y)&&[selectedSupports,foreignNative,nonNative,sameShowForeign].every(a=>Array.isArray(a)&&a.every(rect))&&selectedSupports.some(q=>contains(q,x,y))&&foreignNative.some(q=>contains(q,x,y))&&!nonNative.some(q=>contains(q,x,y))&&!sameShowForeign.some(q=>contains(q,x,y));
+}
+
 // Only a current exact foreign-retaining counterfactual can establish that a
 // protected geometric overlap has no actual foreign paint. A changed host,
 // colored/nonopaque backing or differently rendered foreign pixel remains held.

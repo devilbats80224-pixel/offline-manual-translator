@@ -101,3 +101,17 @@ test('first retained-source crop refusal identifies actual closed reason and coo
  assert.equal(visual.reconcileRetainedSelectedSourceCrop({...b,onRefusal:e=>fail.push(e)}),null);assert.deepEqual(fail,[{reason:'protected-owner',x:2,y:1,row:0}]);
  const {ordinaryVisualStageEvidence}=await import('../src/ordinary-visual-completion.mjs');assert.equal(ordinaryVisualStageEvidence({stage:'complete-supplement-foreign-source-delta-protected-owner-x-2-y-1-row-0-held'},1).stage,'complete-supplement-foreign-source-delta-protected-owner-x-2-y-1-row-0-held');
 });
+
+// Actual Fo03 p1 closed R13 source-only operator geometry: raw76's
+// conservative sheared bounds contain x439/y779, but its actual SHOW544
+// does not. The exact selected SHOW556 does. The independent
+// counterfactual, not the unselected glyph-envelope eligibility, decides.
+test('actual conservative sheared foreign envelope requires selected-only counterfactual, not eligible foreign SHOW intersection',()=>{
+ const input={x:439,y:779,selectedSupports:[[340,777,479,798]],foreignNative:[[315,753,583,790]],nonNative:[],sameShowForeign:[[479,777,589,798]]};
+ assert.equal(visual.ordinarySharedNativeCounterfactualCandidate(input),true);
+ for(const change of [{selectedSupports:[[340,781,479,798]]},{foreignNative:[]},{nonNative:[[439,779,440,780]]},{sameShowForeign:[[439,779,440,780]]}])assert.equal(visual.ordinarySharedNativeCounterfactualCandidate({...input,...change}),false);
+ const original=[225,225,225,255],clean=[255,255,255,255],pixel={original,host:original.slice(),clean,foreignOnly:clean.slice(),ink:[0,0,0]};
+ assert.equal(visual.exactApprovedNativeSharedPixel(pixel),true);
+ assert.equal(visual.exactApprovedNativeSharedPixel({...pixel,foreignOnly:original}),false,'real foreign ink retained independently must not be erased');
+ assert.equal(visual.exactApprovedNativeSharedPixel({...pixel,host:[224,224,224,255]}),false,'changed mounted owner cannot clear');
+});
