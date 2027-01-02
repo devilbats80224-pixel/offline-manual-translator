@@ -3,7 +3,8 @@ import {resolveOrdinaryWholeShowLine} from './ordinary-rendered-page-preview.mjs
 import {acquireAdaptivePreviewSourcePage,currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
 import {readOrdinaryWhiteRenderedShowRoles} from './native-adaptive-authored-font.mjs';
 import approvedGeometry from './approved-native-target-geometry.json' with {type:'json'};
-import {readAcceptedNativeBodyOccurrence} from './reviewed-accepted-page-associations.mjs';
+import {readAcceptedNativeBodyOccurrence,readAcceptedPageAssociation,readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
+import {prepareOrdinaryNativeSourceFacingFallback} from './ordinary-native-source-facing-fallback.mjs';
 import {ordinarySourceStage,isRetainedPhysicalStage,ordinaryPhysicalFirstRefusalStage} from './ordinary-source-stage-diagnostic.mjs';
 import {selectCurrentIntactOrdinaryReading} from './ordinary-current-intact-reading.mjs';
 // Ordinary draft-only placement for exact authenticated recovered readings.
@@ -502,7 +503,20 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
   }else note('selected-clean-current');
   ordinarySourceStage('shared-source-delta-end');
   ordinarySourceStage('shared-target-enter');
-  const output=host.createImageData(W,H);output.data.set(prior.data);const placements=[],committed=[],otherCommittedAt=(x,y)=>committed.some(q=>contains(q,x,y));
+  const output=host.createImageData(W,H);output.data.set(prior.data);const placements=[],committed=[],sourceFacing=[],otherCommittedAt=(x,y)=>committed.some(q=>contains(q,x,y));
+  const offerSourceFacing=(i,r,retained)=>{
+   if(!scene?.current()||protectedApprovedOccurrences||!r.reading.current()||r.reading.source!==r.ordinals.map(n=>section.units[n].orig).join(' '))return false;
+   const kind=r.ordinals.length===1?'body':'body-group',origin={edition:doc.fileDigest,page:section.p,kind},a=readAcceptedPageAssociation({...origin,source:r.reading.source}),p=readPositiveApprovedSense(r.reading.source,origin);
+   if(a?.translation!==r.reading.text||p?.scope!=='exact-source-origin'||p.targetSHA!==a.targetSHA)return false;
+   const styles=r.lines.flatMap(l=>l.styles??[]),style=styles[0];if(!style||r.targetInk?.spans.length||styles.some(s=>s.ink!==style.ink||s.bold!==style.bold||s.italic!==style.italic))return false;
+   if(retained){
+    // Only a real selected source which cannot safely be cleared may keep
+    // its printed source. A detached unknown/changed host is not a note.
+    if(!['protected-native','protected-raster','protected-link','protected-caller','protected-unclassified','protected-source-backing','protected-source-fringe','protected-source-shared-owner'].includes(refusals.reason(i)))return false;
+    let visible=false;for(const q of r.supports){for(let y=Math.max(0,q[1]);y<Math.min(H,q[3])&&!visible;y++)for(let x=Math.max(0,q[0]);x<Math.min(W,q[2]);x++){const k=(y*W+x)*4;if(!eq(old.data.subarray(k,k+4),cleaned.subarray(k,k+4))){visible=true;break;}}if(visible)break;}if(!visible)return false;
+   }else if(!deltas[i].length)return false;
+   sourceFacing.push({id:r.ordinal,source:r.reading.source,target:r.reading.text,anchor:union([r.scope,...r.supports]),style:{ink:style.ink,bold:style.bold,italic:style.italic},nominal:Math.min(...r.lines.map(l=>l.q[3]-l.q[1]))*.9,retained,deltas:retained?[]:deltas[i],current:()=>live()&&r.reading.current()});return true;
+  };
   for(const [i,r]of rows.entries()){
    if(invalid.has(i)||!deltas[i].length){
     // A verified native caption within a protected photograph/header can
@@ -519,7 +533,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
      }
      if(placements.some(p=>p.ordinal===r.ordinal))continue;
     }
-    ownerDeltaHeld(i);ownerHeld(r.ordinal,'protected-source');continue;
+    offerSourceFacing(i,r,true);ownerDeltaHeld(i);ownerHeld(r.ordinal,'protected-source');continue;
    }
    const base=output.data.slice();for(const [j,k]of deltas[i])base.set(cleaned.subarray(k,k+4),j);
    const derived=protectedApprovedOccurrences?currentApprovedNativeTargetGeometry(r.reading.authority,{doc,section,viewport}):null,initial=derived?union([r.scope,...derived]):r.scope,sample=[...cleaned.subarray(deltas[i][0][1],deltas[i][0][1]+4)],flat=sample[3]===255&&deltas[i].every(([,k])=>eq(cleaned.subarray(k,k+4),sample)),centeredLabel=r.lines.length===1&&r.ordinals.length===1&&flat;
@@ -536,9 +550,17 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
     const mask=ctx.getImageData(0,0,ww,hh).data,ink=[];let bad=false;for(let k=0;k<mask.length;k+=4){if(!mask[k+3])continue;const x=l+k/4%ww,y=t+Math.floor(k/4/ww),j=(y*W+x)*4;if(protectedAt(x,y)||other.some(q=>contains(q,x,y))||committed.some(q=>contains(q,x,y))||!(flat?eq(base.subarray(j,j+4),sample):white(base,j))||!boxes.some(q=>contains(q,x,y))){bad=true;break;}ink.push([j,mask[k+3],...(r.targetInk?.spans.length?[mask[k],mask[k+1],mask[k+2]]:rgb)]);}
     if(!bad&&ink.length>0&&boxes.every(q=>rect(q)&&q[0]>=l&&q[1]>=t&&q[2]<=rr&&q[3]<=b)){target={ink,boxes,size,lines:lines.map((text,i)=>({text,box:boxes[i]}))};break;}
    }
-   if(!target){ownerHeld(r.ordinal,'target-fit');continue;}
+   if(!target){offerSourceFacing(i,r,false);ownerHeld(r.ordinal,'target-fit');continue;}
    for(const [k,a,...rgb]of target.ink){for(let c=0;c<3;c++)base[k+c]=Math.round((rgb[c]*a+(flat?sample[c]:255)*(255-a))/255);}
    output.data.set(base);committed.push(...target.boxes);placements.push({ordinal:r.ordinal,ordinals:r.ordinals.slice(),source:r.reading.source,target:r.reading.text,boxes:target.boxes,size:target.size/viewport.scale,sourcePixels:deltas[i].length,targetPixels:target.ink.length,sourceSupports:r.supports.map(q=>q.slice()),...(protectedApprovedOccurrences?{protectedApprovedAuthority:r.reading.authority,protectedSourceRows:r.lines.map(l=>({ordinal:l.ordinal,scope:l.pdfScope,original:l.text,shows:l.ids})),protectedTargetLines:target.lines.map(l=>({text:l.text,box:l.box}))}:{})});
+  }
+  if(sourceFacing.length&&live()){
+   const clip=q=>[Math.max(0,q[0]),Math.max(0,q[1]),Math.min(W,q[2]),Math.min(H,q[3])],fixed=[...hard,...rows.flatMap(r=>r.supports),...committed].map(clip).filter(rect);
+   const fallback=prepareOrdinaryNativeSourceFacingFallback({original:old.data,host:output.data,clean:cleaned,width:W,height:H,protectedRects:fixed,candidates:sourceFacing,createCanvas:make,current:live});
+   if(fallback&&live()){
+    output.data.set(fallback.pixels);
+    for(const p of fallback.placements){const r=rows.find(r=>r.ordinal===p.id),c=sourceFacing.find(c=>c.id===p.id);if(!r||!c)continue;committed.push(p.box);placements.push({ordinal:r.ordinal,ordinals:r.ordinals.slice(),source:p.source,target:p.target,boxes:[p.box],size:p.size/viewport.scale,sourcePixels:c.deltas.length,targetPixels:p.targetPixels,sourceSupports:r.supports.map(q=>q.slice()),adjacentSourceFacing:true,...(p.retained?{originalRetained:true}: {})});note(p.retained?'retained-approved-source-facing-note-current':'retained-approved-source-facing-reflow-current');}
+   }
   }
   ordinarySourceStage('shared-target-end');
   ordinarySourceStage('shared-output-proof-enter');

@@ -20,11 +20,11 @@ export function buildNearPhotoLabelPlan({pixels,width,height,protectedRects=[],g
  const safe=r=>validRect(r,width,height)&&r[0]>=margin&&r[1]>=margin&&r[2]<=width-margin&&r[3]<=height-margin&&!ink(r)&&!fixed.some(q=>overlap(q,r));
  for(const g of groups){
   const {figure,lines}=g;if(g.memberKeys?.some(k=>covered.has(k)))continue;if(!validRect(figure,width,height)||!Array.isArray(lines)||!lines.length||lines.some(t=>typeof t!=='string'||!t.length))continue;
-  let selected=null;const nominal=Number.isFinite(fontSize)&&fontSize>0?fontSize:14*Math.max(1,width/928),dimensions=new Set();
+  let selected=null;const nominal=Number.isFinite(g.nominalFontSize)&&g.nominalFontSize>0?g.nominalFontSize:Number.isFinite(fontSize)&&fontSize>0?fontSize:14*Math.max(1,width/928),dimensions=new Set();
   for(const f of geometryFitSizes(nominal,{preferred:minFontSize,step:Math.max(1,nominal/64),coordinateExtent:Math.max(width,height)})){
-   const measured=lines.map(t=>measureText(t,f));if(measured.some(v=>!Number.isFinite(v)||v<=0))continue;
+   const measured=lines.map(t=>measureText(t,f,g));if(measured.some(v=>!Number.isFinite(v)||v<=0))continue;
    const lh=Math.ceil(f*1.34),variants=[];
-   const single=(rows,columns)=>{const slots=[],widths=rows.map(row=>Math.ceil(Math.max(...row.map(t=>measureText(t,f))))+2*padding),heights=rows.map(row=>lh*row.length),n=rows.length;
+   const single=(rows,columns)=>{const slots=[],widths=rows.map(row=>Math.ceil(Math.max(...row.map(t=>measureText(t,f,g))))+2*padding),heights=rows.map(row=>lh*row.length),n=rows.length;
     let y=padding,w=0;for(let i=0;i<n;i+=columns){const count=Math.min(columns,n-i),height=Math.max(...heights.slice(i,i+count));let x=0;
      for(let j=i;j<i+count;j++){slots.push({box:[x,y,x+widths[j],y+heights[j]],textLines:rows[j]});x+=widths[j];}w=Math.max(w,x);y+=height;}
     return {w,h:y+padding,slots};};
@@ -35,7 +35,7 @@ export function buildNearPhotoLabelPlan({pixels,width,height,protectedRects=[],g
     for(let cols=1;cols<=lines.length;cols++)variants.push(single(lines.map(t=>[t]),cols));
     if(lines.length===1){const [l,t,r,b]=g.ownerBounds??figure,limits=[width-2*margin,r-l,l-margin,width-margin-r].filter(v=>v>2*padding);
      const tokens=lines[0].match(/[\p{Script=Han}]|[^\s\p{Script=Han}]+|\s+/gu)??[];
-     for(const span of new Set(limits)){const parts=[];let line='';for(const token of tokens){const next=line+token;if(line.trim()&&measureText(next,f)>span-2*padding){parts.push(line.trimEnd());line=token.trimStart();}else line=next;}if(line.trim())parts.push(line.trimEnd());if(parts.length>1)variants.push(single([parts],1));}
+     for(const span of new Set(limits)){const parts=[];let line='';for(const token of tokens){const next=line+token;if(line.trim()&&measureText(next,f,g)>span-2*padding){parts.push(line.trimEnd());line=token.trimStart();}else line=next;}if(line.trim())parts.push(line.trimEnd());if(parts.length>1)variants.push(single([parts],1));}
     }
    }else variants.push({w:Math.ceil(Math.max(...measured))+2*padding,h:lh*lines.length+2*padding});
    let bestForFont=null;
@@ -60,7 +60,7 @@ export function buildNearPhotoLabelPlan({pixels,width,height,protectedRects=[],g
     };
     const consider=(x,y)=>{const rr=[x,y,x+w,y+h];if(!safe(rr))return false;const attachment=sourceAttachment(rr),connected=!!attachment,facing=attachment?.facing===true;if(g.sourceFacingOnly===true&&!facing)return false;if(g.compact&&g.relaxedAttachment!==true&&validRect(g.ownerBounds,width,height)&&!connected)return false;const vertical=Math.max(0,Math.min(rr[3],b)-Math.max(rr[1],t)),horizontal=Math.max(0,Math.min(rr[2],r)-Math.max(rr[0],l));
      const dist=Math.hypot((x+w/2)-cx,(y+h/2)-cy),score=dist-.45*Math.max(vertical,horizontal);
-     if(!best||(preferSourceAttachment&&facing!==best.sourceFacing?facing:preferSourceAttachment&&connected!==best.sourceAttached?connected:score<best.score))best={id:g.id,box:rr,lines:lines.slice(),fontSize:f,lineHeight:lh,padding,score,owner:figure.slice(),sourceAttached:connected,sourceFacing:facing,...(slots?{slots}: {})};return true;};
+     if(!best||(preferSourceAttachment&&facing!==best.sourceFacing?facing:preferSourceAttachment&&connected!==best.sourceAttached?connected:score<best.score))best={id:g.id,box:rr,lines:lines.slice(),fontSize:f,lineHeight:lh,padding,score,owner:figure.slice(),sourceAttached:connected,sourceFacing:facing,...(g.nativeSourceStyle?{nativeSourceStyle:g.nativeSourceStyle}:{}),...(slots?{slots}: {})};return true;};
     // For compact source-bound controls start at the real outer owner
     // boundary; the direct source cell is often deep inside the figure.
     const [sl,st,sr,sb]=g.compact&&validRect(g.ownerBounds,width,height)?g.ownerBounds:figure;
@@ -87,13 +87,14 @@ export function buildNearPhotoLabelPlan({pixels,width,height,protectedRects=[],g
  }
  return Object.freeze(placed);
 }
+export function nearPhotoLabelFont(size,style){return (style?.italic?'italic ':'')+(style?.bold?'bold ':'')+size+'px "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", sans-serif';}
 export function paintNearPhotoLabelPlan(ctx,plan,current){
  if(!ctx||!Array.isArray(plan)||typeof current!=='function'||current()!==true||!plan.every(n=>Array.isArray(n.box)&&n.box.length===4&&Array.isArray(n.lines)&&n.lines.length))return false;
  const positions=n=>n.slots?.flatMap(slot=>slot.textLines.map((text,i)=>({text,x:slot.box[0]+n.padding,baseline:slot.box[1]+n.fontSize+i*n.lineHeight,scope:slot.box})))??n.lines.map((text,i)=>({text,x:n.padding,baseline:n.padding+n.fontSize+i*n.lineHeight,scope:[0,0,n.box[2]-n.box[0],n.box[3]-n.box[1]]}));
  try{ctx.save();ctx.textAlign='left';ctx.textBaseline='alphabetic';for(const n of plan){
-  ctx.font=n.fontSize+'px "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", sans-serif';ctx.fillStyle='#1c3746';
+  ctx.font=nearPhotoLabelFont(n.fontSize,n.nativeSourceStyle);ctx.fillStyle=n.nativeSourceStyle?.ink??'#1c3746';
   const [x,y,r,b]=n.box;if(positions(n).some(({text,x:xx,baseline,scope})=>{const m=ctx.measureText(text);return ![m.width,m.actualBoundingBoxLeft,m.actualBoundingBoxRight,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent].every(Number.isFinite)||m.width<=0||m.actualBoundingBoxLeft+m.actualBoundingBoxRight<=0||m.actualBoundingBoxAscent+m.actualBoundingBoxDescent<=0||xx-m.actualBoundingBoxLeft<scope[0]||xx+m.actualBoundingBoxRight>scope[2]||baseline-m.actualBoundingBoxAscent<scope[1]||baseline+m.actualBoundingBoxDescent>scope[3];})||(!n.slots&&n.padding+n.lines.length*n.lineHeight>b-y-n.padding))return false;
- }for(const n of plan){if(current()!==true)return false;ctx.font=n.fontSize+'px "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", sans-serif';const [x,y]=n.box;positions(n).forEach(p=>ctx.fillText(p.text,x+p.x,y+p.baseline));}return current()===true;}finally{ctx.restore();}
+ }for(const n of plan){if(current()!==true)return false;ctx.font=nearPhotoLabelFont(n.fontSize,n.nativeSourceStyle);ctx.fillStyle=n.nativeSourceStyle?.ink??'#1c3746';const [x,y]=n.box;positions(n).forEach(p=>ctx.fillText(p.text,x+p.x,y+p.baseline));}return current()===true;}finally{ctx.restore();}
 }
 
 
