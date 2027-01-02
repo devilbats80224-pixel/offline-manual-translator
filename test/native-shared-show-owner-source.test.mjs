@@ -130,3 +130,19 @@ test('selected-delta refusal retains exact first private cell and reports closed
  assert.deepEqual(ordinarySelectedDeltaObservation(base),['selected-delta-full-show-envelope','selected-delta-text-plane-unavailable']);
  assert.deepEqual(ordinarySelectedDeltaObservation({...base,cell:{x:-1,y:3}}),[]);
 });
+
+test('real recorded shared SHOW owner proceeds through the production optional trademark admission without TypeError',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const raw=structuredClone(fixture.cases[0]),partial=make(raw);assert.ok(partial?.current());
+ const code=readFileSync(new URL('../src/pdf-local-multiline-preview.mjs',import.meta.url),'utf8');
+ const start=code.indexOf('const trademarkMarker='),end=code.indexOf('const markerOwner=',start),branch=code.slice(end).match(/if\(trademarkMarker[^\n]+\)\{/u)?.[0];assert.ok(start>=0&&end>start&&branch);
+ // Execute the exact production admission expression/branch with the real
+ // recorded shared owner. No original reparse, geometry relaxation or
+ // synthetic painter authority. A shared slice excludes a separate marker.
+ const run=new Function('ordinaryScene','membership','partialShared','trailingUrl','ordinarySourceTrademarkMarker','orig','translated','items','trace','rawLines','groups','current',code.slice(start,end)+branch+"return 'marker-current';}return 'source-lines-current';");
+ let called=0;const resolve=()=>{called++;return {current:()=>true};},args=[resolve,'source','target',raw.raw,{out:raw.rows},[],[],()=>partial.current()];
+ assert.equal(run({}, {current:()=>true},true,null,...args),'source-lines-current');assert.equal(called,0);
+ assert.equal(run({}, {current:()=>true},false,{},...args),'source-lines-current');assert.equal(called,0);
+ assert.equal(run({}, {current:()=>false},false,null,...args),'source-lines-current');assert.equal(called,0);
+ assert.equal(run({}, {current:()=>true},false,null,...args),'marker-current');assert.equal(called,1);
+});

@@ -476,7 +476,10 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   }
   const partialShared=sharedShowSources.length>0;if(partialShared){const initialCurrent=current;current=()=>initialCurrent()&&sharedShowSources.every(p=>readNativeSharedShowOwnerSource(p));if(!current())return hold('source-current');note('shared-show-slice-current');}
   const ids=groups.flat();if(ids.some((v,i)=>i&&v<=ids[i-1])||ordinaryScene&&!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,ids))return null;
-  const trademarkMarker=ordinaryScene&&membership?.current()&&!partialShared&&!trailingUrl&&ordinarySourceTrademarkMarker({source:orig,target:translated,raw:items,rows:trace.out,owned:rawLines,groups,current});
+  // A shared SHOW slice deliberately excludes the separate trademark
+  // marker path. Its absent proof must be null, not boolean false (the
+  // subsequent optional proof call would otherwise invoke undefined).
+  const trademarkMarker=ordinaryScene&&membership?.current()&&!partialShared&&!trailingUrl?ordinarySourceTrademarkMarker({source:orig,target:translated,raw:items,rows:trace.out,owned:rawLines,groups,current}):null;
   const markerOwner=trademarkMarker&&nativeItemOwnershipForPage(sourceSection);
   let markerStyle=null;
   if(trademarkMarker?.current()){
