@@ -172,6 +172,7 @@ import {prepareNativeReviewedSplitBodyProjection,prepareNativeReviewedSplitAssoc
 import {prepareCrossPageMainProjection,readCrossPageMainProjection,nativeCrossMainPairRevoked} from './native-cross-page-main-projection.mjs';
 import {prepareClosedPublisherCaptionGroup,closedPublisherCaptionMember,hasClosedPublisherCaptionSource,prepareReviewedClosedFragmentGroup} from './native-closed-caption-group.mjs';
 import {readNativeAuthoredProseUnit,bindNativeAuthoredChunkCurrent} from './native-page-text.mjs';
+import {actualMarianCapacityHold,recoverActualModelCapacity} from './actual-model-capacity-source.mjs';
 import {modelInputForOwnedSource,completeAuthoredSourceSentences,recoverDistinctEmptyCompleteSource,composeSemanticChunkDraft,repairSemanticChunkDraft,nativeSemanticGroupCurrent,nativeSemanticGroupsForPage,reviewedPinnedParagraphCandidatesForPage,reviewedNativeSingletonGroupsForPage,reviewedShortStepTarget,prepareReviewedCompleteNativeAssociations,reviewedNativeCompleteGroupsForPage,preferReviewedNativeCompleteOverlap,reviewedNativeCompleteGroupTarget,completeParagraphParts,completeParagraphSentences,compatibleReviewedParagraphTerms,translateNativeContinuedParagraph,continuedParagraphReadingCurrent,commitContinuedParagraphReading,currentApprovedCommittedParagraphReading} from './source-semantic-group.mjs';
 import {sealImmediateTranslationAssociationOwner,readImmediateTranslationAssociationOwner,sealTranslationAssociationPage,readTranslationAssociationEvidence,readTranslationAssociationPageEvidence,translationAssociationProposalsCurrent,currentContextualLearningRows,currentNativeWholeContextualLearningRows} from './translation-time-association.mjs';
 import {isOfficeSourceDocument,officeSourceContext,readOfficeSourceUnit,prepareOfficeStyledTarget} from './office-source.mjs';
@@ -3126,9 +3127,11 @@ async function recheckStoredOrdinary(j,section,u,ordinal,target,terms,context,ap
  const sourceContext={maintenance:context.maintenanceContext,documentDigest:doc.fileDigest,sourcePage:section.p,sourceOrdinal:ordinal,nativePageLines:context.nativePageLines,nativePageUnits:section.units,nativePageRotation:section.view?.rotation,nativePageView:section.view};
  return revalidateOrdinaryStoredDraft({source,target,context:sourceContext,proof:{token,doc,page:section.p,ordinal,revision},current:same,approved,
   repair:(session||signal)&&!reviewedMemoryOverride(j,u)?async text=>{
-   const pieces=modelInputForOwnedSource(text,()=>((text.length>550?completeParagraphSentences(text):null)??splitLong(text)),typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__),drafts=[];
-   for(const part of pieces){if(!same())return null;drafts.push(await renderText(part,terms,(x,reason)=>translateOnDemand(x,signal,requestMeta('restore',context,u,reason)),{...context,bodyPrintedRole:pieces.length===1}));}
-   let draft=composeSemanticChunkDraft(text,pieces,drafts,{maintenance:context.maintenanceContext,current:same});
+   const pieces=modelInputForOwnedSource(text,()=>[text],true),drafts=[];
+   const renderPart=(part,count)=>renderText(part,terms,(x,reason)=>translateOnDemand(x,signal,requestMeta('restore',context,u,reason)),{...context,sourceOrdinal:count===1?ordinal:null,bodyPrintedRole:count===1});
+   for(const part of pieces){if(!same())return null;drafts.push(await renderPart(part,pieces.length));}
+   const accept=(en,zh)=>printedNumericInvariant(en,zh).exact&&!regionIssues(en,zh,context.maintenanceContext).length&&admitsDomainSentence(en,zh)&&conditionScreen(en,zh)&&exactBrandOrder(en,zh)&&acceptsApprovedEtchText(en,zh)&&acceptsApprovedBrandText(en,zh);
+   let draft=(drafts.length===1&&await recoverActualModelCapacity(text,drafts[0],{current:same,translate:renderPart,accept}))||composeSemanticChunkDraft(text,pieces,drafts,{maintenance:context.maintenanceContext,current:same});
    if(!(typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__)&&draft.untranslated&&!drafts.some(isMarianBudgetHold))draft=await repairSemanticChunkDraft(text,pieces,drafts,{maintenance:context.maintenanceContext,current:same,
      translate:part=>renderText(part,terms,(x,reason)=>translateOnDemand(x,signal,requestMeta('restore',context,u,reason==='primary'?'sentence-retry':reason)),context)});
    return draft&&{...draft,text:canonicalMiraWipeReading(text,draft.text)};
@@ -3486,8 +3489,9 @@ async function renderPatch(source,j){
  if(!lines.length)throw Error('所選原文沒有可翻譯文字。');
  const out=[];let review=false;
  for(const line of lines){
-   for(const piece of modelInputForOwnedSource(line,()=>splitLong(line),typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__)){
-     const r=sourceConflictFor(piece,j.docConsumables,terms)?await readPrintedConflict(piece,j.docConsumables,terms,(x,reason)=>session.translate(x,{provenance:requestMeta('region',lines,null,reason)}),{nativePageLines:lines,maintenanceContext:maintenanceContext(lines)}):await renderText(piece,terms,(x,reason)=>session.translate(x,{provenance:requestMeta('region',lines,null,reason)}));
+   for(const piece of modelInputForOwnedSource(line,()=>[line],true)){
+     let r=sourceConflictFor(piece,j.docConsumables,terms)?await readPrintedConflict(piece,j.docConsumables,terms,(x,reason)=>session.translate(x,{provenance:requestMeta('region',lines,null,reason)}),{nativePageLines:lines,maintenanceContext:maintenanceContext(lines)}):await renderText(piece,terms,(x,reason)=>session.translate(x,{provenance:requestMeta('region',lines,null,reason)}));
+     if(actualMarianCapacityHold(r)){const accept=(en,zh)=>printedNumericInvariant(en,zh).exact&&!regionIssues(en,zh,maintenanceContext(lines)).length&&admitsDomainSentence(en,zh)&&conditionScreen(en,zh)&&exactBrandOrder(en,zh)&&acceptsApprovedEtchText(en,zh)&&acceptsApprovedBrandText(en,zh);r=await recoverActualModelCapacity(piece,r,{current:()=>compareJob===j&&!cancelled,translate:part=>renderText(part,terms,(x,reason)=>session.translate(x,{provenance:requestMeta('region',lines,null,reason)})),accept})||r;}
      out.push(r.text);review||=Boolean(r.untranslated||r.review);
    }
  }
@@ -7327,7 +7331,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           const freshDraft=!a;let cacheableFresh=false,chunkCurrent=null,modelFailureProbe=null,localModelObserved=false,localPrimaryReading=null;
           if(freshDraft){modelFailureProbe=localBodyFailureProbe(coverageDoc,s,u,ordinal,automaticRevision);const pieces=[],authored=readNativeAuthoredProseUnit(s,u);
             const wholeEngine=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__;
-            let parts=modelInputForOwnedSource(source,()=>((source.length>550?completeParagraphSentences(source):null)??splitLong(source)),!!authored||wholeEngine);
+            let parts=modelInputForOwnedSource(source,()=>[source],true);
             const renderPart=async (part,partCount=parts.length)=>{
               if(cancelled)throw new DOMException('已暫停','AbortError');
               if(authored&&(!authored.current()||!same()||!authored.current()))throw Error('原始段落來源或用語已變更，請重新翻譯。');
@@ -7341,12 +7345,14 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
               return normalizedOfficeDraft&&!partDraft.untranslated?{...partDraft,review:true,verifiedProcedure:false}:partDraft;
             };
             for(const part of parts)pieces.push(await renderPart(part));
-            if(!wholeEngine&&authored&&pieces.length===1&&pieces[0].issue==='marian-input-token-limit'&&authored.current()&&same()){
-              const sentences=completeAuthoredSourceSentences(source);
-              if(sentences){parts=sentences;pieces.length=0;for(const part of parts){
-                if(!same()||!authored.current())throw Error('原始段落來源或用語已變更，請重新翻譯。');
-                pieces.push(await renderPart(part));
-              }}
+            let capacityDraft=null;
+            if(!wholeEngine&&pieces.length===1&&actualMarianCapacityHold(pieces[0])){
+              const live=()=>same()&&(!authored||authored.current());
+              const accept=(en,zh)=>printedNumericInvariant(en,zh).exact&&!regionIssues(en,zh,maintenance).length&&admitsDomainSentence(en,zh)&&conditionScreen(en,zh)&&exactBrandOrder(en,zh)&&acceptsApprovedEtchText(en,zh)&&acceptsApprovedBrandText(en,zh);
+              let clause=0;
+              capacityDraft=await recoverActualModelCapacity(source,pieces[0],{current:live,translate:renderPart,accept,onPart:part=>noteImmediateSemanticComparison(j,{kind:'body-capacity-clause-'+clause++,page:s.p,ordinal,source:part.source,target:part.target,state:part.translated?'whole-reading-screened':'unresolved-source-retained',unresolved:!part.translated,ownerBound:false})});
+              if(!live())throw Error('原始段落來源或用語已變更，請重新翻譯。');
+              if(capacityDraft)chunkCurrent=live;
             }
             if(wholeEngine&&authored&&parts.length===1&&isMozillaEmptyTarget(pieces[0])){
               const live=bindNativeAuthoredChunkCurrent(authored,same);
@@ -7354,7 +7360,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
               if(!live())throw Error('原始段落來源或用語已變更，請重新翻譯。');
               if(recovered){parts=recovered.parts;pieces.splice(0,pieces.length,...recovered.drafts);}
             }
-            if(parts.length===1){
+            if(capacityDraft){a=capacityDraft;}else if(parts.length===1){
               a={text:pieces[0].text,review:pieces[0].review,caution:pieces[0].caution,verifiedProcedure:pieces[0].verifiedProcedure===true};
               if(pieces[0].untranslated){a.untranslated=true;a.issue=pieces[0].issue;}
               if(pieces[0].nativeOldProcedureCell===true){a.nativeOldProcedureCell=true;a.pageBoundRecovery=true;a.sourceOnlyCandidate=true;}
@@ -7366,7 +7372,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
             }
             // Multi-piece composition needs its own whole-source receipt;
             // never borrow it as an ordinary single-row memo.
-            cacheableFresh=pieces.length===1&&!pieces.some(x=>isMozillaEmptyTarget(x)||isMozillaVectorItemHeld(x)||x.relations?.length||x.nativeOldProcedureCell===true);
+            cacheableFresh=!capacityDraft&&pieces.length===1&&!pieces.some(x=>isMozillaEmptyTarget(x)||isMozillaVectorItemHeld(x)||x.relations?.length||x.nativeOldProcedureCell===true);
             if(authored&&!chunkCurrent)chunkCurrent=bindNativeAuthoredChunkCurrent(authored,same);
           }
           let fallbackCurrent=cachedDraft?same:chunkCurrent&&!a.untranslated?chunkCurrent:null;
@@ -7374,7 +7380,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           if(a.nativeOldProcedureCell===true){const target=a.text;let valid=true;fallbackCurrent=()=>valid=valid&&same()&&readNativeOldProcedureCell(source,terms,renderContext)===target;}
           // Existing local readings, including the independently enabled native
           // browser translator, are exhausted before any public research.
-          if(!__LITE__&&!fullSopOffline&&!syntheticPublic&&!conflict&&a.untranslated&&remembered===null&&builtinText===null&&autoHit===null&&!lexicalLabel&&!panelLabel){
+          if(!__LITE__&&!fullSopOffline&&!syntheticPublic&&!conflict&&a.untranslated&&!a.partialSourceReading&&remembered===null&&builtinText===null&&autoHit===null&&!lexicalLabel&&!panelLabel){
            const prior=a,local=typeof localPrimaryReading==='string'?screenPublicReferenceReading(source,localPrimaryReading,terms,{fromPage:maintenance}):null;
            if(local!==null)a=await tryTargetRepair({source,draft:a,maintenance,eligible:true,current:same,alternate:()=>({text:local,issue:'local-best-effort-reading-draft'}),accept:text=>acceptsApprovedEtchText(source,text)&&acceptsApprovedBrandText(source,text)});
            if(a.untranslated)a=await tryTargetRepair({source,draft:a,maintenance,eligible:true,current:same,alternate:async failed=>{
@@ -7387,14 +7393,14 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           // Public generic isolated terms only, after actual exact local
           // corpus/role/memory and model failure. No sentence, ID or adjacent
           // private content leaves this source job.
-          if(!__LITE__&&!fullSopOffline&&!syntheticPublic&&!conflict&&coverageDoc.renderComparison&&a.untranslated&&a.issue!=='mozilla-native-source-held'&&$('public-auto').checked){
+          if(!__LITE__&&!fullSopOffline&&!syntheticPublic&&!conflict&&coverageDoc.renderComparison&&a.untranslated&&!a.partialSourceReading&&a.issue!=='mozilla-native-source-held'&&$('public-auto').checked){
            if(beforeFreshBodyProvider){await beforeFreshBodyProvider();if(!same())throw Error('原始頁面或詞庫已變更，請重新翻譯。');}
            const online=await publicTechnicalReference({job:j,section:s,unit:u,source,terms,failed:a,signal,enabled:true,
             current:()=>same()&&$('public-auto').checked&&!reviewedMemoryOverride(j,u)&&!sourceConflictFor(source,j.docConsumables,terms),
             accept:(en,zh)=>printedNumericInvariant(en,zh).exact&&!regionIssues(en,zh,maintenance).length&&admitsDomainSentence(en,zh)&&acceptsApprovedEtchText(en,zh)&&acceptsApprovedBrandText(en,zh)});
            if(online?.current()){a={text:online.text,caution:false,review:true,untranslated:false,verifiedProcedure:false,issue:'public-technical-reference-draft'};fallbackCurrent=online.current;cacheableFresh=false;publicCatalog.noteTechnicalReference(online);}
           }
-          if(!__LITE__&&!fullSopOffline&&!syntheticPublic&&!conflict&&freshDraft&&!eligibleAutomaticExcerptSource(source)&&!documentDisallowsEgress(j)&&isExplicitPublicSentenceFailure(a)&&$('public-auto').checked&&$('public-sentence-enable').checked&&readOrdinaryPublicLayoutOrigin(j.doc,j.file)){
+          if(!__LITE__&&!fullSopOffline&&!syntheticPublic&&!conflict&&freshDraft&&!eligibleAutomaticExcerptSource(source)&&!documentDisallowsEgress(j)&&!a.partialSourceReading&&isExplicitPublicSentenceFailure(a)&&$('public-auto').checked&&$('public-sentence-enable').checked&&readOrdinaryPublicLayoutOrigin(j.doc,j.file)){
            if(beforeFreshBodyProvider){await beforeFreshBodyProvider();if(!same())throw Error('原始頁面或詞庫已變更，請重新翻譯。');}
            const online=await explicitPublicSentence({job:j,section:s,unit:u,source,failed:a,signal,enabled:true,current:()=>same()&&$('public-auto').checked&&$('public-sentence-enable').checked&&!reviewedMemoryOverride(j,u)&&!sourceConflictFor(source,j.docConsumables,terms)});
            const aligned=online?.current()?screenPublicReferenceReading(source,online.text,terms,{fromPage:maintenance}):null;
@@ -7402,7 +7408,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
             a={text:aligned,caution:false,review:true,untranslated:false,verifiedProcedure:false,issue:'public-sentence-draft'};fallbackCurrent=online.current;cacheableFresh=false;
            }
           }
-          if(!__LITE__&&!conflict&&Number.isInteger(s.p)&&!fullSopOffline&&a.untranslated&&a.issue!=='whole-source-group-unproved'){
+          if(!__LITE__&&!conflict&&Number.isInteger(s.p)&&!fullSopOffline&&a.untranslated&&!a.partialSourceReading&&a.issue!=='whole-source-group-unproved'){
             const document=coverageDoc,prior=a;
             a=await tryTargetRepair({source,draft:a,maintenance,eligible:remembered===null&&builtinText===null&&autoHit===null&&!lexicalLabel&&!panelLabel,current:same,
              alternate:async failed=>{
@@ -7424,7 +7430,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
              },accept:text=>acceptsApprovedEtchText(source,text)&&acceptsApprovedBrandText(source,text)});
             if(a!==prior){fallbackCurrent=same;cacheableFresh=false;}
           }
-          if(!__LITE__&&!conflict&&!j.doc.renderComparison&&!fullSopOffline&&a.untranslated&&$('public-auto').checked&&$('public-sentence-enable').checked){
+          if(!__LITE__&&!conflict&&!j.doc.renderComparison&&!fullSopOffline&&a.untranslated&&!a.partialSourceReading&&$('public-auto').checked&&$('public-sentence-enable').checked){
             const source=u.text,document=coverageDoc,ordinal=s.units.indexOf(u),prior=a;
             const same=()=>!signal.aborted&&j.doc===document&&document.sections[index]===s&&s.units[ordinal]===u&&u.text===source&&revision.every((value,k)=>value===pageRevision()[k]);
             a=await tryTargetRepair({source,draft:a,maintenance,eligible:remembered===null&&builtinText===null&&autoHit===null&&!lexicalLabel,current:same,

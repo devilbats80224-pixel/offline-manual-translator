@@ -27,7 +27,7 @@ test('one explicit target control, unchanged source transport/markers, nontrunca
 });
 test('exact same model receives one complete source and natural EOS, never forced capped EOS or partial decode',async()=>{
  const f=modelFixture();assert.equal(await translateMarianPrimary(f.runner,'Inspect the shield.'),'檢查腔室。');
- assert.equal(f.generated.length,1);assert.equal(f.generated[0].max_new_tokens,estimateMarianDecoderBudget('Inspect the shield.'.length+1));assert.ok(f.generated[0].max_new_tokens<511);assert.equal(f.generated[0].input_ids.data[0],17n);assert.equal(f.generated[0].forced_eos_token_id,null);
+ assert.equal(f.generated.length,1);assert.equal(f.generated[0].max_new_tokens,estimateMarianDecoderBudget('Inspect the shield.'.length+1));assert.equal(f.generated[0].max_new_tokens,511);assert.equal(f.generated[0].input_ids.data[0],17n);assert.equal(f.generated[0].forced_eos_token_id,null);
  for(const [k,v] of Object.entries({do_sample:false,num_beams:1,repetition_penalty:1.03,return_dict_in_generate:false}))assert.equal(f.generated[0][k],v);
  assert.equal(f.decoded.length,1);assert.deepEqual(f.decoded[0].opts,{skip_special_tokens:true});
  const g=modelFixture();g.runner.model.generate=async({max_new_tokens})=>tensor([65000,...Array(max_new_tokens).fill(31)]);

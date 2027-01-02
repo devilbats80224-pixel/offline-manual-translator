@@ -33,12 +33,11 @@ function prepareMarianInputs(tokenizer,source,hant=false,nativeSource=marianNati
 }
 export function prepareMarianPrimaryInputs(tokenizer,source,nativeSource){return prepareMarianInputs(tokenizer,source,false,nativeSource);}
 export function prepareMarianTraditionalInputs(tokenizer,source,nativeSource){return prepareMarianInputs(tokenizer,source,true,nativeSource);}
-// Bounded one-pass estimate, not a completeness claim. If a source
-// expands beyond this decoder budget, require a fresh complete source
-// group rather than force EOS or silently accept a clipped draft.
+// Use the actual decoder positional capacity, not an estimated expansion cap.
+// Natural EOS remains required; exhaustion is an explicit incomplete result.
 export function estimateMarianDecoderBudget(tokenCount){
  if(!Number.isSafeInteger(tokenCount)||tokenCount<2||tokenCount>MODEL_LIMIT)throw failure('MARIAN_MODEL_CONTRACT','本機繁中翻譯的標記預算不符。');
- return Math.min(MODEL_LIMIT-1,Math.max(16,Math.ceil(tokenCount*2.5)+12));
+ return MODEL_LIMIT-1;
 }
 function assertMarianRunner(runner){
  const config=runner?.model?.config,tokenizer=runner?.tokenizer;
@@ -54,9 +53,8 @@ function assertMarianRunner(runner){
 async function translateMarianComplete(runner,source,opts,hant=false){
  abort(opts?.signal);
  const {inputs,tokenCount}=prepareMarianInputs(runner.tokenizer,source,hant,runner.nativeSourceEncoder??marianNativeSource(runner.tokenizer)),budget=estimateMarianDecoderBudget(tokenCount);
- // Generate once with the measured input-token-based decoder budget,
- // not the old character cap or unconditionally maximum 511 tokens. Forced EOS at the cap would make a
- // clipped sentence look complete; only a natural EOS is accepted.
+ // Generate once with the actual decoder positional capacity; natural EOS
+ // terminates shorter output. Forced EOS would disguise clipped translation.
  const generated=await runner.model.generate({...inputs,max_new_tokens:budget,forced_eos_token_id:null,do_sample:false,num_beams:1,repetition_penalty:1.03,return_dict_in_generate:false});
  abort(opts?.signal);
  const ids=tokenRow(generated);
