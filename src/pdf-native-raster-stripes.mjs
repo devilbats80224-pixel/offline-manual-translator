@@ -5,7 +5,7 @@ import {zlibSync,unzlibSync} from 'fflate';
 import {reviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 
 const size=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
-const maxArchiveBytes=8*1024*1024;
+const preferredArchiveBytes=8*1024*1024;
 // Exact comparison over every RGBA word. Eight-word batches reduce
 // per-pixel branch overhead; OR of XORs is zero exactly when ALL eight
 // words match. Tail words are checked individually. No hash/tolerance.
@@ -36,10 +36,11 @@ export function compareNativeWordRange(a,b,start,end,alphaMask,countInk){
  return ink;
 }
 const nativeStripeBudgets=new WeakSet();
-export function createNativeStripeBudget(limit=maxArchiveBytes){
- if(!size(limit,1,maxArchiveBytes))return null;
+export function createNativeStripeBudget(limit=preferredArchiveBytes,{adaptive=false}={}){
+ if(!size(limit,1,Number.MAX_SAFE_INTEGER))return null;
  let bytes=0,peak=0;
  const budget=Object.freeze({
+  ensureCapacity(n){if(!size(n,1,Number.MAX_SAFE_INTEGER))return false;if(adaptive)limit=Math.max(limit,n);return n<=limit;},
   reserve(n){
    if(!size(n,1,limit)||bytes+n>limit)return null;
    bytes+=n;peak=Math.max(peak,bytes);
@@ -79,7 +80,7 @@ export function createNativeStripeArchive({width,height,stripeRows=32,budget}={}
   // may mutate the source before the optional sparse snapshot.
   if(!nativeStripeBudgets.has(budget))return null;
   const stats=budget.stats();
-  if(!stats||!size(stats.bytes,0,stats.limit)||!size(stats.limit,1,maxArchiveBytes))return null;
+  if(!stats||!size(stats.bytes,0,stats.limit)||!size(stats.limit,1,Number.MAX_SAFE_INTEGER))return null;
   const maximum=Math.min(1024,Math.floor(words.length/64),Math.floor((stats.limit-stats.bytes-4)/8));let count=0;
   if(maximum<1||!reviewedFixedBytes(rgba,rgba instanceof Uint8ClampedArray)||words[0]!==word)return null;
   // No callbacks or await between the complete count and snapshot. Exact
@@ -222,11 +223,17 @@ export function stripeReader({archive,width,height,stripeRows}){
 // differently. Only one app-owned destination canvas is alive at any time.
 // The proof readers decompress private lossless backing at their original
 // geometry; no digest or tolerance substitutes for comparing RGBA pixels.
-export async function captureNativeRasterScale({planes,width,height,createCanvas,signal,archiveLimit=maxArchiveBytes,usePlatformCodec=false,keepLastCanvas=false}={}){
+export async function captureNativeRasterScale({planes,width,height,createCanvas,signal,archiveLimit,usePlatformCodec=false,keepLastCanvas=false}={}){
  if(!Array.isArray(planes)||planes.length<2||planes.length>4||typeof createCanvas!=='function'||
     ![width,height].every(n=>Number.isSafeInteger(n)&&n>0)||!Number.isSafeInteger(width*height*4)||
     !planes.every(p=>typeof p?.page?.render==='function'&&safeViewport(width,height,p.viewport))||signal?.aborted)return null;
- const budget=createNativeStripeBudget(archiveLimit),stripeRows=32;
+ const stripeRows=32,raw=width*height*4,stripe=width*Math.min(stripeRows,height)*4;
+ // Every retained archive needs at most its exact uncompressed pixel bytes;
+ // allocate only actual stripes, keeping the one live renderer invariant.
+ // Codec scratch is a temporary reservation, never an admission count.
+ const backing=raw*(planes.length-(keepLastCanvas?1:0))+stripe*3;
+ if(!Number.isSafeInteger(backing))return null;
+ const budget=createNativeStripeBudget(archiveLimit??Math.max(preferredArchiveBytes,backing));
  if(!budget)return null;
  const archives=[];
  let live=0,peakCanvases=0,survived=false,closed=false,activeTask,lastCanvas,lastCtx;

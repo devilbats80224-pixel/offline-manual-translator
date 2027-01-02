@@ -157,3 +157,14 @@ test('sparse snapshot has no callback gap before private bytes are captured',()=
  const budget={stats(){statsCalls++;raw[99]^=0xff;return native.stats();},reserve(n){raw.fill(0);return native.reserve(n);}};
  const a=createNativeStripeArchive({width:3060,height:32,budget});assert.ok(a.add(0,raw));assert.equal(statsCalls,0,'foreign callback must not read/mutate source before snapshot');assert.deepEqual(a.read(0),expected);a.close();assert.equal(native.stats().bytes,0);
 });
+
+test('real lossless sequential capture accepts dense backing larger than the historic 8 MiB quota',async()=>{
+ const {captureNativeRasterScale}=await import('../src/pdf-native-raster-stripes.mjs');
+ const width=1800,height=1800,viewport={width,height},plane={viewport,page:{render(){return {promise:Promise.resolve()};}}};
+ const bytes=(x,y,w,h)=>{const data=new Uint8ClampedArray(w*h*4);let s=(y+1)*5879;for(let i=0;i<data.length;i++){s^=s<<13;s^=s>>>17;s^=s<<5;data[i]=s&255;}return data;};
+ const createCanvas=(w,h)=>({width:w,height:h,getContext(){return {getImageData:(...args)=>({data:bytes(...args)})};}});
+ const cap=await captureNativeRasterScale({planes:[plane,plane],width,height,createCanvas,keepLastCanvas:true});
+ assert.ok(cap);assert.ok(cap.stats().peak>8*1024*1024);assert.equal(cap.stats().peakAppCanvases,1);
+ for(let y=0;y<height;y+=32){const h=Math.min(32,height-y);assert.deepEqual(new Uint8Array(cap.readers[0](0,y,width,h)),new Uint8Array(bytes(0,y,width,h)));assert.deepEqual(new Uint8Array(cap.readers[1](0,y,width,h)),new Uint8Array(bytes(0,y,width,h)));}
+ cap.close();assert.equal(cap.stats().bytes,0);
+});

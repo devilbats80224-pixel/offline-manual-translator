@@ -8,27 +8,53 @@ import {adjacentOperatorSnapshot} from './rotated-native-frame.mjs';
 import {borrowRetainedAdaptiveAuthoredOriginalBaseline,bindAdaptiveRecoveredAlphaPaintFilter,prepareReviewedSingletonHostRasterContext} from './pdf-native-display-replacement.mjs';
 import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 const plans=new WeakMap(),supports=new WeakMap();
-const same=(a,b)=>{
- const seen=new Set();let nodes=0;
- const walk=(x,y,depth=0)=>{if(++nodes>200000||depth>18)return false;if(x===null||typeof x!=='object')return Object.is(x,y);
-  if(!y||typeof y!=='object'||seen.has(x))return false;
-  const proto=Object.getPrototypeOf(x),p=Object.getPrototypeOf(y);if(proto!==p||![Array.prototype,Object.prototype,null].includes(proto))return false;
-  const k=Reflect.ownKeys(x),l=Reflect.ownKeys(y);if(k.length!==l.length||k.some((n,i)=>n!==l[i]||typeof n!=='string'||n==='toJSON'))return false;
-  seen.add(x);const ok=k.every(n=>{const a=Object.getOwnPropertyDescriptor(x,n),b=Object.getOwnPropertyDescriptor(y,n);return a&&b&&Object.hasOwn(a,'value')&&Object.hasOwn(b,'value')&&walk(a.value,b.value,depth+1);});seen.delete(x);return ok;
- };return walk(a,b);
-};
-function sealData(...roots){
+// Exact own-data comparison and sticky identity seal. Explicit traversal
+// avoids stack exhaustion for legitimate nested metadata; cycles, accessors,
+// unsupported prototypes and changing identity remain refused.
+export function sameProtectedNeighborOwnData(a,b){
  try{
-  const checks=[],seen=new Set();let nodes=0;
-  const walk=(x,depth=0)=>{if(x===null||['undefined','string','boolean'].includes(typeof x)||typeof x==='number'&&Number.isFinite(x))return;
-   if(!x||typeof x!=='object'||depth>18||++nodes>100000||seen.has(x))throw Error('source-data');
-   if(![Array.prototype,Object.prototype,null].includes(Object.getPrototypeOf(x)))throw Error('source-proto');
-   seen.add(x);const proto=Object.getPrototypeOf(x),keys=Reflect.ownKeys(x);
-   const entries=keys.map(k=>{const d=Object.getOwnPropertyDescriptor(x,k);if(typeof k!=='string'||k==='toJSON'||!d||!Object.hasOwn(d,'value'))throw Error('source-data');walk(d.value,depth+1);return[k,d.value];});seen.delete(x);
-   checks.push(()=>Object.getPrototypeOf(x)===proto&&Reflect.ownKeys(x).length===entries.length&&entries.every(([k,v])=>{const d=Object.getOwnPropertyDescriptor(x,k);return !!d&&Object.hasOwn(d,'value')&&Object.is(d.value,v);}));
-  };roots.forEach(r=>walk(r));let valid=true;return ()=>{try{return valid=valid&&checks.every(f=>f());}catch{return valid=false;}};
+  const active=new Set(),stack=[{x:a,y:b}];
+  while(stack.length){
+   const {x,y,exit}=stack.pop();
+   if(exit){active.delete(x);continue;}
+   if(x===null||typeof x!=='object'){if(!Object.is(x,y))return false;continue;}
+   if(!y||typeof y!=='object'||active.has(x))return false;
+   const proto=Object.getPrototypeOf(x);if(proto!==Object.getPrototypeOf(y)||![Array.prototype,Object.prototype,null].includes(proto))return false;
+   const keys=Reflect.ownKeys(x),other=Reflect.ownKeys(y);
+   if(keys.length!==other.length||keys.some((k,i)=>k!==other[i]||typeof k!=='string'||k==='toJSON'))return false;
+   active.add(x);stack.push({x,exit:true});
+   for(let i=keys.length-1;i>=0;i--){
+    const d=Object.getOwnPropertyDescriptor(x,keys[i]),e=Object.getOwnPropertyDescriptor(y,keys[i]);
+    if(!d||!e||!Object.hasOwn(d,'value')||!Object.hasOwn(e,'value'))return false;
+    stack.push({x:d.value,y:e.value});
+   }
+  }
+  return true;
+ }catch{return false;}
+}
+export function sealProtectedNeighborOwnData(...roots){
+ try{
+  const checks=[],active=new Set(),done=new Set(),stack=roots.slice().reverse().map(x=>({x}));
+  while(stack.length){
+   const {x,exit}=stack.pop();
+   if(exit){active.delete(x);done.add(x);continue;}
+   if(x===null||['undefined','string','boolean'].includes(typeof x)||typeof x==='number'&&Number.isFinite(x))continue;
+   if(!x||typeof x!=='object'||active.has(x))return null;
+   if(done.has(x))continue;
+   const proto=Object.getPrototypeOf(x);if(![Array.prototype,Object.prototype,null].includes(proto))return null;
+   const entries=[];
+   for(const k of Reflect.ownKeys(x)){
+    const d=Object.getOwnPropertyDescriptor(x,k);
+    if(typeof k!=='string'||k==='toJSON'||!d||!Object.hasOwn(d,'value'))return null;
+    entries.push([k,d.value]);
+   }
+   checks.push({x,proto,entries});active.add(x);stack.push({x,exit:true});
+   for(let i=entries.length-1;i>=0;i--)stack.push({x:entries[i][1]});
+  }
+  let valid=true;return ()=>{try{return valid=valid&&checks.every(({x,proto,entries})=>Object.getPrototypeOf(x)===proto&&Reflect.ownKeys(x).length===entries.length&&entries.every(([k,v])=>{const d=Object.getOwnPropertyDescriptor(x,k);return !!d&&Object.hasOwn(d,'value')&&Object.is(d.value,v);}));}catch{return valid=false;}};
  }catch{return null;}
 }
+const same=sameProtectedNeighborOwnData,sealData=sealProtectedNeighborOwnData;
 const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
 const rect=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isFinite)&&r[0]<r[2]&&r[1]<r[3];
 const intersects=(a,b)=>Math.max(a[0],b[0])<Math.min(a[2],b[2])&&Math.max(a[1],b[1])<Math.min(a[3],b[3]);

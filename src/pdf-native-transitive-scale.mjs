@@ -51,7 +51,15 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
  const [left,top,right,bottom]=group,cropWidth=right-left,cropHeight=bottom-top;
  const cache=isNativeSourceRasterCache(sourceCache)&&sourceCache.compatible({open,createCanvas})?sourceCache:null;
  const meta={sourceSha:binding.sourceSha,pageNumber:binding.pageNumber,width,height,mode,scale,group,transform:planes[0].viewport.transform};
- const budget=cache?.budget??createNativeStripeBudget(),borrowed=cache?.take(meta);
+ // Account for the entire exact original, independently stored ROI planes,
+ // and the largest single comparison stripe. Retained optional cache leases
+ // still evict if needed; no new source render or lowered resolution.
+ const rawBytes=width*height*4,cropBytes=cropWidth*cropHeight*4;
+ const capacity=rawBytes+cropBytes*(number-1)+width*Math.min(rows,height)*4*3;
+ if(!Number.isSafeInteger(capacity))return null;
+ const budget=cache?.budget??createNativeStripeBudget(undefined,{adaptive:true});
+ if(!budget.ensureCapacity(capacity)&&!cache)return null;
+ const borrowed=cache?.take(meta);
  const archive=borrowed??createNativeStripeArchive({width,height,stripeRows:rows,budget});
  if(!archive)return null;
  const readRoot=stripeReader({archive,width,height,stripeRows:rows}),regions=[];

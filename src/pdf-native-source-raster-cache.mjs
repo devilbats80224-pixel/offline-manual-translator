@@ -12,7 +12,7 @@ const same=(a,b)=>a?.length===b?.length&&a.every((v,i)=>v===b[i]);
 export function createNativeSourceRasterCache({sourceSha,pageNumber,open,createCanvas,signal,limit}={}){
  if(!validHash(sourceSha)||!Number.isSafeInteger(pageNumber)||pageNumber<1||
     typeof open!=='function'||typeof createCanvas!=='function'||signal?.aborted)return null;
- const backing=createNativeStripeBudget(limit);
+ const backing=createNativeStripeBudget(limit,{adaptive:limit===undefined});
  if(!backing)return null;
  const held=new Map();let closed=false,hits=0,evictions=0;
  const alive=()=>!closed&&!signal?.aborted;
@@ -29,6 +29,7 @@ export function createNativeSourceRasterCache({sourceSha,pageNumber,open,createC
   signal?.removeEventListener('abort',release);
  };
  const budget=Object.freeze({
+  ensureCapacity(n){return alive()&&backing.ensureCapacity(n);},
   reserve(n){
    if(!alive())return null;
    let free=backing.reserve(n);

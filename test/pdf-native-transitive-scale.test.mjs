@@ -436,3 +436,22 @@ test('dense original decode uses private compact run cache while every independe
  const at=(9*32+10)*W*4+351*4+3;images[2][at]=254;
  assert.equal(await captureNativeTransitiveScale({...input,planes:make()}),null);
 });
+
+test('dense exact reopened source exceeding 8 MiB uses geometry-accounted archive instead of a proof hold',async()=>{
+ const width=1800,height=1800,group=[1,1,8,8],viewport={width,height,transform:[1,0,0,-1,0,height]};
+ const source=(target=false,foreignChanged=false)=>(x,y,w,h)=>{
+  const data=new Uint8ClampedArray(w*h*4);
+  for(let dy=0;dy<h;dy++)for(let dx=0;dx<w;dx++){
+   const X=x+dx,Y=y+dy,k=(dy*w+dx)*4;
+   let v=Math.imul(X+1,0x45d9f3b)^Math.imul(Y+1,0x119de1f3);v^=v>>>16;v=Math.imul(v,0x45d9f3b);v^=v>>>16;
+   if(X>=1&&X<8&&Y>=1&&Y<8)v=(target&&X===3&&Y===3)||(!target&&X===2&&Y===2)?0:0xffffff;
+   if(foreignChanged&&X===0&&Y===0)v^=255;
+   data[k]=v&255;data[k+1]=(v>>>8)&255;data[k+2]=(v>>>16)&255;data[k+3]=255;
+  }return data;
+ };
+ const createCanvas=(w,h)=>({width:w,height:h,getContext(){return {getImageData:(...r)=>({data:this.paint(...r)})};}});
+ const planes=(bad=false)=>[source(),source(true),source(true,bad)].map(paint=>({viewport,page:{render({canvas}){canvas.paint=paint;return {promise:Promise.resolve()};}}}));
+ const input={width,height,group,mode:'final',binding,scale,createCanvas};
+ const cap=await captureNativeTransitiveScale({...input,planes:planes()});assert.ok(cap);assert.ok(cap.stats().peak>8*1024*1024);assert.equal(cap.stats().peakAppCanvases,1);cap.close();assert.equal(cap.stats().bytes,0);
+ assert.equal(await captureNativeTransitiveScale({...input,planes:planes(true)}),null,'actual exterior difference still holds');
+});
