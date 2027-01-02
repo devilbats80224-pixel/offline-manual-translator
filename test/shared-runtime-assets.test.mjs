@@ -38,27 +38,32 @@ test('actual pinned legacy converter is a single lazy same-site binary; malforme
 });
 
 test('staged website has one exact shared store and explicit standalone download; docs staging and live readback pin all bytes',async()=>{
- const {mkdtemp,writeFile,readFile,rm}=await import('node:fs/promises'),{tmpdir}=await import('node:os'),{join}=await import('node:path');
+ const {mkdtemp,writeFile,readFile,rm,stat}=await import('node:fs/promises'),{join}=await import('node:path');
  const {stagePages}=await import('../scripts/stage-pages.mjs');
  const {stagePinnedTranslatorRuntime}=await import('../scripts/stage-pinned-sop-runtime.mjs');
  const {verifyLiveSharedRuntime}=await import('../scripts/verify-live-shared-runtime.mjs');
- const dir=await mkdtemp(join(tmpdir(),'shared-production-runtime-'));
+ const {offlineDownloadParts}=await import('../scripts/hosted-offline-download.mjs');
+ const dir=await mkdtemp(join(process.cwd(),'.shared-production-runtime-'));
  try{
   const original=html.replace('<template id=', '<main>fixture</main><template id='),bundle=join(dir,'bundle.html'),site=join(dir,'site');
   await writeFile(bundle,original);await writeFile(join(dir,'sop-contextual-session-v1.mjs'),'export const proof=1;');
   await stagePages(bundle,site,'1'.repeat(40));
   const m=JSON.parse(await readFile(join(site,'build.json'),'utf8'));
-  assert.equal(m.offline_html_sha256,H(original));assert.equal(await readFile(join(site,'offline.html'),'utf8'),original);
+  assert.equal(m.offline_html_sha256,H(original));assert.equal(m.offline_delivery,'assembled-v1');await assert.rejects(stat(join(site,'offline.html')),/ENOENT/);
   for(const n of ['index.html','sop-pdf.html','sop-full.html']){
-   const page=await readFile(join(site,n),'utf8');assert.equal([...page.matchAll(/assets\/runtime\/[a-f0-9]{64}\.js/g)].length,2);
+   const page=await readFile(join(site,n),'utf8');assert.equal([...page.matchAll(/src="[^"]*assets\/runtime\/[a-f0-9]{64}\.js"/g)].length,2);
    assert.doesNotMatch(page,/data-translation-assets-ready/u);assert.ok(!page.includes(p.toString('base64')));
-   if(n==='index.html')assert.match(page,/href="offline.html" download/u);
+   if(n==='index.html')assert.match(page,/id="paperflow-offline-download"/u);
    else assert.match(page,/connect-src blob: data: https:\/\/devilbats80224-pixel\.github\.io\/offline-manual-translator\/assets\/runtime\//u);
   }
   const fixture=async url=>{const name=new URL(url).pathname.split('/offline-manual-translator/')[1];const response=new Response(await readFile(join(site,name)));Object.defineProperty(response,'url',{value:url});return response;};
   await verifyLiveSharedRuntime(site,fixture);
+  const readRecipe=async root=>JSON.parse((await readFile(join(root,'index.html'),'utf8')).match(/<script type="application\/json" id="paperflow-offline-recipe">([^<]+)<\/script>/u)[1]);
+  const assemble=async root=>{const pieces=[],recipe=await readRecipe(root);await offlineDownloadParts(recipe,{location:{origin:'https://devilbats80224-pixel.github.io'},crypto:globalThis.crypto,fetch:async url=>{const name=new URL(url).pathname.split('/offline-manual-translator/')[1];const response=new Response(await readFile(join(root,name)));Object.defineProperty(response,'url',{value:url});return response;},Response,Blob,DecompressionStream,btoa},()=>{},bytes=>pieces.push(bytes));return Buffer.concat(pieces);};
+  assert.deepEqual(await assemble(site),Buffer.from(original));
   const copied=join(dir,'copy');await stagePinnedTranslatorRuntime({dest:copied,expectedRuntime:m,fetcher:fixture});
-  assert.deepEqual(await readFile(join(copied,'offline.html')),await readFile(bundle));
+  await assert.rejects(stat(join(copied,'offline.html')),/ENOENT/);
+  assert.deepEqual(await assemble(copied),await readFile(bundle));
   for(const name of Object.keys(m.shared_runtime_assets))assert.deepEqual(await readFile(join(copied,'assets/runtime',name)),await readFile(join(site,'assets/runtime',name)));
  }finally{await rm(dir,{recursive:true,force:true});}
 });

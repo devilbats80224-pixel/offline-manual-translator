@@ -55,7 +55,7 @@ test('CI fixture size is independent; public Lite, full and SOP bytes are fully 
 test('workflow builds and cold-tests both independent lanes and still does not publish the CI fixture',async()=>{
  const yml=await readFile('.github/workflows/verify.yml','utf8');
  assert.equal(yml.split('npm run build -- --lite').length,2);assert.equal(yml.split('npm run build -- --ci-test-fixture').length,2);
- assert.match(yml,/npm run build\n\s+npm run build -- --lite\n\s+npm run build -- --ci-test-fixture/u);
+ assert.match(yml,/npm run build -- --trained-mozilla-public --public-release-dist\n\s+npm run build -- --lite\n\s+npm run build -- --ci-test-fixture/u);
  assert.match(yml,/ref: \$\{\{ steps\.lite-source-pin\.outputs\.commit \}\}\s+path: \.retained-lite-source/u);
  assert.match(yml,/ref: \$\{\{ steps\.browser-lite-source-pin\.outputs\.commit \}\}\s+path: \.retained-lite-source/u);
  assert.match(yml,/node scripts\/retained-lite-lane\.mjs smoke && node test\/shared-no-model-fixture-browser\.mjs/u);

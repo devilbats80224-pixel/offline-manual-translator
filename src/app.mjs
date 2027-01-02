@@ -1,3 +1,4 @@
+import {tagImagePipelineFailure,readImagePipelineFailure} from './ocr-first-failure.mjs';
 import {readProtectedNativePreparedArtifact} from './protected-native-prepared-artifact.mjs';
 import {nextStrictNativePreviewPreparation} from './strict-native-preview-preparation.mjs';
 import {originalNativeReading,originalNativeReadingCurrent} from './native-original-readable.mjs';
@@ -2057,6 +2058,7 @@ function showQueue(){
     if(j.reviewedPackCheck)b.dataset.reviewedPackCheck=j.reviewedPackCheck;if(j.bundledDraftCheck)b.dataset.bundledDraftCheck=j.bundledDraftCheck;
     if(j.postBodyAftercare)b.dataset.postBodyAftercare=JSON.stringify(j.postBodyAftercare);
     if(j.bodyProgress&&j.bodyProgress.doc===j.doc)b.dataset.bodyProgress=JSON.stringify(j.bodyProgress.receipt);
+    if(j.imagePipelineFailure?.doc===j.doc)b.dataset.imagePipelineFailure=JSON.stringify(j.imagePipelineFailure.receipt);
     if(bodyFailure){b.dataset.bodyFailure=JSON.stringify(bodyFailure);b.dataset.visualPrepare='body-'+bodyFailure.stage+'-held';}
     else if(figureFailure){b.dataset.figureFailure=JSON.stringify(figureFailure);b.dataset.visualPrepare='ocr-'+figureFailure.stage+'-held';}
     else if(j.ordinaryVisualPrepare&&j.ordinaryVisualPrepare.doc===j.doc){b.dataset.visualPrepare=j.ordinaryVisualPrepare.state;b.dataset.visualPrepareMs=String(j.ordinaryVisualPrepare.elapsed);}
@@ -7865,6 +7867,7 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
   if(j.imageGlossary!==stamp){j.imageSections=[];j.publicBulkImageDiagnostics=[];if(current===j)delete $('progress').dataset.publicBulkImageDiagnostics;j.imageGlossary=stamp;if(!prefetch)j.imageScanned=0;refreshPdfPreviewProgress(j);}
   if(j.imageSections.length===j.doc.sections.length&&!j.publicTechnicalImagePending?.size){status('已逐頁辨識，可下載對照。自動辨識仍可能漏字。');return;}
   const imageJobRevision=coverageRevision(j),imageJobDocument=j.doc,imageDocumentContext=captureDocumentSourceContext(imageJobDocument);
+  if(!early)delete j.imagePipelineFailure;
   let rawFigureJob;if(!early){cancelled=false;halt=new AbortController();rawFigureJob=createRawFigureJob(halt.signal);running=j;redraw();}
   else {if(!early.live())return false;rawFigureJob=createRawFigureJob(early.signal);}
   try{
@@ -7896,7 +7899,7 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
     };
     const consume=async(index,data,sourcePrefetch=null)=>{
         if(stopped())return;
-        const consumeTiming=pipelineTiming?.begin(index,'consume');let readingTiming=null;reportImagePipelineTiming(j,pipelineTiming);try{
+        const consumeTiming=pipelineTiming?.begin(index,'consume');let readingTiming=null,imageFailurePhase='source-admission';reportImagePipelineTiming(j,pipelineTiming);try{
         const confirmationRecord=data,confirmationCurrent=takeHeldConfirmationRecord(data),ownerContinuationCurrent=takeOwnerContinuationRecord(data);
         if(ownerContinuationCurrent&&!ownerContinuationCurrent())throw Error('原始圖字辨識範圍或用語已變動，請重新辨識。');
         const continuationPageContext=ownerContinuationCurrent?captureImageCoverageContext(imageJobDocument,index,imageJobRevision,imageDocumentContext):null;
@@ -7991,7 +7994,7 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
         const imageDraftProposals=[],localObservedFigureRows=[];
         const lines=[],result=[],unresolved=[],hints=[],labelBoxes=[],draftPreviewLabels=[],graphicRepairCommits=[],publicImageSourceReadings=[],publicImageOcrObservations=[],observations=[],nativeDuplicateGuards=[],nativeTitleGuards=[],closedOcrGuards=[];let untranslated=0,unplaced=0,deferred=0,sourceObservationUncertain=0,retainedVectorLowConfidence=0;
         if(data.wordmark){lines.push(data.wordmark.source);result.push(data.wordmark.translation);unresolved.push(false);observations.push({ordinal:0,source:data.wordmark.source,target:data.wordmark.translation,ownerBound:!!data.wordmark.anchor,placement:'existing-wordmark-reading',unresolved:false});}
-        if(typeof pipelineTiming!=='undefined')readingTiming=pipelineTiming?.begin(index,'reading');
+        imageFailurePhase='source-reading';if(typeof pipelineTiming!=='undefined')readingTiming=pipelineTiming?.begin(index,'reading');
         // Resolve the current ordinary figure owners as one bounded local
         // vector lane. Known exact labels/relations and special source proof
         // keep priority, and each fresh reading keeps its own source/context
@@ -8066,6 +8069,7 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
          if(!vectorCurrent())throw Error('圖中文字辨識來源已變動，請重新辨識。');
         }
         const takeFigurePrepared=x=>{const q=figurePrepared.get(x);if(!q)return null;if(!q.same())throw Error('圖中文字辨識來源已變動，請重新辨識。');closedOcrGuards.push(q.same);return q.draft;};
+        imageFailurePhase='figure-translation';
         for(const x of data.labels){
           if(stopped())return;
           requireConfirmation();
@@ -8308,9 +8312,10 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
          }
          if(proposals.length&&commitCurrent())pendingLocalImageDrafts.set(section,proposals);
         }
-        store(index,section,scan,commitCurrent);
+        imageFailurePhase='page-commit';store(index,section,scan,commitCurrent);
         if(!early||current===j)status('正在處理圖片：已整理 '+j.imageSections.length+' / '+total+' 頁。');
-    }finally{readingTiming?.(false);consumeTiming?.();reportImagePipelineTiming(j,pipelineTiming);}};
+    }catch(error){throw tagImagePipelineFailure(error,imageFailurePhase,index);}
+    finally{readingTiming?.(false);consumeTiming?.();reportImagePipelineTiming(j,pipelineTiming);}};
     if(early){
      if(early.ocr){
       if(stopped()||early.page!==j.imageSections.length+1)return false;
@@ -8383,6 +8388,7 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
    if(early)return await consumeSession(early.ocr??{signal:early.signal});
    return await withDocumentOCR(j,halt.signal,consumeSession);
   }catch(e){const interrupted=cancelled||e.name==='AbortError';
+   if(!interrupted&&j.doc===imageJobDocument){const receipt=readImagePipelineFailure(e)??readImagePipelineFailure(tagImagePipelineFailure(e,'image-session'));if(receipt)j.imagePipelineFailure={doc:imageJobDocument,receipt};}
    if(!interrupted&&!fullSopOffline&&!syntheticPublic)recordOrdinaryFigureFailure(j,e,imageJobDocument);
    // Earlier body remains independently valid. A held source/figure may
    // follow the existing ordinary recovery after the body batch.

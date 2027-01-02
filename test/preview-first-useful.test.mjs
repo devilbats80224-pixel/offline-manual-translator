@@ -45,5 +45,5 @@ test('ready ordinary exact owners take one composition and skip only the post-pa
  pdf.nativeRegion.placements[0].translation='不同';assert.equal(get.currentOrdinaryMountedFit(input),false);pdf.nativeRegion.placements[0].translation=row.target;
  live=false;assert.equal(get.currentOrdinaryMountedFit(input),false);
  assert.match(app,/ordinaryReadyCover=.*imagesReady&&!bodyOnly\?prepareOrdinaryAdaptivePreviewCover/u);
- assert.match(app,/const deferNativeProof=!ordinaryReady&&/u);assert.match(app,/if\(!audit\)return; \/\/ Actual verified ordinary fit/u);
+ assert.match(app,/const deferNativeProof=!ordinaryReady&&/u);assert.match(app,/if\(!audit\|\|currentMountedPreparedNativePreviewFile\(j\)\)return; \/\/ The mounted issued artifact already has independent source\/physical proof/u);
 });
