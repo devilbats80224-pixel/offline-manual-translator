@@ -13,3 +13,9 @@ test('ordinary cancellation records only closed origin and preserves native Abor
  }
  assert.equal(isRetainedPhysicalStage('ordinary-final-source-session-signal-private-value-held'),false);
 });
+
+test('closed cancellation origin module participates in exact worker and semantic packaging fingerprints',async()=>{
+ const {readFile}=await import('node:fs/promises'),recipe=await readFile(new URL('../build.mjs',import.meta.url),'utf8');
+ const native=recipe.slice(recipe.indexOf('const nativeWorkerFiles='),recipe.indexOf('const nativeWorkerVersion=')),semantic=recipe.slice(recipe.indexOf('const semanticFiles='),recipe.indexOf('const portions='));
+ assert.equal(native.split("'src/ordinary-preview-cancellation.mjs'").length-1,1);assert.equal(semantic.split("'ordinary-preview-cancellation'").length-1,1);
+});
