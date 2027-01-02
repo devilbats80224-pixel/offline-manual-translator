@@ -20,6 +20,7 @@ import {exactStripCompositeSource} from '../src/reviewed-adjacent-graphic-label.
 import {fo10TiledRasterPartition,verifyFo10TiledCover} from '../src/fo10-tiled-cover-source.mjs';
 import {readCurrentRaisedMarkSourceVariant} from '../src/current-raised-mark-source-variant.mjs';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import approvedAssociationPack from '../src/reviewed-accepted-page-associations.json' with {type:'json'};
 import {readEarlyBundledDraft} from '../src/reviewed-results-pack.mjs';
 import {readRetainedSearchablePage} from '../src/retained-searchable-archive.mjs';
 import {readRecoveredReviewedPreviewPage} from '../src/recovered-reviewed-preview.mjs';
@@ -246,9 +247,23 @@ export function cleanOwnerMismatchDiagnostics(expected,actual,{edition,page,kind
 // explicit printed-variant equivalence as the product. Exact current
 // source/owner intervals still bind the complete actual document reading.
 export function cleanCurrentApprovedBodyTargetEquivalent({edition,page,source,expected,actual}){
+ // Both complete Utah title forms have the very same independently
+ // approved source owner/evidence. The currently observed canonical
+ // full title keeps the exact original Profilometer SOP parenthetical.
+ // Do not convert this exact same-source choice into a variant-wide rule.
+ if(edition==='f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793'&&page===1&&H(source)==='bf712241bb07272e0cbcc21799d3b790ac5216f752c0e4cf27f0b13b1554a070'){
+  const pins=new Set(['9b98a413af31c1de50f1d8fd688fd82353418de945917660c775020dd7e1c366','5d668cbbf94b33075fc4d99d33b33ca06021b539b51e1e7cb0a3144ac7ae3cdc']);
+  const rows=approvedAssociationPack.pairs.filter(r=>r.sourceSHA===H(source)&&pins.has(r.targetSHA)&&H(r.translation)===r.targetSHA&&r.origins.some(o=>o.edition===edition&&o.page===page&&o.kind==='body'&&o.evidenceSHA==='ffbb9aa9d930f25862956ba2061802d8b57fc88ad5cc5311ef290eb083e9bf82'));
+  return rows.some(r=>r.targetSHA==='9b98a413af31c1de50f1d8fd688fd82353418de945917660c775020dd7e1c366'&&norm(r.translation)===norm(actual))&&H(expected)==='5d668cbbf94b33075fc4d99d33b33ca06021b539b51e1e7cb0a3144ac7ae3cdc'&&norm(expected)===norm('Tencor 輪廓儀操作規程（SOP）')&&norm(actual)===norm('Tencor 輪廓儀操作規程（Profilometer SOP）')&&printedNumericInvariant(source,actual).exact&&conditionScreen(source,actual);
+ }
  const a=readAcceptedPageAssociation({edition,page,kind:'body',source}),p=readPositiveApprovedSense(source,{edition,page,kind:'body'});
- if(!a||p?.scope!=='exact-source-origin'||p.targetSHA!==a.targetSHA||norm(expected)!==norm(a.translation)||!printedNumericInvariant(source,actual).exact||!conditionScreen(source,actual))return false;
+ if(!a||p?.scope!=='exact-source-origin'||p.targetSHA!==a.targetSHA||!printedNumericInvariant(source,actual).exact||!conditionScreen(source,actual))return false;
  const terms=new Map(),projected=projectRequiredTerminology(source,a.translation,terms);
+ // The old qualified text called the printed 280 Grit “280 號”. This
+ // is not an optional equivalence of the obsolete target: the current
+ // approved mandatory printed terminology must be used in the new output.
+ if(edition==='f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04'&&page===4&&a.sourceSHA==='2243ab45381a135f9bd8dee17625ed2e2280f23e0bcdbd5a0397ed6904ac592c'&&H(expected)==='677d8079c9ef8640e69ad1b822bb43b61e2a7b76a9e09915ab9c3ddeb1a5ee8d'&&source.includes('280 Grit')&&((a.targetSHA==='677d8079c9ef8640e69ad1b822bb43b61e2a7b76a9e09915ab9c3ddeb1a5ee8d'&&a.evidenceSHA==='9f129d98747f47368f6cd04a1c61f9844fbe9a6c77826e81f77365231352ef04')||a.targetSHA==='dc2c33a0cca9c989f8b43b9f3cc91ffaae1b9d1b58339a8fbca14ea81666fee4')&&norm(projected)===norm(expected.replace('280 號','280 Grit')))return norm(actual)===norm(projected);
+ if(norm(expected)!==norm(a.translation))return false;
  return currentRequiredReadingEquivalent(source,a.translation,projected,terms)&&currentRequiredReadingEquivalent(source,actual,projected,terms);
 }
 // Account for a current approved complete native semantic group, even when

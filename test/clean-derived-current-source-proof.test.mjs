@@ -152,3 +152,11 @@ test('Fo35 exact verified current full corporate wordmark replaces only obsolete
  assert.equal(currentReviewedWordmarkExpectedReading({...image,lines:['foreign',...image.lines.slice(1)]},proof,doc,1).lines[0],'foreign');
  assert.equal(currentReviewedWordmarkExpectedReading(image,proof,{...doc},1),image);named[0].operatorIndex++;assert.equal(currentReviewedWordmarkExpectedReading(image,proof,doc,1),image);
 });
+test('current Fo22 required Grit and exact Utah approved title supersede only obsolete same-source oracle targets',async()=>{
+ const {cleanCurrentApprovedBodyTargetEquivalent}=await import('./clean-derived-current-source-proof.mjs'),{readEarlyBundledDraft}=await import('../src/reviewed-results-pack.mjs'),{projectRequiredTerminology}=await import('../src/required-chamber-terminology.mjs');
+ for(const [id,page,n,digest] of [['foamtec-22',4,5,'b73ed06d6b7fc37c55abf2773c2906df2fab53a54588d9d0a29cb72645693002'],['kla-tencor-utah',1,3,'7042334015d7fa5d690a7698c707a5539218d75e6c197170a51ef2f34d62ac79']]){
+  const p=packs.find(x=>x.id===id),body=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}).body[page-1],source=body.lines[n],expected=body.result[n],actual=id==='foamtec-22'?projectRequiredTerminology(source,expected):expected.replace('（SOP）','（Profilometer SOP）'),args={edition:p.rawSHA,page,source,expected,actual};
+  assert.equal(H(actual.normalize('NFC').replace(/\s/gu,'')),digest);assert.equal(cleanCurrentApprovedBodyTargetEquivalent(args),true,id);
+  for(const bad of [{...args,source:source+'changed'},{...args,page:page+1},{...args,edition:'f'.repeat(64)},{...args,expected:'任意'},{...args,actual:actual.replace('280','360').replace('SOP','錯誤')},{...args,actual:'錯誤'}])assert.equal(cleanCurrentApprovedBodyTargetEquivalent(bad),false);
+ }
+});
