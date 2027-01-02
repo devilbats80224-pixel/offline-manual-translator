@@ -132,7 +132,14 @@ export function cleanOwnerMismatchDiagnostics(expected,actual,{edition,page,kind
  const lines=expected?.lines,targets=expected?.result,source=actual?.source,target=actual?.target;
  if(![lines,targets,source,target].every(Array.isArray)||lines.length!==targets.length||source.length!==target.length)return {alignment:'pair-count',expectedOwners:lines?.length??null,actualOwners:source?.length??null};
  const offsets=rows=>{const ends=[0];for(const row of rows)ends.push(ends.at(-1)+norm(row).length);return ends;};
- if(norm(lines.join(' '))!==norm(source.join(' ')))return {alignment:'source-roster-mismatch',expectedOwners:lines.length,actualOwners:source.length};
+ const expectedSource=norm(lines.join(' ')),actualSource=norm(source.join(' '));
+ if(expectedSource!==actualSource){
+  let first=0,lastExpected=expectedSource.length,lastActual=actualSource.length;
+  while(first<Math.min(lastExpected,lastActual)&&expectedSource[first]===actualSource[first])first++;
+  while(lastExpected>first&&lastActual>first&&expectedSource[lastExpected-1]===actualSource[lastActual-1]){lastExpected--;lastActual--;}
+  const affected=(rows,result,end)=>{const points=offsets(rows),indices=rows.flatMap((_,i)=>points[i]<end&&points[i+1]>first?[i]:[]);return {ownerRange:indices.length?[indices[0],indices.at(-1)+1]:null,sourceSliceSHA:H(norm(rows.slice(indices[0]??0,(indices.at(-1)??-1)+1).join(' '))),targetSliceSHA:H(norm(result.slice(indices[0]??0,(indices.at(-1)??-1)+1).join(' ')))};};
+  return {alignment:'source-roster-mismatch',expectedOwners:lines.length,actualOwners:source.length,firstDifference:{sourceOffset:first,expectedEnd:lastExpected,actualEnd:lastActual,expectedSourceSHA:H(expectedSource.slice(first,lastExpected)),actualSourceSHA:H(actualSource.slice(first,lastActual)),expected:affected(lines,targets,lastExpected),actual:affected(source,target,lastActual)}};
+ }
  const a=offsets(lines),b=offsets(source),mismatches=[],retainedSourceMatches=[];let ai=0,bi=0;
  while(ai<lines.length&&bi<source.length){
   let ae=ai+1,be=bi+1;
@@ -154,7 +161,7 @@ export function verifyCleanDerivedPairs(a,actual,kind){
  const rows=kind==='body'?a?.body:kind==='image'?a?.images:null;
  need(registered.has(a)&&rows&&Object.keys(actual).length===a.pages,'clean current source reading page count',{kind,actual:Object.keys(actual).length});
  let count=0;for(const [i,r]of rows.entries()){const q=actual[i+1];need(q&&Array.isArray(q.source)&&Array.isArray(q.target),'clean current reading supplied',{kind,page:i+1});
-  need(norm(q.source.join(' '))===norm(r.lines.join(' ')),'clean source reading roster',{kind,page:i+1,expectedSourceSHA:H(norm(r.lines.join(' '))),actualSourceSHA:H(norm(q.source.join(' ')))});
+  if(norm(q.source.join(' '))!==norm(r.lines.join(' ')))need(false,'clean source reading roster',{kind,page:i+1,expectedSourceSHA:H(norm(r.lines.join(' '))),actualSourceSHA:H(norm(q.source.join(' '))),ownerDiagnostics:cleanOwnerMismatchDiagnostics(r,q,{edition:a.sha,page:i+1,kind})});
   const actualTarget=norm(q.target.join(' ')),expectedTarget=norm(r.result.join(' '));
   if(actualTarget!==expectedTarget)need(false,'clean exact approved whole reading',{kind,page:i+1,expectedTargetSHA:H(expectedTarget),actualTargetSHA:H(actualTarget),...cleanOwnerMismatchDiagnostics(r,q,{edition:a.sha,page:i+1,kind})});
   count+=r.lines.length;

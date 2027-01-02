@@ -132,7 +132,7 @@ test('independent exact Fo13 native source identity rebases the selected origina
  assert.equal(rebase({...args,sourceBound:false}),null);
  const missing=original.slice();put(missing,20,0,[255,255,255,255]);assert.equal(rebase({...args,original:missing}),null);
  const foreign=independentlyClean.slice();put(foreign,15,15,[0,0,0,255]);assert.equal(rebase({...args,independentlyClean:foreign}),null);
- const wrong=original.slice();put(wrong,1,2,[96,20,96,255]);assert.equal(rebase({...args,original:wrong}),null);
+ const wrong=original.slice();put(wrong,1,2,[96,20,96,255]);let first=null;assert.equal(rebase({...args,original:wrong,onHeld:(reason,detail)=>{first={reason,...detail};}}),null);assert.equal(first.reason,'original-source-owner-ink');assert.deepEqual([first.x,first.y,first.page,first.owner],[1,2,4,0]);assert.equal(first.independentBlackInk,true);assert.equal(first.mountedBlackInk,false);assert.equal(first.crossRendererChanged,true);assert.equal(first.sourceBound,true);assert.ok(!Object.hasOwn(first,'pixels'));
  const removed=original.slice();for(let y=2;y<7;y++)for(let x=1;x<6;x++)put(removed,x,y,[255,255,255,255]);assert.equal(rebase({...args,original:removed}),null);
  const damaged=actual.slice();put(damaged,20,0,[0,0,0,255]);assert.equal(independentlyCompareFo13Frames({original,clean:p.clean,actual:damaged,width,height,scopes,rasters,page:4}),null);
 });

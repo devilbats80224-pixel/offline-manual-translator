@@ -1,3 +1,4 @@
+import {readCurrentApprovedNativeWholeGroups} from './approved-native-group-source.mjs';
 // Ordinary completed visual draft reading only. Raw native body, verified
 // SOP groups, model memory, paint authority and native Save are unchanged.
 import {currentApprovedCommittedParagraphReading,currentCommittedNativeWholeCandidate} from './source-semantic-group.mjs';
@@ -118,13 +119,24 @@ export function captureOrdinaryArchiveBody({doc,page,body,readings,terms=null,bl
   if(!section||section.p!==page||typeof current!=='function'||current()!==true||!digest(edition)||!Array.isArray(readings)||!Array.isArray(body?.lines)||body.lines.length!==section.units.length||!Array.isArray(body.result)||!Array.isArray(body.unresolved)||body.result.length!==body.lines.length||body.unresolved.length!==body.lines.length||!body.unresolved.some(Boolean))return null;
   const rawCurrent=captureDerivedFigure(body),approved=readings.map(r=>currentApprovedCommittedParagraphReading(r,doc,page)),selected=[],projection=[],groupProofs=[],used=new Set();
   if(typeof blocked==='function'){
+   let nativeWhole=null;
    for(const g of currentOrdinaryCompleteSupplementGroups({doc,section,body,terms,current,blocked})){
-    const ids=g.ordinals;if(g.localVisualOnly===true||!g.current()||!ids.some(i=>body.unresolved[i]===true))continue;
+    const ids=g.ordinals;if(!g.current()||!ids.some(i=>body.unresolved[i]===true))continue;
+    // A local typed visual carrier conveys no archive authority on its own.
+    // The very same group may also have independent, current exact approved
+    // native source custody. Use that source proof instead of suppressing
+    // it merely because the selected physical carrier is local-visual-only.
+    let independentWhole=null;
+    if(g.localVisualOnly===true){
+     nativeWhole??=readCurrentApprovedNativeWholeGroups(doc,page);
+     independentWhole=nativeWhole.find(a=>a.approvedCurrentGroup===true&&a.sourceSHA===sha(g.source)&&a.source===g.source&&same(a.ordinals,ids)&&a.expectedTarget===g.target&&digest(a.approvedEvidenceSHA)&&a.current()===true);
+     if(!independentWhole)continue;
+    }
     if(ids.some(i=>used.has(i)||approved.some(r=>r?.ordinals?.includes(i))))return null;
     const source=ids.map(i=>body.lines[i]).join(' ');if(source!==g.source||!printedNumericInvariant(source,g.target).exact||!conditionScreen(source,g.target)||!exactBrandOrder(source,g.target)||!admitsDomainSentence(source,g.target)||guardDomainSenseDraft(source,{text:g.target}).issue)return null;
     const members=Object.freeze(ids.map(i=>Object.freeze({ordinal:i,sourceSHA:sha(body.lines[i]),sourceLength:body.lines[i].length,resultSHA:sha(body.result[i]),unresolved:body.unresolved[i]})));
     projection.push(Object.freeze({kind:groupKind,ordinals:Object.freeze(ids.slice()),sourceSHA:sha(source),targetSHA:sha(g.target),target:g.target,members}));
-    ids.forEach(i=>used.add(i));groupProofs.push(g);
+    ids.forEach(i=>used.add(i));groupProofs.push(independentWhole?Object.freeze({current:()=>g.current()===true&&independentWhole.current()===true}):g);
    }
   }
   for(const [ordinal,unit] of section.units.entries()){

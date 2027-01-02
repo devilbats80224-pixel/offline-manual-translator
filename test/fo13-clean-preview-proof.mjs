@@ -69,7 +69,7 @@ export async function independentFo13CleanPreviewProof({source,omitted,pdfModule
   if(independentlyOriginal.length!==original.length)return held('original-frame-shape');
   stage='clean-render';let clean=await render(omitted,true);
   stage='comparison-import';const {independentlyCompareFo13Frames,rebaseIndependentFo13Source}=await import(moduleURL('export '+comparisonSource+'\nexport '+rebaseSource));
-  stage='source-owner-rebase';const rebased=rebaseIndependentFo13Source({original,independentlyOriginal,independentlyClean:clean,width,height,scopes,rasters,page,sourceBound:frames.sourceCurrent===true,onHeld:reason=>{stage=reason;}});
+  stage='source-owner-rebase';const rebased=rebaseIndependentFo13Source({original,independentlyOriginal,independentlyClean:clean,width,height,scopes,rasters,page,sourceBound:frames.sourceCurrent===true,onHeld:(reason,detail)=>{stage=reason;issue=detail??null;}});
   if(!rebased)return held(stage);clean=rebased.clean;
   stage='source-protected-delta';
   const proof=independentlyCompareFo13Frames({original,clean,actual,width,height,scopes,rasters,page,allowGeneric:!!genericReceipt,onHeld:(reason,detail)=>{stage=reason;issue=detail??null;}});
@@ -122,7 +122,7 @@ export function independentlyCompareFo13Frames({original,clean,actual,width,heig
 // actual original source byte outside the independently omitted source ink;
 // never substitute a different renderer's exterior or protected image.
 export function rebaseIndependentFo13Source({original,independentlyOriginal,independentlyClean,width,height,scopes,rasters,page=5,sourceBound=false,onHeld}){
- const fail=reason=>{onHeld?.(reason);return null;};
+ const fail=(reason,detail)=>{onHeld?.(reason,detail);return null;};
  const spec=page===4?[1,5,0]:page===5?[2,7,5]:null;
  if(!spec||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||!Number.isSafeInteger(width*height*4)||[original,independentlyOriginal,independentlyClean].some(a=>a?.length!==width*height*4)||scopes?.length!==spec[0]||rasters?.length!==spec[1])return fail('original-frame-shape');
  const has=(r,x,y)=>x>=r[0]&&x<r[2]&&y>=r[1]&&y<r[3],valid=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isSafeInteger)&&r[0]>=0&&r[1]>=0&&r[2]<=width&&r[3]<=height&&r[0]<r[2]&&r[1]<r[3];
@@ -137,7 +137,8 @@ export function rebaseIndependentFo13Source({original,independentlyOriginal,inde
   const hits=scopes.flatMap((r,i)=>has(r,x,y)?[i]:[]);if(hits.length!==1)return fail('original-omission-foreign');
   // Exact source SHOWs are authored in black. No pixel tolerance is used:
   // each raw integer RGB is a quantized common-alpha black ink blend.
-  if(!blackBlend(independentlyOriginal,independentlyClean,k)||!blackBlend(original,independentlyClean,k))return fail('original-source-owner-ink');
+  const independentBlackInk=blackBlend(independentlyOriginal,independentlyClean,k),mountedBlackInk=blackBlend(original,independentlyClean,k);
+  if(!independentBlackInk||!mountedBlackInk)return fail('original-source-owner-ink',{x,y,page,width,height,sourceBound,owner:hits[0],protectedRasterOwners:rasters.flatMap((r,i)=>has(r,x,y)?[i]:[]),independentBlackInk,mountedBlackInk,crossRendererChanged:cross});
   if(!equal(original,independentlyClean,k)){clean.set(independentlyClean.subarray(k,k+4),k);owners[hits[0]]++;}
  }
  if(owners.some(n=>!n))return fail('original-source-owner-missing');

@@ -51,7 +51,8 @@ test('clean target mismatch logs only actual aligned source-owner hashes and no 
  assert.equal(x.mismatches[0].sourceSHA,H('OpenValve'));assert.equal(x.mismatches[0].actualTargetSHA,H('OpenValve'));
  assert.ok(!JSON.stringify(x).includes('Open')&&!JSON.stringify(x).includes('AB-12345')&&!JSON.stringify(x).includes('關閉'));
  assert.equal(cleanOwnerMismatchDiagnostics(e,{...a,source:['foreign']}).alignment,'pair-count');
- assert.equal(cleanOwnerMismatchDiagnostics(e,{...a,source:a.source.map((x,i)=>i===0?'foreign':x)}).alignment,'source-roster-mismatch');
+ const bad=cleanOwnerMismatchDiagnostics(e,{...a,source:a.source.map((x,i)=>i===0?'foreign':x)});
+ assert.equal(bad.alignment,'source-roster-mismatch');assert.deepEqual(bad.firstDifference.expected.ownerRange,[0,1]);assert.deepEqual(bad.firstDifference.actual.ownerRange,[0,1]);assert.equal(bad.firstDifference.sourceOffset,0);assert.equal(bad.firstDifference.expectedSourceSHA,H('Ope'));assert.equal(bad.firstDifference.actualSourceSHA,H('foreig'));assert.ok(!JSON.stringify(bad).includes('foreign')&&!JSON.stringify(bad).includes('Open'));
 });
 
 test('actual Fo10 tiled aggregate and Fo26 current raised source are proved before clean Preview or Save, with no historical visual authority',{skip:!fixtures},async()=>{
