@@ -41,3 +41,27 @@ test('same immutable actual native PDF owner survives PDF.js independent per-doc
  x.terms.set('pump','幫浦');assert.equal(localNativeActionKey(x.capture()),keys[0]);x.terms.set('wafer','其他詞');assert.notEqual(localNativeActionKey(x.capture()),keys[0]);
  const different=await open(await fixture('A distinct original document'));assert.notEqual(localNativeActionKey(different.capture()),keys[0]);
 });
+
+test('reopened exact current source promotes transported native correction and verified automatic owner, not foreign, revoked, edited terms or changed target',async()=>{
+ const {revalidatePendingLocalNativeActions}=await import('../src/local-native-action-source.mjs');
+ const {verifyAutomaticRelation,parseGlossary}=await import('../src/core.mjs'),{defaultTerms}=await import('../src/glossary.mjs');
+ const bytes=await fixture('AMAT P5000 PE-CVD SOP'),foreign=await fixture('Lam 2300 Exelan Flex Oxide Etch Hot Plate PM');
+ const x=await open(bytes),y=await open(bytes),z=await open(foreign);
+ // Existing current source term map includes only independently approved terms.
+ const terms=parseGlossary(defaultTerms('fab'));
+ const owner=q=>captureLocalNativeActionOwner({doc:q.doc,page:1,ordinals:[q.index],source,profile:'fab',terms});
+ const a=owner(x),b=owner(z),scope='fab:document-'+a.edition;
+ const corrections=[{scope,source,translation:corrected,pendingNativeActions:[a]}];
+ const automatic=[{key:'a'.repeat(64),translation:old,pendingNativeActions:[a,b]},{key:'b'.repeat(64),blocked:true,pendingNativeActions:[a]}];
+ const current=()=>true,verifyAuto=({source,target,terms})=>verifyAutomaticRelation(source,target,terms,{documentScope:'fab:amat-p5000-pecvd'});
+ assert.equal(createLocalNativeActionSnapshot(automatic,corrections).rows.find(r=>localNativeActionKey(r.owner)===localNativeActionKey(a)).blocked,true);
+ const input={doc:y.doc,profile:'fab',terms,scopes:[scope],automatic,corrections,current,verifyAuto};
+ const next=await revalidatePendingLocalNativeActions(input);
+ assert.ok(next.corrections[0].nativeActions?.length===1);
+ assert.deepEqual(next.automatic[0].nativeActions,[a]);assert.deepEqual(next.automatic[0].pendingNativeActions,[b]);assert.equal(next.automatic[1].blocked,true);
+ assert.equal(createLocalNativeActionSnapshot(next.automatic,next.corrections).rows.find(r=>localNativeActionKey(r.owner)===localNativeActionKey(a)).target,corrected);
+ const changed=new Map(terms);changed.set('wafer','其他詞');assert.equal((await revalidatePendingLocalNativeActions({...input,terms:changed})).corrections,corrections);
+ assert.equal((await revalidatePendingLocalNativeActions({...input,doc:z.doc})).corrections,corrections);
+ assert.equal((await revalidatePendingLocalNativeActions({...input,current:()=>false})).automatic,automatic);
+ const wrong=[{...automatic[0],translation:'完全不同的譯文'}];assert.equal((await revalidatePendingLocalNativeActions({...input,automatic:wrong})).automatic,wrong);
+});

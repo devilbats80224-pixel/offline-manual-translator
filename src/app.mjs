@@ -2,7 +2,7 @@ import {projectLocalSopApproval} from './local-sop-approved-projection.mjs';
 import {holdStaleFallbackOwner,revokeStaleFallbackOwnerDrafts,staleFallbackOwnerDraft} from './current-fallback-owner-draft.mjs';
 import {readCurrentRitApprovedContextualMember} from './current-rit-approved-owner-split.mjs';
 import {localNativeActionKey} from './local-native-action-format.mjs';
-import {configureLocalNativeActionInventory,captureLocalNativeActionOwner} from './local-native-action-source.mjs';
+import {configureLocalNativeActionInventory,captureLocalNativeActionOwner,revalidatePendingLocalNativeActions} from './local-native-action-source.mjs';
 import {tagImagePipelineFailure,readImagePipelineFailure} from './ocr-first-failure.mjs';
 import {readProtectedNativePreparedArtifact} from './protected-native-prepared-artifact.mjs';
 import {nextStrictNativePreviewPreparation} from './strict-native-preview-preparation.mjs';
@@ -623,6 +623,44 @@ configureLocalNativeActionInventory(()=>{
  const value={automatic:automaticMemoryStoredBytes===serializeAutomaticMemory(automaticMemory)?automaticMemory:emptyLocalNativeRows,corrections:automaticMemoryBasis.corrections===serializeCorrections(corrections)?corrections:emptyLocalNativeRows};
  localNativeReadbackCache={identity,value};return value;
 });
+
+// Import transports approved owner metadata dormant. The ordinary original
+// document open path independently rebinds it before any model use. Serialize
+// only this rare CAS, never the actual native extraction or document jobs.
+let importedNativeReopenTail=Promise.resolve();
+function reactivateImportedNativeOwners(j){
+ if(fullSopOffline||memoryPending||!automaticMemoryBasis||!memoryOption.checkbox.checked||
+  ![...corrections,...automaticMemory].some(r=>r.pendingNativeActions?.some(a=>a.edition===j.doc?.fileDigest)))return Promise.resolve(false);
+ const doc=j.doc;
+ const work=async()=>{
+  const base=automaticMemory,manual=corrections,bytes=automaticMemoryStoredBytes,basis=automaticMemoryBasis,epoch=memoryEpoch,stamp=activeGlossary(j),terms=termsFor(j),profile=j.profile,initialCancelled=cancelled;
+  const live=()=>jobs.includes(j)&&j.doc===doc&&j.opening&&cancelled===initialCancelled&&!memoryPending&&memoryOption.checkbox.checked&&memoryEpoch===epoch&&automaticMemory===base&&corrections===manual&&automaticMemoryStoredBytes===bytes&&automaticMemoryBasis===basis&&j.profile===profile&&activeGlossary(j)===stamp&&termsFor(j)===terms;
+  if(!basis||!live())return false;
+  const scopes=[memoryScopeFor(j),fileCorrectionScope(scopeFor(j),doc.fileDigest)];
+  const verifyAuto=async({source,target,owner})=>{
+   const context=maintenanceRenderingContext(doc,owner.page-1,chamberScopeFor(j),documentMaintenanceFor(doc),j.cassetteFeedContext,j.automaticScope);
+   if(!live()||sourceConflictFor(source,j.docConsumables,terms))return false;
+   if(await verifyAutomaticRelation(source,target,terms,{...context,sourceOrdinal:owner.ordinals[0]})&&live())return true;
+   // Contextual automatic rows require independently reproducible, exact
+   // current reading using both current and bundled terms without inference.
+   for(const map of [terms,parseGlossary(defaultTerms(profile))]){
+    const result=await renderText(source,map,()=>{throw Error('Portable native owner verification never infers');},{...context,sourceOrdinal:owner.ordinals[0],allowSentenceRetry:false,allowInstructionRetry:false});
+    if(!live()||result.verifiedProcedure!==true||result.review||result.issue||result.untranslated||result.pageBoundRecovery||result.sourceOnlyCandidate||result.text!==target)return false;
+   }
+   return live();
+  };
+  const next=await revalidatePendingLocalNativeActions({doc,profile,terms,scopes,automatic:base,corrections:manual,current:live,verifyAuto});
+  if(!live()||next.automatic===base&&next.corrections===manual)return false;
+  const automatic=next.automatic===base?bytes:serializeAutomaticMemory(next.automatic),correctionBytes=next.corrections===manual?basis.corrections:serializeCorrections(next.corrections);
+  try{
+   const readback=await vettedMemory.save({automatic,corrections:correctionBytes},{allowed:live,expected:{automatic:bytes,corrections:basis.corrections,glossary:basis.glossary}});
+   if(readback?.data?.automatic!==automatic||readback?.data?.corrections!==correctionBytes||readback?.data?.glossary!==basis.glossary||!live())return false;
+   automaticMemory=next.automatic;automaticMemoryStoredBytes=automatic;corrections=next.corrections;
+   automaticMemoryBasis=Object.freeze({...basis,corrections:correctionBytes});localCache.clear();refreshMemory();queueFolderBackup();return true;
+  }catch{return false;}
+ };
+ const next=importedNativeReopenTail.then(work,work).catch(()=>false);importedNativeReopenTail=next;return next;
+}
 
 let memoryBootstrap=Promise.resolve(),memoryEpoch=0,memoryNeedsRetry=false,contextualBackfillSummary=null;
 function legacyVettedPayload(){
@@ -5282,6 +5320,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     j.automaticScope=detectAutomaticMemoryScopeForDocument(j.doc,j.profile);
     j.contextChamber=detectDocumentChamber(j.doc.sections,j.profile);
     j.cassetteFeedContext=cassetteFeedProcedureContext(j.doc.sections,j.doc.publicManual);
+    await reactivateImportedNativeOwners(j);
     const originalReading=!receipt.length&&!imageSections.length&&!repairs.length&&originalNativeReading(j.doc);
     if(originalReading){j.sections=originalReading;j.imageSections=[];j.repairs=[];j.glossary=j.imageGlossary=activeGlossary(j);j.originalOnlySource=j.doc;return j;}
     if(syntheticPublicParent){
