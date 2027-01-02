@@ -27,7 +27,8 @@ test('Yale exact portable reviewed image owner releases only the superseded sing
  const reading=app.slice(app.indexOf('const finished=j=>'),app.indexOf('function imageOnlyPreviewCurrent('));
  const ready=app.match(/const readyDocument=j=>[^\n]+/u)?.[0],save=app.slice(app.indexOf('function documentSaveAvailable('),app.indexOf('// The batch owns its entire lifetime'));
  assert.ok(ready&&save.includes('readyDocument(job)'));
- const saveAvailable=new Function('loading','queuedExport','independentBatchExport','running','activeBatch','syntheticPublic',reading+'\n'+ready+'\n'+save+'\nreturn documentSaveAvailable;')(false,null,null,null,null,false);
+ const nativePrep=app.slice(app.indexOf('function strictNativePreparationReady('),app.indexOf('function scheduleStrictNativePreviewPreparation('));
+ const saveAvailable=new Function('loading','queuedExport','independentBatchExport','running','activeBatch','syntheticPublic',nativePrep+'\n'+reading+'\n'+ready+'\n'+save+'\nreturn documentSaveAvailable;')(false,null,null,null,null,false);
  assert.equal(saveAvailable(job),false);
  const retire=(o={})=>retireCurrentWorkspaceArchiveImagePending({job,prior,workspace,current:()=>live,...o});
  assert.equal(retire({workspace:{...workspace}}),0,'copied workspace cannot retire reading');

@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import{createHash}from'node:crypto';import{createCanvas,loadImage}from'@napi-rs/canvas';
 import packs from '../src/public-draft-result-pack.json' with{type:'json'};
+import frameRecords from '../src/public-draft-first-preview.mjs';
 import sources from '../src/current-photo-source-reading-a1-third.json' with{type:'json'};
 import{readRecoveredReviewedPreviewPage}from'../src/recovered-reviewed-preview.mjs';
 import{readEarlyBundledDraft,readBundledCompletedVisualFrame}from'../src/reviewed-results-pack.mjs';
@@ -21,11 +22,13 @@ test('UIC exact current mixed source UI and preserved photos read back without n
  }
  assert.equal(readRecoveredReviewedPreviewPage(p,6).record.graphics.length,4,'previous completed sixth page unchanged');
 });
-test('UIC installed actual source and translated frames preserve each photographed control and every screenshot nontext pixel',async()=>{
+test('UIC historical and installed source frames retain original control/nontext evidence; retired frames cannot mount',async()=>{
  for(const [page,count]of cases){
   const q=readRecoveredReviewedPreviewPage(p,page),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),f=await readBundledCompletedVisualFrame(prior,page,{current:()=>true});
-  assert.ok(f?.current(),'actual installed UIC frame '+page);assert.equal(f.saveAuthority,false);assert.equal(f.graphicRows.length,count);assert.equal(H(f.after),q.record.afterSHA);
-  const ctxs=await Promise.all([f.before,f.after].map(async bytes=>{const i=await loadImage(Buffer.from(bytes)),c=createCanvas(i.width,i.height),ctx=c.getContext('2d');ctx.drawImage(i,0,0);return ctx;}));
+  let actual=f;
+  if(page<=4){assert.equal(f,null);assert.ok(!prior.completedFramePages.includes(page));const old=frameRecords.find(r=>r.edition===p.rawSHA&&r.page===page&&r.beforeSHA===q.record.beforeSHA&&r.afterSHA===q.record.afterSHA);assert.ok(old);assert.equal(old.paintAuthority,false);assert.equal(old.saveAuthority,false);actual={before:Buffer.from(old.before,'base64'),after:Buffer.from(old.after,'base64')};assert.equal(H(actual.before),q.record.beforeSHA);assert.equal(H(actual.after),q.record.afterSHA);assert.equal(q.record.graphics.length,count);}
+  else{assert.ok(f?.current(),'current installed UIC frame '+page);assert.equal(f.saveAuthority,false);assert.equal(f.graphicRows.length,count);assert.equal(H(f.after),q.record.afterSHA);}
+  const ctxs=await Promise.all([actual.before,actual.after].map(async bytes=>{const i=await loadImage(Buffer.from(bytes)),c=createCanvas(i.width,i.height),ctx=c.getContext('2d');ctx.drawImage(i,0,0);return ctx;}));
   for(const own of q.record.localGraphicReview.screenOwners){
    const [x,y,r,b]=own.sourceFrameBox,w=r-x,h=b-y,mask=new Uint8Array(w*h);
    for(const v of q.record.graphics.filter(x=>x.ownerXref===own.ownerXref)){

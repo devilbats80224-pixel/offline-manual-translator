@@ -5,6 +5,9 @@ import {createHash} from 'node:crypto';
 const H=x=>createHash('sha256').update(x).digest('hex');
 const files=Object.freeze(['package-lock.json','assets.sha256.json','src/engine-wasm-core.mjs','src/engine-worker.mjs','src/engine.mjs','src/mozilla-owner-batch.mjs','src/packed-resource.mjs','src/raw-figure-model-candidate.mjs','src/native-marian-source-encoder.mjs','src/bounded-source-sha.mjs']);
 const candidateFiles=Object.freeze(['src/mozilla-candidate-assets.json','src/engine-mozilla-core.mjs','src/mozilla-model-result.mjs','src/mozilla-literal-rebind.mjs','src/mozilla-operational-equivalence.mjs','scripts/fetch-mozilla-candidate.mjs']);
+const sharedFiles=Object.freeze(['src/current-fo13-figure-source.mjs','src/current-rit-exit-semantic-revision.mjs','src/approved-native-target-geometry.json']);
+const trainedPublicFiles=Object.freeze(['scripts/public-derived-model-release.mjs','src/trained-mozilla-public-release-assets.json']);
+const trainedNativeFiles=Object.freeze(['src/trained-mozilla-action-selection.mjs','src/trained-mozilla-native-session.mjs','src/trained-mozilla-native-paired-role.mjs','src/trained-mozilla-public-optical-role.mjs','src/trained-mozilla-product-authority.mjs','src/native-recovered-translation-authority.mjs','src/approved-native-group-source.mjs','src/approved-native-group-source-extent.json','src/portable-private-model.mjs','src/engine-trained-mozilla-core.mjs','scripts/trained-mozilla-local-build.mjs']);
 const previousEngineSHA='1d3cbd5f5f11ab18699b141bdee7b5f232b64fe895295cbd54b192eb1f462e47';
 const telemetryEngineSHA='fc29b25d55b5c561fa4bb6d8c112043a6c0ab670f7d2339319fed0bb64c2ec1f';
 const observationSHA='c38478da1813f67e946235fec05e5bc3bd15578a9eb89e7fdd5270a8234a16c4';
@@ -37,19 +40,23 @@ export async function anchorEngineCustody(root=new URL('../',import.meta.url)){
  const build=await read('build.mjs'),identity=build.match(/^const anchorEngineFiles=(.+);$/mu);
  const literals=list=>list.map(x=>"'"+x+"'").join(',');
  const bare='['+literals(files)+']',candidate='[...(mozilla?['+literals(candidateFiles)+']:[]),'+literals(files)+']';
- if(!identity||![bare,candidate].includes(identity[1]))throw Error('Anchor engine identity source changed');
- const hasCandidate=identity[1]===candidate;
+ const current='['+literals(sharedFiles)+',...(trainedPublic?['+literals(trainedPublicFiles)+']:[]),...(trainedNative?['+literals(trainedNativeFiles)+']:[]),...(mozilla?['+literals(candidateFiles)+']:[]),'+literals(files)+']';
+ if(!identity||![bare,candidate,current].includes(identity[1]))throw Error('Anchor engine identity source changed');
+ const isCurrent=identity[1]===current,hasCandidate=identity[1]===candidate||isCurrent;
+ // Current full public producer uses trainedPublic, trainedNative and mozilla.
+ // Keep the old diagnostic projection exact; a new model is not admitted by it.
+ const primaryFiles=isCurrent?[...sharedFiles,...trainedPublicFiles,...trainedNativeFiles,...candidateFiles,...files]:files;
  const proof=await read('src/anchor-retry-proof.mjs');
  const allowed=['provenEngine','reviewedChunkedEngine'].map(k=>proof.match(new RegExp("const "+k+"='([a-f0-9]{64})';","u"))?.[1]);
  if(allowed.some(x=>!x)||new Set(allowed).size!==2)throw Error('Anchor proof policy changed');
- const bytes=await Promise.all(files.map(x=>readFile(new URL(x,root))));
- const hashes=files.map((x,i)=>[x,H(bytes[i])]),engineStamp=stamp(hashes);
+ const hashes=await Promise.all(primaryFiles.map(async f=>[f,H(await readFile(new URL(f,root)))])),engineStamp=stamp(hashes);
  // The projection is strictly a source diagnostic. The current actual
  // engine must remain unapproved until real hosted model proof is reviewed.
- const old=exactTransportProjection(bytes[4].toString('utf8'),await read('src/local-model-request-observation.mjs'));
+ const old=exactTransportProjection(await read('src/engine.mjs'),await read('src/local-model-request-observation.mjs'));
  const projectedStamp=old?stamp(hashes.map(([f,h])=>[f,f==='src/engine.mjs'?H(old):h])):null;
  const approved=allowed.includes(engineStamp);
- const candidateStamp=hasCandidate?stamp([...(await Promise.all(candidateFiles.map(async f=>[f,H(await readFile(new URL(f,root)))]))),...hashes]):null;
+ const candidateScope=isCurrent?[...sharedFiles,...candidateFiles,...files]:[...candidateFiles,...files];
+ const candidateStamp=hasCandidate?stamp(await Promise.all(candidateScope.map(async f=>[f,H(await readFile(new URL(f,root)))]))):null;
  const candidateApproved=candidateStamp!==null&&allowed.includes(candidateStamp);
  return Object.freeze({engineStamp,approved,candidateStamp,candidateApproved,transportProjection:!!old&&allowed.includes(projectedStamp),projectedStamp,
   actualModelReplayRequired:!approved,requiredKnownRequests:25,requiredPositiveControls:1});

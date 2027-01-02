@@ -45,6 +45,6 @@ test('actual figure app keeps independent quality checks, primary-only provider 
  assert.match(image,/await renderText\(x\.text,terms,\(y,reason\)=>\{localFigureModel=true;return translateOnDemand\(y,halt\.signal,requestMeta\(figureArea,coverageContext,x,reason\),rawFigureAttempt\);\}/u);
  assert.match(image,/figureNumericDraftCurrent\(x\.text,guardDomainSenseDraft\(x\.text,rawDraft\)\);const screenedRaw=tr;[\s\S]+finishRawFigureCandidate\(rawFigureAttempt,\(\)=>tr===screenedRaw[\s\S]+regionIssues\(x\.text,tr\.text,true\)/u);
  assert.match(image,/finally\{if\(!early\)\{clearStagedFigurePreviews\(j\);if\(prefetch\)bodyFigureStageBuffers.delete\(prefetch\);\}closeRawFigureJob\(rawFigureJob\);if\(!early\)\{running=null;halt=null/u);
- assert.match(engine,/const generation=worker,send=\(\)=>call\('translate',\{text:t\},opts\?\.provenance\)/u);
- assert.match(worker,/\.translate\(data\.text\)/u);assert.match(wasm,/forced_eos_token_id:null,do_sample:false,num_beams:1/u);
+ assert.match(engine,/const generation=worker,send=\(\)=>call\('translate',\{text:t,\.\.\.\(trainedNative\?\{nativeScope\}:\{\}\)\},opts\?\.provenance\)/u);
+ assert.match(worker,/\.translate\(data\.text, data\.nativeScope===undefined\?undefined:\{nativeScope:data\.nativeScope\}\)/u);assert.match(wasm,/forced_eos_token_id:null,do_sample:false,num_beams:1/u);
 });

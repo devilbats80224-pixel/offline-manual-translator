@@ -58,3 +58,11 @@ test('Utah and Arizona raster lanes use exact local current cursor successor and
   await assert.rejects(()=>verifyCurrentCompleteRasterMountedFrame(a,{before:Buffer.from(f.before).toString('base64'),after:Buffer.from(f.before).toString('base64')},page),/actual mounted source\/target archive frame changed/);
  }
 });
+
+test('UIC exact source archive retains three current frames and explicitly refuses retired incomplete whole archive',async()=>{
+ const {readEarlyBundledDraft,readBundledCompletedVisualFrame}=await import('../src/reviewed-results-pack.mjs');
+ const p=packs.find(x=>x.id==='uic-kla-p7'),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
+ assert.deepEqual(prior.completedFramePages,[5,6,7]);await assert.rejects(readCurrentCompleteRasterArchive({sha:p.rawSHA,bytes:p.rawBytes,pages:p.pages}),/all exact current archive frames/);
+ for(const page of [1,2,3,4]){assert.ok(readRecoveredReviewedPreviewPage(p,page));assert.equal(await readBundledCompletedVisualFrame(prior,page,{current:()=>true}),null);}
+ for(const page of [5,6,7]){const f=await readBundledCompletedVisualFrame(prior,page,{current:()=>true});assert.ok(f?.current());assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);}
+});

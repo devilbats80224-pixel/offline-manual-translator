@@ -1,3 +1,4 @@
+import {exactReviewedOcrScriptBlock} from './packaged-reviewed-ocr.mjs';
 import {reviewedFixtureLocalRequest} from './reviewed-fixture-local-request.mjs';
 import {navigateToFixtureReady} from './fixture-ready-navigation.mjs';
 import {openUtility,setTestWorkflowState} from './open-advanced.mjs';
@@ -42,13 +43,7 @@ const html=await readFile('src/shell.html','utf8');
 // include the model; this fixture uses known text and measures OCR separately.
 async function readPackagedOcr(){
  const bytes=await readFile(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html');
- const tail=bytes.indexOf('data-resource="onnx/decoder_model_merged_quantized.onnx"');
- const close=bytes.indexOf('</script>',tail);
- const end=bytes.indexOf('<script type="text/plain" data-license="pdf-jbig2">',close);
- assert.ok(tail>0&&close>tail&&end>close,'the exact CI artifact must contain authentic OCR assets');
- const ocr=bytes.toString('utf8',close+'</script>'.length,end);
- for(const script of ['worker.js','core.js','eng.gz'])assert.ok(ocr.includes('data-ocr="'+script+'"'));
- return ocr;
+ return exactReviewedOcrScriptBlock(bytes);
 }
 const packagedOcr=fullOcr?await readPackagedOcr():'';
 const lite={name:'lite',setup(b){b.onResolve({filter:/^\.\/engine\.mjs$/},()=>({path:path.resolve('src/engine-lite.mjs')}));}};

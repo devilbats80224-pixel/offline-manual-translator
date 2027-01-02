@@ -1,3 +1,4 @@
+import {readCompletedNativePreviewFile} from '../src/pdf-preview-scope.mjs';
 import {currentArchiveFramesFixture} from './unmounted-current-visual-draft-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -215,8 +216,8 @@ test('actual export boundary distinguishes refused output types without changing
  // This ordinary native-output diagnostic fixture has no authenticated full SOP receiver.
  // Bind the actual current helper in its real unauthenticated state.
  const currentAuthenticatedPartialSopArchive=new Function('fullSopReceiver',app.slice(partialStart,partialEnd)+'return currentAuthenticatedPartialSopArchive;')(false);
- const make=new Function('reservePdfPreviewForSave','currentDocumentExport','corrections','running','halt','reviewedSingletonCompositionDiagnostic','prepareReviewedDamagedExportCover','fullSopOffline','__LITE__','authenticatedSopVisualArchiveEligible','currentCompleteArchiveFrames','currentAuthenticatedPartialSopArchive','$',app.slice(timingA,timingB)+app.slice(from,to)+'\nreturn exportResult;');
- const exportResult=make(()=>({ready:async()=>true,current:()=>true,release(){}}),currentDocumentExport,[],null,null,reviewedSingletonCompositionDiagnostic,prepareReviewedDamagedExportCover,true,false,job=>eligibleFullSopVisualArchive({job,prior:job.bundledDraftPrior,authenticated:false,defaults:false}),currentArchiveFramesFixture(app,{fullSopOffline:true}),currentAuthenticatedPartialSopArchive,id=>{assert.equal(id,'pdf-compare-stage');return {dataset:{}};});
+ const make=new Function('readCompletedNativePreviewFile','compareJob','reservePdfPreviewForSave','currentDocumentExport','corrections','running','halt','reviewedSingletonCompositionDiagnostic','prepareReviewedDamagedExportCover','fullSopOffline','__LITE__','authenticatedSopVisualArchiveEligible','currentCompleteArchiveFrames','currentAuthenticatedPartialSopArchive','$',app.slice(timingA,timingB)+app.slice(from,to)+'\nreturn exportResult;');
+ const exportResult=make(readCompletedNativePreviewFile,null,()=>({ready:async()=>true,current:()=>true,release(){}}),currentDocumentExport,[],null,null,reviewedSingletonCompositionDiagnostic,prepareReviewedDamagedExportCover,true,false,job=>eligibleFullSopVisualArchive({job,prior:job.bundledDraftPrior,authenticated:false,defaults:false}),currentArchiveFramesFixture(app,{fullSopOffline:true}),currentAuthenticatedPartialSopArchive,id=>{assert.equal(id,'pdf-compare-stage');return {dataset:{}};});
  const sentinel=Symbol('private'),good={blob:new Blob(['invented'])};
  for(const [value,stage] of [[null,'native-export-null-held'],[sentinel,'native-export-rejected-held'],[1,'native-export-invalid-held'],[good,'native-export-returned']]){
   const stages=[],doc={sections:[],renderComparison:true,export:async()=>value},job={doc,sections:[],imageSections:[]},generation={doc,current:()=>true};

@@ -51,5 +51,5 @@ test('native PDF build resolver refuses foreign legacy Office host imports and h
  const resolved=rule.fn({path:'./legacy-office-layout.mjs',resolveDir:p,importer:p+'layout.mjs'});assert.equal(resolved.path,p+'native-worker-legacy-office-unavailable.mjs');
  assert.ok(rule.fn({path:'./legacy-office-layout.mjs',resolveDir:p,importer:p+'pdf-native-worker.mjs'}).errors.length);
  const stub=await import('../src/native-worker-legacy-office-unavailable.mjs');assert.equal(stub.legacyOfficeOutputExtension('doc'),null);await assert.rejects(stub.openLegacyLayout(),/PDF worker/u);
- const recipe=await readFile(new URL('../build.mjs',import.meta.url),'utf8'),lo=recipe.indexOf('const nativeWorkerFiles='),hi=recipe.indexOf('if(new Set(nativeWorkerFiles)',lo);assert.ok(runInNewContext(recipe.slice(lo,hi)+'\nnativeWorkerFiles;').includes('src/native-worker-legacy-office-unavailable.mjs'));
+ const recipe=await readFile(new URL('../build.mjs',import.meta.url),'utf8'),lo=recipe.indexOf('const nativeWorkerFiles='),hi=recipe.indexOf('if(new Set(nativeWorkerFiles)',lo);assert.ok(runInNewContext(recipe.slice(lo,hi)+'\nnativeWorkerFiles;',{trainedPublic:false}).includes('src/native-worker-legacy-office-unavailable.mjs'));
 });

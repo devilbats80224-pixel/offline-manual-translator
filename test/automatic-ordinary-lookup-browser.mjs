@@ -1,3 +1,4 @@
+import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
@@ -14,7 +15,8 @@ try{
  browser=await (profile==='ios-webkit'?webkit:chromium).launch(profile==='ios-webkit'?{}:{executablePath:process.env.CHROME_PATH});
  for(const restricted of [false,true]){
  const ctx=await browser.newContext({...profile==='ios-webkit'?devices['iPhone 13']:profile==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
- await ctx.addInitScript(()=>{const send=Worker.prototype.postMessage;Worker.prototype.postMessage=function(m,...args){if(m?.type==='prepare'||m?.type==='translate'){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:m.type==='prepare'?true:m.text==='Safety check'?'安全檢查':'unverified word sequence'}})));return;}return send.call(this,m,...args);};});
+ await installFixtureTranslationReply(ctx);
+ await ctx.addInitScript(()=>{const send=Worker.prototype.postMessage;Worker.prototype.postMessage=function(m,...args){const reply=globalThis.fixtureTranslationReply(m,text=>text==='Safety check'?'安全檢查':'unverified word sequence');if(reply.handled){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:reply.value}})));return;}return send.call(this,m,...args);};});
  const requests=[];await ctx.route(/^https?:/u,async r=>{
   const req=r.request(),u=new URL(req.url());if(req.isNavigationRequest()&&req.url()===origin)return r.continue();
   requests.push(u.origin+u.pathname+'?'+u.searchParams.toString());

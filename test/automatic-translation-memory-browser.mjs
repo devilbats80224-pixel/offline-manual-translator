@@ -1,3 +1,4 @@
+import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
 import {setTestWorkflowProfile,setTestWorkflowState} from './open-advanced.mjs';
 import {namedCorrectionHeading} from '../src/translation-memory.mjs';
 import {expectedFixtureContextualKey} from './expected-fixture-contextual-key.mjs';
@@ -75,6 +76,7 @@ try{
  const c=await browser.newContext({...ios?devices['iPhone 13']:android?devices['Pixel 7']:{},serviceWorkers:'block'});
  const outside=[];
  await c.route(/^https?:/u,r=>{if(r.request().isNavigationRequest()&&r.request().url()===link)return r.continue();const url=new URL(r.request().url());outside.push({method:r.request().method(),origin:url.origin,path:url.pathname});return r.abort();});
+ await installFixtureTranslationReply(c);
  await c.addInitScript(slowInit=>{
   // This is the local-memory scenario. With the user's default public
   // lookup now on, aborting HTTP while claiming navigator.onLine=true
@@ -103,9 +105,9 @@ try{
   window.Worker=function(url,options){
    if(!options?.name?.startsWith('offline-translation'))return new Native(url,options);
    return {onmessage:null,onerror:null,terminate(){},postMessage(m){
-    if(m.type!=='prepare'&&typeof m.text==='string'&&m.text.includes('Once the etch is complete, transfer the wafers back into the cassette.'))window.syntheticVerifiedPhraseProviderCalls++;
-    const value=m.type==='prepare'?true:m.text==='Safety check'?'安全檢查':m.text==='Prepare the sample for inspection.'?'準備大學進行檢查。':m.text;
-    queueMicrotask(()=>this.onmessage?.({data:{type:'result',id:m.id,value}}));
+    const reply=globalThis.fixtureTranslationReply(m,text=>{if(typeof text==='string'&&text.includes('Once the etch is complete, transfer the wafers back into the cassette.'))window.syntheticVerifiedPhraseProviderCalls++;return text==='Safety check'?'安全檢查':text==='Prepare the sample for inspection.'?'準備大學進行檢查。':text;});
+    if(!reply.handled)throw Error('unexpected synthetic translation worker message');
+    queueMicrotask(()=>this.onmessage?.({data:{type:'result',id:m.id,value:reply.value}}));
    }};
   };
   window.Worker.prototype=Object.create(Native.prototype);

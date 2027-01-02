@@ -1,3 +1,4 @@
+import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
@@ -18,14 +19,14 @@ try{
  browser=await (profile==='ios-webkit'?webkit:chromium).launch(profile==='ios-webkit'?{}:{executablePath:process.env.CHROME_PATH});
  for(const mode of live?['live']:['success','offline','quota']){
   const ctx=await browser.newContext({...profile==='ios-webkit'?devices['iPhone 13']:profile==='android-chromium'?devices['Pixel 7']:{},acceptDownloads:true,serviceWorkers:'block'});
+  await installFixtureTranslationReply(ctx);
   await ctx.addInitScript(mode=>{
    // Deterministic local failing source, not an inference health assertion.
    // This tests actual packaged automatic egress, apply-to-draft and download.
    const send=Worker.prototype.postMessage;Worker.prototype.postMessage=function(m,...args){
-    if(m?.type==='prepare'||m?.type==='translate'){
-     const value=m.type==='prepare'?true:m.text==='Safety check'?'安全檢查':'unverified word sequence';
-     queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value}})));return;
-    }return send.call(this,m,...args);
+    const reply=globalThis.fixtureTranslationReply(m,text=>text==='Safety check'?'安全檢查':'unverified word sequence');
+    if(reply.handled){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:reply.value}})));return;}
+    return send.call(this,m,...args);
    };
    for(const key of ['paperflow.private-corrections.v1.enabled','paperflow.document-history.v1.enabled','paperflow.private-repeat.v1.enabled','paperflow.verified-public-catalog.v1.auto.enabled','paperflow.public-sentence-translation.v1.enabled'])localStorage.setItem(key,'off');
    if(mode==='quota')localStorage.setItem('paperflow.public-sentence-budget.v1',JSON.stringify({day:new Date().toISOString().slice(0,10),bytes:4999}));

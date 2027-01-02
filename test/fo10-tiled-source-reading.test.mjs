@@ -36,8 +36,8 @@ test('exact Fo10 source-only proof keeps completed target separate and admits se
  };
  const f=make();assert.ok(api.verifyFo10TiledCover(raw,f.section));f.section.units[2].tr=pin.groups[2].target;
  assert.ok(api.verifyFo10TiledCover(raw,f.section),'actual pinned source shape must not expire at independently committed target');
- const bindings={captureNativeItemOwnershipRowsForDocument:()=>new Map(),captureFo10TiledCoverSourceOwners:api.capture,requiresIndependentApprovedSourceRole,readAcceptedPageAssociation,readPositiveApprovedSense,printedNumericInvariant,translationIssues,admitsDomainSentence,conditionScreen,exactBrandOrder,acceptsApprovedEtchText,acceptsApprovedBrandText,projectRequiredTerminology};
- const actual=acceptedSource.slice(acceptedSource.indexOf('export function prepareAcceptedNativeBodyPage(')).replace('export function ','function ');
+ const bindings={issuedAcceptedNativeOccurrences:new WeakMap(),captureNativeItemOwnershipRowsForDocument:()=>new Map(),captureFo10TiledCoverSourceOwners:api.capture,requiresIndependentApprovedSourceRole,readAcceptedPageAssociation,readPositiveApprovedSense,printedNumericInvariant,translationIssues,admitsDomainSentence,conditionScreen,exactBrandOrder,acceptsApprovedEtchText,acceptsApprovedBrandText,projectRequiredTerminology};
+ const actual=acceptedSource.slice(acceptedSource.indexOf('export function prepareAcceptedNativeBodyPage('),acceptedSource.indexOf('// Native model references reuse')).replace('export function ','function ');
  const prepare=new Function(...Object.keys(bindings),actual+'return prepareAcceptedNativeBodyPage;')(...Object.values(bindings));
  const run=(f,blocked=()=>false)=>prepare({...f,current:()=>true,blocked,ordinals});
  const readings=run(f);assert.equal(readings.size,7);assert.equal(readings.get(f.section.units[2]).text,'清潔前');assert.equal(readings.get(f.section.units[3]).text,'清潔後');

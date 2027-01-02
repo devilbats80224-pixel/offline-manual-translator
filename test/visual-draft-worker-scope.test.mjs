@@ -42,7 +42,7 @@ test('real layout admission defers native worker for a private ordinary visual l
  const policy=new Function('visualLane','artworkControl','return '+expression('backgroundOrdinaryVisual'));
  assert.equal(policy(null,{nativeOrdinaryVisualDraftOverlay:true}),false,'caller flag cannot mint private visual lane');assert.equal(policy({},{}),false);assert.equal(policy({},{nativeOrdinaryVisualDraftOverlay:true}),true);
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
- let calls=[];const values={basePreviewOnly:false,fo17Start:[],explicitNative:null,normalChoice:null,checkedNativeReview:async()=>{calls.push('normal');return null;},previewPage:1,direct:true,allowHost:false,explicitSave:false,legacy:null,normalPreviewPending:false,scopedPreview:true,artworkControl:{},scopedDiagnostic:null,checkedScopedSave:async()=>{calls.push('scoped');return null;}};
+ let calls=[];const values={joinedFo13:null,basePreviewOnly:false,fo17Start:[],explicitNative:null,normalChoice:null,checkedNativeReview:async()=>{calls.push('normal');return null;},previewPage:1,direct:true,allowHost:false,explicitSave:false,legacy:null,normalPreviewPending:false,scopedPreview:true,artworkControl:{},scopedDiagnostic:null,checkedScopedSave:async()=>{calls.push('scoped');return null;}};
  const run=(name,backgroundOrdinaryVisual,parameters=values)=>new AsyncFunction('backgroundOrdinaryVisual',...Object.keys(parameters),'return '+expression(name))(backgroundOrdinaryVisual,...Object.values(parameters));
  assert.equal(await run('legacy',true),null);assert.equal(await run('scopedPending',true),null);assert.deepEqual(calls,[]);
  await run('legacy',false);await run('scopedPending',false);assert.deepEqual(calls,['normal','scoped']);

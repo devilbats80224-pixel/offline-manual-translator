@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import pack from '../src/reviewed-accepted-page-associations.json' with {type:'json'};
 import manuals from '../src/public-draft-result-pack.json' with {type:'json'};
 import {readAcceptedPageAssociation,acceptedReviewedContextualSeedsForPage} from '../src/reviewed-accepted-page-associations.mjs';
+import {isRetiredFo13FragmentAssociation} from '../src/current-fo13-figure-source.mjs';
 import {readExactAuthoredTailVariant} from '../src/exact-authored-tail-variant.mjs';
 import {verifyReviewedContextualSeedPageBindings} from '../src/private-contextual-reviewed-batch.mjs';
 const H=s=>createHash('sha256').update(s).digest('hex');
@@ -24,6 +25,8 @@ test('accepted pairs are globally deduplicated, origins unique, exact native cur
    const sources=historical[page-1].units.map(u=>u.orig).filter(u=>typeof u==='string'&&H(u)===seed.unitSha);
    assert.equal(new Set(sources).size,1);
    const q=readAcceptedPageAssociation({edition,page,kind:'body',source:sources[0]});
+   const retired=pack.pairs.find(p=>p.sourceSHA===seed.unitSha&&p.targetSHA===seed.targetSha&&isRetiredFo13FragmentAssociation(p));
+   if(retired){assert.equal(q,null);assert.equal(retired.origins[0].edition,edition);assert.equal(retired.origins[0].page,page);superseded++;continue;}
    assert.equal(q?.semanticCorrection,true);assert.equal(q.priorTargetSHA,seed.targetSha);
    assert.notEqual(q.targetSHA,seed.targetSha);assert.equal(H(q.translation),q.targetSHA);assert.equal(q.paintAuthority,false);superseded++;
   }

@@ -24,7 +24,7 @@ const cases=[
  ['kla-arizona-p15',4,29,'4dc4bc1d1932b8ad676e726f10ab3fb134857a797bbab5e83c2a67d198181766','132671bcfc0e9f61d22507616ee462105c9fa16ae07e6b85b5a3f6b0df7a297b',0],
  ['amat-p5000-arizona-pecvd',4,4,'23c3b7a4d94fe200a92debba7c493c317d1c741d8ce89cd194770b8f1c3cdc2a','e887913b2b2db4e5970393dc20dd4142fe6c7e91d592818121f9609e996c486f',0]
 ];
-test('authenticated full SOP uses all five independently reviewed current archive readings before alternate source/seed resolution',async()=>{
+test('authenticated full SOP uses current complete archive readings and refuses intentionally retired UIC pages',async()=>{
  const prepare=route.prepareAuthenticatedFullSopArchiveReading;assert.equal(typeof prepare,'function');
  for(const [id,page,ordinal,sourceSHA,targetSHA,pending] of cases){
   const p=packs.find(q=>q.id===id),args={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe},prior=readEarlyBundledDraft(args),{sections}=await readBundledNativeSkeleton(prior.lazySource,args);
@@ -38,7 +38,9 @@ test('authenticated full SOP uses all five independently reviewed current archiv
   assert.equal(overrides?.changed,0);
   const blocked=source=>Boolean(catalogConflict(source,catalog)||scopedLexicalConflict(source,lex));
   const env={job,prior,authenticated:true,defaults:true,ownerSession:false,overrides,blocked,current};
-  const proof=prepare(env);assert.ok(proof?.current(),id);assert.equal(proof.body.length,p.pages);assert.equal(proof.images.length,p.pages);assert.equal(H(proof.body[page-1].lines[ordinal]),sourceSHA);assert.equal(H(proof.body[page-1].result[ordinal]),targetSHA);
+  const proof=prepare(env);
+  if(id==='uic-kla-p7'){assert.equal(proof,null);assert.deepEqual(prior.completedFramePages,[5,6,7]);assert.equal(prior.paintAuthority,false);assert.equal(prior.saveAuthority,undefined);const {readBundledCompletedVisualFrame}=await import('../src/reviewed-results-pack.mjs');for(const n of [1,2,3,4])assert.equal(await readBundledCompletedVisualFrame(prior,n,{current:()=>true}),null);continue;}
+  assert.ok(proof?.current(),id);assert.equal(proof.body.length,p.pages);assert.equal(proof.images.length,p.pages);assert.equal(H(proof.body[page-1].lines[ordinal]),sourceSHA);assert.equal(H(proof.body[page-1].result[ordinal]),targetSHA);
   assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);
   const actualSourcePlan=archiveEligible=>captureRetainedDamagedSourceDraftPlan({doc:job.doc,prior,overrides,blocked,current,archiveEligible});
   const old=actualSourcePlan(()=>false);assert.ok(old?.current());assert.equal(old.archive(page),null,'old SOP route cannot select archive');

@@ -17,7 +17,7 @@ test('compact BOM, contextual emphasis and grouped source transitive sources cha
   'src/reconstructed-bom-omission-budget.mjs','src/public-reconstructed-body-reading.mjs','src/public-reconstructed-body-catalog.json','src/vendor-catalog-terms.mjs','src/pdf-contextual-emphasis.mjs','src/approved-domain-relations.mjs','src/protected-operational-relations.mjs','src/publisher-wipe-operation-relations.mjs','src/publisher-repeat-relations.mjs','src/native-raised-degree-groups.mjs','src/ocr-coverage.mjs','src/source-graphic-inventory.mjs'];
  async function version(opaque,modified){
   const source='(async()=>{'+packager.slice(first,last)+'return nativeWorkerVersion;})()';
-  return runInNewContext(source,{nativeWorkerBuild:true,nativeOpaqueReview:opaque,createHash,
+  return runInNewContext(source,{nativeWorkerBuild:true,trainedPublic:false,nativeOpaqueReview:opaque,createHash,
    readFile:async path=>path===modified?(await text(path))+'\n// exact mutation':text(path)});
  }
  for(const opaque of [false,true]){

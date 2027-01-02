@@ -80,7 +80,7 @@ test('new printed measured supplies, tool identity and complete heading are sepa
   assert.equal(await getAutomaticTranslation(stored,'fab:amat-p5000-pecvd',s,()=>true),null);
   assert.equal(await prepareNativeTypedOccurrence(fixture({source:s,foreignX:100}).args),null);
  }
- const measured=samples[0];assert.equal(printedNumericInvariant(measured[0],measured[1].replace('）， ','），')).exact,false,'do not weaken ambiguous comma/decimal parser');assert.equal(printedNumericInvariant(measured[0],measured[1].replace('25/包','52/包')).exact,false);
+ const measured=samples[0];assert.equal(printedNumericInvariant(measured[0],measured[1].replace('）， ','），')).exact,true,'space after punctuation does not alter printed numeric identity');assert.equal(printedNumericInvariant(measured[0],measured[1].replace('25/包','52/包')).exact,false);
  assert.equal(printedNumericInvariant(measured[0],measured[1].replace('公升','毫升')).exact,false);
  assert.equal(printedNumericInvariant('25/pk','25/包').exact,false,'unknown isolated abbreviation does not gain a count role');
  assert.equal(readNativeTypedRole('7 packs of 8” x 10” wipers (25/pk), 2.0 gallons of solvent'),null);

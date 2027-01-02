@@ -34,7 +34,7 @@ try{
   const send=Worker.prototype.postMessage;
   Worker.prototype.postMessage=function(m,...a){
    if(m?.type==='prepare'){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:true}})));return;}
-   if(m?.type==='translate'){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:m.text==='Safety check'?'安全檢查':'unverified word sequence'}})));return;}
+   if(m?.type==='translate'){const text=m.text==='Safety check'?'安全檢查':'unverified word sequence',value=Object.hasOwn(m,'nativeScope')?{text,exactNativeAction:false}:text;queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value}})));return;}
    return send.call(this,m,...a);
   };
  });

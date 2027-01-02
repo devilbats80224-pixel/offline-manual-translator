@@ -28,7 +28,7 @@ test('formal actual recipe reuses all 51 exact retained reading editions without
  const sf=script.indexOf('const lock='),end=script.indexOf('const auditedLegacyRecipe=',sf);
  const nativeSerif=await verifiedPackagerSerifIdentity(script,readFile);
  const codec=await readFile('node_modules/pdfjs-dist/wasm/jbig2.wasm');
- const buildRecipe=await new Function('lite','mozilla','syntheticPublic','codec','nativeSerif','legacyOfficePins','legacyXlsCfbPins','readFile','createHash','build','return (async()=>{'+script.slice(sf,end)+'return recipe;})()')(false,false,false,codec,nativeSerif,legacyOfficePins,legacyXlsCfbPins,readFile,createHash,build);
+ const buildRecipe=await new Function('lite','trainedNative','trainedPublic','mozilla','syntheticPublic','codec','nativeSerif','legacyOfficePins','legacyXlsCfbPins','readFile','createHash','build','return (async()=>{'+script.slice(sf,end)+'return recipe;})()')(false,false,false,false,false,codec,nativeSerif,legacyOfficePins,legacyXlsCfbPins,readFile,createHash,build);
  assert.match(buildRecipe,/^[a-f0-9]{64}$/);
  assert.ok(script.indexOf('const recipe=')<script.indexOf('const out=await build({entryPoints:'));
  // Use the real build's inert edition transport. The previous test put

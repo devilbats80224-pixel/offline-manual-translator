@@ -21,9 +21,14 @@ const repackedDoc=await PDFDocument.load(pdf);repackedDoc.setTitle('Alternate PD
 const repacked=Buffer.from(await repackedDoc.save());assert.notEqual(Buffer.compare(pdf,repacked),0);
 
 const html=await readFile(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html');
-const encoder=html.indexOf('data-resource="onnx/encoder_model_quantized.onnx"');
-const cut=encoder+8*1024*1024;
-assert.ok(encoder>0&&cut<html.indexOf('data-resource="onnx/decoder_model_merged_quantized.onnx"'));
+// Derive the interrupted transport from the actual selected package's
+// model resource, not the retired Marian/ONNX-only resource names.
+const marker=name=>'<script type="application/octet-stream" data-resource="'+name+'"',modelName=html.indexOf(marker('mozilla-model'))>=0?'mozilla-model':'onnx/encoder_model_quantized.onnx',nextName=modelName==='mozilla-model'?'mozilla-lex':'onnx/decoder_model_merged_quantized.onnx';
+const modelAt=html.indexOf(marker(modelName)),contentAt=html.indexOf('>',modelAt)+1,chunkEnd=html.indexOf('</script>',contentAt),nextAt=html.indexOf(marker(nextName));
+assert.ok(modelAt>0&&contentAt>modelAt&&chunkEnd>contentAt&&nextAt>chunkEnd,'current packaged model and later required asset');
+const cut=contentAt+Math.floor((chunkEnd-contentAt)/2);
+assert.ok(cut>contentAt&&cut<chunkEnd&&cut<nextAt,'actual partial model chunk, later asset not yet received');
+const modelSelector='script[data-resource="'+modelName+'"]',nextSelector='script[data-resource="'+nextName+'"]';
 function aliasCount(){
  const k='paperflow.private-repeat.v1',e=localStorage.getItem('paperflow.private-repeat-cleared.v1'),r=JSON.parse(localStorage.getItem(k+(e?':'+e:''))??'null');
  return (r?.rows??[]).reduce((n,x)=>n+(x.aliases?.length??0),0);
@@ -58,13 +63,13 @@ try{
 
  const frame=host.frames().find(f=>f.url()===base+'/model');
  assert.ok(frame);
- await frame.waitForFunction(()=>document.querySelector('script[data-resource="onnx/encoder_model_quantized.onnx"]')?.textContent.length>1_000_000,null,{timeout:18000});
+ await frame.waitForFunction(selector=>document.querySelector(selector)?.textContent.length>0,modelSelector,{timeout:18000});
  await app.locator('#file').setInputFiles({name:'new-local-prose.pdf',mimeType:'application/pdf',buffer:pdf},{timeout:18000});
- // Force the exact failure window: the first ONNX element is present but
+ // Force the exact failure window: the first model element is present but
  // incomplete, the second is absent, and PDF processing has requested a model.
  await expect.poll(()=>frame.evaluate(()=>globalThis.offlineOwners>0||document.querySelector('#status')?.dataset.enginePhase==='waiting-for-package'),{timeout:18000}).toBe(true);
- assert.equal(await frame.evaluate(()=>!document.querySelector('script[data-resource="onnx/decoder_model_merged_quantized.onnx"]')),true);
- assert.equal(await frame.evaluate(()=>globalThis.offlineOwners),0,'model must not start while the HTTP stream is paused inside embedded ONNX');
+ assert.equal(await frame.evaluate(selector=>!document.querySelector(selector),nextSelector),true);
+ assert.equal(await frame.evaluate(()=>globalThis.offlineOwners),0,'model must not start while the HTTP stream is paused inside embedded model bytes');
  reply.end(html.subarray(cut));
  await expect(app.locator('#results [data-side=translation]').first()).toContainText(/貓.*牛奶/u,{timeout:45000});
  await expect(app.locator('#pdf-compare-stage')).toHaveAttribute('data-ready','true',{timeout:15000});
@@ -83,7 +88,7 @@ try{
   const n=await c.newPage();
   await n.goto(base+'/model',{waitUntil:'commit'});
   await n.locator('#status').waitFor({state:'attached',timeout:18000});
-  await n.waitForFunction(()=>document.querySelector('script[data-resource="onnx/encoder_model_quantized.onnx"]')?.textContent.length>1_000_000,null,{timeout:18000});
+  await n.waitForFunction(selector=>document.querySelector(selector)?.textContent.length>0,modelSelector,{timeout:18000});
   await n.locator('#file').setInputFiles({name:'truncated-package.pdf',mimeType:'application/pdf',buffer:truncated});
   await expect(n.locator('#status')).toHaveAttribute('data-repeat-visual-gate','waiting',{timeout:18000});
   await expect(n.locator('#status')).toHaveAttribute('data-engine-phase','waiting-for-package',{timeout:18000});
@@ -94,7 +99,7 @@ try{
   catch(error){
    // Closed state-only diagnostics: distinguish parser closure from
    // incomplete network receipt, without logging document/model contents.
-   console.log(JSON.stringify({stage:'truncated-package-state',...await n.evaluate(()=>({readyState:document.readyState,marker:!!document.querySelector('template[data-translation-assets-ready]'),decoderPresent:!!document.querySelector('script[data-resource="onnx/decoder_model_merged_quantized.onnx"]'),workers:globalThis.offlineOwners}))}));
+   console.log(JSON.stringify({stage:'truncated-package-state',...await n.evaluate(selector=>({readyState:document.readyState,marker:!!document.querySelector('template[data-translation-assets-ready]'),laterRequiredModelAssetPresent:!!document.querySelector(selector),workers:globalThis.offlineOwners}),nextSelector)}));
    throw error;
   }
   assert.equal(await n.evaluate(()=>globalThis.offlineOwners),0);
@@ -104,7 +109,7 @@ try{
   const valid=await c.newPage();
   await valid.goto(base+'/model',{waitUntil:'commit'});
   await valid.locator('#status').waitFor({state:'attached',timeout:18000});
-  await valid.waitForFunction(()=>document.querySelector('script[data-resource="onnx/encoder_model_quantized.onnx"]')?.textContent.length>1_000_000,null,{timeout:18000});
+  await valid.waitForFunction(selector=>document.querySelector(selector)?.textContent.length>0,modelSelector,{timeout:18000});
   await valid.locator('#file').setInputFiles({name:'metadata-only-variant.pdf',mimeType:'application/pdf',buffer:repacked});
   await expect(valid.locator('#status')).toHaveAttribute('data-repeat-visual-gate','waiting',{timeout:18000});
   assert.equal(await valid.evaluate(()=>globalThis.offlineOwners),0);

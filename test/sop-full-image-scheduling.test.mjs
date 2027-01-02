@@ -63,7 +63,7 @@ test('actual OCR session waits for the full offline package and never creates a 
 });
 
 test('actual Save button and reservation admit only the OCR-ready zero-native draft without changing native completion',async()=>{
- const rules=part('const finished=','const hasSourceReviewedRaster=')+part('const readyDocument=','async function saveRepeat(');
+ const rules=part('function strictNativePreparationReady(','function scheduleStrictNativePreviewPreparation(')+part('const finished=','const hasSourceReviewedRaster=')+part('const readyDocument=','async function saveRepeat(');
  const button=source.split('\n').find(x=>x.includes("$('save').disabled=")).split(';')[0];
  const reservation=part('function documentSaveAvailable(','function setButtons()');
  // Actual predicates and ordinary reservation; the real packaged lane

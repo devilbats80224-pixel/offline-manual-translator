@@ -22,10 +22,10 @@ test('every logical source module invalidates the actual worker stamp and is sea
  const first=packager.indexOf('const nativeWorkerFiles='),last=packager.indexOf('const nativePdfWorker=',first);
  const sf=packager.indexOf('const semanticFiles='),sl=packager.indexOf('const domainRecipeSources=',sf);
  assert.ok(first>=0&&last>first&&sf>=0&&sl>sf);
- const semantic=runInNewContext(packager.slice(sf,sl)+'\nsemanticFiles;');
+ const semantic=runInNewContext(packager.slice(sf,sl)+'\nsemanticFiles;',{trainedNative:false,trainedPublic:false});
  for(const opaque of [false,true]){
   const version=changed=>runInNewContext('(async()=>{'+packager.slice(first,last)+'return nativeWorkerVersion;})()',{
-   nativeWorkerBuild:true,nativeOpaqueReview:opaque,mozilla:false,createHash,
+   nativeWorkerBuild:true,trainedPublic:false,nativeOpaqueReview:opaque,mozilla:false,createHash,
    readFile:changedRead(changed)
   });
   const before=await version(null);
@@ -39,13 +39,13 @@ test('every logical source module invalidates the actual worker stamp and is sea
 test('reviewed singleton style and actual native-resource dependencies invalidate worker and full/lite semantic recipes',async()=>{
  const packager=await file('build.mjs'),wf=packager.indexOf('const nativeWorkerFiles='),wl=packager.indexOf('const nativePdfWorker=',wf),sf=packager.indexOf('const semanticFiles='),sl=packager.indexOf('const domainRecipeSources=',sf),rf=packager.indexOf('const portions='),rl=packager.indexOf('const auditedLegacyRecipe=',rf);
  assert.ok(wf>=0&&wl>wf&&sf>=0&&sl>sf&&rf>sl&&rl>rf);
- const semantic=runInNewContext(packager.slice(sf,sl)+'\nsemanticFiles;'),worker=runInNewContext(packager.slice(wf,packager.indexOf('const nativeWorkerVersion=',wf))+'\nnativeWorkerFiles;');
+ const semantic=runInNewContext(packager.slice(sf,sl)+'\nsemanticFiles;'),worker=runInNewContext(packager.slice(wf,packager.indexOf('const nativeWorkerVersion=',wf))+'\nnativeWorkerFiles;',{trainedPublic:false});
  const names=['native-rect-vector-source','native-disjoint-icc-raster-source','pdf-native-row-span-pilot','pdf-preserved-raster-resource-closure','pdf-image-bounds','native-paragraph-physical-source','native-reviewed-singleton-effective-style','native-original-resource-preservation','pdf-native-scoped-omission','pdf-native-resource-witness','rotated-native-frame','native-reviewed-singleton-wire','native-reviewed-singleton-worker-source','native-reviewed-singleton-carrier','native-generic-page-paint','native-generic-stamped-page-verification','native-generic-target-tile','native-generic-commit-collector','pdf-native-scoped-layout','native-logical-role-physical-candidate','native-straight-alpha-png','native-authored-color-witness','native-reviewed-fixed-bytes','reviewed-pair-bundled','reviewed-pair-index','reviewed-pair-app-bridge','native-logical-role-page-omission','native-reviewed-damaged-physical-source','native-logical-role-clip-geometry','logical-role-source-pins','verified-corpus-terms','layout-report'];
  const read=changedRead;
- const workerVersion=(changed,opaque)=>runInNewContext('(async()=>{'+packager.slice(wf,wl)+'return nativeWorkerVersion;})()',{nativeWorkerBuild:true,nativeOpaqueReview:opaque,mozilla:false,createHash,readFile:read(changed)});
+ const workerVersion=(changed,opaque)=>runInNewContext('(async()=>{'+packager.slice(wf,wl)+'return nativeWorkerVersion;})()',{nativeWorkerBuild:true,trainedPublic:false,nativeOpaqueReview:opaque,mozilla:false,createHash,readFile:read(changed)});
  // Execute the actual list/recipe expression for both semantic modes;
  // unrelated dynamic approved-domain source values remain invariant.
- const semanticVersion=async(changed,lite)=>{const readFile=read(changed),nativeSerif=await verifiedPackagerSerifIdentity(packager,readFile);return runInNewContext('(async()=>{'+packager.slice(sf,sl)+packager.slice(rf,rl)+'return recipe;})()',{lite,mozilla:false,codec:[],lock:'fixed-lock',ocrAssets:[],domainRecipeSources:new Map(),createHash,readFile,nativeSerif,...await officePinInputs(packager,readFile)});};
+ const semanticVersion=async(changed,lite)=>{const readFile=read(changed),nativeSerif=await verifiedPackagerSerifIdentity(packager,readFile);return runInNewContext('(async()=>{'+packager.slice(sf,sl)+packager.slice(rf,rl)+'return recipe;})()',{lite,trainedNative:false,trainedPublic:false,mozilla:false,codec:[],lock:'fixed-lock',ocrAssets:[],domainRecipeSources:new Map(),createHash,readFile,nativeSerif,...await officePinInputs(packager,readFile)});};
  const bases=await Promise.all([workerVersion(null,false),workerVersion(null,true),semanticVersion(null,false),semanticVersion(null,true)]);
  for(const name of names){
   const source='src/'+name+'.mjs';
@@ -67,12 +67,12 @@ test('reviewed singleton style and actual native-resource dependencies invalidat
 
 test('Office extraction, association and adaptive proof edits invalidate the appropriate current recipes',async()=>{
  const packager=await file('build.mjs'),wf=packager.indexOf('const nativeWorkerFiles='),wl=packager.indexOf('const nativePdfWorker=',wf),sf=packager.indexOf('const semanticFiles='),sl=packager.indexOf('const domainRecipeSources=',sf),rf=packager.indexOf('const portions='),rl=packager.indexOf('const auditedLegacyRecipe=',rf);
- const semantic=runInNewContext(packager.slice(sf,sl)+'\nsemanticFiles;'),worker=runInNewContext(packager.slice(wf,packager.indexOf('const nativeWorkerVersion=',wf))+'\nnativeWorkerFiles;');
+ const semantic=runInNewContext(packager.slice(sf,sl)+'\nsemanticFiles;'),worker=runInNewContext(packager.slice(wf,packager.indexOf('const nativeWorkerVersion=',wf))+'\nnativeWorkerFiles;',{trainedPublic:false});
  const names=['office-source','office-style-alignment','translation-time-association','native-adaptive-authored-font','native-ordinary-primary-adaptive-source','pdf-adaptive-paragraph-carrier','pdf-adaptive-paragraph-style','pdf-paragraph-reflow','native-recovered-line-matching','immutable-adaptive-resource-catalog','adaptive-preview-source-session','adaptive-transparent-renderer-receipts','immutable-original-preservation-catalog','logical-role-source','native-recovered-overlap-optical','pdf-adaptive-disjoint-source-cohort','pending-verified-association','pdf-native-final-lifecycle'],preview='office-original-preview';
  const reads=new Map(),cached=async(path,encoding)=>{const key=path+'\0'+encoding;if(!reads.has(key))reads.set(key,actualRead(path,encoding));return reads.get(key);};
  const mutate=(changed,edit)=>async(path,encoding)=>{const v=await cached(path,encoding);if(changed!==path)return v;const text=typeof v==='string'?v:v.toString('utf8'),next=edit?edit(text):text+'\n// synthetic source change';assert.ok(next!==text,'mutation must reach current source '+path);return typeof v==='string'?next:Buffer.from(next);};
- const workerVersion=(readFile,opaque)=>runInNewContext('(async()=>{'+packager.slice(wf,wl)+'return nativeWorkerVersion;})()',{nativeWorkerBuild:true,nativeOpaqueReview:opaque,mozilla:false,createHash,readFile});
- const semanticVersion=async(readFile,lite)=>{const nativeSerif=await verifiedPackagerSerifIdentity(packager,readFile);return runInNewContext('(async()=>{'+packager.slice(sf,sl)+packager.slice(rf,rl)+'return recipe;})()',{lite,mozilla:false,codec:[],lock:'fixed-lock',ocrAssets:[],domainRecipeSources:new Map(),createHash,readFile,nativeSerif,...await officePinInputs(packager,readFile)});};
+ const workerVersion=(readFile,opaque)=>runInNewContext('(async()=>{'+packager.slice(wf,wl)+'return nativeWorkerVersion;})()',{nativeWorkerBuild:true,trainedPublic:false,nativeOpaqueReview:opaque,mozilla:false,createHash,readFile});
+ const semanticVersion=async(readFile,lite)=>{const nativeSerif=await verifiedPackagerSerifIdentity(packager,readFile);return runInNewContext('(async()=>{'+packager.slice(sf,sl)+packager.slice(rf,rl)+'return recipe;})()',{lite,trainedNative:false,trainedPublic:false,mozilla:false,codec:[],lock:'fixed-lock',ocrAssets:[],domainRecipeSources:new Map(),createHash,readFile,nativeSerif,...await officePinInputs(packager,readFile)});};
  const baselines=[];
  for(const mode of [false,true])baselines.push([await workerVersion(cached,mode),await semanticVersion(cached,mode)]);
  for(const name of [...names,preview]){

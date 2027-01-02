@@ -1,14 +1,15 @@
+import {currentMountedPreparedNativePreviewFile} from '../src/pdf-preview-scope.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
 function eligible(job,partial,fullSopOffline=true){
  const start=app.indexOf('function ordinaryVisualCompletionEligible('),end=app.indexOf('function publishOrdinaryVisualCompletion(',start);
- return new Function('j','partial','fullSopOffline',`
+ return new Function('j','partial','fullSopOffline','currentMountedPreparedNativePreviewFile',`
  const jobs=[j],syntheticPublic=false,__LITE__=false,loading=false,ordinaryMultiFileAdmission=false,cancelled=false;
  const $=()=>({checked:false}),activeGlossary=()=>j.glossary,retainedPreviewIncludes=()=>true,ordinaryCommittedPageReady=()=>true,currentAuthenticatedPartialSopArchive=()=>partial;
  ${app.slice(start,end)}
- return ordinaryVisualCompletionEligible(j);`)(job,partial,fullSopOffline);
+ return ordinaryVisualCompletionEligible(j);`)(job,partial,fullSopOffline,currentMountedPreparedNativePreviewFile);
 }
 test('authenticated partial SOP automatically admits the existing ordinary page producer, not manual page selection',()=>{
  const job={glossary:'current',doc:{renderComparison(){},sections:Array.from({length:7},(_,i)=>({p:i+1}))}},partial={archivePages:[1,2,3,4,5,7],heldPages:[6]};

@@ -1,3 +1,4 @@
+import {usesPrivatePortableModel} from '../src/portable-private-model.mjs';
 import {requestMeta} from '../src/local-model-request-observation.mjs';
 import assert from 'node:assert/strict';import test from 'node:test';import {readFile} from 'node:fs/promises';import {filterRelationRows,groupRelationRows,relationProcesses,profileGlossaryRelationRows} from '../src/relation-browser.mjs';import {reviewedCorpusRelationRows} from '../src/verified-corpus-terms.mjs';
 test('relation search shows exact paired words and their distinct context only',()=>{
@@ -38,7 +39,7 @@ test('ordinary entry has no separate pair tool or visible engine check, and prim
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('let engineDiagnostic=null;'),b=app.indexOf('async function translateOnDemand',a);assert.ok(a>=0&&b>a);
  const make=bad=>{
   const values=new Map(),nodes=new Map(),calls=[];const $=id=>{if(!nodes.has(id))nodes.set(id,{dataset:{},hidden:true});return nodes.get(id);};
-  const start=new Function('$','localStorage','fullSopOffline','contextualSopReceiver','__LITE__','openEngine','openPackagedEngine','status','calls','bad','requestMeta','let session=null,engineBoot=null;'+app.slice(a,b)+';return ensureEngine;')($,{setItem(k,v){values.set(k,v);}},false,false,false,null,async()=>{calls.push('boot');if(!bad&&calls.length===1)throw new DOMException('fictional-private-path','TimeoutError');return {translate(s){calls.push(s);return bad?'': '安全檢查';},close(){calls.push('close');}};},()=>{},calls,bad,requestMeta);
+  const start=new Function('$','localStorage','fullSopOffline','contextualSopReceiver','__LITE__','openEngine','openPackagedEngine','status','calls','bad','requestMeta','usesPrivatePortableModel','let session=null,engineBoot=null;'+app.slice(a,b)+';return ensureEngine;')($,{setItem(k,v){values.set(k,v);}},false,false,false,null,async()=>{calls.push('boot');if(!bad&&calls.length===1)throw new DOMException('fictional-private-path','TimeoutError');return {translate(s){calls.push(s);return bad?'': '安全檢查';},close(){calls.push('close');}};},()=>{},calls,bad,requestMeta,usesPrivatePortableModel);
   return {start,values,nodes,calls};
  };
  const recovered=make(false);await recovered.start();assert.deepEqual(recovered.calls,['boot','boot','Safety check']);const diagnostic=JSON.parse([...recovered.values.values()][0]);assert.equal(diagnostic.recovery,'recovered');assert.equal(diagnostic.error,'timeout');assert.doesNotMatch(JSON.stringify(diagnostic),/fictional-private-path|Safety check/u);

@@ -18,7 +18,7 @@ async function buildIdentity(lite,overrides={},syntheticPublic=false,officePins=
  const read=packagerFixtureRead(overrides),nativeSerif=await verifiedPackagerSerifIdentity(packager,read);
  const recipe=runInNewContext('(async()=>{'+packager.slice(first,last)+'return recipe;})()',{
   readFile:read,
-  createHash,build,RegExp,lite,syntheticPublic,mozilla:false,codec:{length:7},lock:{},ocrAssets:{},nativeSerif,...officePins
+  createHash,build,RegExp,lite,syntheticPublic,trainedNative:false,trainedPublic:false,mozilla:false,codec:{length:7},lock:{},ocrAssets:{},nativeSerif,...officePins
  });
  return await recipe;
 }
@@ -199,4 +199,9 @@ test('exact retained original visual literal catalogue and source validator both
   const before=await buildIdentity(lite);
   for(const path of paths)assert.notEqual(await buildIdentity(lite,{[path]:(await files(path))+'\n '}),before,path);
  }
+});
+
+test('native BMP decode semantics invalidate full and lite release identity',async()=>{
+ const file='src/local-bmp-image.mjs',source=await files(file);
+ for(const lite of [false,true])assert.notEqual(await buildIdentity(lite),await buildIdentity(lite,{[file]:source+'\n// independently changed decoder semantics'}));
 });

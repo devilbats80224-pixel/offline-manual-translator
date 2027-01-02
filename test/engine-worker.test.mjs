@@ -10,8 +10,10 @@ import {defaultTerms} from '../src/glossary.mjs';
 import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
 import {guardDomainSenseDraft} from '../src/domain-candidate-admission.mjs';
 import {translationIssues} from '../src/translation-quality.mjs';
+import {getPrivatePortableModel,usesPrivatePortableModel} from '../src/portable-private-model.mjs';
+import {trainedMozillaNativeScope,resolveTrainedMozillaResult} from '../src/trained-mozilla-product-authority.mjs';
 
-function context(webKit=false,{holdFallback=false,reopened=false,observe=false,engineSource=null}={}){
+function context(webKit=false,{holdFallback=false,reopened=false,observe=false,engineSource=null,trainedNative=false}={}){
  const events={},workers=[],revoked=[],timers=new Map();let nextTimer=0;
  const url={createObjectURL:()=> 'blob:offline',revokeObjectURL:x=>revoked.push(x)};
  class WorkerStub{
@@ -24,10 +26,10 @@ function context(webKit=false,{holdFallback=false,reopened=false,observe=false,e
  const doc={querySelectorAll:()=>[el],querySelector:()=>({textContent:'worker fixture'})};
  const src=engineSource??readFileSync(new URL('../src/engine.mjs',import.meta.url),'utf8');
  const observationSource=readFileSync(new URL('../src/local-model-request-observation.mjs',import.meta.url),'utf8').replace(/^export /gmu,'');
- const srcForTest=observationSource+'\n'+src.replace("import {recordLocalModelRequest} from './local-model-request-observation.mjs';",'').replace("import {recordLocalModelRequest,recordRawFigureModelMemo} from './local-model-request-observation.mjs';",'').replace("import {recordLocalModelRequest,recordRawFigureModelMemo,recordLocalModelBatchDispatch} from './local-model-request-observation.mjs';",'').replace("import {prepareRawFigureWorkerCandidate,invalidateRawFigureGeneration} from './raw-figure-model-candidate.mjs';",'').replace("import {decodePackedResource,packedResources} from './packed-resource.mjs';",'').replace(/^export (?:async )?(?=(?:const|function) )/gmu,m=>m.replace('export ','')).replace("await import('./engine-wasm-core.mjs')",'await loadCore()')+'\n({openEngine,createAuxiliaryEngine,readObservation:()=>globalThis.__readLocalModelRequests?.()});';
+ const srcForTest=observationSource+'\n'+src.replace("import {trainedMozillaNativeScope,resolveTrainedMozillaResult} from './trained-mozilla-product-authority.mjs';",'').replace("import {getPrivatePortableModel,usesPrivatePortableModel} from './portable-private-model.mjs';",'').replace("import {recordLocalModelRequest} from './local-model-request-observation.mjs';",'').replace("import {recordLocalModelRequest,recordRawFigureModelMemo} from './local-model-request-observation.mjs';",'').replace("import {recordLocalModelRequest,recordRawFigureModelMemo,recordLocalModelBatchDispatch} from './local-model-request-observation.mjs';",'').replace("import {prepareRawFigureWorkerCandidate,invalidateRawFigureGeneration} from './raw-figure-model-candidate.mjs';",'').replace("import {decodePackedResource,packedResources} from './packed-resource.mjs';",'').replace(/^export (?:async )?(?=(?:const|function) )/gmu,m=>m.replace('export ','')).replace("await import('./engine-wasm-core.mjs')",'await loadCore()')+'\n({openEngine,createAuxiliaryEngine,readObservation:()=>globalThis.__readLocalModelRequests?.()});';
  let fallbackStarts=0,fallbackDisposals=0,fallbackProgress,finishFallback;
  const loadCore=async()=>({loadWasmEngine:async(_read,_keys,progress)=>{fallbackStarts++;fallbackProgress=progress;if(holdFallback)await new Promise(r=>{finishFallback=r;});return {translate:async t=>'本機：'+t,dispose(){fallbackDisposals++;}};}});
- const {openEngine:load,createAuxiliaryEngine:auxiliary,readObservation}=runInNewContext(srcForTest,{__observeLocalModelRequests:observe,document:doc,loadCore,decodePackedResource,packedResources,prepareRawFigureWorkerCandidate,invalidateRawFigureGeneration,sessionStorage:{getItem:()=>reopened?"ready":null,setItem:()=>{}},navigator:{userAgent:webKit?'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile Safari/604.1':''},addEventListener:(k,v)=>events[k]=v,removeEventListener:(k,v)=>{if(events[k]===v)delete events[k];},Uint8Array,atob,Blob,DOMException,URL:url,Worker:WorkerStub,setTimeout:(f,ms)=>{const i=++nextTimer;timers.set(i,{f,ms});return i;},clearTimeout:i=>timers.delete(i)});
+ const {openEngine:load,createAuxiliaryEngine:auxiliary,readObservation}=runInNewContext(srcForTest,{__TRAINED_MOZILLA_NATIVE__:trainedNative,__observeLocalModelRequests:observe,document:doc,loadCore,getPrivatePortableModel,usesPrivatePortableModel,trainedMozillaNativeScope,resolveTrainedMozillaResult,decodePackedResource,packedResources,prepareRawFigureWorkerCandidate,invalidateRawFigureGeneration,sessionStorage:{getItem:()=>reopened?"ready":null,setItem:()=>{}},navigator:{userAgent:webKit?'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile Safari/604.1':''},addEventListener:(k,v)=>events[k]=v,removeEventListener:(k,v)=>{if(events[k]===v)delete events[k];},Uint8Array,atob,Blob,DOMException,URL:url,Worker:WorkerStub,setTimeout:(f,ms)=>{const i=++nextTimer;timers.set(i,{f,ms});return i;},clearTimeout:i=>timers.delete(i)});
  return {load,auxiliary,readObservation,events,workers,revoked,fallbackStarts:()=>fallbackStarts,fallbackDisposals:()=>fallbackDisposals,progress:p=>fallbackProgress(p),finish:()=>finishFallback(),inspect:()=>[...timers].map(([id,{ms}])=>({id,ms})),fire:()=>{const [i,{f}]=timers.entries().next().value;timers.delete(i);f();}};
 }
 test('offline WASM worker serves only embedded assets and coalesces starts',async()=>{
@@ -321,4 +323,23 @@ test('actual worker generation replacement and independent local fallback never 
   a=make();p=other.translate('same raw generation',a.options);await Promise.resolve();assert.equal(fw.sent.at(-1).m.type,'translate');f.fire();assert.equal(await p,'本機：same raw generation');assert.equal(finishRawFigureCandidate(a.token,true),false);
   a=make();assert.equal(await other.translate('same raw generation',a.options),'本機：same raw generation');assert.equal(finishRawFigureCandidate(a.token,true),false);
  }finally{closeRawFigureJob(job);}
+});
+
+test('trained native worker transports the current exact source scope, never arbitrary host provenance or target',async()=>{
+ const c=context(false,{observe:true,trainedNative:true}),opening=c.load(),w=c.workers[0];
+ w.emit({type:'result',id:w.sent.shift().m.id,value:true});const session=await opening;
+ const exact='Synthetic source for trained native owner',contextKey={documentScope:'fab:reviewed-synthetic'},owner={text:exact,orig:exact};
+ const provenance={area:'body',context:contextKey,source:owner,reason:'primary'};
+ const pending=session.translate(exact,{provenance});await Promise.resolve();const req=w.sent.shift().m;
+ assert.deepEqual(Object.keys(req).sort(),['id','nativeScope','text','type']);
+ assert.deepEqual(req.nativeScope,{kind:'verified-semiconductor-profile',profile:'fab'});
+ assert.equal(req.text,exact);assert.equal(req.provenance,undefined);assert.equal(req.target,undefined);
+ w.emit({type:'result',id:req.id,value:{text:'本機測試'}});assert.equal(await pending,'本機測試');
+ const unknown=session.translate('Different source',{provenance:{...provenance,context:{documentScope:'unknown:unreviewed'}}});
+ await Promise.resolve();const other=w.sent.shift().m;assert.equal(other.nativeScope,null);
+ w.emit({type:'result',id:other.id,value:{text:'其他來源'}});assert.equal(await unknown,'其他來源');
+ const rejected=session.translate(exact,{provenance});await Promise.resolve();const bad=w.sent.shift().m;
+ w.emit({type:'result',id:bad.id,value:{exactNativeAction:true,text:'錯誤證據',targetRef:{sourceSHA:'0'.repeat(64)}}});
+ await assert.rejects(rejected,/source reference mismatch/u);
+ const report=c.readObservation();assert.equal(report.workerRequests,3);assert.doesNotMatch(JSON.stringify(report),/Synthetic source|Different source/u);
 });

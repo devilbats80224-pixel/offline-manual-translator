@@ -101,5 +101,5 @@ test('same-page current URL owner stays independent of legacy Save bytes and onl
  assert.match(src,/const combined=await composeUrl\(\)/);
  assert.match(src,/combined.previewOnly===true&&combined.saveVerified===false&&combined.check\(\)/);
  assert.match(src,/owners:\[primary,secondary\]/);
- assert.match(src,/legacySingleStart,legacyMultiStart,direct&&scopedPreview\)/);
+ assert.match(src,/legacySingleStart,legacyMultiStart,direct&&scopedPreview,joinedFo13\)/);
 });
