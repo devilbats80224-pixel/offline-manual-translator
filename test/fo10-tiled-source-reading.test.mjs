@@ -54,3 +54,19 @@ test('exact Fo10 source-only proof keeps completed target separate and admits se
  const accessor=make();const acc=run(accessor);let calls=0;Object.defineProperty(accessor.section.units[2],'tr',{get(){calls++;return pin.groups[2].target;},configurable:true});assert.equal(acc.get(accessor.section.units[2]).current(),false);assert.equal(calls,0);
  const geo=make(),g=run(geo);const x=geo.section.units[2].boxes[0].x;geo.section.units[2].boxes[0].x=x+1;assert.equal(g.get(geo.section.units[2]).current(),false);geo.section.units[2].boxes[0].x=x;assert.equal(api.verifyFo10TiledCover(raw,geo.section),false);
 });
+
+test('Fo10 current graphic reading uses the existing private exact native tiled lease instead of OCRing every fragment',async()=>{
+ const {readCompactTiledOrPhotoSource}=await import('../src/compact-reviewed-tiled-and-photo-source.mjs'),{adjacentWordmarkRows}=await import('../src/reviewed-adjacent-wordmark.mjs'),{verifiedCanonicalPublicSourceOrigin}=await import('../src/verified-public-query.mjs');
+ const source=await readFile(new URL('../src/compact-reviewed-tiled-and-photo-source.mjs',import.meta.url),'utf8'),tiled=await readFile(new URL('../src/fo10-tiled-cover-source.mjs',import.meta.url),'utf8'),H=x=>sha(JSON.stringify(x)),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),proofs=new WeakMap(),raw={},list={fnArray:[1],argsArray:[[]]},OPS={};
+ const helpers=tiled.slice(tiled.indexOf('const own='),tiled.indexOf('const norm=')),verify=tiled.slice(tiled.indexOf('export function verifyFo10TiledCover('),tiled.indexOf('export function readFo10TiledCoverVariant(')).replaceAll('export function ','function ');
+ const api=new Function('proofs','pin','H','sha','same','sourceFragments','fo10TiledRasterPartition','namedOrthogonalRasterPlacements',helpers+verify+'return {capture:captureFo10TiledCoverSourceOwners,shape:sourceShape,viewShape};')(proofs,pin,H,sha,same,()=>true,()=>true,()=>[]);
+ const units=()=>pin.groups.map(g=>({text:g.source,orig:g.source,boxes:[structuredClone(g.box)],tr:null})),section={p:1,view:{rotation:0,viewBox:[0,0,612,792]},units:units()},inventory={rasterCount:2332,annotationUnknown:false,unboundRaster:false},doc={fileDigest:pin.edition,sections:[section,...Array.from({length:6},(_,i)=>({p:i+2}))],graphicInventoryAt:()=>inventory};
+ const refs=section.units.slice(),view=section.view;
+ proofs.set(section,{raw,list,OPS,live:()=>true,units:section.units,refs,boxes:refs.map(u=>u.boxes),boxRefs:refs.map(u=>u.boxes.slice()),view,viewShape:api.viewShape(view),fn:list.fnArray,args:list.argsArray,fnCodes:list.fnArray.slice(),argRefs:list.argsArray.slice(),shape:api.shape(units()),valid:true});
+ const req={doc,page:1,bytes:2793081,current:()=>true,overridden:()=>false};
+ assert.equal(readCompactTiledOrPhotoSource(req),null,'actual private source lease cannot be minted by caller-shaped metadata');
+ const body=source.slice(source.indexOf('const photoEdition=' )).replaceAll('export const ','const ').replaceAll('export function ','function ');
+ const read=new Function('notes','captureFo10TiledCoverSourceOwners','fo10TiledCoverEdition','adjacentWordmarkRows','verifiedCanonicalPublicSourceOrigin','sha','readAcceptedPageAssociation','readPositiveApprovedSense',body+'return readCompactTiledOrPhotoSource;')({},api.capture,pin.edition,adjacentWordmarkRows,verifiedCanonicalPublicSourceOrigin,sha,readAcceptedPageAssociation,readPositiveApprovedSense);
+ const proof=read(req);assert.ok(proof?.current());assert.equal(proof.reviewedCount,2332);assert.equal(proof.images,4);assert.equal(proof.rows.length,3);assert.equal(proof.paintAuthority,false);
+ assert.deepEqual(proof.rows.map(r=>r.source),adjacentWordmarkRows.map(r=>r.source));assert.equal(read({...req,overridden:()=>true}),null);inventory.rasterCount--;assert.equal(proof.current(),false);assert.equal(read(req),null);
+});

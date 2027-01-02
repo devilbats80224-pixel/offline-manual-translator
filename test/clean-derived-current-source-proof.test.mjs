@@ -181,3 +181,12 @@ test('exact Yale toolbar retained oracle omitted the authored leading closing pu
  assert.equal(H(expected),'f85c4de3e1eb0f880d3fb8009474fa086c844a868a8ec37cdf20d0d2997e4cd0');assert.equal(H(actual),'7c87a69484b29f3bb550054a7c8991b347b41b0ee10a215cc28f990a0fa93bc4');assert.equal(cleanCurrentApprovedBodyTargetEquivalent(args),true);
  for(const bad of [{...args,page:4},{...args,source:source+' changed'},{...args,edition:'f'.repeat(64)},{...args,expected:'unknown prior'},{...args,actual:actual.replace('配方','設定')}])assert.equal(cleanCurrentApprovedBodyTargetEquivalent(bad),false);
 });
+
+test('UIC p4 current independent reflected source yields the exact five actual reading owners, not the old incomplete two',async()=>{
+ const {currentReviewedUICReflectedExpectedReading}=await import('./clean-derived-current-source-proof.mjs'),{default:sources}=await import('../src/current-photo-source-reading-a1-third.json',{with:{type:'json'}});
+ const p=packs.find(x=>x.id==='uic-kla-p7'),e=sources.entries.find(x=>x.id===p.id&&x.page===4),image=(await import('../src/reviewed-results-pack.mjs')).readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}).images[3],sections=structuredClone(p.nativeSkeleton),raster=e.objects.map(o=>o.box.slice()),named=e.objects.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),inventory={...e.inventory},anchor=[370.119,245.74,434.8,310.86],reflected=[{operatorIndex:1249,name:'img_p3_6',width:215,height:216,anchor,matrix:[-64.681,0,0,65.12,434.8,245.74]}],doc={fileDigest:p.rawSHA,sections,rasterAt:()=>raster,namedRasterOwnersAt:()=>named,graphicInventoryAt:()=>inventory,protectedReflectedRasterOwnersAt:()=>reflected};
+ assert.equal(currentReviewedUICReflectedExpectedReading(image,doc,p.rawBytes,4),image);raster.push(anchor.slice());
+ const got=currentReviewedUICReflectedExpectedReading(image,doc,p.rawBytes,4);assert.deepEqual(got.lines.slice(0,4),['FOCUS','ON','STAGE VAC','OFF']);assert.equal(H(got.lines.join(' ').normalize('NFC').replace(/\s/gu,'')),'29d8017bf239160ffec75777b2c72b07c18a887ac67473b46bd32ae6eb0398ca');assert.equal(got.imageReview.labels,5);
+ assert.equal(currentReviewedUICReflectedExpectedReading({...image,result:['錯誤',image.result[1]]},doc,p.rawBytes,4).imageReview.labels,2);
+ reflected[0].operatorIndex++;assert.equal(currentReviewedUICReflectedExpectedReading(image,doc,p.rawBytes,4),image);
+});

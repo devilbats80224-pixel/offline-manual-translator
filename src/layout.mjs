@@ -2838,10 +2838,11 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           }
         }
         if(backgroundOrdinaryVisual&&direct&&!explicitSave&&originalPage.rotate===0&&sourcePlaneInputCurrent()){
-          const current=()=>pendingCurrent()&&!artwork.stopped()&&sourcePlaneInputCurrent(),claims=localPhotoLabels.pages.find(r=>r.edition===exactEdition&&r.page===s.p);
-          if(claims&&current()){
+          const localFresh=readFreshReviewedGraphicNotes(notes,{doc:sourceOwnerDocument,page:s.p});
+          const current=()=>pendingCurrent()&&!artwork.stopped()&&sourcePlaneInputCurrent()&&(!localFresh||localFresh.current()),claims=localPhotoLabels.pages.find(r=>r.edition===exactEdition&&r.page===s.p);
+          if((claims||localFresh?.tiledSource)&&current()){
             const named=geometry?.uprightNamed??namedUprightRasterPlacements(opList,pdfjs.OPS),groups=[];
-            for(const claim of claims.groups){
+            for(const claim of claims?.groups??[]){
               const matches=named.filter(r=>r.operatorIndex===claim.operatorIndex&&r.anchor.every((v,i)=>Math.abs(v-claim.ownerBox[i])<1e-6));if(matches.length!==1)continue;
               const placement=matches[0],rawImage=await artwork.read(placement.name.startsWith('g_')?originalPage.commonObjs:originalPage.objs,placement.name),identity=await readAdjacentRawImageIdentity({source:documentBuffer,page:s.p,placement,rawImage,raster:photoRegions,current,expectedMaskSHA:claim.maskSHA??null});
               const dim=claim.ownerKey.match(/^rgba:(\d+)x(\d+):[a-f0-9]{64}$/u);
@@ -2851,11 +2852,19 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               if(!identity||!dim||identity.width!==Number(dim[1])||identity.height!==Number(dim[2])||!exactPhotoNoteEvidence(claim,{edition:exactEdition,page:s.p,ownerKey:claim.ownerKey,assetSHA:identity.assetSHA,maskSHA:identity.maskSHA,operatorIndex:identity.operatorIndex,ownerBox:identity.anchor}))continue;
               const [l,b,r,t]=identity.anchor,figure=pixelBox({x:l,y:b,width:r-l,height:t-b});groups.push({...claim,figure});
             }
+            if(localFresh?.tiledSource?.current()&&current()){
+              // A genuine contiguous raster partition already proved every
+              // source tile of this logo and its original artwork boundaries.
+              // Reuse the existing nearby-note painter, not individual tile OCR.
+              const [l,b,r,t]=localFresh.tiledSource.anchor,figure=pixelBox({x:l,y:b,width:r-l,height:t-b});
+              groups.push({id:'current-tiled-source-wordmark',figure,ownerBounds:figure,compact:true,sourceBasis:notes.lines.slice(),lines:notes.result.slice(),tiledSource:true});
+            }
             if(groups.length&&current()){
               const W=target.canvas.width,H=target.canvas.height,original=directCanvases[0].getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H),prior=target.getImageData(0,0,W,H),occupancy=new Uint8ClampedArray(prior.data.length);
               for(let k=0;k<occupancy.length;k++)occupancy[k]=Math.min(original.data[k],prior.data[k]);
               const scratch=Object.assign(document.createElement('canvas'),{width:W,height:H}),ctx=scratch.getContext('2d',{willReadFrequently:true});ctx.putImageData(prior,0,0);
-              const protectedRects=[...photoRegions,...(geometry?.text??[]).map(previewTextBox),...committedCaptions,...stampedRegions].map(([l,b,r,t])=>pixelBox({x:l,y:b,width:r-l,height:t-b})).map(q=>[Math.max(0,q[0]),Math.max(0,q[1]),Math.min(W,q[2]),Math.min(H,q[3])]).filter(q=>q[0]<q[2]&&q[1]<q[3]);
+              annotationBoxes??=(await readOriginalAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
+              const protectedRects=[...photoRegions,...(geometry?.text??[]).map(previewTextBox),...annotationBoxes,...committedCaptions,...stampedRegions].map(([l,b,r,t])=>pixelBox({x:l,y:b,width:r-l,height:t-b})).map(q=>[Math.max(0,q[0]),Math.max(0,q[1]),Math.min(W,q[2]),Math.min(H,q[3])]).filter(q=>q[0]<q[2]&&q[1]<q[3]);
               try{
                 const plan=buildNearPhotoLabelPlan({pixels:occupancy,width:W,height:H,protectedRects,groups,measureText:(text,size)=>{ctx.font=size+'px "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", sans-serif';return ctx.measureText(text).width;}});
                 if(plan.length&&paintNearPhotoLabelPlan(ctx,plan,current)&&current()){
@@ -2863,7 +2872,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                   for(let k=0;k<out.data.length;k+=4)if(out.data[k]!==prior.data[k]||out.data[k+1]!==prior.data[k+1]||out.data[k+2]!==prior.data[k+2]||out.data[k+3]!==prior.data[k+3]){const x=k/4%W,y=Math.floor(k/4/W),owner=plan.find(g=>x>=g.box[0]&&x<g.box[2]&&y>=g.box[1]&&y<g.box[3]);if(!owner){outside=true;break;}counted.add(owner.id);}
                   if(!outside&&plan.every(g=>counted.has(g.id))&&current()){
                     target.putImageData(out,0,0);
-                    for(const g of plan){const claim=groups.find(r=>r.id===g.id),q=g.box,p1=canvasViewport.convertToPdfPoint(q[0],q[3]),p2=canvasViewport.convertToPdfPoint(q[2],q[1]),box=[p1[0],p1[1],p2[0],p2[1]];nativeRegion.protectedPaint.push(q);committedCaptions.push(box);layout.push({page:s.p,state:'image-caption',kind:'reviewed-adjacent-photo-reading',source:claim.sourceBasis.join('｜'),translation:claim.lines.join('｜'),box,previewOnly:true,saveVerified:false});}
+                    for(const g of plan){const claim=groups.find(r=>r.id===g.id),q=g.box,p1=canvasViewport.convertToPdfPoint(q[0],q[3]),p2=canvasViewport.convertToPdfPoint(q[2],q[1]),box=[p1[0],p1[1],p2[0],p2[1]];nativeRegion.protectedPaint.push(q);committedCaptions.push(box);if(claim.tiledSource){for(const [i,source] of claim.sourceBasis.entries())layout.push({page:s.p,state:'image-caption',kind:'reviewed-adjacent-photo-reading',source,translation:claim.lines[i],box,previewOnly:true,saveVerified:false});}
+                      else{const exact=localFresh?.localPhotoClaim?.id===claim.id&&notes.lines.length===1&&notes.lines[0]===claim.sourceBasis.join('；')&&notes.result[0]===claim.lines.join('；');layout.push({page:s.p,state:'image-caption',kind:'reviewed-adjacent-photo-reading',source:exact?notes.lines[0]:claim.sourceBasis.join('｜'),translation:exact?notes.result[0]:claim.lines.join('｜'),box,previewOnly:true,saveVerified:false});}}
                   }
                 }
               }finally{scratch.width=scratch.height=0;}

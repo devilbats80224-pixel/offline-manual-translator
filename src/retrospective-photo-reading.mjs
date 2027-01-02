@@ -109,6 +109,8 @@ export function readCurrentRetrospectivePhotoSource(doc,page,bytes,inventory){
 // original raster roster to the existing camera closure (source literal
 // only). No prior target image bytes or historical translated body read.
 const publicEmptyCameraPins=Object.freeze([
+   ['62d9841ed31ae9c1e3bae8047c7f9c34c9bf520203a4054540e2f7f651ef5635','641def3b74d2c4907b2104ab173e1ea950853b8bfa3a41ea5158e29020aad15d',5,'equipment-photo-and-original-camera-date-preserve-no-independent-instruction'],
+
    ['4f54e01e25b2dcf580e22c6179973c10fcf4598f913d0f148a4742286518ac40','133a8f31ff30de3fb841c619b5baeaed5df2a4c700f2b4bab9fb275953a256f5',2,'equipment-photo-and-original-camera-date-preserve-no-independent-instruction'],
    ['52786c878fd0b539ad705069244b7b8dd46fe7693915c470eea24e10b756cd82','e93c050157d277874046dc50b1d616874f189734b42b7f4633b20e35960e7298',5,'equipment-photo-and-original-camera-date-preserve-no-independent-instruction'],
    ['dcf72eecd40d5d9150a70669bef415c410f895c3243a089c05db6ebdda88a41e','db066bfa4e8a510de348273d165f2ace3ade45210378209c9040e273fe6daa9c',5,'equipment-photo-with-original-printed-equipment-literal-or-no-independent-instruction']
