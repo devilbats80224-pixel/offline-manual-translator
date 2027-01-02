@@ -69,8 +69,8 @@ test('actual app fallback is after failed owner only; intake and known/local/nat
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const start=app.indexOf('function queuePublicMaintenance(job,section,drafts=[]){'),end=app.indexOf('// A translated page',start);
  const sent=[],catalog=[];
- const invoke=new Function('fullSopOffline','syntheticPublic','documentDisallowsEgress','$','startPublicFor','jobs','cancelled','publicCatalog','readOrdinaryPublicLayoutOrigin','verifiedPublicSource','choosePublicResearchExcerpts',app.slice(start,end)+'return queuePublicMaintenance;')(
-  false,false,()=>false,()=>({checked:true}),(...args)=>catalog.push(args),[],false,{researchCurrent:x=>sent.push(x),searchExcerpt:()=>{}},()=>true,()=>false,()=>[]);
+ const invoke=new Function('fullSopOffline','syntheticPublic','documentDisallowsEgress','$','startPublicFor','jobs','cancelled','publicCatalog','readOrdinaryPublicLayoutOrigin','verifiedPublicSource','choosePublicResearchExcerpts','termsFor',app.slice(start,end)+'return queuePublicMaintenance;')(
+  false,false,()=>false,()=>({checked:true}),(...args)=>catalog.push(args),[],false,{researchCurrent:x=>sent.push(x),searchExcerpt:()=>{}},()=>true,()=>false,()=>[],()=>new Map());
  const a=input();invoke(a.job);assert.equal(sent.length,0);
  const drafts=[
   {u:{text:'source1'},a:{untranslated:false}},
@@ -192,4 +192,22 @@ test('optional keyless CORS failure does not delay direct local translation or g
  const direct=await resolvePublicResearchReading({receipt:claim,discovery,raw:null,screen:x=>x==='先進電漿阻抗匹配網路'?x:null,current:()=>true,direct:async()=> '先進電漿阻抗匹配網路'});
  assert.equal(direct?.text,'先進電漿阻抗匹配網路');assert.equal(direct.reviewOnly,true);
  assert.deepEqual((await discovery.lookup(claim)).unavailable,['tavily']);
+});
+
+test('automatic explicit named field permits the failed public term only, not private document content or known results',async()=>{
+ const sent=[],q='vacuum chamber calibration',a=input();
+ a.job.file.name='ordinary.docx';a.job.doc.fileDigest='b'.repeat(64);a.unit.text=a.unit.orig='Technical term: '+q;
+ a.originCurrent=()=>false;a.section.units.push({text:'Password: fiction',orig:'Password: fiction'},{text:'Serial number: ZX-7781',orig:'Serial number: ZX-7781'});
+ const named=prepareCurrentPublicResearch(a);assert.ok(named);assert.equal(named.query,q);
+ const discovery=createPublicResearchDiscovery({fetcher:async(url,opts)=>{sent.push({url,body:opts.body});return new Response('{}',{headers:{'content-type':'application/json'}});}});
+ await discovery.lookup(named);assert.equal(sent.length,3);
+ assert.ok(sent.every(x=>!JSON.stringify(x).includes('fiction')&&!JSON.stringify(x).includes('ZX-7781')&&!JSON.stringify(x).includes('ordinary.docx')&&!JSON.stringify(x).includes('Technical term')));
+ assert.equal(prepareCurrentPublicResearch({...a,known:new Map([[q,'已知']])}),null);
+ assert.equal(prepareCurrentPublicResearch({...a,failed:{untranslated:false}}),null);
+ const old=a.unit.text;a.unit.text=a.unit.orig='Manufacturer: Oxford Instruments';assert.equal(prepareCurrentPublicResearch(a)?.query,'Oxford Instruments');
+ a.unit.text=a.unit.orig='Model: Edwards nEXT 85';assert.equal(prepareCurrentPublicResearch(a)?.query,'Edwards nEXT 85');
+ a.unit.text=a.unit.orig='Technical term: employee ID 123';assert.equal(prepareCurrentPublicResearch(a),null);
+ a.unit.text=a.unit.orig='Some private unpublished passage';assert.equal(prepareCurrentPublicResearch(a),null);
+ a.unit.text=a.unit.orig=old;a.job.file.name='confidential.docx';assert.equal(prepareCurrentPublicResearch(a),null);
+ assert.equal(await discovery.lookup(named),null);
 });

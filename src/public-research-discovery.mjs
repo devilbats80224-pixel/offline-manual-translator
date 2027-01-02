@@ -21,16 +21,23 @@ export function prepareNamedPublicResearch({query,explicit}={}){
  const q=safeQuery(query);
  return explicit===true&&q?claim(q,()=>true):null;
 }
+// A named field is a separate explicit public-query scope, even on an
+// otherwise ordinary document. Send only the value, never the owner label,
+// adjacent rows, document identity, or unlabelled private sentence.
+function namedSourceQuery(raw){
+ if(typeof raw!=='string'||/[\r\n;]/u.test(raw))return null;
+ const m=/^(?:technical term|keyword|manufacturer|vendor|brand|OEM|model(?: number| name)?|vendor P\/N|OEM P\/N|public part number|技術用語|關鍵詞|原廠|廠商|品牌|機型|原廠料號)\s*[:：]\s*(.+)$/iu.exec(raw.trim());
+ return m&&!/[:：]/u.test(m[1])?safeQuery(m[1]):null;
+}
 export function prepareCurrentPublicResearch(input){
  try{
-  const {job,section,unit,failed,current,originCurrent}=input;
-  const q=safeQuery(unit?.text);
-  if(!q||failed?.untranslated!==true||typeof current!=='function'||typeof originCurrent!=='function')return null;
+  const {job,section,unit,failed,current,originCurrent,known}=input;
+  const raw=unit?.text,named=namedSourceQuery(raw),q=named??safeQuery(raw);
+  if(!q||named&&known?.has?.(named.toLowerCase())||failed?.untranslated!==true||typeof current!=='function'||typeof originCurrent!=='function')return null;
   const doc=job?.doc,sections=doc?.sections,digest=doc?.fileDigest,size=job?.file?.size;
-  const raw=unit.text;
   const live=()=>{
-   try{return current()===true&&originCurrent()===true&&job.doc===doc&&doc.sections===sections&&doc.fileDigest===digest&&job.file.size===size&&
-    !!explicitOrdinaryPublicSource(digest,size,sections.length)&&!documentDisallowsEgress(job)&&
+   try{return current()===true&&job.doc===doc&&doc.sections===sections&&doc.fileDigest===digest&&job.file.size===size&&
+    (named!==null&&namedSourceQuery(unit.text)===named||originCurrent()===true&&!!explicitOrdinaryPublicSource(digest,size,sections.length))&&!documentDisallowsEgress(job)&&
     sections[section.p-1]===section&&section.units.includes(unit)&&unit.text===raw&&unit.orig===raw;
    }catch{return false;}
   };
@@ -96,7 +103,7 @@ export function loadPublicDiscovery(storage){
  }}catch{}
  return known;
 }
-export function createPublicResearchDiscovery({fetcher=globalThis.fetch,storage}={}){
+export function createPublicResearchDiscovery({fetcher=globalThis.fetch,storage,online=()=>globalThis.navigator?.onLine!==false}={}){
  const known=loadPublicDiscovery(storage),pending=new Map(),lanes=new Map(),readingMemo=new Map();let generation=0,keylessLimited=false;
  const retain=(key,result)=>{known.set(key,result);try{storage?.setItem(publicDiscoveryKey,JSON.stringify([...known].filter(([,r])=>r.sources.length).map(([queryKey,r])=>({queryKey,sources:r.sources}))));}catch{}};
  // Each provider has an independent rate queue; a slow or unavailable provider
@@ -106,6 +113,7 @@ export function createPublicResearchDiscovery({fetcher=globalThis.fetch,storage}
   const prior=lanes.get(provider.id)??Promise.resolve();
   const run=prior.then(async()=>{
    if(item.generation!==generation||!item.live.some(f=>f()))return [];
+   if(!online())throw Error('public research offline');
    // A rate-limited keyless lane stays unavailable for this application session.
    // Never retry, route around quota, or require a provider account to continue.
    if(provider.id==='tavily'&&keylessLimited)throw Error('optional keyless search unavailable');

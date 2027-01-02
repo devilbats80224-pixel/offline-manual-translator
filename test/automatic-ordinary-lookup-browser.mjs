@@ -19,7 +19,9 @@ try{
  await ctx.addInitScript(()=>{const send=Worker.prototype.postMessage;Worker.prototype.postMessage=function(m,...args){const reply=globalThis.fixtureTranslationReply(m,text=>text==='Safety check'?'安全檢查':'unverified word sequence');if(reply.handled){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:reply.value}})));return;}return send.call(this,m,...args);};});
  const requests=[];await ctx.route(/^https?:/u,async r=>{
   const req=r.request(),u=new URL(req.url());if(req.isNavigationRequest()&&req.url()===origin)return r.continue();
+  if(u.origin==='https://api.tavily.com'&&req.method()==='OPTIONS')return r.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-methods':'POST','access-control-allow-headers':'content-type,x-tavily-access-mode'}});
   requests.push(u.origin+u.pathname+'?'+u.searchParams.toString());
+  if(u.origin==='https://api.tavily.com'){assert.equal(req.method(),'POST');assert.deepEqual(JSON.parse(req.postData()),{query:generic});return r.fulfill({status:429,headers:{'access-control-allow-origin':'*'},body:'{}'});}
   assert.equal(req.method(),'GET');assert.equal(req.postData(),null);assert.doesNotMatch(u.href,/ZX-7781|fiction|confidential\.docx|ordinary\.docx/u);
   const body=u.origin==='https://api.crossref.org'?{message:{items:[{DOI:'10.1234/design.1',title:['Vacuum chamber calibration testing']}]}}:u.pathname.endsWith('/search')||u.pathname.includes('/search')?[{id:8,title:'HT179080D',subtype:'product',url:'https://www.foamtecintlwcc.com/product/ht179080d/'}]:u.pathname.endsWith('/product/8')?{id:8,link:'https://www.foamtecintlwcc.com/product/ht179080d/',title:{rendered:'HT179080D'},content:{protected:false,rendered:'<p>Rigid Tip, 8 inch Handle 800 Diamond Grit</p>'}}:[];
   return r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(body)});
@@ -27,13 +29,13 @@ try{
  const p=await ctx.newPage();await p.goto(origin,{timeout:60000});
  await p.locator('#file').setInputFiles({name:restricted?'confidential.docx':'ordinary.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:docx(source)});
  await p.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'&&document.querySelector('#stop').disabled,{},{timeout:30000});
- if(!restricted){await p.waitForFunction(()=>document.querySelector('#ordinary-network-results').textContent.includes('Vacuum chamber calibration'),null,{timeout:10000});await p.waitForFunction(()=>JSON.parse(localStorage.getItem('paperflow.verified-public-catalog.v1')||'[]').some(x=>x.sku==='HT179080D'&&x.grit===800&&x.kind==='TIP'),null,{timeout:10000});}
+ if(!restricted){await p.waitForFunction(()=>document.querySelector('#public-discovery-results').textContent.includes('Vacuum chamber calibration'),null,{timeout:10000});}
  else await p.waitForTimeout(400);
  console.log(JSON.stringify({restricted,requests}));
  if(restricted)assert.deepEqual(requests,[]);
  else{
   assert.equal(requests.filter(u=>u.includes('query.bibliographic=vacuum+chamber+calibration')).length,1);
-  assert.ok(requests.some(u=>/HT179080D/i.test(u)),'Exact public SKU should resolve without any manual action');
+  assert.ok(requests.every(u=>/vacuum(?:\+|%20)chamber(?:\+|%20)calibration|HT179080D|api\.tavily\.com\/search/i.test(u)),'Only exact failed named public query (and independently needed typed public SKU) may reach providers');
   assert.equal(await p.locator('#ordinary-network-start').isVisible(),false);
  }
  await ctx.close();

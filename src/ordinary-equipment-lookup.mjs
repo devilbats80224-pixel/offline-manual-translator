@@ -21,7 +21,7 @@ export function ordinaryEquipmentPlan(job){
  const out=new Map();
  const add=(kind,query)=>{
   const item=entry(kind,query);
-  if(item&&!out.has(item.query.toLowerCase())&&out.size<12)out.set(item.query.toLowerCase(),item);
+  if(item&&!out.has(item.query.toLowerCase()))out.set(item.query.toLowerCase(),item);
  };
  for(const section of job?.doc?.sections??[]){
   for(const {text} of section.units??[]){
@@ -54,9 +54,8 @@ export function ordinaryEquipmentPlan(job){
     else if(/^(?:technical term|keyword|技術用語)$/iu.test(tag)&&value===value.toLowerCase()&&validOrdinaryTechnicalTerm(value))add('literature',value);
    }
   }
-  if(out.size>=12)break;
  }
- return [...out.values()].sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind)).slice(0,8);
+ return [...out.values()].sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind));
 }
 export const ordinaryProvider=item=>{
  switch(item?.kind){
@@ -73,17 +72,17 @@ export function ordinarySearchLink(job,item){
  const url=new URL('https://www.google.com/search');url.searchParams.set('q',item.query);return url.href;
 }
 export function createOrdinaryEquipmentLookup({fetcher=globalThis.fetch}={}){
- let current=null,session=null,attempts=0;
+ let current=null,session=null;
  const sent=new WeakMap();
  return {
   select(job){if(current!==job){session?.abort();session=null;current=job;}},
   stop(){session?.abort();session=null;},
   async run({job,item,approved}={}){
-   if(approved!==true||!job||job!==current||session||attempts>=16||!matchesPlan(job,item)||
+   if(approved!==true||!job||job!==current||session||!matchesPlan(job,item)||
       !supportsOrdinaryBatch(item))return null;
    const list=sent.get(job)??new Set(),key=item.kind+':'+item.query.toLowerCase();
-   if(list.has(key)||list.size>=8)return null;
-   list.add(key);sent.set(job,list);attempts++;
+   if(list.has(key))return null;
+   list.add(key);sent.set(job,list);
    const c=new AbortController();session=c;
    try {
     let items=[];

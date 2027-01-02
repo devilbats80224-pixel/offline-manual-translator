@@ -64,3 +64,13 @@ test('scope switch cancels before another HTTP request and suppresses late data'
  release(response([{id:8,title:'HT179080D',subtype:'product',url:'https://www.foamtecintlwcc.com/product/ht179080d/'}]));
  assert.equal(await task,null);assert.equal(attempts,1);
 });
+
+test('all independently named public SKU candidates survive prior count cutoffs',async()=>{
+ const rows=Array.from({length:20},(_,i)=>'Vendor P/N: HT'+(90000000+i)),j=input(null,[...rows,'Serial number: HT99999999']),plan=ordinaryEquipmentPlan(j),sent=[];
+ assert.equal(plan.length,rows.length);
+ const service=createOrdinaryEquipmentLookup({fetcher:async raw=>{sent.push(new URL(raw).searchParams.get('search'));return response([]);}});
+ service.select(j);
+ for(const item of plan)assert.deepEqual((await service.run({job:j,item,approved:true})).items,[]);
+ assert.deepEqual(sent,rows.map(r=>r.split(': ')[1]));
+ assert.equal(await service.run({job:j,item:plan[0],approved:true}),null);
+});

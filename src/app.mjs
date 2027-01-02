@@ -5831,8 +5831,8 @@ function queuePublicMaintenance(job,section,drafts=[]){
   !a.historicalSourceOnly&&!a.privateReviewedSlot&&!a.publicTechnicalToken&&!a.sourceFilenameFooter&&!a.reviewedPair&&!a.nativeContinuedParagraph&&!a.nativeSplitClip&&!a.nativeRawReconstructedBody&&!a.nativeClosedLabelGroup&&!a.nativeClosedStepBody&&!a.nativeOldProcedureCell);
  if(!failed.length)return;
  startPublicFor(job,failed);
- const doc=job.doc;
- for(const {u,a} of failed)void publicCatalog.researchCurrent({job,section,unit:u,failed:a,current:()=>jobs.includes(job)&&job.doc===doc&&!cancelled,
+ const doc=job.doc,known=termsFor(job);
+ for(const {u,a} of failed)void publicCatalog.researchCurrent({job,section,unit:u,failed:a,known,current:()=>jobs.includes(job)&&job.doc===doc&&!cancelled,
   originCurrent:()=>!!readOrdinaryPublicLayoutOrigin(doc,job.file)});
  // Existing independently reviewed terminology evidence is retained. Its
  // specialized term discovery still has a source-bound result path, but
@@ -7405,7 +7405,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
               if(beforeFreshBodyProvider){await beforeFreshBodyProvider();if(!same())return null;}
               const live=()=>same()&&!reviewedMemoryOverride(j,u)&&!sourceConflictFor(source,j.docConsumables,terms);
               const directKind='public-sentence-draft';
-              const assisted=await publicCatalog.researchReading({job:j,section:s,unit:u,failed,raw:localPrimaryReading,current:live,
+              const assisted=await publicCatalog.researchReading({job:j,section:s,unit:u,failed,raw:localPrimaryReading,known:terms,current:live,
                originCurrent:()=>!!readOrdinaryPublicLayoutOrigin(document,j.file),
                screen:(raw,kind)=>{if(kind==='direct-alternate')return raw;const fixed=screenPublicReferenceReading(source,raw,terms,{fromPage:maintenance});return fixed!==null&&printedNumericInvariant(source,fixed).exact&&!regionIssues(source,fixed,maintenance).length&&admitsDomainSentence(source,fixed)&&acceptsApprovedEtchText(source,fixed)&&acceptsApprovedBrandText(source,fixed)&&conditionScreen(source,fixed)&&exactBrandOrder(source,fixed)?fixed:null;},
                direct:async()=>{
