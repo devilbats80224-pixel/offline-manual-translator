@@ -99,3 +99,18 @@ export function reserveCurrentPreservedLiteralPlacements({units,rows,owners,body
   });
  }catch{return [];}
 }
+
+
+// Literal physical current is per source owner. A failed early reservation
+// cannot poison unrelated body transactions or withdraw their real evidence.
+export function reconcileCurrentLiteralPlacementReservations({reservations,placements,protectedPaint,onHeld}={}){
+ const held=[];if(![reservations,placements,protectedPaint].every(Array.isArray))return held;
+ for(let i=reservations.length-1;i>=0;i--){
+  const r=reservations[i];let ok=false;try{ok=r?.proof.current()===true&&placements.includes(r.placement);}catch{}
+  if(ok)continue;
+  const n=placements.indexOf(r?.placement);if(n>=0)placements.splice(n,1);
+  for(const scope of r?.protectedScopes??[]){const k=protectedPaint.indexOf(scope);if(k>=0)protectedPaint.splice(k,1);}
+  reservations.splice(i,1);if(Number.isSafeInteger(r?.proof?.rowId)){held.push(r.proof.rowId);try{onHeld?.(r.proof.rowId);}catch{}}
+ }
+ return held.reverse();
+}

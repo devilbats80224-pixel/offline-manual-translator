@@ -97,3 +97,11 @@ test('a retained exact no-op literal is reserved before a translated sibling can
  assert.deepEqual(retention.reserveCurrentPreservedLiteralPlacements({...args,retainedReadingCurrent:()=>false}),[]);
  host.fill(255);assert.equal(proof.current(),false);assert.deepEqual(retention.reserveCurrentPreservedLiteralPlacements(args),[]);
 });
+
+test('one failed early native identifier reservation withdraws only its own placement, never sibling current results or same-shaped foreign protection',async()=>{
+ const m=await import('../src/ordinary-source-literal-retention.mjs');let live=true,held=[];
+ const literal={rowId:26,source:'HT4500-HARP1',translation:'HT4500-HARP1'},sibling={rowId:25,source:'PM Kit P/N:',translation:'PM 套件料號：'},sameShape=[3,3,14,6],ownScope=[3,3,14,6],foreignScope=[2,5,3,6],placements=[literal,sibling],protectedPaint=[sameShape,ownScope,foreignScope],proof={rowId:26,current:()=>live},reservations=[{proof,placement:literal,protectedScopes:[ownScope]}];
+ assert.deepEqual(m.reconcileCurrentLiteralPlacementReservations?.({reservations,placements,protectedPaint,onHeld:n=>held.push(n)})??null,[]);assert.deepEqual(placements,[literal,sibling]);
+ live=false;assert.deepEqual(m.reconcileCurrentLiteralPlacementReservations({reservations,placements,protectedPaint,onHeld:n=>held.push(n)}),[26]);assert.deepEqual(placements,[sibling]);assert.deepEqual(protectedPaint,[sameShape,foreignScope]);assert.deepEqual(held,[26]);assert.equal(reservations.length,0);
+ assert.deepEqual(m.reconcileCurrentLiteralPlacementReservations({reservations,placements,protectedPaint,onHeld:n=>held.push(n)}),[]);assert.deepEqual(held,[26]);
+});

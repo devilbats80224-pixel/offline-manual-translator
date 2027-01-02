@@ -16,7 +16,7 @@ import {preparedNativePreviewPhases,ordinarySourceStage,ordinaryFastHoldStages,i
 import {readFreshReviewedGraphicNotes,readFreshReviewedUISourceCells,hasFreshReviewedUISourcePage,reviewedUISourceDecoderOptions} from './fresh-reviewed-graphic-source.mjs';
 import {geometryFitSizes} from './geometry-fit-sizes.mjs';
 import {prepareClosedWhiteCaption,closedCaptionFragmentParts,ordinaryIndependentStrokeFootprints} from './ordinary-closed-caption.mjs';
-import {preserveUntranslatedSourceTiles,captureCurrentPreservedLiteralPlacement,reserveCurrentPreservedLiteralPlacements} from './ordinary-source-literal-retention.mjs';
+import {preserveUntranslatedSourceTiles,captureCurrentPreservedLiteralPlacement,reserveCurrentPreservedLiteralPlacements,reconcileCurrentLiteralPlacementReservations} from './ordinary-source-literal-retention.mjs';
 import {hasReviewedVisiblePhotoCaption,hasReviewedVisibleNativeCaptionGroup,prepareReviewedVisiblePhotoCaption,currentReviewedVisibleCaptionBodyOwner} from './reviewed-visible-photo-caption.mjs';
 import {hasOrdinaryDirectFlatLabels,prepareOrdinaryDirectFlatLabels} from './ordinary-direct-flat-label-visual.mjs';
 import {prepareOrdinaryReviewedUIVisual,currentReviewedUIDisplayOwners,supersededReviewedUISourceFragment,currentReviewedUITinyFragment,reviewedUITinyFragmentInkCollapsed} from './ordinary-reviewed-ui-source-visual.mjs';
@@ -2643,15 +2643,19 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // Current unchanged native printed identifiers already have their
         // actual source ink. Protect them before any independent target owner
         // measures vacancy; a late tile copy cannot undo a competing target.
-        const retainedLiteralSourceScopes=[];
+        const retainedLiteralSourceScopes=[],retainedLiteralReservations=[];
+        const reconcileLiteralOwners=()=>nativeRegion&&reconcileCurrentLiteralPlacementReservations({reservations:retainedLiteralReservations,placements:nativeRegion.placements,protectedPaint:nativeRegion.protectedPaint,onHeld:i=>adaptiveNote('ordinary-literal-owner-'+i+'-reserved-host-held')});
         if(direct&&!explicitSave&&!basePreviewOnly&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&nativeRegion&&canvasViewport?.rotation===0&&target?.canvas===directCanvases[1]&&!genericPageToken&&!scoped.length&&!displayRows.length&&sourcePlaneInputCurrent()){
           const body=artworkControl.nativeRetainedOrdinaryBody?.[s.p-1],owners=nativeItemOwnershipForPage(s);
           const current=()=>pendingCurrent()&&!artwork.stopped()&&target?.canvas===directCanvases[1]&&nativeRegion.page===s.p&&sections[s.p-1]===s&&originalPage.pageNumber===s.p&&sourcePlaneInputCurrent();
           const ownerCurrent=(i,unit,prior)=>{const now=nativeItemOwnershipForPage(s)?.rows[i];return current()&&s.units[i]===unit&&!!now&&!!prior&&now.sourceSHA===prior.sourceSHA&&now.geometrySHA===prior.geometrySHA&&now.role===prior.role&&JSON.stringify(now.indices)===JSON.stringify(prior.indices);};
           const retainedReadingCurrent=(i,unit,prior)=>ownerCurrent(i,unit,prior)&&artworkControl.nativeRetainedOrdinaryBody?.[s.p-1]===body&&artworkControl.nativeRetainedOrdinaryBlocked?.(s.p,i)===false;
           for(const proof of reserveCurrentPreservedLiteralPlacements({units:s.units,rows:nativeRegion.rows,owners,body,before:directCanvases[0],target,current,ownerCurrent,retainedReadingCurrent})){
-            adaptiveNote('ordinary-literal-owner-'+proof.rowId+'-reserved-current');procedureGuards.push(()=>{const ok=proof.current();if(!ok)adaptiveNote('ordinary-literal-owner-'+proof.rowId+'-reserved-host-held');return ok;});nativeRegion.placements.push({rowId:proof.rowId,source:proof.source,translation:proof.translation,boxes:proof.boxes.map(q=>q.slice()),previewOnly:true,saveVerified:false});
-            for(const q of proof.boxes){nativeRegion.protectedPaint.push(q.slice());const [x,y]=canvasViewport.convertToPdfPoint(q[0],q[3]),[r,t]=canvasViewport.convertToPdfPoint(q[2],q[1]);retainedLiteralSourceScopes.push([x,y,r,t]);}
+            adaptiveNote('ordinary-literal-owner-'+proof.rowId+'-reserved-current');
+            const placement={rowId:proof.rowId,source:proof.source,translation:proof.translation,boxes:proof.boxes.map(q=>q.slice()),previewOnly:true,saveVerified:false},protectedScopes=[];
+            nativeRegion.placements.push(placement);
+            for(const q of proof.boxes){const scope=q.slice();protectedScopes.push(scope);nativeRegion.protectedPaint.push(scope);const [x,y]=canvasViewport.convertToPdfPoint(q[0],q[3]),[r,t]=canvasViewport.convertToPdfPoint(q[2],q[1]);retainedLiteralSourceScopes.push([x,y,r,t]);}
+            retainedLiteralReservations.push({proof,placement,protectedScopes});
           }
         }
         const sourcePlaneRoute=previewSourcePlaneRoute({direct,selected:previewPage===s.p,save:explicitSave,generic:!!genericPageToken,sourceLease:!!directOriginalLease&&!!uploadBytes,viewport:canvasViewport,sourceCurrent:sourcePlaneInputCurrent});
@@ -6463,14 +6467,15 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const body=artworkControl.nativeRetainedOrdinaryBody?.[s.p-1]??earlyLabelCover?.body;
             const ownerCurrent=(i,unit,prior)=>{const now=nativeItemOwnershipForPage(s)?.rows[i];return current()&&s.units[i]===unit&&!!now&&!!prior&&now.sourceSHA===prior.sourceSHA&&now.geometrySHA===prior.geometrySHA&&now.role===prior.role&&JSON.stringify(now.indices)===JSON.stringify(prior.indices);};
             const retainedReadingCurrent=(i,unit,prior)=>ownerCurrent(i,unit,prior)&&artworkControl.nativeRetainedOrdinaryBody?.[s.p-1]===body&&artworkControl.nativeRetainedOrdinaryBlocked?.(s.p,i)===false;
+            reconcileLiteralOwners();
             const literalRetention=preserveUntranslatedSourceTiles({units:s.units,rows:nativeRegion.rows,rawItems:raw?.items,owners,physical,before:directCanvases[0],target,protectedBoxes:[...nativeRegion.placements.flatMap(p=>p.boxes??[]),...nativeRegion.protectedPaint],current,body,retainedReadingCurrent});
             if(literalRetention.restored||literalRetention.held)layout.push({page:s.p,kind:'ordinary-source-literal-retention',state:'diagnostic',restored:literalRetention.restored,overlapHeld:literalRetention.held});
             for(const row of nativeRegion.rows){
               const i=row.rowId,unit=s.units[i];if(nativeRegion.placements.some(p=>p.rowId===i||p.memberOrdinals?.includes(i)))continue;
               const proof=captureCurrentPreservedLiteralPlacement({unit,row,sourceOwner:owners?.rows?.[i],before:directCanvases[0],target,body,retainedReadingCurrent:()=>retainedReadingCurrent(i,unit,owners?.rows?.[i]),onRefusal:r=>adaptiveNote('ordinary-literal-owner-'+i+'-'+r+'-held'),current:()=>ownerCurrent(i,unit,owners?.rows?.[i])});
               if(proof?.current()){
-                procedureGuards.push(proof.current);
-                nativeRegion.placements.push({rowId:i,source:proof.source,translation:proof.translation,boxes:proof.boxes.map(q=>q.slice()),previewOnly:true,saveVerified:false});
+                const placement={rowId:i,source:proof.source,translation:proof.translation,boxes:proof.boxes.map(q=>q.slice()),previewOnly:true,saveVerified:false};
+                nativeRegion.placements.push(placement);retainedLiteralReservations.push({proof,placement,protectedScopes:[]});
               }
             }
 
@@ -6514,6 +6519,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             }
           }
         }
+        reconcileLiteralOwners();
         // Preserve the existing closed single-owner renderer refusal on a
         // genuinely still-unplaced current row; never attribute a failed
         // multi-owner cohort to one owner or export any raw source text.
