@@ -39,3 +39,12 @@ test('Fo19p6 exact old misplaced real URI underline does not become current bitm
  const pack=packs.find(p=>p.id==='foamtec-19'),page=6,q=readRetainedSearchablePage(pack,page),draft=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe});
  assert.equal(q.record.afterSHA,'872f885ce948bc1ba353d430f12a08f11ed11372cbe39d4656762c5a0df251a6');assert.ok(currentAuthoredInlineSourceScope(pack,page));assert.equal(draft.completedFramePages.includes(page),false);assert.deepEqual(draft.body[page-1].result,q.body.result);assert.deepEqual(draft.images[page-1].result,q.images.result);
 });
+
+test('Fo27 p2 exact mounted and reopened historical SKU underline defect retires only that old bitmap, never its approved reading',async()=>{
+ const pack=packs.find(p=>p.id==='foamtec-27'),page=2,q=readRetainedSearchablePage(pack,page),draft=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe});
+ assert.equal(q.record.beforeSHA,'bd5a0e862a78345959c763ff7479d528b65ca16ea1fe20b641ae745763f268ad');assert.equal(q.record.afterSHA,'096e0c85d83f2bf61ccaa82d973cf8a183f4bdee3990fa53a97cfe247571760c');
+ assert.ok(currentAuthoredInlineSourceScope(pack,page));assert.equal(draft.completedFramePages.includes(page),false);
+ assert.equal(await readBundledCompletedVisualFrame(draft,page,{current:()=>true,body:draft.body[page-1],image:draft.images[page-1]}),null);
+ assert.deepEqual(draft.body[page-1].result,q.body.result);assert.deepEqual(draft.images[page-1].result,q.images.result);
+ assert.match(draft.body[1].result[8],/HT4536D.*HT4754/u);assert.ok(draft.completedFramePages.includes(1));assert.ok(draft.completedFramePages.includes(3));
+});

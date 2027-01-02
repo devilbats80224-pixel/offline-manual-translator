@@ -307,3 +307,15 @@ test('actual Fig28b authored SKU mark is an ordinary native source owner, while 
  assert.equal(bindOrdinaryAuthoredUnderline({...f,annotations:[{rect:marks[0].box,subtype:'Link'}]}),null);
  const s=ordinaryUnderlineTargetStyles({ink:'#000000',bold:false,italic:false},[],b,f.target);assert.deepEqual(s.filter(v=>v.underlineOffset!==undefined).map(v=>f.target.slice(v.start,v.end)),['HT5790S']);
 });
+
+test('actual Fo27p2 doubly marked SKU row uses each exact target token, not the old fixed source positions',async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{readRetainedSearchablePage}=await import('../src/retained-searchable-archive.mjs'),p=packs.find(x=>x.id==='foamtec-27'),q=readRetainedSearchablePage(p,2),source=q.body.lines[8],target=q.body.result[8],ink='#0070c0';
+ // Exact old source metadata identifies SHOW161/path163 and SHOW174/path176,
+ // independently disjoint literal occurrences; both original marks have no URI.
+ const rows=[{code:'HT4536D',show:161,index:163,box:[192.89999389648438,575.219970703125,242.39999389648438,576]},{code:'HT4754',show:174,index:176,box:[338.0400085449219,575.219970703125,379.260009765625,576]}],list={fnArray:new Array(179).fill(OPS.dependency),argsArray:new Array(179).fill(null)},trace=[],roles=[];
+ for(const r of rows){const [l,b,rr,t]=r.box;list.fnArray[r.show-1]=OPS.setFillRGBColor;list.argsArray[r.show-1]=[ink];list.fnArray[r.show]=OPS.showText;list.argsArray[r.show]=[[...r.code].map(unicode=>({unicode}))];list.fnArray[r.show+1]=OPS.endText;list.fnArray[r.index]=OPS.constructPath;list.argsArray[r.index]=[OPS.fill,[[0,l,b,1,rr,b,1,rr,t,1,l,t,4]],r.box];list.fnArray[r.index+1]=OPS.beginText;list.fnArray[r.index+2]=OPS.setTextMatrix;list.argsArray[r.index+2]=[[12,0,0,12,rr,577.02001953125]];trace.push({i:r.show,text:r.code,eligible:true,bounds:[l,577.02001953125-12*.22,rr,577.02001953125+12*.88]});roles.push({index:r.show,text:r.code,ink,bold:false,italic:false});}
+ const f={edition:p.rawSHA,page:2,source,target,list,OPS,trace,selected:rows.map(r=>r.show),roles,annotations:[]},bound=bindOrdinaryAuthoredUnderline(f);
+ assert.deepEqual(bound.map(r=>r.index),[163,176]);assert.deepEqual(bound.map(r=>target.slice(r.style.start,r.style.end)),['HT4536D','HT4754']);
+ assert.equal(bindOrdinaryAuthoredUnderline({...f,annotations:[{rect:rows[0].box,subtype:'Link'}]}),null);
+ const styles=ordinaryUnderlineTargetStyles({ink:'#000000',bold:false,italic:false},[],bound,target);assert.deepEqual(styles.filter(r=>r.underlineOffset!==undefined).map(r=>target.slice(r.start,r.end)),['HT4536D','HT4754']);
+});
