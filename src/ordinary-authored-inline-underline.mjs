@@ -180,6 +180,8 @@ export async function renderOrdinarySharedAuthoredMarkPlane({marks,page,list,OPS
   if(current?.()!==true||!Array.isArray(marks)||!marks.length||marks.some(m=>!issuedOrdinaryUnderlineBindings.has(m))||g?.canvas!==canvas||typeof omitMark!=='boolean')return null;
   const {L,T,R,B}=box;
   if(![L,T,R,B].every(Number.isSafeInteger)||canvas.width!==R-L||canvas.height!==B-T)return null;
+  const markRefs=marks.slice(),groupStamp=JSON.stringify(groups),hashStamp=JSON.stringify(hashes),viewStamp=()=>JSON.stringify([viewport.width,viewport.height,viewport.scale,viewport.rotation,viewport.transform,viewport.viewBox]),view=viewStamp(),boxStamp=JSON.stringify(box);
+  const exactRequest=()=>marks.length===markRefs.length&&markRefs.every((m,i)=>marks[i]===m)&&JSON.stringify(groups)===groupStamp&&JSON.stringify(hashes)===hashStamp&&viewStamp()===view&&JSON.stringify(box)===boxStamp;
   const textOps=new Set([OPS.showText,OPS.showSpacedText,OPS.nextLineShowText,OPS.nextLineSetSpacingShowText]);
   let binding=null,paths=null,valid=true,seen=new Set(),display=null;
   const filter=(i,actual)=>{
@@ -191,12 +193,12 @@ export async function renderOrdinarySharedAuthoredMarkPlane({marks,page,list,OPS
   };
   const task=page.render({canvas,viewport,transform:[1,0,0,1,-L,-T],background:'white',operationsFilter:filter});
   await task.promise;
-  const finished=()=>valid&&binding?.current()&&current()&&display&&seen.size===paths?.size&&paths.size===marks.length&&recoveredNativeDisplayCropTaskFinished(task,page,canvas,viewport,filter,display,box);
+  const finished=()=>valid&&exactRequest()&&binding?.current()&&current()&&display&&seen.size===paths?.size&&paths.size===marks.length&&recoveredNativeDisplayCropTaskFinished(task,page,canvas,viewport,filter,display,box);
   if(!finished())return null;
   const pixels=g.getImageData(0,0,canvas.width,canvas.height).data;
   if(!(pixels instanceof Uint8ClampedArray)||pixels.length!==canvas.width*canvas.height*4)return null;
-  const sealed=pixels.slice(),stamp=JSON.stringify(box),live=()=>finished()&&JSON.stringify(box)===stamp&&sealed.every((v,i)=>v===pixels[i])&&g.getImageData(0,0,canvas.width,canvas.height).data.every((v,i)=>v===sealed[i]);
-  sharedAuthoredMarkPlanes.set(pixels,{marks,page,list,OPS,groups,hashes,viewport,box:stamp,omitMark,current,live});
+  const sealed=pixels.slice(),live=()=>finished()&&sealed.every((v,i)=>v===pixels[i])&&g.getImageData(0,0,canvas.width,canvas.height).data.every((v,i)=>v===sealed[i]);
+  sharedAuthoredMarkPlanes.set(pixels,{marks,page,list,OPS,groups,hashes,viewport,box:boxStamp,omitMark,current,live});
   return pixels;
  }catch{return null;}
 }
