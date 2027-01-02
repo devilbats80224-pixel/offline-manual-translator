@@ -1,3 +1,4 @@
+import {abortOrdinaryPreview,ordinaryPreviewAbortOrigin} from './ordinary-preview-cancellation.mjs';
 import {currentFo13SourceLabelStillVisible} from './current-fo13-diagram-label-integrity.mjs';
 import {readProtectedNativePreparedArtifact,readLogicalProtectedNativePreparedArtifact} from './protected-native-prepared-artifact.mjs';
 import {readCurrentRetainedOrdinaryGroups} from './retained-reading-alignment.mjs';
@@ -189,7 +190,7 @@ export function reservePdfPreviewForSave(job,generation,writeCurrent,signal){
   if(savePreviewReservation||signal?.aborted||typeof writeCurrent!=='function'||generation?.current()!==true||writeCurrent()!==true)return null;
   const doc=job.doc,active=[...activePreviewExports];
   if(active.length>1||active.some(a=>a.job!==job||a.doc!==doc)||savePreviewReservation||activePreviewExports.size!==active.length||active.some(a=>!activePreviewExports.has(a)))return null;
-  const visualDrain=cancelBackgroundPdfVisualPages();
+  const visualDrain=cancelBackgroundPdfVisualPages(null,'save-reservation');
   const selected=active[0]?.visible,state=selected?directFrames.get(job):null,entry=state?.cache.get(selected?.page);
   const existingVisible=entry&&entry.visible===selected&&entry.generation.current()===true&&selected.current()===true?entry:null;
   let retainedVisible=null;
@@ -1257,16 +1258,16 @@ export function beginBackgroundPdfVisualBatch({job=null,jobCurrent=null,current,
   const token=Object.freeze({}),r={job,doc:job?.doc,jobCurrent,controller:new AbortController(),signal,lanes:Array.from({length:maximumWorkers},()=>({worker:null,page:null,job:null,doc:null,operation:null})),closing:false};
   r.done=new Promise(resolve=>{r.finish=resolve;});r.current=()=>{try{return backgroundVisualPageWork===r&&!r.closing&&!r.controller.signal.aborted&&!savePreviewReservation&&!activePreviewExports.size&&(!job||job.doc===r.doc)&&current()===true;}catch{return false;}};
   r.admits=j=>{try{return r.job?r.job===j&&j.doc===r.doc:jobCurrent(j)===true;}catch{return false;}};
-  r.abort=()=>{r.controller.abort();for(const lane of r.lanes)lane.operation?.controller.abort();if(!r.lanes.some(l=>l.page!==null))void retireBackgroundVisualBatch(r);};signal?.addEventListener('abort',r.abort,{once:true});
+  r.abort=(reason)=>{const origin=ordinaryPreviewAbortOrigin(signal)??(typeof reason==='string'?reason:'parent-abort');abortOrdinaryPreview(r.controller,origin);for(const lane of r.lanes)if(lane.operation)abortOrdinaryPreview(lane.operation.controller,origin);if(!r.lanes.some(l=>l.page!==null))void retireBackgroundVisualBatch(r);};signal?.addEventListener('abort',r.abort,{once:true});
   backgroundVisualBatches.set(token,r);backgroundVisualPageWork=r;if(signal?.aborted||!r.current()){r.abort();return null;}return token;
  }catch{return null;}
 }
-export function finishBackgroundPdfVisualBatch(token){const r=backgroundVisualBatches.get(token);if(!r)return null;backgroundVisualBatches.delete(token);if(r.lanes.some(l=>l.page!==null)){r.abort();return r.done;}return retireBackgroundVisualBatch(r);}
+export function finishBackgroundPdfVisualBatch(token){const r=backgroundVisualBatches.get(token);if(!r)return null;backgroundVisualBatches.delete(token);if(r.lanes.some(l=>l.page!==null)){r.abort('batch-finish');return r.done;}return retireBackgroundVisualBatch(r);}
 export function backgroundPdfVisualBatchCurrent(token){return backgroundVisualBatches.get(token)?.current()===true;}
-export function cancelBackgroundPdfVisualPages(job=null){const r=backgroundVisualPageWork;if(!r)return null;if(!job||r.job===job){if(r.abort)r.abort();else r.controller.abort();return r.done;}
- if(!r.job&&r.lanes){const operations=r.lanes.filter(l=>l.job===job&&l.operation).map(l=>l.operation);for(const o of operations)o.controller.abort();return operations.length?Promise.allSettled(operations.map(o=>o.done)):null;}return null;}
-async function drainBackgroundVisualPages(){const draining=cancelBackgroundPdfVisualPages();if(!draining)return true;let timer;try{return await Promise.race([draining.then(()=>true),new Promise(r=>{timer=setTimeout(()=>r(false),9000);})]);}finally{clearTimeout(timer);}}
-export function forgetBackgroundPdfVisualPages(job){cancelBackgroundPdfVisualPages(job);backgroundVisualPages.delete(job);}
+export function cancelBackgroundPdfVisualPages(job=null,reason=job?'job-cancel':'global-cancel'){const r=backgroundVisualPageWork;if(!r)return null;if(!job||r.job===job){if(r.abort)r.abort(reason);else abortOrdinaryPreview(r.controller,reason);return r.done;}
+ if(!r.job&&r.lanes){const operations=r.lanes.filter(l=>l.job===job&&l.operation).map(l=>l.operation);for(const o of operations)abortOrdinaryPreview(o.controller,reason);return operations.length?Promise.allSettled(operations.map(o=>o.done)):null;}return null;}
+async function drainBackgroundVisualPages(){const draining=cancelBackgroundPdfVisualPages(null,'resource-drain');if(!draining)return true;let timer;try{return await Promise.race([draining.then(()=>true),new Promise(r=>{timer=setTimeout(()=>r(false),9000);})]);}finally{clearTimeout(timer);}}
+export function forgetBackgroundPdfVisualPages(job){cancelBackgroundPdfVisualPages(job,'job-clear');backgroundVisualPages.delete(job);}
 export function readBackgroundPdfVisualPage(job,page,{expectedCover=null,nativeOrdinaryVisualDraftOverlay=true}={}){
  try{
   const slots=backgroundVisualPages.get(job),slot=slots?.get(page);
@@ -1299,7 +1300,7 @@ export async function captureBackgroundPdfVisualPage({job,page,allocate,figureRe
  const batch=batchToken?backgroundVisualBatches.get(batchToken):null,lane=batch?.lanes.find(l=>l.page===null&&l.job===job)??batch?.lanes.find(l=>l.page===null);
  if(batchToken&&(!batch||!batch.admits(job)||!lane||batch.lanes.some(l=>l.job===job&&l.page===page)||!batch.current())||backgroundVisualPageWork&&backgroundVisualPageWork!==batch||backgroundVerification||activePreviewExports.size||savePreviewReservation||signal?.aborted||typeof allocate!=='function'||typeof current!=='function'||typeof pageCurrent!=='function'||typeof figureRevision!=='function')return held('ordinary-entry-admission-held');
  let lease,finish,worker,laneOperation,owned=[],result=null,partialResult=null,signature,workerReusable=false;
- const abort=()=>laneOperation?laneOperation.controller.abort():lease?.controller.abort();
+ const abort=()=>{const origin=ordinaryPreviewAbortOrigin(signal)??'parent-abort',controller=laneOperation?.controller??lease?.controller;if(controller)abortOrdinaryPreview(controller,origin);};
  try{
   const doc=job?.doc,section=doc?.sections?.[page-1],body=job?.sections?.[page-1],edition=doc?.fileDigest;
   if(!doc||job.reviewedAtlas||!Number.isSafeInteger(page)||page<1||section?.p!==page||!section.view?.viewBox||!body||!(/^[a-f0-9]{64}$/u.test(edition??''))||current()!==true||pageCurrent()!==true)return held('ordinary-entry-input-held');
@@ -1643,7 +1644,7 @@ export function promotePdfPreview(job,page){
  const direct=directFrames.get(job)?.cache.get(page),fallback=job.pagePreview?.get(page);
  for(const slot of [direct,fallback])if(slot?.generation.current()===true)slot.background=false;
 }
-export function clearPdfDirectPreview(job){if(job){cancelBackgroundVerification(job);cancelBackgroundPdfVisualPages(job);directFrames.delete(job);settledDisplayPages.delete(job);}}
+export function clearPdfDirectPreview(job){if(job){cancelBackgroundVerification(job);cancelBackgroundPdfVisualPages(job,'job-clear');directFrames.delete(job);settledDisplayPages.delete(job);}}
 
 // A full-SOP source page can be shown before its translation is committed.
 // Completion belongs to the selected page, not to unrelated later pages.

@@ -1,3 +1,4 @@
+import {ordinaryPreviewAbortOrigin} from './ordinary-preview-cancellation.mjs';
 import {capturePassivePreviewLinkScopes,captureOrdinarySourceLinkScopes} from './passive-preview-link-scope.mjs';
 // One exact selected native-page source reader. The opaque session is
 // local to the actual adaptive Preview owner loop. It does not grant
@@ -236,7 +237,7 @@ export function createAdaptivePreviewSourceSession({doc,source,page,edition,open
   const structure=()=>{try{
    if(!r.valid)return r.refuse('revoked');
    if(r.closed)return r.refuse('closed');
-   if(signal?.aborted)return r.refuse('signal');
+   if(signal?.aborted){const origin=ordinaryPreviewAbortOrigin(signal);return r.refuse(origin?'signal-'+origin:'signal');}
    if(doc.fileDigest!==edition||doc.sections!==sections)return r.refuse('document-graph');
    if(sections[page-1]!==section||section.p!==page)return r.refuse('section');
    return true;

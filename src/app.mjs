@@ -1,3 +1,4 @@
+import {abortOrdinaryPreview} from './ordinary-preview-cancellation.mjs';
 import {completeVerifiedRelationSource} from './verified-relation-source.mjs';
 import {projectLocalSopApproval} from './local-sop-approved-projection.mjs';
 import {holdStaleFallbackOwner,revokeStaleFallbackOwnerDrafts,staleFallbackOwnerDraft} from './current-fallback-owner-draft.mjs';
@@ -1169,7 +1170,7 @@ async function stopOrdinaryVisualCompletion(j,{finishCurrent=false}={}){
    if(settled)return;
   }finally{clearTimeout(timer);}
  }
- run.controller.abort();run.notify?.();await cancelBackgroundPdfVisualPages();await run.promise;
+ const reason=finishCurrent?'save-drain':'navigation';abortOrdinaryPreview(run.controller,reason);run.notify?.();await cancelBackgroundPdfVisualPages(null,reason);await run.promise;
 }
 function scheduleOrdinaryVisualCompletion(j){
  if(ordinarySaveHandoffPending)return;
