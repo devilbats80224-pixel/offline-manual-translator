@@ -25,6 +25,14 @@ export function actualNativeFacingGlyphsReadable({plan,mask,width:w,height:h,met
   return shapes.size>0&&(shapes.size===1||new Set(shapes.values()).size>1);
  }catch{return false;}
 }
+// The native selected clean transaction may be unable to prove the actual
+// ink blend. That prevents source removal, not a truthful adjacent note.
+// Source/host identity, visible owner and glyph/blank-space proof are still
+// required by the caller and by the painter. Unknown/changed host is not
+// a protected-source note and receives no authority here.
+export function retainedSourceFacingReasonAllowed(reason){
+ return ['protected-native','protected-raster','protected-link','protected-caller','protected-unclassified','protected-source-backing','protected-source-fringe','protected-source-shared-owner','protected-source-ink'].includes(reason);
+}
 export function prepareOrdinaryNativeSourceFacingFallback({original,host,clean,width:w,height:h,protectedRects=[],candidates=[],createCanvas,current}={}){
  let measure;try{
   if(typeof current!=='function'||!current()||typeof createCanvas!=='function'||!Number.isSafeInteger(w*h*4)||![original,host,clean].every(a=>a instanceof Uint8ClampedArray&&a.length===w*h*4)||!Array.isArray(protectedRects)||protectedRects.some(q=>!inBox(q,w,h))||!Array.isArray(candidates))return null;

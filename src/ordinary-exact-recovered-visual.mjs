@@ -4,7 +4,7 @@ import {acquireAdaptivePreviewSourcePage,currentOrdinaryVisualOperatorScene} fro
 import {readOrdinaryWhiteRenderedShowRoles} from './native-adaptive-authored-font.mjs';
 import approvedGeometry from './approved-native-target-geometry.json' with {type:'json'};
 import {readAcceptedNativeBodyOccurrence,readAcceptedPageAssociation,readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
-import {prepareOrdinaryNativeSourceFacingFallback} from './ordinary-native-source-facing-fallback.mjs';
+import {prepareOrdinaryNativeSourceFacingFallback,retainedSourceFacingReasonAllowed} from './ordinary-native-source-facing-fallback.mjs';
 import {ordinarySourceStage,isRetainedPhysicalStage,ordinaryPhysicalFirstRefusalStage} from './ordinary-source-stage-diagnostic.mjs';
 import {selectCurrentIntactOrdinaryReading} from './ordinary-current-intact-reading.mjs';
 // Ordinary draft-only placement for exact authenticated recovered readings.
@@ -536,7 +536,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
    if(retained){
     // Only a real selected source which cannot safely be cleared may keep
     // its printed source. A detached unknown/changed host is not a note.
-    if(!['protected-native','protected-raster','protected-link','protected-caller','protected-unclassified','protected-source-backing','protected-source-fringe','protected-source-shared-owner'].includes(refusals.reason(i)))return false;
+    if(!retainedSourceFacingReasonAllowed(refusals.reason(i)))return false;
     let visible=false;for(const q of r.supports){for(let y=Math.max(0,q[1]);y<Math.min(H,q[3])&&!visible;y++)for(let x=Math.max(0,q[0]);x<Math.min(W,q[2]);x++){const k=(y*W+x)*4;if(!eq(old.data.subarray(k,k+4),cleaned.subarray(k,k+4))){visible=true;break;}}if(visible)break;}if(!visible)return false;
    }else if(!deltas[i].length)return false;
    sourceFacing.push({id:r.ordinal,source:r.reading.source,target:r.reading.text,anchor:union([r.scope,...r.supports]),style:{ink:style.ink,bold:style.bold,italic:style.italic},nominal:Math.min(...r.lines.map(l=>l.q[3]-l.q[1]))*.9,retained,deltas:retained?[]:deltas[i],current:()=>live()&&r.reading.current()});return true;

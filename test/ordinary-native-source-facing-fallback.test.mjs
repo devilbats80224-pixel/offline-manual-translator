@@ -21,3 +21,17 @@ test('a physically collapsed Han mask cannot become a readable source-facing tar
  const W=160,H=48,sourceStyle={ink:'#000000',bold:false,italic:false},ctx=createCanvas(W,H).getContext('2d'),metrics=createCanvas(1,1).getContext('2d');
  for(const size of [15,.138]){ctx.clearRect(0,0,W,H);const plan={box:[0,0,W,H],fontSize:size,lineHeight:size*1.34,padding:4,lines:['譯：腔室'],nativeSourceStyle:sourceStyle};const painted=paintNearPhotoLabelPlan(ctx,[plan],()=>true);const mask=ctx.getImageData(0,0,W,H).data;assert.equal(painted&&actualNativeFacingGlyphsReadable({plan,mask,width:W,height:H,metrics,nominal:15}),size===15);}
 });
+
+test('a real selected ink clearance refusal preserves the approved adjacent note without granting source erasure',async()=>{
+ const m=await import('../src/ordinary-native-source-facing-fallback.mjs');
+ assert.equal(m.retainedSourceFacingReasonAllowed?.('protected-source-ink'),true,'R19 first ink refusal must not erase already valid translated note');
+ for(const reason of ['protected-source-host','protected-source-no-delta','protected-source-geometry','show-owner','no-reading','current-reading','protected-source-opacity'])assert.equal(m.retainedSourceFacingReasonAllowed(reason),false,reason);
+ const W=420,H=190,original=new Uint8ClampedArray(W*H*4).fill(255),anchor=[180,75,390,105],clean=original.slice();
+ for(let y=anchor[1];y<anchor[3];y++)for(let x=anchor[0];x<anchor[2];x++){const k=(y*W+x)*4,p=x%3===0?[0,90,190,255]:[255,255,0,255];original.set(p,k);clean.set([255,255,0,255],k);}
+ const host=original.slice();let live=true;const note={id:20,source:'1 hour using Diamond ScrubPAD and MiraWIPES',target:'作業時間1小時，使用Diamond ScrubPAD研磨墊及MiraWIPES高纖維無塵布。',anchor,nominal:14,style:{ink:'#005aae',bold:false,italic:false},retained:true,deltas:[],current:()=>live};
+ const args={original,host,clean,width:W,height:H,protectedRects:[anchor],candidates:[note],createCanvas,current:()=>live};
+ const out=m.prepareOrdinaryNativeSourceFacingFallback(args);assert.ok(out?.placements[0]?.retained);assert.equal(out.placements[0].shownText,'譯：'+note.target);
+ for(let y=anchor[1];y<anchor[3];y++)for(let x=anchor[0];x<anchor[2];x++){const k=(y*W+x)*4;assert.deepEqual(out.pixels.slice(k,k+4),original.slice(k,k+4));}
+ const changed=host.slice();changed.set([0,0,0,255],(anchor[1]*W+anchor[0])*4);assert.equal(m.prepareOrdinaryNativeSourceFacingFallback({...args,host:changed}),null);
+ live=false;assert.equal(m.prepareOrdinaryNativeSourceFacingFallback(args),null);
+});
