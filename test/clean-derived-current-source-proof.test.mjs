@@ -141,3 +141,14 @@ test('native selected refusal reports only required current flags and first clos
  assert.deepEqual(result,{pageCurrent:true,ready:true,imagesReady:true,updating:false,preparedNativeSHA:false,completionSchema:true,completionEdition:true,completionPage:true,completionState:'placement-held',firstHeldGroup:{kind:'row',members:[20],state:'placement-held',readingState:'reading-screen-clear',associationState:'verified-current',placementState:'held'}});assert(!JSON.stringify(result).includes(secret));
  const {ordinaryVisualHoldKind}=await import('../src/ordinary-visual-completion.mjs');assert.equal(ordinaryVisualHoldKind('native-ordinary-current-source-pending'),'native-ordinary-current-source-pending');assert.equal(ordinaryVisualHoldKind(secret),null);
 });
+
+test('Fo35 exact verified current full corporate wordmark replaces only obsolete partial image-source oracle',async()=>{
+ const {currentReviewedWordmarkExpectedReading}=await import('./clean-derived-current-source-proof.mjs'),{readFreshReviewedGraphicSource}=await import('../src/fresh-reviewed-graphic-source.mjs'),{default:sources}=await import('../src/current-photo-source-reading-a1-third.json',{with:{type:'json'}});
+ const p=packs.find(x=>x.id==='foamtec-35'),e=sources.entries.find(x=>x.id===p.id&&x.page===1),image=(await import('../src/reviewed-results-pack.mjs')).readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}).images[0],sections=structuredClone(p.nativeSkeleton),raster=e.objects.map(o=>o.box.slice()),named=e.objects.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),inventory={...e.inventory},doc={fileDigest:p.rawSHA,sections,rasterAt:()=>raster,namedRasterOwnersAt:()=>named,graphicInventoryAt:()=>inventory};
+ const proof=readFreshReviewedGraphicSource({doc,page:1,bytes:p.rawBytes,revision:['clean-source-wordmark'],current:()=>true,overridden:()=>false});
+ assert.equal(image.lines[0],'International');assert.ok(proof?.current());
+ const expected=currentReviewedWordmarkExpectedReading(image,proof,doc,1);
+ assert.deepEqual(expected.lines,proof.section.lines);assert.deepEqual(expected.result,proof.section.result);assert.equal(expected.imageReview.images,3);
+ assert.equal(currentReviewedWordmarkExpectedReading({...image,lines:['foreign',...image.lines.slice(1)]},proof,doc,1).lines[0],'foreign');
+ assert.equal(currentReviewedWordmarkExpectedReading(image,proof,{...doc},1),image);named[0].operatorIndex++;assert.equal(currentReviewedWordmarkExpectedReading(image,proof,doc,1),image);
+});

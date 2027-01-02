@@ -13,6 +13,7 @@ import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {rasterBounds,namedOrthogonalRasterPlacements} from '../src/pdf-image-bounds.mjs';
 import {sourceGraphicInventory} from '../src/source-graphic-inventory.mjs';
+import {readFreshReviewedGraphicSource,readFreshReviewedGraphicSourceCoverage} from '../src/fresh-reviewed-graphic-source.mjs';
 import {currentPhotoSourceDisposition,hasCurrentRetrospectivePhotoSourcePage} from '../src/retrospective-photo-reading.mjs';
 import {readCurrentApprovedNativeWholeGroups} from '../src/approved-native-group-source.mjs';
 import {exactStripCompositeSource} from '../src/reviewed-adjacent-graphic-label.mjs';
@@ -127,7 +128,7 @@ export async function readCleanDerivedSourceExpectation({sha,bytes,pages,input})
  const prior=readEarlyBundledDraft({sha,bytes,recipe:p.recipe});need(prior&&prior.body.length===pages&&prior.images.length===pages&&prior.paintAuthority===false,'source-only current independently pinned readings');
  const native=[],currentBody=prior.body.slice(),currentImages=prior.images.slice();const task=open(input);
  try{const doc=await task.promise;need(doc.numPages===pages,'exact original page count');for(let page=1;page<=pages;page++){
-  const pg=await doc.getPage(page),r=await readCleanDerivedPageSourceExpectation(p,prior.body[page-1],pg,page);native.push(r.native);currentBody[page-1]=r.body;currentImages[page-1]=currentRetrospectivePhotoExpectedReading(currentImages[page-1],r.retrospectivePhotoSource);pg.cleanup();
+  const pg=await doc.getPage(page),r=await readCleanDerivedPageSourceExpectation(p,prior.body[page-1],pg,page);native.push(r.native);currentBody[page-1]=r.body;currentImages[page-1]=currentRetrospectivePhotoExpectedReading(currentImages[page-1],r.retrospectivePhotoSource);if(r.wordmarkSource)currentImages[page-1]=currentReviewedWordmarkExpectedReading(currentImages[page-1],r.wordmarkSource.proof,r.wordmarkSource.doc,page);pg.cleanup();
  }}finally{await task.destroy();}
  const a=Object.freeze({sha,pages,body:Object.freeze(currentBody),images:Object.freeze(currentImages),native:Object.freeze(native),paintAuthority:false,saveAuthority:false});registered.set(a,{mounted:new Map(),verifiedBodyReading:new Map(),inputSHA:sha});return a;
 }
@@ -155,6 +156,17 @@ export function currentRetrospectivePhotoExpectedReading(image,source){
  if(source?.retrospectivePhotoSourceOnly!==true||source.current()!==true||source.paintAuthority!==false||source.saveAuthority!==false||image?.lines?.length!==1||image.lines[0]!=='本頁無可確認的圖中文字。'||image.result?.length!==1||image.imageReview?.labels!==0||image.imageReview?.images!==source.reviewedCount||image.unresolved?.some(Boolean))return image;
  return Object.freeze({...image,result:Object.freeze(['已核對原照片可辨內容，保留原圖。']),imageReview:Object.freeze({...image.imageReview,graphicSourceUnknown:0})});
 }
+const cleanWordmarkRevision=Object.freeze(['clean-source-wordmark']);
+const exactFo35WordmarkSource=(edition,page)=>edition==='fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f'&&page===1;
+// Historical partial OCR observed only “International”. The independently
+// authenticated complete current original wordmark has “Foamtec International”.
+// Replace just that obsolete expected source/target, not the physical oracle.
+export function currentReviewedWordmarkExpectedReading(image,proof,doc,page){
+ if(!exactFo35WordmarkSource(doc?.fileDigest,page)||!proof?.current()||proof.paintAuthority!==false||proof.saveAuthority!==false||image?.imageReview?.images!==3||image.imageReview.labels!==3||image.unresolved?.some(Boolean))return image;
+ const rows=readFreshReviewedGraphicSourceCoverage(proof.section,{doc,page,revision:cleanWordmarkRevision});
+ if(!rows?.current()||rows.complete!==true||rows.rows.length!==3||rows.reviewedCount!==3||!same(image.lines,['International','Wilshire Contamination Control Division','cleaning critical surfaces'])||!same(image.result,['國際','Wilshire 污染管制部','清潔關鍵表面'])||!same(rows.rows.map(r=>[r.source,r.target]),[['Foamtec International','豐美國際'],['Wilshire Contamination Control Division','Wilshire 污染管制部'],['cleaning critical surfaces','清潔關鍵表面']]))return image;
+ return Object.freeze({...image,lines:Object.freeze(rows.rows.map(r=>r.source)),result:Object.freeze(rows.rows.map(r=>r.target))});
+}
 export async function readCleanDerivedPageSourceExpectation(p,body,pg,page){
  const v=pg.getViewport({scale:1}),raw=await pg.getTextContent(),list=await pg.getOperatorList(),{section}=await extractNativePdfPageText({pg,raw,view:v,p:page,OPS,operatorList:list}),source=section.units.map(u=>u.orig);
  const old=p.nativeSkeleton[page-1].units.map(u=>u.orig),variant=readCurrentRaisedMarkSourceVariant(p,section);
@@ -168,7 +180,7 @@ export async function readCleanDerivedPageSourceExpectation(p,body,pg,page){
  sourceDoc.nativeSourceItemAt=bindNativeItemOwnershipDocument(sourceSections,p.rawSHA);
  body=readCleanDerivedPublisherConjunctionBody({doc:sourceDoc,section,body});
  const approvedWholeGroups=readCurrentApprovedNativeWholeGroups(sourceDoc,page).filter(g=>g.current()&&g.sourceOnly===true&&g.paintAuthority===false).map(g=>Object.freeze({ordinals:g.ordinals,sourceSHA:g.sourceSHA,targetSHA:H(g.expectedTarget),evidenceSHA:g.approvedEvidenceSHA}));
- const rasterReceipts=[],retrospectiveNeeded=hasCurrentRetrospectivePhotoSourcePage(p.rawSHA,page),retrospectiveNamed=[],rasters=rasterBounds(list,OPS,{onRasterPaint:r=>rasterReceipts.push(r),...(retrospectiveNeeded?{onUprightNamed:r=>retrospectiveNamed.push(r)}:{})}),q=readRetainedSearchablePage(p,page)??readRecoveredReviewedPreviewPage(p,page),record=q?.record;
+ const rasterReceipts=[],retrospectiveNeeded=hasCurrentRetrospectivePhotoSourcePage(p.rawSHA,page),wordmarkNeeded=exactFo35WordmarkSource(p.rawSHA,page),retrospectiveNamed=[],rasters=rasterBounds(list,OPS,{onRasterPaint:r=>rasterReceipts.push(r),...(retrospectiveNeeded||wordmarkNeeded?{onUprightNamed:r=>retrospectiveNamed.push(r)}:{})}),q=readRetainedSearchablePage(p,page)??readRecoveredReviewedPreviewPage(p,page),record=q?.record;
  let tiledPartition=null;
  if(record?.tiledCoverReview){
   need(verifyFo10TiledCover(raw,section),'exact tiled current original source owner',{page});
@@ -184,15 +196,16 @@ export async function readCleanDerivedPageSourceExpectation(p,body,pg,page){
  // Count uncovered tiles through their real aggregate source owner, not
  // whether a tile sits on the border of a separately reviewed inner crop.
  const partition=tiledPartition??stripPartition,unboundRaster=partition?partition.filter(o=>!covered(o.box)).reduce((n,o)=>n+o.count,0):rasters.filter(o=>!covered(o)).length;
- const originalAnnotations=await pg.getAnnotations({intent:'any'});let retrospectivePhotoSource=null;
- if(retrospectiveNeeded){
+ const originalAnnotations=await pg.getAnnotations({intent:'any'});let retrospectivePhotoSource=null,wordmarkSource=null;
+ if(retrospectiveNeeded||wordmarkNeeded){
   const inventory=sourceGraphicInventory(list,OPS,rasters,rasterReceipts,originalAnnotations.length,section),named=retrospectiveNamed;
   const photoSections=Array.from({length:p.pages},(_,i)=>i===page-1?section:null),photoDoc={fileDigest:p.rawSHA,sections:photoSections,graphicInventoryAt:n=>n===page?inventory:null,rasterAt:n=>n===page?rasters:null,namedRasterOwnersAt:n=>n===page?named:null};
   const photo=currentPhotoSourceDisposition(photoDoc,page,p.rawBytes,inventory);
   retrospectivePhotoSource=photo?.retrospectivePhotoSourceOnly===true&&photo.current()?photo:null;
+  if(wordmarkNeeded){const proof=readFreshReviewedGraphicSource({doc:photoDoc,page,bytes:p.rawBytes,revision:cleanWordmarkRevision,current:()=>true,overridden:()=>false});if(proof?.current())wordmarkSource={proof,doc:photoDoc};}
  }
  const native={page,view:pg.view.slice(),rotation:pg.rotate,userUnit:pg.userUnit??1,annotations:annotationIdentity(originalAnnotations),approvedWholeGroups:Object.freeze(approvedWholeGroups),owners,rasters:rasters.length,unboundRaster};
- return {native,body,requiresFreshVisual:variant?.requiresFreshVisual===true,retrospectivePhotoSource};
+ return {native,body,requiresFreshVisual:variant?.requiresFreshVisual===true,retrospectivePhotoSource,wordmarkSource};
 }
 
 function annotationIdentity(anns){return anns.map(a=>JSON.stringify([a.subtype,a.url??a.unsafeUrl??null,a.dest??null,a.action??null,a.fieldName??null,a.annotationFlags??null])).sort();}
