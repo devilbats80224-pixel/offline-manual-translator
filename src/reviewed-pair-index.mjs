@@ -1,3 +1,4 @@
+import {compileCurrentApprovedDomainSource} from './reviewed-accepted-page-associations.mjs';
 import {approvedCompleteContextAlias} from './reviewed-approved-native-context-alias.mjs';
 import {currentReviewedLexicalTargetSHA} from './reviewed-current-lexical-target.mjs';
 import {proveCurrentClosedLabelAlias} from './reviewed-current-closed-label-alias.mjs';
@@ -243,6 +244,11 @@ function physicalPairTermsCurrent(terms,source){
   const initial=stamp();if(initial===null)return null;let valid=true;return ()=>{try{return valid=valid&&stamp()===initial;}catch{return valid=false;}};
  }catch{return null;}
 }
+export function currentReviewedPairTargetAvailable({edition,page,source,target}={}){
+ const compiled=compileCurrentApprovedDomainSource(source,{edition,page,kind:'body'});
+ if(!compiled)return true;
+ return compiled.state==='approved-current-scope'&&typeof target==='string'&&target.normalize('NFC').replace(/\s/gu,'')===compiled.target.normalize('NFC').replace(/\s/gu,'');
+}
 export async function lookupReviewedPairs(index,document,units,{verifyRelation,terms,verifyFallbackPolicy,observeContext=null}={}){
  try{
   const ix=indexes.get(index),d=documents.get(document);
@@ -251,6 +257,10 @@ export async function lookupReviewedPairs(index,document,units,{verifyRelation,t
   for(const unit of requested){
    const i=d.byUnit.get(unit);if(!Number.isInteger(i))return null;
    const entry=d.flat[i];if(entry.unit.tr!==entry.target)continue;
+   // The active current source selects its only target *before* any historic
+   // proof index is consulted. Old physical custody may reprove this current
+   // target, not offer a competing legacy reading.
+   if(!currentReviewedPairTargetAvailable({edition:document.edition,page:entry.page,source:entry.source,target:entry.target})){note(entry,'current-approved-source-target-mismatch');continue;}
    const sourceSHA=await hashSource(d,i);if(!requestCurrent())return null;if(!sourceSHA||!ix.bySource.has(sourceSHA)){note(entry,sourceSHA?'no-catalogue':'source-ineligible');continue;}
    const alternatives=ix.bySource.get(sourceSHA),matched=[],keysSeen=new Set(),contexts=new Map(),currentAliases=new Map();let conflict=false,contextMatched=false,occurrenceConsidered=false;
    const physical=r=>r.state==='approved-complete'&&ix.verifyApprovedOccurrence?r.edition===document.edition&&r.page===entry.page&&r.ordinal===entry.ordinal:!reviewedContextualLabelRoles.includes(r.role)||r.scope!==null||r.edition===document.edition&&r.page===entry.page&&r.ordinal===entry.ordinal;
