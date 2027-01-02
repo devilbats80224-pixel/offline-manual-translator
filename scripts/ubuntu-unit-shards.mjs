@@ -12,7 +12,12 @@ const regularShardIds=Object.freeze([0,1,2,3,4,5,6,7]);
 // case 186 inside this real package-recipe fixture. Isolate that actual
 // workload on its own VM; do not omit it or change any other assignment.
 const isolatedRecipeFile='test/maintenance-history-recipe.test.mjs';
-export const shardIds=Object.freeze([...regularShardIds,8]);
+// R25 shard0 still shut down after 55 of 133 assigned files were reported.
+// Its exact TAP durations attributed 44.294 of the observed 75.241 test
+// seconds to the single core catalogue decode. Isolate that measured source
+// workload, and balance only its former shard's other files across two VMs.
+const isolatedCatalogueFile='test/core-catalogue-decode.test.mjs';
+export const shardIds=Object.freeze([...regularShardIds,8,9,10]);
 export function unitShardPlan(root){
  const paths=readdirSync(join(root,'test'),{withFileTypes:true})
   .filter(x=>!x.name.startsWith('.')&&x.name.endsWith('.test.mjs'))
@@ -20,7 +25,11 @@ export function unitShardPlan(root){
  assert.ok(paths.length>=shardIds.length,'Every shard must have actual unit files');
  assert.ok(paths.includes(isolatedRecipeFile),'The measured package-recipe unit must be included');
  const shards=regularShardIds.map(id=>paths.filter((p,i)=>p!==isolatedRecipeFile&&i%regularShardIds.length===id));
- shards.push([isolatedRecipeFile]);
+ assert.ok(paths.includes(isolatedCatalogueFile),'The measured core catalogue unit must be included');
+ for(let i=0;i<shards.length;i++)shards[i]=shards[i].filter(p=>p!==isolatedCatalogueFile);
+ const remaining=shards[0];
+ shards[0]=remaining.filter((_,i)=>i%2===0);
+ shards.push([isolatedRecipeFile],[isolatedCatalogueFile],remaining.filter((_,i)=>i%2===1));
  assert.ok(shards.every(files=>files.length),'Every shard must have actual unit files');
  assert.deepEqual(shards.flat().sort(),paths);
  assert.equal(new Set(shards.flat()).size,paths.length);
@@ -72,7 +81,7 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   assert.match(identity.checkout??'',/^[a-f0-9]{40}$/);for(const k of ['run','attempt'])assert.match(identity[k]??'',/^[1-9][0-9]*$/);
   const git=spawnSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'});assert.equal(git.status,0);assert.equal(git.stdout.trim(),identity.checkout,'Exact current workflow checkout required');
   if(command==='run'){
-   assert.match(a??'',/^[0-8]$/);assert.ok(b);mkdirSync(resolve(b,'..'),{recursive:true});executeUnitShard(root,Number(a),identity,b);
+   assert.match(a??'',/^(?:[0-9]|10)$/);assert.ok(b);mkdirSync(resolve(b,'..'),{recursive:true});executeUnitShard(root,Number(a),identity,b);
   }else if(command==='verify'){
    assert.ok(a);assert.equal(b,undefined);console.log(JSON.stringify(verifyUnitShardReceipts(root,a,identity)));
   }else throw Error('Unknown unit shard command');
