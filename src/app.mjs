@@ -168,7 +168,7 @@ import {maintenanceContext} from './translation-quality.mjs';
 import {createLiveReaderLedger,liveCoverageLabel} from './live-reader-coverage.mjs';
 import {observeCurrentNativePage,observeCurrentNativePageYielding,redundantMountedAtomicAudit,noteCurrentPreviewAttempt,claimChangedPreviewRepair,hasCurrentPlacementWork,claimBackgroundPlacementAttempt,createMountedCompletionAuditQueue} from './current-page-completion.mjs';
 import {createResidualAssociationAudit} from './residual-association-queue.mjs';
-import {prepareNativeMainBodyProjection,nativeMainBodyProjectionRevoked,readNativeMainBodyProjection,readNativeMainSplitReadingEvidence,readNativeMainApprovedWholeReadingEvidence,prepareReconstructedBodyOwnerDrafts,prepareReconstructedFullRawDrafts,readPendingExactApprovedWholeComparison,commitReconstructedFullRawDrafts,readReconstructedFullRawDraftSection,readPendingReconstructedCanonical,readCommittedExactSupplementalGroups} from './native-main-body-projection.mjs';
+import {prepareNativeMainBodyProjection,nativeMainBodyProjectionRevoked,readNativeMainBodyProjection,readNativeMainSplitReadingEvidence,readNativeMainApprovedWholeReadingEvidence,readNativeMainApprovedWholeComparisons,prepareReconstructedBodyOwnerDrafts,prepareReconstructedFullRawDrafts,readPendingExactApprovedWholeComparison,commitReconstructedFullRawDrafts,readReconstructedFullRawDraftSection,readPendingReconstructedCanonical,readCommittedExactSupplementalGroups} from './native-main-body-projection.mjs';
 import {prepareNativeReviewedSplitBodyProjection,prepareNativeReviewedSplitAssociationProjection,nativeReviewedSplitBodyProjectionRevoked} from './native-reviewed-split-body-projection.mjs';
 import {prepareCrossPageMainProjection,readCrossPageMainProjection,nativeCrossMainPairRevoked} from './native-cross-page-main-projection.mjs';
 import {prepareClosedPublisherCaptionGroup,closedPublisherCaptionMember,hasClosedPublisherCaptionSource,prepareReviewedClosedFragmentGroup} from './native-closed-caption-group.mjs';
@@ -2474,7 +2474,13 @@ function mainBodyProjection(j,body,{includeRaw=true}={}){
   if(rawCandidate)reconstructed={terms,profile,current:splitCurrent,blocked,excludedOrdinals:Object.freeze((splitRecords??[]).map(r=>r.ordinal))};
   if(wholeCandidate)approvedWhole={terms,profile,current:splitCurrent,blocked};
  }catch{/* No source-only projection when current source policy is unavailable. */}
- return prepareNativeMainBodyProjection({doc,body,records:records??[],current,splitProjection,reconstructed,approvedWhole});
+ const projection=prepareNativeMainBodyProjection({doc,body,records:records??[],current,splitProjection,reconstructed,approvedWhole});
+ // This route resolves current raw original native owners at logical
+ // projection time, possibly after the initial per-fragment commit. Report
+ // each exact authenticated whole immediately; the owner callback dedupes
+ // an identical prior comparison without replaying a historical frame.
+ if(projection&&approvedWhole)for(const reading of readNativeMainApprovedWholeComparisons(projection,doc,body,page,current))noteImmediateSemanticComparison(j,{kind:'body-group',page,ordinal:reading.ordinals[0],source:reading.source,target:reading.target,state:'verified-current-relation',unresolved:false,ownerBound:true,members:reading.ordinals.map(n=>({page,ordinal:n})),journaled:false});
+ return projection;
 }
 // Same intrinsic exact lexical fence as the existing adaptive Preview.
 // A known unchanged input need not parse/resolve the full glossary again

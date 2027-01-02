@@ -330,7 +330,7 @@ export function prepareNativeMainBodyProjection({doc,body,records,current,splitP
     selected.every(({reading,proof})=>!revoked.has(reading)&&proof.current()&&proof.ordinals.every(i=>units[i]?.text===lines[i]&&raw[i]===lines[i]&&unresolved[i]===true));
    const splitValid=!split||split.current();let rawValid=rawSelected.every(({r,live})=>!revoked.has(r.reading)&&live());ordinaryValid=ordinaryValid&&current()===true&&bodyCurrent();rawValid=rawValid&&rawSelected.every(({r})=>r.ordinals.every(i=>rawNativeOwnerUnresolved(units[i])));valid=ordinaryValid&&splitValid&&rawValid&&wholeSelected.every(({live})=>live())&&bodyCurrent();if(!rawValid||!ordinaryValid)for(const {r} of rawSelected)revoked.add(r.reading);
   }catch{valid=false;for(const {r} of rawSelected)revoked.add(r.reading);}if(!ordinaryValid)for(const {reading} of selected)revoked.add(reading);return valid;};
-  if(!live())return null;const proof=Object.freeze({current:live,records:Object.freeze(selected.map(x=>x.reading)),groups:Object.freeze(groups),...(rawSelected.length?{rawReconstructedGroups:Object.freeze(rawReconstructedGroups),rawReconstructedReadings:Object.freeze(rawSelected.map(({r})=>r.reading))}:{}),...(split?{splitGroups:split.splitGroups}:{}),raw:Object.freeze(raw.slice()),result:Object.freeze(results)});mainBodyProofs.set(proof,{doc,body,split});return proof;
+  if(!live())return null;const proof=Object.freeze({current:live,records:Object.freeze(selected.map(x=>x.reading)),groups:Object.freeze(groups),...(rawSelected.length?{rawReconstructedGroups:Object.freeze(rawReconstructedGroups),rawReconstructedReadings:Object.freeze(rawSelected.map(({r})=>r.reading))}:{}),...(split?{splitGroups:split.splitGroups}:{}),raw:Object.freeze(raw.slice()),result:Object.freeze(results)});mainBodyProofs.set(proof,{doc,body,split,wholeSelected});return proof;
  }catch{return null;}
 }
 
@@ -366,5 +366,22 @@ export function readNativeMainApprovedWholeReadingEvidence(proof,doc,body,page,h
    return [Object.freeze({page,indices:Object.freeze(indices),sourceSHA:g.sourceSHA,actualRawSourceSHA:g.actualRawSourceSHA??g.sourceSHA,targetSHA:g.targetSHA,disposition:'reading-complete',sourceOnly:true,paintAuthority:false,automaticStore:false,saveAuthority:false,current})];
   });
   return current()?Object.freeze(groups):[];
+ }catch{return [];}
+}
+
+// Logical groups can be resolved only later, when the current native body
+// projection first acquires its independent source receipt. Publish that
+// exact already-computed source/target now, not an old replay or a model
+// retry. The raw original rows stay unresolved for separate physical proof.
+export function readNativeMainApprovedWholeComparisons(proof,doc,body,page,hostCurrent){
+ try{
+  if(typeof hostCurrent!=='function'||hostCurrent()!==true||readNativeMainBodyProjection(proof,doc,body)!==proof||doc.sections[page-1]?.label!==body.label)return [];
+  const state=mainBodyProofs.get(proof),out=[];
+  for(const {g,live} of state.wholeSelected??[]){
+   if(sha(g.source)!==g.sourceSHA||sha(g.expectedTarget)!==sha(proof.result[g.ordinals[0]])||g.ordinals.some((n,i)=>body.unresolved?.[n]!==true||body.result[n]!==body.lines[n]||i>0&&proof.result[n]!==''))continue;
+   const current=()=>hostCurrent()===true&&readNativeMainBodyProjection(proof,doc,body)===proof&&live();
+   out.push(Object.freeze({page,ordinals:g.ordinals,source:g.source,target:g.expectedTarget,sourceSHA:g.sourceSHA,targetSHA:sha(g.expectedTarget),current,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false}));
+  }
+  return hostCurrent()===true?Object.freeze(out):[];
  }catch{return [];}
 }
