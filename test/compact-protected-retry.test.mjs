@@ -217,3 +217,11 @@ test('complete exact marker components separated only by ASCII spaces rebind all
   const r=await trial(source,wrong);assert.equal(r.out.untranslated,true);assert.equal(r.calls.length,2);
  }
 });
+test('complete exact ordered legacy marker whitespace restores arbitrary actual source length and more than 24 protected anchors',()=>{
+ const seq=Array.from({length:30},(_,i)=>['QZXMNAB'+String(i).padStart(4,'0')+'CDXZQ','MODEL-'+i]),prefix='已確認原始來源。'.repeat(300);
+ const wire=prefix+seq.map(([m])=>m.replace('QZXMNAB','QZXMN AB')).join('，');
+ const expected=prefix+seq.map(x=>x[1]).join('，');
+ assert.equal(restore(wire,seq),expected);
+ assert.equal(restore(wire+' QZXMN AB0000CDXZQ',seq),null);
+ assert.equal(restore(wire.replace('AB0001','AB9001'),seq),null);
+});

@@ -1320,7 +1320,7 @@ function exactSourceByteState(source){
  try{
   if(!source||Object.getPrototypeOf(source)!==Uint8Array.prototype||['length','byteLength','buffer','byteOffset','constructor',Symbol.iterator].some(k=>Object.hasOwn(source,k)))return null;
   const length=sourceLength.call(source),byteLength=sourceByteLength.call(source),offset=sourceByteOffset.call(source),buffer=sourceBuffer.call(source);
-  if(!Number.isSafeInteger(length)||length<=0||length>24*1024*1024||length!==byteLength||!Number.isSafeInteger(offset)||offset<0||Object.getPrototypeOf(buffer)!==ArrayBuffer.prototype||bufferResizable?.call(buffer)===true)return null;
+  if(!Number.isSafeInteger(length)||length<=0||length!==byteLength||!Number.isSafeInteger(offset)||offset<0||Object.getPrototypeOf(buffer)!==ArrayBuffer.prototype||bufferResizable?.call(buffer)===true)return null;
   const bufferLength=fixedBufferLength.call(buffer);if(offset+byteLength>bufferLength)return null;
   return {length,buffer,offset,bufferLength};
  }catch{return null;}
@@ -1340,7 +1340,7 @@ function sameExactSourceBytes(bytes,source,state){
  for(let j=count*4;j<n;j++)if(bytes[j]!==source[j])return false;
  return true;
 }
-function captureExactSourceBytes(source){
+export function captureExactSourceBytes(source){
  try{
   const state=exactSourceByteState(source);if(!state)return null;
   const bytes=new Uint8Array(state.length);Uint8Array.prototype.set.call(bytes,source);let valid=true;
@@ -1401,7 +1401,7 @@ function readCrossPageGroup(leftToken,rightToken,doc,ordinarySuffix=false){
   const storedLeft=doc.sections[l.s.p-1],sameStoredLeft=()=>{const rows=storedLeft?.units;if(!Array.isArray(rows)||doc.sections[l.s.p-1]!==storedLeft||rows.length<2)return false;const end=rows.at(-1),neighbor=rows.at(-2);return end?.orig===end?.text&&neighbor?.orig===neighbor?.text&&boundedSourceSHA256(end.orig)===g.left.sourceSHA&&boundedSourceSHA256(neighbor.orig)===g.left.neighborSHA;};
   if(ordinarySuffix&&(g.edition!=='00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042'||g.left.page!==13||g.right.page!==14||!sameStoredLeft()))return null;
   if(!validReviewedSingletonRole({profile:g.profile,scope:g.scope},g.edition))return null;const source=l.s.nativeRows[g.left.index][0]+' '+r.s.nativeRows[g.right.index][0];
-  if(source.length>2400||g.sourceSHA!==boundedSourceSHA256(source)||typeof g.target!=='string'||!/[\p{Script=Han}]/u.test(g.target)||g.targetSHA!==boundedSourceSHA256(g.target)||!printedNumericInvariant(source,g.target).exact||translationIssues(source,g.target,true).length||!admitsDomainSentence(source,g.target)||!acceptsApprovedBrandText(source,g.target)||!acceptsApprovedEtchText(source,g.target)||!conditionScreen(source,g.target)||!exactBrandOrder(source,g.target))return null;
+  if(g.sourceSHA!==boundedSourceSHA256(source)||typeof g.target!=='string'||!/[\p{Script=Han}]/u.test(g.target)||g.targetSHA!==boundedSourceSHA256(g.target)||!printedNumericInvariant(source,g.target).exact||translationIssues(source,g.target,true).length||!admitsDomainSentence(source,g.target)||!acceptsApprovedBrandText(source,g.target)||!acceptsApprovedEtchText(source,g.target)||!conditionScreen(source,g.target)||!exactBrandOrder(source,g.target))return null;
   const refs=doc.sections.slice();let valid=true;const current=()=>{if(!valid)return false;try{valid=own(doc,'fileDigest')&&own(doc,'sections')&&doc.fileDigest===l.edition&&doc.sections===l.sections&&plainCrossArray(doc.sections,400)&&equalRefs(refs,doc.sections)&&(!ordinarySuffix||sameStoredLeft())&&l.current()&&r.current()&&crossFrame(l,r);}catch{valid=false;}return valid;};
   const members=Object.freeze([Object.freeze({page:g.left.page,index:g.left.index}),Object.freeze({page:g.right.page,index:g.right.index})]);
   if(!current())return null;

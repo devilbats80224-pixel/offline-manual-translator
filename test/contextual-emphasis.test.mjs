@@ -158,3 +158,11 @@ test('current complete duration reading emphasizes the same exact numeric value 
  assert.equal(contextualEmphasisMapper(source,target,{nativePageLines:[]})('2.5 HOURS'),null);
  assert.equal(contextualEmphasisMapper(source,target.replace('小時','分鐘'),context)('2.5 HOURS'),null);
 });
+test('complete ordered equipment emphasis supports the actual number of verified distinct source/target names',()=>{
+ const names=Array.from({length:30},(_,i)=>'Model '+(4100+i)+' DSW i-line');
+ const src=names.map(n=>n+' Wafer Stepper').join('; '),target=names.map(n=>n+' 晶圓步進式曝光機').join('；');
+ const spans=names.map(n=>n+' Wafer Stepper');
+ const result=reviewedEquipmentEmphasisRanges(src,target,spans);
+ assert.equal(result?.length,30);assert.deepEqual(result.map(r=>target.slice(r.start,r.end)),names.map(n=>n+' 晶圓步進式曝光機'));
+ assert.equal(reviewedEquipmentEmphasisRanges(src,target,[...spans.slice(0,29),spans[0]]),null);
+});

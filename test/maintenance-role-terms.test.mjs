@@ -18,3 +18,10 @@ test('mixed, literal/ui, other object, retrieval, explicit override and already-
  const a='Retract the guide pins before closing the valve.',b='關閉閥門前，伸縮導引針。';assert.equal(projectMaintenanceRoleTerms(a,b,{userKeys:new Set(['guide pins'])}),b);
  const c='Improved tool recovery and defect reduction after PM.',d='保養後改善工具回收與減少性向和化度。';assert.equal(projectMaintenanceRoleTerms(c,d,{userKeys:new Set(['tool recovery','defect reduction'])}),d);
 });
+test('maintenance roles remain exact in a complete source beyond the former 2400 character cutoff',()=>{
+ const s='Inspection detail. '.repeat(150)+'Retract the guide pins.';
+ assert.deepEqual(readMaintenanceSourceRoles(s).map(x=>x.kind),['retract']);
+ assert.equal(readMaintenanceSourceRoles(s)[0].at,s.lastIndexOf('Retract'));
+ const quoted='Select "'+'Inspection detail. '.repeat(150)+'Retract the guide pins" from the menu.';
+ assert.deepEqual(readMaintenanceSourceRoles(quoted),[]);
+});

@@ -118,7 +118,7 @@ const leakedMarker=t=>/\b(?:Q{3,}|CD[ -]?XZ(?:Q)?|QZ[ -]?X[ -]?MN)\b|QZXMN|CDXZQ
 // The existing exact parser and all downstream source QA still re-run.
 function exactMarkerPartWhitespace(raw,seq,mode){
  try{
-  if(typeof raw!=='string'||raw.length>2200||!Array.isArray(seq)||!seq.length||seq.length>24||!['legacy','compact','letter'].includes(mode))return null;
+  if(typeof raw!=='string'||!Array.isArray(seq)||!seq.length||!['legacy','compact','letter'].includes(mode))return null;
   const canonical=mode==='legacy'?/^QZXMNAB\d{4,}CDXZQ$/u:mode==='compact'?/^QZXMN\d{4}XZQ$/u:/^QZXMNK[A-HJ-NP-Z]XZQ$/u;
   const ids=seq.map(x=>x?.[0]);if(ids.some(x=>typeof x!=='string'||!canonical.test(x))||new Set(ids).size!==ids.length)return null;
   const rx=mode==='legacy'?/(?<![A-Za-z0-9])QZXMN {0,3}AB {0,3}\d{4,} {0,3}CDXZQ(?![A-Za-z0-9])/giu:mode==='compact'?/(?<![A-Za-z0-9])QZXMN {0,3}\d{4} {0,3}XZQ(?![A-Za-z0-9])/giu:/(?<![A-Za-z0-9])QZXMN {0,3}K {0,3}[A-HJ-NP-Z] {0,3}XZQ(?![A-Za-z0-9])/gu;
@@ -166,7 +166,7 @@ function anchorFailureSubtype(raw,protectedInput){
 // also evidence for the encoding choice, never for recovery of the damaged
 // answer. The next single retry must reproduce EVERY exact new marker.
 function legacyPaddingDamage(raw,protectedInput){
- if(typeof raw!=='string'||raw.length>2200||!protectedInput?.seq.length||protectedInput.seq.length>24)return false;
+ if(typeof raw!=='string'||!protectedInput?.seq.length)return false;
  const marks=[...raw.matchAll(/(?<![A-Za-z0-9])QZXMNAB(\d{1,4})CDXZQ(?![A-Za-z0-9])/gu)];
  if(!marks.length||marks.length>protectedInput.seq.length||!marks.some(m=>m[1].length<4))return false;
  const expected=protectedInput.seq.map(([marker])=>marker.slice(7,11));
@@ -216,9 +216,10 @@ function acceptsTimedRecovery(contract,target){
  return !/(?:除非|如果|若|直到|同時|或|反向|向左|向右)/u.test(body);
 }
 function compactProtectedSentence(source,protectedInput,paddingDamage=false){
-  if(source.length>550||!/^[A-Z]/u.test(source.trim())||!/[.!?]$/u.test(source.trim())||
-     !protectedInput?.seq.length||protectedInput.seq.length>24)return null;
+  if(!/^[A-Z]/u.test(source.trim())||!/[.!?]$/u.test(source.trim())||
+     !protectedInput?.seq.length)return null;
   const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ';
+  paddingDamage=paddingDamage&&protectedInput.seq.length<=alphabet.length;
   const seq=protectedInput.seq.map(([mark,value],i)=>[paddingDamage?'QZXMNK'+alphabet[i]+'XZQ':'QZXMN'+String(i).padStart(4,'0')+'XZQ',value]);
   let text=protectedInput.text;
   protectedInput.seq.forEach(([mark],i)=>{text=text.replace(mark,seq[i][0]);});
@@ -227,7 +228,7 @@ function compactProtectedSentence(source,protectedInput,paddingDamage=false){
 function restoreCompactSentence(raw,compact){
   const {text,seq}=compact;
   const rx=compact.letter?/\bQZXMNK[A-HJ-NP-Z]XZQ\b/gu:/(?<![A-Za-z0-9])QZXMN\d{4}XZQ(?![A-Za-z0-9])/giu;
-  if(typeof raw!=='string'||!raw.trim()||raw.length>2200||badRepeat(raw)||!/[\p{Script=Han}]/u.test(raw))return null;
+  if(typeof raw!=='string'||!raw.trim()||badRepeat(raw)||!/[\p{Script=Han}]/u.test(raw))return null;
   let marks=[...raw.matchAll(rx)];
   // A retry is accepted only when each exact anchor occurs once, in its
   // original order. Never recover by guessing a missing or malformed ID.
@@ -266,7 +267,7 @@ function restoreCompactSentence(raw,compact){
 const figureRetryIssues=new Set(['draft-empty','draft-source-echo','draft-no-target-script','protected-anchor-unmatched','english-clause-left','changed-trademark','missing-condition','number-mismatch','number-unit-binding','printed-numeric-order-screen','printed-measurement-changed']);
 async function retryFigureProtectedWhole({source,bodySource,address,leading,body,terms,call,fromPage,budget,knownRetry,caution}){
  if(budget.used||body?.untranslated!==true||body.review!==true||body.verifiedProcedure||body.privateReviewedSlot||body.sourceConflict||!figureRetryIssues.has(body.issue)||
-    source.length>550||bodySource.length<3||!/[A-Za-z]/u.test(bodySource)||/\bfig(?:ure)?s?\.?\s+\d/iu.test(bodySource)||
+    bodySource.length<3||!/[A-Za-z]/u.test(bodySource)||/\bfig(?:ure)?s?\.?\s+\d/iu.test(bodySource)||
     !/^[^\p{Script=Han}]*$/u.test(bodySource)||guardDomainSenseDraft(source,{text:source,review:true}).issue==='printed-equipment-model-identity')return null;
  let protectedBody;
  try{protectedBody=protect(bodySource,terms);}catch{return null;}
@@ -875,7 +876,7 @@ const safetyListNouns=new Map([
 ]);
 const safetyListHeadings=new Map([['do not apply to:','不得塗用於：'],['do not use on:','不得使用於：'],['never apply to:','切勿塗用於：'],['never use on:','切勿使用於：']]);
 function closedSafetyList(source){
- if(typeof source!=='string'||source.length>550||source.trim()!==source)return null;
+ if(typeof source!=='string'||source.trim()!==source)return null;
  const marks=[...source.matchAll(/(?:^|\s)([*•])(?=\s+[A-Za-z])/gu)];
  if(marks.length<3||marks.length>12)return null;
  const first=marks[0].index,heading=source.slice(0,first).trim(),head=safetyListHeadings.get(heading.toLowerCase());

@@ -15,7 +15,7 @@ const knownWrongDefect=/(?:減少性向和化度|缺陷還原|瑕疵還原)/gu;
 const correctDefect=/(?:減少|降低|減輕|縮減|減縮|抑制)(?:製程|表面|產品|晶圓)?(?:缺陷|瑕疵|不良)|(?:缺陷|瑕疵|不良)(?:的)?(?:減少|降低|減輕|縮減|減縮|抑制)/gu;
 const wrongRecovery=/(?:改善|提升)(?:工具回收率|工具回收|工具找回|機台恢復)(?!效率)/gu;
 const correctRecovery=/(?:改善|提升|增進|提高|加快|促進)(?:設備|機台|製程機台)?(?:復機|復線|恢復運作|恢復生產|重新運作)|(?:設備|機台)?(?:復機|復線|恢復運作|恢復生產)(?:獲得|得到)?(?:改善|提升|加快)/gu;
-const quoted=(text,at,len)=>[...text.matchAll(/"[^"\n]{1,160}"|“[^”\n]{1,160}”|「[^」\n]{1,160}」|『[^』\n]{1,160}』|(?<![A-Za-z])'[^'\n]{1,160}'(?![A-Za-z])/gu)].some(m=>m.index<at+len&&m.index+m[0].length>at);
+const quoted=(text,at,len)=>[...text.matchAll(/"[^"\n]+"|“[^”\n]+”|「[^」\n]+」|『[^』\n]+』|(?<![A-Za-z])'[^'\n]+'(?![A-Za-z])/gu)].some(m=>m.index<at+len&&m.index+m[0].length>at);
 const safeHits=(text,pattern)=>[...text.matchAll(pattern)].filter(m=>!quoted(text,m.index,m[0].length));
 const isRetrieval=source=>/\b(?:recover\w*\s+(?:a|the|your)\s+tools?|tool\s+(?:retrieval|recycling|inventory)|storage\s+(?:cabinet|room)|lost\s+tool)\b/iu.test(source);
 const maintenance=source=>/\b(?:semiconductor|wafer|etch(?:ing)?|chamber|process\s+tool|equipment|machine|particle|scrub(?:bing)?|wipe(?:s|d|r|rs)?|clean(?:ing|ed|s)?|preventive\s+maintenance|PM)\b/iu.test(source);
@@ -34,7 +34,7 @@ const wrongDeposition=/可建立沉積區域/gu;
 function captionNumberMatches(source,target){const m=source.match(depositionCaption),n=target.match(/^圖\s*(\d+)\s*[:：]/u);return !!m&&!!n&&m[1]===n[1];}
 const quoteUi=source=>/\b(?:select|click|choose|open|menu|tab|button|field)\b/iu.test(source)&&/["“”「」『』]/u.test(source);
 export function readMaintenanceSourceRoles(source,{maintenanceContext=false}={}){
- if(typeof source!=='string'||source.length>2400)return Object.freeze([]);
+ if(typeof source!=='string')return Object.freeze([]);
  const out=[],seen=new Set();
  const push=(kind,m)=>{const id=kind+':'+m.index;if(!seen.has(id)){seen.add(id);out.push(Object.freeze({kind,at:m.index,end:m.index+m[0].length,text:m[0]}));}};
  // Coordinated or contrasting directions cannot be reduced to the last verb.

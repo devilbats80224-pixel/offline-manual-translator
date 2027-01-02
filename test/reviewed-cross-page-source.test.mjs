@@ -69,3 +69,10 @@ test('one exact current cross-page shape wins, duplicate or mixed variants canno
  const duplicate=await cross(()=>{},g=>[g,structuredClone(g)]),dl=await duplicate.prepare(duplicate.a),dr=await duplicate.prepare(duplicate.b);assert.ok(dl&&dr);assert.equal(duplicate.api.readReviewedCrossPageSourceGroup(dl,dr,duplicate.doc),null);
  const mixed=await cross(()=>{},g=>[{...g,right:alt(g).right},{...g,left:alt(g).left}]),ml=await mixed.prepare(mixed.a),mr=await mixed.prepare(mixed.b);assert.ok(ml&&mr);assert.equal(mixed.api.readReviewedCrossPageSourceGroup(ml,mr,mixed.doc),null);
 });
+test('exact original source-byte custody permits genuine buffers beyond the old 24 MiB gate without weakening stale/foreign rejection',async()=>{
+ const {captureExactSourceBytes}=await import('../src/public-reconstructed-body-reading.mjs');
+ const src=new Uint8Array(24*1024*1024+17);src[0]=3;src[src.length-1]=27;
+ const proof=captureExactSourceBytes(src);assert.equal(proof?.current(),true);assert.equal(proof.bytes.length,src.length);assert.equal(proof.bytes.at(-1),27);
+ src[src.length-1]=28;assert.equal(proof.current(),false);src[src.length-1]=27;assert.equal(proof.current(),false);
+ const fake=new Uint8Array(1);Object.defineProperty(fake,'length',{value:src.length});assert.equal(captureExactSourceBytes(fake),null);
+});

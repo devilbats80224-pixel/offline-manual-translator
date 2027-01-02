@@ -24,7 +24,7 @@ const roleOptions=[
 ];
 export function contextualEmphasisMapper(source,target,{nativePageLines,edition,page,nativeAdjacentPageLines}={}){
  if(typeof source!=='string'||typeof target!=='string'||!source.trim()||!target.trim()||
-    source.length>1600||target.length>2400||!printedNumericInvariant(source,target).exact||
+    !printedNumericInvariant(source,target).exact||
     translationIssues(source,target,true).length)return ()=>null;
  const full=normalize(source);
  let verified;
@@ -78,7 +78,7 @@ export function contextualEmphasisMapper(source,target,{nativePageLines,edition,
 // bind the entire current reviewed relation and independently replay all runs.
 export function reviewedEquipmentEmphasisRanges(source,target,boldSpans){
  try{
-  if(typeof source!=='string'||typeof target!=='string'||!source.trim()||!target.trim()||source.length>3000||target.length>3000||!printedNumericInvariant(source,target).exact||!Array.isArray(boldSpans)||Object.getPrototypeOf(boldSpans)!==Array.prototype||boldSpans.length<1||boldSpans.length>24||Reflect.ownKeys(boldSpans).length!==boldSpans.length+1)return null;
+  if(typeof source!=='string'||typeof target!=='string'||!source.trim()||!target.trim()||!printedNumericInvariant(source,target).exact||!Array.isArray(boldSpans)||Object.getPrototypeOf(boldSpans)!==Array.prototype||boldSpans.length<1||Reflect.ownKeys(boldSpans).length!==boldSpans.length+1)return null;
   const full=normalize(source),ranges=[];let sourceEnd=0,targetEnd=0;
   for(let i=0;i<boldSpans.length;i++){
    const raw=Object.getOwnPropertyDescriptor(boldSpans,String(i))?.value;if(typeof raw!=='string')return null;
@@ -163,7 +163,7 @@ export function bindContextualEmphasisRow({sections,section,unit,ordinal,revisio
   const boxFields=b=>[b.x,b.y,b.w,b.h,b.noOverlay,b.orig,b.text];
   const runFields=r=>[r.text,r.fontName,r.x,r.y,r.w];
   const boxState=boxes.map(b=>{
-   if(!b||b.noOverlay||![b.x,b.y,b.w,b.h].every(Number.isFinite)||!Array.isArray(b.styleRuns)||!b.styleRuns.length||b.styleRuns.length>96)return null;
+   if(!b||b.noOverlay||![b.x,b.y,b.w,b.h].every(Number.isFinite)||!Array.isArray(b.styleRuns)||!b.styleRuns.length)return null;
    const runs=b.styleRuns,refs=runs.slice();
    if(refs.some(r=>!r||typeof r.text!=='string'||typeof r.fontName!=='string'||![r.x,r.y,r.w].every(Number.isFinite)))return null;
    return {b,fields:boxFields(b),runs,refs,values:refs.map(runFields)};
