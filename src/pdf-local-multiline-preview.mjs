@@ -1,5 +1,5 @@
 import {matchOwnedSharedShowLine,readNativeSharedShowOwnerSource} from './native-shared-show-owner-source.mjs';
-import {ordinaryAuthoredUnderlineCandidate,bindOrdinaryAuthoredUnderline,bindOrdinaryAuthoredUnderlineDisplay,ordinaryUnderlineTargetStyles,extendOrdinaryAuthoredUnderlineDeltaSupports} from './ordinary-authored-inline-underline.mjs';
+import {ordinaryAuthoredUnderlineCandidate,bindOrdinaryAuthoredUnderline,bindOrdinaryAuthoredUnderlineDisplay,ordinaryUnderlineTargetStyles,extendOrdinaryAuthoredUnderlineDeltaSupports,captureOrdinaryAuthoredShowFringe,readOrdinaryAuthoredShowFringe,verifyOrdinaryAuthoredUnderlineClean} from './ordinary-authored-inline-underline.mjs';
 import {defaultRecipeReferenceSource} from './publisher-profilometer-ui-relations.mjs';
 import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
 import {acquireAdaptivePreviewSourcePage,readAdaptivePreviewSessionSource,currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
@@ -168,13 +168,16 @@ export function ordinaryRetainedOverlapConflict({original,host,next,width:w,heig
 // source edges may differ from the local renderer; both actually retained
 // original planes own the same glyphs. Foreign text, raster and retained
 // vector backing are never inferred by RGB and never cleared by this rule.
-export function mergeCurrentOrdinarySelectedSource({mounted,localOriginal,clean,host,width:w,height:h,supports,blocked=()=>false,retainedVector=()=>false,authoredBacking=false,foreignTextBlocked=blocked,selectedInkAt=()=>false,onHold}={}){
+export function mergeCurrentOrdinarySelectedSource({mounted,localOriginal,clean,host,width:w,height:h,supports,blocked=()=>false,retainedVector=()=>false,authoredBacking=false,foreignTextBlocked=blocked,selectedInkAt=()=>false,authoredShowFringe=null,onHold}={}){
  const fail=reason=>{try{onHold?.(reason);}catch{}return null;};
  try{
   if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||![mounted,localOriginal,clean,host].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||!Array.isArray(supports)||!supports.length||supports.some(q=>!localSkuRect(q,w,h))||typeof blocked!=='function'||typeof retainedVector!=='function')return null;
-  const counts=supports.map(()=>[0,0]),pixels=host.slice();let changed=0,x0=w,y0=h,x1=0,y1=0;
+  const counts=supports.map(()=>[0,0]),pixels=host.slice(),fringe=authoredBacking&&authoredShowFringe?readOrdinaryAuthoredShowFringe(authoredShowFringe,{mounted,original:localOriginal,clean,host,width:w,height:h}):null;let changed=0,x0=w,y0=h,x1=0,y1=0;
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
    const k=(y*w+x)*4,localDelta=!localSkuSame(localOriginal,clean,k),mountedDelta=!localSkuSame(mounted,clean,k),owners=supports.flatMap((q,i)=>localSkuContains(q,x,y)?[i]:[]);
+   if(localDelta&&owners.length===0&&fringe?.(x,y)){
+    if(mountedDelta){pixels.set(clean.subarray(k,k+4),k);changed++;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+1);y1=Math.max(y1,y+1);}continue;
+   }
    if(localDelta){if(owners.length!==1)return fail('local-outside');if(localOriginal[k+3]!==255||clean[k+3]!==255)return fail('opacity');counts[owners[0]][0]++;}
    if(!mountedDelta)continue;
    if(owners.length!==1){if(localDelta)return fail('local-outside');continue;}
@@ -539,7 +542,11 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    clean=await plane(true);if(!clean||!current()||!eq(read(originalCtx).data,snapshot.data))return hold('local-clean');
    const sourceDeltaSupports=inline?.length?extendOrdinaryAuthoredUnderlineDeltaSupports({supports,marks:inline,project:q=>pixelRegions([q])[0],mounted:snapshot.data,original:old,clean,host:host.data,width:w,height:h,blocked,retainedVector,current}):supports;
    if(!sourceDeltaSupports)return hold('inline-authored-source-support');
-   if(naturalOrdinary&&current()){merged=mergeCurrentOrdinarySelectedSource({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports:sourceDeltaSupports,blocked,retainedVector,authoredBacking:true,foreignTextBlocked:(x,y)=>foreignTextPixels.some(q=>contains(q,x,y)),selectedInkAt:(x,y)=>selectedShowPixels.some(q=>contains(q,x,y)),onHold:r=>note('selected-omission-'+r+'-held')});if(merged)note('selected-omission-source-current');}
+   if(naturalOrdinary&&current()){
+    const foreignTextBlocked=(x,y)=>foreignTextPixels.some(q=>contains(q,x,y));
+    const authoredShowFringe=inline?.length&&ordinaryRoleProof?.current()?captureOrdinaryAuthoredShowFringe({marks:inline,shows:allShows.map(show=>({box:pixelRegions([show.bounds])[0],ink:authored.roles.find(r=>r.index===show.i)?.ink})),mounted:snapshot.data,original:old,clean,host:host.data,width:w,height:h,blocked,retainedVector,foreignTextBlocked,current}):null;
+    merged=mergeCurrentOrdinarySelectedSource({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports:sourceDeltaSupports,blocked,retainedVector,authoredBacking:true,foreignTextBlocked,selectedInkAt:(x,y)=>selectedShowPixels.some(q=>contains(q,x,y)),authoredShowFringe,onHold:r=>note('selected-omission-'+r+'-held')});if(merged)note('selected-omission-source-current');
+   }
    if(!merged)merged=mixedInk?mergeOrdinaryMixedLocalSkuBacking({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,roles:mixedSourceRoles,blocked}):mergeMountedNativeMultilinePixels({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,ink:rgb,blocked,retainedVector});
   }
   // When actual glyph anti-alias touches a retained underline, use the
@@ -582,10 +589,8 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   }
   if(inline?.length){
    if(!merged||!old||!clean)return hold('inline-authored-clean');
-   for(const m of inline){const q=pixelRegions([m.sourceBox])[0];if(!q||q[0]<0||q[1]<0||q[2]>w||q[3]>h)return hold('inline-authored-scope');let changed=0;
-    for(let y=q[1];y<q[3];y++)for(let x=q[0];x<q[2];x++){const k=(y*w+x)*4;if(blocked(x,y)||!eq(old.subarray(k,k+4),snapshot.data.subarray(k,k+4))||!white(clean,k))return hold('inline-authored-protected');if(!eq(old.subarray(k,k+4),clean.subarray(k,k+4))){if(!eq(merged.pixels.subarray(k,k+4),clean.subarray(k,k+4)))return hold('inline-authored-uncleared');changed++;}}
-    if(!changed)return hold('inline-authored-empty');
-   }
+   const markClean=verifyOrdinaryAuthoredUnderlineClean({marks:inline,shows:allShows.map(show=>({index:show.i,box:pixelRegions([show.bounds])[0],ink:authored.roles.find(r=>r.index===show.i)?.ink})),project:q=>pixelRegions([q])[0],mounted:snapshot.data,original:old,clean,host:host.data,merged:merged.pixels,width:w,height:h,blocked,current});
+   if(markClean!=='current')return hold('inline-authored-'+markClean);
   }
   if(!merged||merged.changed<30)return hold('mounted-source');
   note(eq(old,snapshot.data)?'source-exact':'mounted-source-current');

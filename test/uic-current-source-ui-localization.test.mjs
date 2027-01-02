@@ -39,3 +39,17 @@ test('UIC historical and installed source frames retain original control/nontext
   }
  }
 });
+
+test('public-clean compact UIC source authority retains only approved owner crop geometry; no old frame needed or promoted',async()=>{
+ const {readCurrentUICCompactUIReview,readCurrentUICInstitutionSource}=await import('../src/current-uic-institution-source.mjs');
+ const {default:compact}=await import('../src/compact-uic-current-ui-source.json',{with:{type:'json'}});
+ assert.deepEqual(compact.entries.map(x=>[x.page,x.cells.length]),cases.map(([page,count])=>[page,count]));
+ for(const [page,count] of cases){
+  const source=sources.entries.find(e=>e.id==='uic-kla-p7'&&e.page===page&&e.sourceReviewEvidence?.currentUILocalizationSHA),record=readCurrentUICCompactUIReview(source);assert.ok(record);assert.equal(record.graphics.length,count);
+  assert.equal(record.paintAuthority,false);assert.equal(record.saveAuthority,false);assert.ok(!Object.hasOwn(record,'afterSHA')&&!Object.hasOwn(record,'beforeSHA')&&!Object.hasOwn(record,'body'));
+  assert.deepEqual(record.graphics.map(r=>({source:r.source,target:r.target,ownerXref:r.ownerXref,ownerRGBA:r.ownerRGBA})),source.sourceReviewEvidence.sourceGraphicRows);
+  const e=compact.entries.find(x=>x.page===page);assert.ok(e.cells.every(c=>!Object.hasOwn(c,'source')&&!Object.hasOwn(c,'target')&&!Object.hasOwn(c,'boxes')&&!Object.hasOwn(c,'afterCropSHA')));
+  const modified=structuredClone(source);modified.sourceReviewEvidence.sourceGraphicRows[0].target='foreign target';assert.equal(readCurrentUICCompactUIReview(modified),null);
+  if(page<=4){const q=readCurrentUICInstitutionSource(source,record);assert.ok(q);assert.equal(q.openAuthority,undefined);assert.equal(q.paintAuthority,false);assert.equal(q.saveAuthority,false);assert.equal(readCurrentUICInstitutionSource(source,{...record}),null);}
+ }
+});

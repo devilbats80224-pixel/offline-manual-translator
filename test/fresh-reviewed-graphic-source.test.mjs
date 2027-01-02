@@ -405,3 +405,30 @@ test('exact UIC p1/p2 original owner leases cooperate with current physical comp
   x.stop();assert.equal(read(j,q,page),null);
  }
 });
+
+test('UIC p4 sixth reflected source is exact protected navigation map, and actual vacuum source labels upgrade only unchanged retained source',async()=>{
+ const {readEarlyBundledDraft}=await import('../src/reviewed-results-pack.mjs'),x=fixture('uic-kla-p7',4),pack=packs.find(p=>p.id==='uic-kla-p7'),page=4,revision=['current'];
+ assert.equal(fresh.readFreshReviewedGraphicSource({...x.req,revision}),null,'five upright owners do not establish six source objects');
+ const anchor=[370.119,245.74,434.8,310.86],matrix=[-64.681,0,0,65.12,434.8,245.74],owner={operatorIndex:1249,name:'img_p3_6',width:215,height:216,anchor,matrix},reflected=[owner];x.raster.push(anchor.slice());x.doc.protectedReflectedRasterOwnersAt=()=>reflected;
+ const r=fresh.readFreshReviewedGraphicSource({...x.req,revision});assert.ok(r?.current());assert.equal(r.paintAuthority,false);assert.equal(r.saveAuthority,false);assert.deepEqual(r.section.lines.slice(0,4),['FOCUS','ON','STAGE VAC','OFF']);assert.deepEqual(r.section.result.slice(0,4),['對焦','開啟','載台真空','關閉']);assert.equal(r.section.imageReview.images,6);assert.equal(r.section.imageReview.graphicSourceUnknown,0);assert.equal(r.section.imageReview.unplaced,5);
+ const ui=fresh.readFreshReviewedUISourceCells(r.section,{doc:x.doc,page}),notes=fresh.readFreshReviewedGraphicNotes(r.section,{doc:x.doc,page});assert.deepEqual(ui.owners.map(o=>o.operatorIndex),[1235]);assert.deepEqual(notes.groups.map(o=>o.operatorIndex),[55,1228]);assert.equal(notes.groups[1].ref,'45R');assert.equal(notes.groups[1].decodedOpaque,true);assert.ok(!notes.groups.some(o=>o.operatorIndex===1249));assert.equal(fresh.readFreshReviewedGraphicSourceCoverage(r.section,{doc:x.doc,page,revision}).complete,true);
+ const old=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe}).images[page-1];assert.equal(old.imageReview.graphicSourceUnknown,1);
+ const args={doc:x.doc,page,bytes:pack.rawBytes,retained:old,revision,current:()=>true,overridden:()=>false},upgraded=fresh.rebindRetainedReviewedUISource(args);assert.ok(upgraded);assert.deepEqual(upgraded.lines,r.section.lines);
+ assert.equal(fresh.rebindRetainedReviewedUISource({...args,retained:{...old,result:['錯誤',old.result[1]]}}),null);
+ assert.equal(fresh.rebindRetainedReviewedUISource({...args,overridden:s=>s==='OFF'}),null);
+ for(const bad of [{...owner,operatorIndex:1248},{...owner,matrix:[64.681,0,0,65.12,370.119,245.74]},{...owner,width:214},{...owner,anchor:[370,245,434,310]}]){
+  x.doc.protectedReflectedRasterOwnersAt=()=>[bad];assert.equal(fresh.readFreshReviewedGraphicSource({...x.req,revision}),null);
+ }
+ assert.equal(r.current(),false,'old source lease cannot become current after reflected owner replacement');
+ x.doc.protectedReflectedRasterOwnersAt=()=>reflected;assert.equal(r.current(),false);
+});
+
+test('horizontal reflected source metadata is distinct from upright/orthogonal localization; optional actual UIC original verifies source operator and exact RGB',async()=>{
+ const {rasterBounds,namedUprightRasterPlacements}=await import('../src/pdf-image-bounds.mjs'),{OPS,getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+ const list={fnArray:[OPS.transform,OPS.paintImageXObject],argsArray:[[-64.681,0,0,65.12,434.8,245.74],['img',215,216]]},reflected=[],orthogonal=[];
+ assert.equal(namedUprightRasterPlacements(list,OPS).length,0);assert.equal(rasterBounds(list,OPS,{onReflectedNamed:x=>reflected.push(x),onOrthogonalNamed:x=>orthogonal.push(x)}).length,1);assert.equal(reflected.length,1);assert.equal(orthogonal.length,0);assert.deepEqual(reflected[0].matrix,[-64.681,0,0,65.12,434.8,245.74]);
+ if(!process.env.UIC_REFLECTED_ACTUAL_SOURCE)return;
+ const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),H=x=>createHash('sha256').update(x).digest('hex'),src=await readFile(process.env.UIC_REFLECTED_ACTUAL_SOURCE),p=packs.find(p=>p.id==='uic-kla-p7');assert.equal(H(src),p.rawSHA);
+ const task=getDocument({data:new Uint8Array(src),...fresh.reviewedUISourceDecoderOptions(p.rawSHA),verbosity:0,isEvalSupported:false});
+ try{const d=await task.promise,page=await d.getPage(4),ops=await page.getOperatorList(),actual=[],raster=rasterBounds(ops,OPS,{onReflectedNamed:x=>actual.push(x)});assert.equal(raster.length,6);assert.equal(namedUprightRasterPlacements(ops,OPS).length,5);assert.equal(actual.length,1);const a=actual[0];assert.equal(a.operatorIndex,1249);assert.deepEqual(a.matrix,reflected[0].matrix);const obj=page.objs.has(a.name)?page.objs.get(a.name):await new Promise(r=>page.objs.get(a.name,r));assert.equal(String(obj.ref),'48R');assert.equal(H(obj.data),'d6f35d0db2f935e3b3384c3ce8cc04997c1e47f3f87239c2b94fa8e09fdbe715');const rgba=new Uint8Array(a.width*a.height*4);for(let i=0;i<a.width*a.height;i++){rgba.set(obj.data.subarray(i*3,i*3+3),i*4);rgba[i*4+3]=255;}assert.equal(H(rgba),'728967209f5e216453b96895d4a4226eb6a064dd15fef5d785cd67ab0d0f5eea');page.cleanup();}finally{await task.destroy();}
+});

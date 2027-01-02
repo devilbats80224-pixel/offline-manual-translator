@@ -262,8 +262,47 @@ export function reviewedUIAdjacentTargetOnly({proof,owner,cell,box}={}){
 // authenticated by the ordinary source-cell compositor before this runs.
 export function reviewedUINaturalTargetRole({proof,owner,cell}={}){
  if(proof?.current?.()!==true||proof.cameraControlAdjacent===true||!proof.owners?.includes(owner)||!owner?.cells?.includes(cell)||reviewedPanels.sourceOnly!==true||reviewedPanels.paintAuthority!==false||reviewedPanels.saveAuthority!==false)return null;
- const hits=(reviewedPanels.naturalTargetCells??[]).filter(pin=>['reviewed-authored-ui-menu-button-label','reviewed-authored-ui-parameter-label','reviewed-authored-ui-selected-control','reviewed-authored-ui-parameter-table-row'].includes(pin.role)&&pin.edition===proof.edition&&pin.page===proof.page&&pin.operatorIndex===owner.operatorIndex&&pin.ownerRGBA===owner.rgbaSHA&&near(pin.ownerAnchor,owner.anchor)&&pin.ordinal===cell.ordinal&&pin.assetCropSHA===cell.assetCropSHA&&pin.sourceSHA===sourceHash(cell.source)&&pin.targetSHA===sourceHash(cell.target));
+ const hits=(reviewedPanels.naturalTargetCells??[]).filter(pin=>['reviewed-authored-ui-menu-button-label','reviewed-authored-ui-parameter-label','reviewed-authored-ui-selected-control','reviewed-authored-ui-parameter-table-row','reviewed-authored-ui-expanded-parameter-table-row'].includes(pin.role)&&pin.edition===proof.edition&&pin.page===proof.page&&pin.operatorIndex===owner.operatorIndex&&pin.ownerRGBA===owner.rgbaSHA&&near(pin.ownerAnchor,owner.anchor)&&pin.ordinal===cell.ordinal&&pin.assetCropSHA===cell.assetCropSHA&&pin.sourceSHA===sourceHash(cell.source)&&pin.targetSHA===sourceHash(cell.target));
  return hits.length===1&&inBox(cell.assetBox,owner.width,owner.height)?hits[0].role:null;
+}
+// Expand only a reviewed text-only parameter row within its exact authored
+// label track. Both neighboring original cells establish the available band;
+// no fixed font/line threshold or guessed whitespace extends it.
+export function prepareReviewedExpandedUITableRow({proof,owner,cell,viewport,before,host,protectedRects=[],sourceStamp,createCanvas,current,font}={}){
+ try{
+  const live=()=>current?.()===true&&proof?.current?.()===true;
+  if(!live()||reviewedUINaturalTargetRole({proof,owner,cell})!=='reviewed-authored-ui-expanded-parameter-table-row'||!host?.canvas||!before||before===host.canvas||before.width!==host.canvas.width||before.height!==host.canvas.height||!protectedRects.every(rect))return null;
+  const q=currentReviewedUICellBox(owner,cell,viewport),ownerBox=currentReviewedUICellBox(owner,{assetBox:[0,0,owner.width,owner.height]},viewport),[al,,ar]=cell.assetBox;
+  if(!q||!ownerBox)return null;
+  const track=owner.cells.filter(x=>x.assetBox[0]===al&&x.assetBox[2]===ar).map(x=>({cell:x,q:currentReviewedUICellBox(owner,x,viewport)}));
+  if(track.some(x=>!rect(x.q)))return null;
+  track.sort((a,b)=>(a.q[1]+a.q[3])-(b.q[1]+b.q[3]));const i=track.findIndex(x=>x.cell===cell);
+  if(i<=0||i>=track.length-1)return null;
+  const centers=track.map(x=>(x.q[1]+x.q[3])/2);if(centers.some((y,j)=>j&&y<=centers[j-1]))return null;
+  const row=Object.freeze([q[0],Math.max(ownerBox[1],Math.round((centers[i-1]+centers[i])/2)),q[2],Math.min(ownerBox[3],Math.round((centers[i]+centers[i+1])/2))]);
+  if(!inBox(row,before.width,before.height)||row[1]>q[1]||row[3]<q[3]||row[1]===q[1]&&row[3]===q[3]||protectedRects.some(x=>overlap(row,x))||owner.cells.some(x=>x!==cell&&overlap(row,currentReviewedUICellBox(owner,x,viewport)??ownerBox)))return null;
+  const original=before.getContext('2d',{willReadFrequently:true}),[x,y,r,b]=row,w=r-x,h=b-y,source=original.getImageData(x,y,w,h),prior=host.getImageData(x,y,w,h);
+  if(!eq(source.data,prior.data)||!eq(original.getImageData(q[0],q[1],q[2]-q[0],q[3]-q[1]).data,sourceStamp))return null;
+  const backing=reviewedUISourceCellBackdrop(source.data,w,h);if(!backing||!backing.color)return null;
+  // The reviewed decoded source cell's actual fractional projection may
+  // intersect its last display row even when the rounded nominal cell ends
+  // earlier. Those cells are source-owned, not newly authorized backing.
+  // Outside the exact outward source projection all added pixels must be
+  // unchanged flat backing; no fixed extra margin or foreign ink waiver.
+  const [ox,oy,or,ob]=ownerBox,[ax,ay,ar2,ab]=cell.assetBox,dx=(or-ox)/owner.width,dy=(ob-oy)/owner.height;
+  const projected=[Math.floor(ox+ax*dx),Math.floor(oy+ay*dy),Math.ceil(ox+ar2*dx),Math.ceil(oy+ab*dy)];
+  if(!inBox(projected,before.width,before.height)||owner.cells.some(c=>c!==cell&&overlap(projected,currentReviewedUICellBox(owner,c,viewport)??ownerBox)))return null;
+  for(let yy=y;yy<b;yy++)for(let xx=x;xx<r;xx++)if(xx<projected[0]||xx>=projected[2]||yy<projected[1]||yy>=projected[3]){
+   const k=((yy-y)*w+xx-x)*4;if(!eq(source.data.subarray(k,k+4),backing.color))return null;
+  }
+  const fitted=fitNaturalReviewedUITarget({target:cell.target,prior:prior.data,backdrop:backing,width:w,height:h,createCanvas,font});
+  if(!fitted?.complete||!live())return null;
+  const originalStamp=source.data.slice(),hostStamp=prior.data.slice(),targetStamp=fitted.pixels.slice(),out=host.createImageData(w,h);out.data.set(targetStamp);
+  let committed=false,valid=true;
+  const guard=()=>{try{return valid=valid&&live()&&eq(original.getImageData(x,y,w,h).data,originalStamp)&&eq(host.getImageData(x,y,w,h).data,committed?targetStamp:hostStamp);}catch{return valid=false;}};
+  const commit=()=>{if(committed||!guard())return false;host.putImageData(out,x,y);committed=true;if(!guard()){host.putImageData(prior,x,y);return false;}return true;};
+  return guard()?Object.freeze({box:row,current:guard,commit,lines:fitted.lines,size:fitted.size,previewOnly:true,saveAuthority:false}):null;
+ }catch{return null;}
 }
 function naturalLabelTokens(text){
  // Keep exact ASCII model/unit/abbreviation runs intact. The natural CJK
@@ -344,8 +383,15 @@ export function prepareReviewedSourceFacingUITableRows({proof,owner,members,view
    if(!live())return [];
    const [sx,sy,sr,sb]=a.sourcePixels,source=original.getImageData(sx,sy,sr-sx,sb-sy),sourceCurrent=()=>live()&&eq(source.data,a.sourceStamp)&&eq(original.getImageData(sx,sy,sr-sx,sb-sy).data,a.sourceStamp)&&eq(host.getImageData(sx,sy,sr-sx,sb-sy).data,a.sourceStamp);
    if(!sourceCurrent())continue;
-   const y=Math.max(ownerPixels[1],i?Math.round((centers[i-1]+centers[i])/2):Math.floor(centers[i]-(centers[i+1]!==undefined?(centers[i+1]-centers[i])/2:(sb-sy)/2)));
-   const bottom=Math.min(ownerPixels[3],i+1<rows.length?Math.round((centers[i]+centers[i+1])/2):Math.ceil(centers[i]+(i?(centers[i]-centers[i-1])/2:(sb-sy)/2)));
+   // The row's actual authored table track, not the subset of currently
+   // translated notes, determines its neighboring row intervals. Exact
+   // same horizontal source cell edges exclude other menu/table columns.
+   const [al,,ar]=a.cell.assetBox;
+   const track=owner.cells.filter(c=>c.assetBox[0]===al&&c.assetBox[2]===ar&&sideOf({cell:c})===side).map(c=>currentReviewedUICellBox(owner,c,viewport)).filter(q=>q&&rect(q)).map(q=>(q[1]+q[3])/2).sort((x,y)=>x-y);
+   const ownCenter=centers[i],exactTrack=track.length>1&&new Set(track).size===track.length&&track.includes(ownCenter),rowCenters=exactTrack?track:centers,rowIndex=exactTrack?track.indexOf(ownCenter):i;
+   const previous=rowCenters[rowIndex-1],following=rowCenters[rowIndex+1];
+   const y=Math.max(ownerPixels[1],previous!==undefined?Math.round((previous+ownCenter)/2):Math.floor(ownCenter-(following!==undefined?(following-ownCenter)/2:(sb-sy)/2)));
+   const bottom=Math.min(ownerPixels[3],following!==undefined?Math.round((ownCenter+following)/2):Math.ceil(ownCenter+(previous!==undefined?(ownCenter-previous)/2:(sb-sy)/2)));
    const h=bottom-y;if(h<=0||y>=sb||bottom<=sy)continue;
    const edge=side==='right'?ownerPixels[2]:ownerPixels[0],edgePixel=side==='right'?edge:edge-1;
    if(edgePixel<0||edgePixel>=W)continue;
@@ -379,6 +425,20 @@ export function prepareReviewedSourceFacingUITableRows({proof,owner,members,view
   }
   return live()?Object.freeze(out):[];
  }catch{return [];}finally{if(scratch)scratch.width=scratch.height=0;}
+}
+// Exact related source codes make a short target-only note self-identifying
+// without repeating the English label. Require the same unique authored code
+// in both approved source and target and a live, reviewed inner panel pin.
+// Original source control pixels are still checked by the transaction.
+export function reviewedUIInnerPanelSourceCodeText({proof,owner,cell,pin}={}){
+ try{
+  if(!currentReviewedBlankPanels(proof,owner).includes(pin)||!owner.cells.includes(cell))return null;
+  const rows=pin.readings.filter(r=>r.ordinal===cell.ordinal&&r.noteRole==='reviewed-source-code-linked-target-only'&&r.sourceSHA===sourceHash(cell.source)&&r.targetSHA===sourceHash(cell.target));
+  if(rows.length!==1)return null;const code=rows[0].sourceLiteral;
+  if(typeof code!=='string'||!(/^[A-Za-z][A-Za-z0-9]*$/u.test(code)))return null;
+  const token='('+code+')',matches=owner.cells.filter(c=>c.source.includes(token)&&c.target.includes(token));
+  return matches.length===1&&matches[0]===cell&&cell.source.split(token).length===2&&cell.target.split(token).length===2?cell.target:null;
+ }catch{return null;}
 }
 export function reviewedUIInnerPanelContains({proof,owner,cell,box}={}){
  if(!rect(box)||!owner?.cells?.includes(cell))return false;
@@ -536,6 +596,11 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
      if((reviewedPanels.targetOnlyNotes??[]).some(pin=>pin.edition===proof.edition&&pin.page===page&&pin.operatorIndex===owner.operatorIndex&&pin.ordinal===cell.ordinal))stage(targetOnly?'target-only-role-current':'target-only-role-held');
      adjacent.push({owner,cell,sourcePixels:q,sourceStamp:a.data.slice(),sourceSupport,targetOnly,targetOnlyPreferred:targetOnly&&naturalRole==='reviewed-authored-ui-selected-control',sourceFacingTable:targetOnly&&naturalRole==='reviewed-authored-ui-parameter-table-row',legendGroup:reviewedUIAdjacentLegendGroup({proof,owner,cell})??claimedLegend.get(cell.ordinal),camera:proof.cameraControlAdjacent===true});
     };
+    if(naturalRole==='reviewed-authored-ui-expanded-parameter-table-row'){
+     const plan=!sourceProtected&&!claimed.has(cell.ordinal)&&prepareReviewedExpandedUITableRow({proof,owner,cell,viewport,before,host,protectedRects:[...occupied,...foreign],sourceStamp:a.data,createCanvas,current:live,font});
+     if(plan){result.push(Object.freeze({ordinal:cell.ordinal,source:cell.source,translation:cell.target,operatorIndex:owner.operatorIndex,sourceBox:reviewedUISourceCellRect(owner,cell),anchor:owner.anchor,box:plan.box,current:plan.current,commit:plan.commit,previewOnly:true,saveAuthority:false}));occupied.push(plan.box);stage('expanded-table-row-current');continue;}
+     preserveAndRead();stage('expanded-table-row-held');continue;
+    }
     if(['reviewed-authored-ui-selected-control','reviewed-authored-ui-parameter-table-row'].includes(naturalRole)){preserveAndRead();continue;}
     if(proof.cameraControlAdjacent||claimed.has(cell.ordinal)||sourceProtected){preserveAndRead();continue;}
     const role=currentBackingRole(proof.edition,page,owner,cell);
@@ -620,8 +685,9 @@ export async function prepareOrdinaryReviewedUIVisual({doc,page,reading,placemen
      if(!members.length||occupied.some(r=>overlap(q,r))||!live())continue;
      const [px,py,pr,pb]=q,base=host.getImageData(px,py,pr-px,pb-py);
      if(!eq(base.data,stamp)||!eq(original.getImageData(px,py,pr-px,pb-py).data,stamp))continue;
-     const inputs=members.map(a=>({text:a.cell.source+' ＝ '+a.cell.target,sourcePixels:a.sourcePixels}));
-     const plan=prepareVerifiedInternalUIPanelNotes({panel:q,sourceMembers:inputs,base,createCanvas,current:live,pageWidth:W,preferWholeSourceGroup:pin.layoutRole==='reviewed-complete-related-source-note-group',acceptLine:(i,{prior,target,width,height})=>!members[i].sourceSupport||reviewedUIInkSupport(target,width,height,{mask:new Uint8Array(width*height).fill(1),pixelColors:prior})>=members[i].sourceSupport});
+     const sourceCodeTexts=members.map(a=>reviewedUIInnerPanelSourceCodeText({proof,owner,cell:a.cell,pin}));
+     const inputs=members.map((a,i)=>({text:sourceCodeTexts[i]??a.cell.source+' ＝ '+a.cell.target,sourcePixels:a.sourcePixels}));
+     const plan=prepareVerifiedInternalUIPanelNotes({panel:q,sourceMembers:inputs,base,createCanvas,current:live,pageWidth:W,preferWholeSourceGroup:pin.layoutRole==='reviewed-complete-related-source-note-group',acceptLine:(i,{prior,target,width,height})=>!!sourceCodeTexts[i]||!members[i].sourceSupport||reviewedUIInkSupport(target,width,height,{mask:new Uint8Array(width*height).fill(1),pixelColors:prior})>=members[i].sourceSupport});
      if(!plan||!live()){stage('inner-panel-fit-held');continue;}const selected=plan.memberIndices.map(i=>members[i]);if(selected.some(a=>!a))continue;const [x,y,r,b]=plan.box,w=r-x,h=b-y,originalStamp=original.getImageData(x,y,w,h).data.slice(),hostStamp=plan.prior.data.slice(),targetStamp=plan.out.data.slice();
      const sourceCurrent=()=>selected.every(({sourcePixels:[sx,sy,sr,sb],sourceStamp})=>eq(original.getImageData(sx,sy,sr-sx,sb-sy).data,sourceStamp)&&eq(host.getImageData(sx,sy,sr-sx,sb-sy).data,sourceStamp));
      let valid=true,committed=false;const guard=()=>{try{return valid=valid&&live()&&sourceCurrent()&&eq(original.getImageData(px,py,pr-px,pb-py).data,stamp)&&eq(original.getImageData(x,y,w,h).data,originalStamp)&&eq(host.getImageData(x,y,w,h).data,committed?targetStamp:hostStamp);}catch{return valid=false;}};

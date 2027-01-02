@@ -45,7 +45,7 @@ test('mounted independent partial Save never force-hydrates unrelated lazy nativ
  assert.ok(start>=0&&end>start);
  const guard=click.slice(start,end).replace(/\{\s*$/u,'');
  let calls=0,job={doc:{},lazyDraftPrior:{}};
- const check=new Function('current','independentMounted','currentCompleteArchiveFrames','selectedOrdinaryJob','selectedDoc',guard+' return true; return false;');
+ const check=new Function('current','independentMounted','currentCompleteArchiveFrames','selectedOrdinaryJob','selectedDoc','mixedCompletePlan',guard+' return true; return false;');
  const complete=()=>{calls++;return false;};
  // Actual UIC receipt: all seven terminal before click; selected1/2
  // current, held3/4, installed5/6/7. Lazy all hydration had advanced
@@ -56,6 +56,26 @@ test('mounted independent partial Save never force-hydrates unrelated lazy nativ
  assert.deepEqual(q,{nativeHydratedPages:1,complete:[1,2,5,6,7],held:[3,4],pending:[]});
  assert.equal(calls,0,'no complete archive probing or lazy source hydration with exact mounted partial lease');
  assert.equal(check(job,false,complete,job,job.doc),true);assert.equal(calls,1,'held/native/SOP route still requires original preparation');
+ assert.equal(check(job,false,complete,job,job.doc,{}),false,'exact same complete selected mounted and archived siblings need no hydration');assert.equal(calls,1);
  assert.equal(check(job,false,()=>true,job,job.doc),false,'already complete whole archive needs no preparation');
  assert.match(click,/prepareLazyDraftPage\(selected,Number\(\$\('pdf-compare-page'\)\.value\)\|\|1,\{all:true\}\)/u);
+});
+
+test('complete mixed plan owns exact selected live display plus independently verified installed siblings, not a background substitute',()=>{
+ const code=section('function currentCompleteMixedMountedVisualPlan(','function currentIndependentMountedVisualDraft(');
+ const doc={renderComparison(){},sections:[{p:1},{p:2},{p:3}]},body=[{},{},{}],image=[{},{},{}],prior={};
+ const j={doc,sections:body,imageSections:image,bundledDraftPrior:prior,reviewedPackCheck:'draft',glossary:'g'};
+ const frames=doc.sections.map(({p})=>({page:p,current:()=>true})),evidence={},fresh={frame:frames[1],rawBody:body[1],image:image[1],section:doc.sections[1],proof:{current:()=>true},evidence};
+ const q={doc,generation:{current:()=>true},complete:new Set([1,2,3]),strictPreviewPages:new Map(),frames:new Map(frames.map(f=>[f.page,f])),pageEvidence:new Map([[2,evidence]]),currentFreshCompleteInspectionInputs:new Map([[2,fresh]])};
+ const nodes={'pdf-compare-stage':{dataset:{page:'2',ready:'true',imagesReady:'true'}},'pdf-compare-page':{value:'2'},'pdf-compare-before':{},'pdf-compare-after':{}};
+ let intentCurrent=true,active=true;
+ const deps=['ordinaryVisualCompletionStates','fullSopOffline','syntheticPublic','__LITE__','$','compareTicket','compareJob','eligibleCurrentInstalledVisualArchive','currentOrdinaryArchiveReader','activeGlossary','currentSettledMountedOrdinaryVisualIntent','coverageRevision'];
+ const make=(sop=false)=>new Function(...deps,code+'return currentCompleteMixedMountedVisualPlan;')(new WeakMap([[j,q]]),sop,false,false,k=>nodes[k],1,j,({page})=>page!==2,{proof:f=>frames.includes(f)?{current:()=>true}:null},()=>j.glossary,(_j,p,{current})=>intentCurrent?{current}:null,()=>0);
+ const read=make(),plan=read(j,()=>active);
+ assert.ok(plan?.current());assert.equal(plan.page,2);assert.deepEqual(plan.siblings.map(o=>o.page),[1,3]);
+ q.frames.set(1,{...frames[0]});assert.equal(plan.current(),false);assert.equal(read(j,()=>active),null);q.frames.set(1,frames[0]);
+ q.strictPreviewPages.set(3,true);assert.equal(read(j,()=>active),null);q.strictPreviewPages.clear();
+ nodes['pdf-compare-stage'].dataset.ready='false';assert.deepEqual(read(j,()=>active),{held:true});nodes['pdf-compare-stage'].dataset.ready='true';
+ intentCurrent=false;assert.deepEqual(read(j,()=>active),{held:true});intentCurrent=true;
+ assert.equal(make(true)(j,()=>active),null);active=false;assert.equal(plan.current(),false);
 });

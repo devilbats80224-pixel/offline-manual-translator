@@ -1,4 +1,4 @@
-import {readCurrentUICInstitutionSource,currentUICReviewedCellVariant,exactCurrentUICFormCellGroup} from './current-uic-institution-source.mjs';
+import {readCurrentUICCompactUIReview,readCurrentUICInstitutionSource,readCurrentUICReflectedSourceClosure,currentUICReviewedCellVariant,exactCurrentUICFormCellGroup} from './current-uic-institution-source.mjs';
 import {readAZP3OriginalUISourceRoster} from './az-pecvd-p3-original-ui-source-roster.mjs';
 import {hasReviewedZeroRasterVectorSourcePage,readReviewedZeroRasterVectorDisposition} from './current-zero-raster-vector-reading.mjs';
 import {readOrdinaryGraphicLinkSource} from './source-graphic-inventory.mjs';
@@ -268,25 +268,29 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
   const uiSources=sourceEntries.filter(e=>e.edition===edition&&e.page===page&&sha(e.sourceReviewEvidence?.currentUILocalizationSHA));
   if(uiSources.length){
    if(uiSources.length!==1||hasPublicTechnicalImagePage(edition,page,native.view.rotation)||hasReviewedNativeOcrPage(edition,page,native.view.rotation))return null;
-   const e=uiSources[0],pack=packs.find(p=>p.rawSHA===edition),owners=e.objects,raster=doc.rasterAt?.(page),named=doc.namedRasterOwnersAt?.(page);
-   if(!pack||!noAuthority(e)||e.sourceMatches!==true||e.sourceBytes!==bytes||e.pageCount!==sections.length||e.rotation!==native.view.rotation||!same(e.view,native.view.viewBox)||!Array.isArray(owners)||!owners.length||!e.inventory||Object.entries(e.inventory).some(([k,v])=>inventory[k]!==v)||inventory.rasterCount!==owners.length||!Array.isArray(raster)||!Array.isArray(named)||raster.length!==owners.length||named.length!==owners.length)return null;
+   const e=uiSources[0],compactRecord=readCurrentUICCompactUIReview(e),pack=packs.find(p=>p.rawSHA===edition),baseOwners=e.objects,raster=doc.rasterAt?.(page),named=doc.namedRasterOwnersAt?.(page);
+   if(!pack&&!compactRecord||!noAuthority(e)||e.sourceMatches!==true||e.sourceBytes!==bytes||e.pageCount!==sections.length||e.rotation!==native.view.rotation||!same(e.view,native.view.viewBox)||!Array.isArray(baseOwners)||!baseOwners.length||!e.inventory||Object.entries(e.inventory).some(([k,v])=>inventory[k]!==v)||!Array.isArray(raster)||!Array.isArray(named)||named.length!==baseOwners.length)return null;
+   const prior=!compactRecord&&pack?readRecoveredReviewedPreviewPage(pack,page):null,record=compactRecord??prior?.record,g=record?.localGraphicReview,observed=e.sourceReviewEvidence.sourceGraphicRows;
+   const reflected=inventory.rasterCount===baseOwners.length?null:doc.protectedReflectedRasterOwnersAt?.(page),reflectedClosure=reflected&&readCurrentUICReflectedSourceClosure({source:e,record,reflected,native,current:()=>stable()&&doc.protectedReflectedRasterOwnersAt(page)===reflected});
+   const owners=reflectedClosure?[...baseOwners,reflectedClosure.owner]:baseOwners;
+   if(inventory.rasterCount!==owners.length||raster.length!==owners.length)return null;
    const roster=(used=new Set(),boxes=new Set())=>owners.every(o=>{
     if(!sha(o.rgbaSHA)||!sha(o.originalRGBSHA)||!sha(o.rawAssetSHA)||!Number.isSafeInteger(o.operatorIndex)||!Number.isSafeInteger(o.width)||o.width<=0||!Number.isSafeInteger(o.height)||o.height<=0)return false;
-    const i=named.findIndex((n,i)=>!used.has(i)&&n.operatorIndex===o.operatorIndex&&n.width===o.width&&n.height===o.height&&near(n.anchor,o.box)),b=raster.findIndex((q,i)=>!boxes.has(i)&&near(q,o.box));
-    if(i<0||b<0)return false;used.add(i);boxes.add(b);return true;
+    const b=raster.findIndex((q,i)=>!boxes.has(i)&&near(q,o.box));if(b<0)return false;
+    if(o===reflectedClosure?.owner){if(!reflectedClosure.current())return false;boxes.add(b);return true;}
+    const i=named.findIndex((n,i)=>!used.has(i)&&n.operatorIndex===o.operatorIndex&&n.width===o.width&&n.height===o.height&&near(n.anchor,o.box));if(i<0)return false;used.add(i);boxes.add(b);return true;
    });
    if(!roster())return null;
-   const prior=readRecoveredReviewedPreviewPage(pack,page),record=prior?.record,g=record?.localGraphicReview,observed=e.sourceReviewEvidence.sourceGraphicRows;
-   if(g?.schema!=='actual-current-source-ui-localization-v1'||!Array.isArray(observed)||!observed.length||!Array.isArray(record.graphics)||!same(record.graphics.map(r=>({source:r.source,target:r.target,ownerRGBA:r.ownerRGBA,ownerXref:r.ownerXref})),observed)||!same(record.geometry.viewBox,native.view.viewBox)||record.geometry.rotation!==native.view.rotation||record.image.imageReview.images!==owners.length)return null;
-   const institution=readCurrentUICInstitutionSource(e,record);
+   if(g?.schema!=='actual-current-source-ui-localization-v1'||!Array.isArray(observed)||!observed.length||!Array.isArray(record.graphics)||!same(record.graphics.map(r=>({source:r.source,target:r.target,ownerRGBA:r.ownerRGBA,ownerXref:r.ownerXref})),observed)||!same(record.geometry.viewBox,native.view.viewBox)||record.geometry.rotation!==native.view.rotation||record.image.imageReview.images!==baseOwners.length)return null;
+   const institution=readCurrentUICInstitutionSource(e,record),institutionComplete=institution?.completeRoster===true||reflectedClosure?.completeRoster===true;
    const bulkClaims=publicBulkImageClaims(edition,page,native.view.rotation);
-   if(hasAnyPublicImageReadingPage(edition,page,native.view.rotation)&&!((institution?.completeRoster===true||e.id==='kla-arizona-p15'&&page===8&&e.sourceReviewEvidence.currentUILocalizationSHA==='10cc49dec0c1a4e802cc2b1f365c6d3c5db05e6d4d601b3ccfd589950c4b0f70')&&coveredOlderBulkUICells(bulkClaims,owners,record.graphics)))return null;
+   if(hasAnyPublicImageReadingPage(edition,page,native.view.rotation)&&!((institutionComplete||e.id==='kla-arizona-p15'&&page===8&&e.sourceReviewEvidence.currentUILocalizationSHA==='10cc49dec0c1a4e802cc2b1f365c6d3c5db05e6d4d601b3ccfd589950c4b0f70')&&coveredOlderBulkUICells(bulkClaims,owners,record.graphics)))return null;
    const coveredBulkClaims=Object.freeze(bulkClaims.slice());
-   const rows=[...observed.map(r=>Object.freeze({source:r.source,target:r.target,literal:false})),...(institution?.completeRoster===true?[institution.row]:[])];
+   const rows=[...observed.map(r=>Object.freeze({source:r.source,target:r.target,literal:false})),...(reflectedClosure?.rows??[]),...(institutionComplete?[institution.row]:[])];
    const readingsCurrent=()=>rows.every(r=>typeof r.source==='string'&&r.source.trim()&&typeof r.target==='string'&&r.target.trim()&&r.source!==r.target&&printedNumericInvariant(r.source,r.target).exact&&projectRequiredTerminology(r.source,r.target)===r.target&&!overridden(r.source))&&coveredBulkClaims.every(c=>!overridden(c.source));
    if(!readingsCurrent())return null;
-   const section=noteSection(page,owners.length,rows),ownerStamp=JSON.stringify([raster,named,inventory]),stamp=JSON.stringify(section);let valid=true;
-   const live=()=>{try{return valid=valid&&stable()&&doc.rasterAt(page)===raster&&doc.namedRasterOwnersAt(page)===named&&JSON.stringify([raster,named,inventory])===ownerStamp&&JSON.stringify(section)===stamp&&readingsCurrent();}catch{return valid=false;}};
+   const section=noteSection(page,owners.length,rows),ownerStamp=JSON.stringify([raster,named,inventory,reflected]),stamp=JSON.stringify(section);let valid=true;
+   const live=()=>{try{return valid=valid&&stable()&&doc.rasterAt(page)===raster&&doc.namedRasterOwnersAt(page)===named&&(!reflectedClosure||reflectedClosure.current())&&JSON.stringify([raster,named,inventory,reflected])===ownerStamp&&JSON.stringify(section)===stamp&&readingsCurrent();}catch{return valid=false;}};
    if(!live())return null;
    // Retain only source asset geometry/custody, not historical target pixels
    // or translated frame boxes. One cell ordinal identifies each actual
@@ -300,7 +304,8 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
     return Object.freeze({operatorIndex:o.operatorIndex,ref:String(o.xref)+'R',width:o.width,height:o.height,anchor:Object.freeze(o.box.slice()),rgbaSHA:o.rgbaSHA,rawAssetSHA:o.rawAssetSHA,alphaPlaneSHA:pin.alphaPlaneSHA});
    });
    const cameraControlAdjacent=e.id==='kla-arizona-p15'&&page===8&&e.sourceReviewEvidence.currentUILocalizationSHA==='10cc49dec0c1a4e802cc2b1f365c6d3c5db05e6d4d601b3ccfd589950c4b0f70';
-   sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze(institution?.completeRoster===true?[institution.group]:[]),uiOwners:Object.freeze(uiOwners),invisibleOwners:Object.freeze(invisibleOwners),cameraControlAdjacent,coveredBulkClaims,rows:Object.freeze(rows),reviewedCount:owners.length,live});
+   const exactRetainedRevision=reflectedClosure?Object.freeze({lines:Object.freeze([...observed.map(r=>r.source),institution.row.source]),result:Object.freeze([...observed.map(r=>r.target),institution.row.target]),unresolved:Object.freeze([...observed.map(()=>false),false]),current:reflectedClosure.current}):null;
+   sourceNotes.set(section,{doc,page,edition,revisionPin,exactRetainedRevision,groups:Object.freeze([...(institutionComplete?[institution.group]:[]),...(reflectedClosure?[reflectedClosure.group]:[])]),uiOwners:Object.freeze(uiOwners),invisibleOwners:Object.freeze(invisibleOwners),cameraControlAdjacent,coveredBulkClaims,rows:Object.freeze(rows),reviewedCount:owners.length,live});
    return Object.freeze({section,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
   }
   // Independently inspected original visible rows. The source evidence
@@ -362,7 +367,12 @@ export function rebindRetainedReviewedUISource({doc,page,bytes,retained,revision
   const result=readFreshReviewedGraphicSource({doc,page,bytes,revision,current,overridden});
   if(!result?.current()||!readFreshReviewedUISourceCells(result.section,{doc,page})?.current())return null;
   const sameRows=['lines','result','unresolved'].every(k=>JSON.stringify(retained[k])===JSON.stringify(result.section[k]));
-  if(!sameRows||!readFreshReviewedGraphicSourceCoverage(result.section,{doc,page,revision})?.current())return null;
+  const revisionProof=sourceNotes.get(result.section)?.exactRetainedRevision;
+  // A source-bound complete reflected roster adds the actual missing
+  // vacuum labels only to its exact historical unchanged FOCUS/logo rows.
+  // Unrelated/edited/uncertain retained readings never receive this upgrade.
+  const exactUpgrade=revisionProof?.current()===true&&['lines','result','unresolved'].every(k=>JSON.stringify(retained[k])===JSON.stringify(revisionProof[k]));
+  if(!(sameRows||exactUpgrade)||!readFreshReviewedGraphicSourceCoverage(result.section,{doc,page,revision})?.current())return null;
   return result.section;
  }catch{return null;}
 }

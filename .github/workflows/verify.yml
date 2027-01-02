@@ -2189,6 +2189,9 @@ jobs:
           node test/retrospective-photo-source-fo28-remaining.mjs fixed-public-fixtures/fixtures
           node test/current-reviewed-cover-graphic-source-fixture.mjs fixed-public-fixtures/fixtures
           node test/current-compact-wordmark-source-fixture.mjs fixed-public-fixtures/fixtures/foamtec-17.pdf fixed-public-fixtures/fixtures/foamtec-25.pdf
+      - name: Actual compact UIC source roles without original frames
+        if: matrix.lane == 'raster-uic-ordinary'
+        run: node test/current-compact-uic-source-fixture.mjs fixed-public-fixtures/fixtures/uic-kla-p7.pdf
       - name: Actual numbered run-in heading and shared ordinary clean plane
         if: matrix.lane == 'native-atomic-primary-ordinary'
         timeout-minutes: 3

@@ -8,6 +8,11 @@ export function unmountedCurrentVisualDraft(app){
  return new Function('ordinaryVisualCompletionStates','__LITE__','fullSopOffline','syntheticPublic',app.slice(lo,hi)+'return currentIndependentMountedVisualDraft;')(new WeakMap(),false,false,false);
 }
 
+export function unmountedMixedCompletePlan(app){
+ const lo=app.indexOf('function currentCompleteMixedMountedVisualPlan('),hi=app.indexOf('function currentIndependentMountedVisualDraft(',lo);assert.ok(lo>=0&&hi>lo);
+ return new Function('ordinaryVisualCompletionStates','fullSopOffline','syntheticPublic','__LITE__',app.slice(lo,hi)+'return currentCompleteMixedMountedVisualPlan;')(new WeakMap(),false,false,false);
+}
+
 // The direct completed-archive guard uses the exact app source and genuine
 // installed-archive reader. Native/unknown fixture jobs have no mounted
 // private archive; an absent queue must not be interpreted as authority.

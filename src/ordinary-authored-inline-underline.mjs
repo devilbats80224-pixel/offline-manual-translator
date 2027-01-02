@@ -5,11 +5,12 @@ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),rect=q=>Array.isArray(q)
 const issuedOrdinaryUnderlineBindings=new WeakSet();
 const warningEdition='59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a';
 const literalSpan=(s,code)=>{if(typeof s!=='string')return null;const hits=[...s.matchAll(/(?<![A-Za-z0-9-])[A-Z][A-Z0-9-]*\d[A-Z0-9-]*(?![A-Za-z0-9-])/gu)].filter(m=>m[0]===code||m[0].startsWith(code+'-'));return hits.length===1?hits[0]:null;};
+const sku=m=>m.boundSku??m.ordinarySkuShow;
 const warning=(edition,page,source,target)=>edition===warningEdition&&page===10&&source==='!!!! IMPORTANT !!!!'&&readAcceptedPageAssociation({edition,page,kind:'body',source})?.translation===target;
 // Routing only: a geometric candidate is never itself authority to erase.
 export function ordinaryAuthoredUnderlineCandidate({edition,page,source,target,boxes,marks}={}){
  try{if(/^Fig(?:ure)?\.?\s*\d/iu.test(source))return false;return marks.some(m=>rect(m.box)&&boxes.some(b=>m.box[0]<b.x+b.w&&m.box[2]>b.x&&m.box[1]<b.y&&m.box[3]>b.y-b.h&&
-  (m.boundSku&&literalSpan(source,m.boundSku.code)&&literalSpan(source,m.boundSku.code)[0]===literalSpan(target,m.boundSku.code)?.[0]||warning(edition,page,source,target)&&m.ink==='#000000')));}
+  (sku(m)&&literalSpan(source,sku(m).code)&&literalSpan(source,sku(m).code)[0]===literalSpan(target,sku(m).code)?.[0]||warning(edition,page,source,target)&&m.ink==='#000000')));}
  catch{return false;}
 }
 // Exact filled rectangle immediately following selected authored SHOW, with
@@ -19,13 +20,13 @@ export function bindOrdinaryAuthoredUnderline({edition,page,source,target,list,O
  try{
   const result=[];
   for(const m of pdfVectorMarks(list,OPS)){
-   const show=m.pathIndex-2,r=trace.find(x=>x.i===show),role=roles.find(x=>x.index===show),code=m.boundSku?.code,from=code&&literalSpan(source,code),to=code&&literalSpan(target,code);
+   const show=m.pathIndex-2,r=trace.find(x=>x.i===show),role=roles.find(x=>x.index===show),code=sku(m)?.code,from=code&&literalSpan(source,code),to=code&&literalSpan(target,code);
    const isWarning=warning(edition,page,source,target)&&m.ink==='#000000'&&r?.text==='!!!! IMPORTANT'&&same(m.box,[260.2799987792969,424.79998779296875,347.2200012207031,426.17999267578125]);
    if(!selected.includes(show)||!(from&&to&&from[0]===to[0]||isWarning))continue;
    const a=list.argsArray[m.pathIndex],glyphs=list.argsArray[show]?.[0],path=a?.[1]?.[0],box=m.box;
    if(!r?.eligible||!role||role.ink!==m.ink||role.text!==r.text||role.italic||!rect(r.bounds)||list.fnArray[show]!==OPS.showText||list.fnArray[show+1]!==OPS.endText||list.fnArray[m.pathIndex]!==OPS.constructPath||a?.[0]!==OPS.fill||!same(Array.from(a[2]??[]),box)||!same(Array.from(path??[]),[0,box[0],box[1],1,box[2],box[1],1,box[2],box[3],1,box[0],box[3],4])||glyphs?.filter(g=>typeof g!=='number').map(g=>g.unicode).join('')!==r.text||!isWarning&&r.text!==code||annotations.some(v=>rect(v.rect)&&overlap(v.rect,box)))return null;
    const height=(r.bounds[3]-r.bounds[1])/1.1,baseline=r.bounds[1]+.22*height,offset=(baseline-box[3])/height,thickness=(box[3]-box[1])/height;
-   if(!Number.isFinite(offset)||offset<=0||!Number.isFinite(thickness)||thickness<=0||!isWarning&&Math.abs(m.boundSku.baseY-baseline)>box[3]-box[1])return null;
+   if(!Number.isFinite(offset)||offset<=0||!Number.isFinite(thickness)||thickness<=0||!isWarning&&(m.boundSku?Math.abs(m.boundSku.baseY-baseline)>box[3]-box[1]:!m.ordinarySkuShow||m.ordinarySkuShow.show!==show||box[1]<r.bounds[1]||box[3]>=baseline||Math.abs(box[0]-r.bounds[0])>box[3]-box[1]||Math.abs(box[2]-r.bounds[2])>box[3]-box[1]))return null;
    const start=isWarning?target.indexOf('重要'):to.index,end=start+(isWarning?'重要'.length:code.length);
    if(start<0||result.some(x=>x.style.start<end&&start<x.style.end))return null;
    const binding=Object.freeze({show,index:m.pathIndex,sourceBox:Object.freeze(box.slice()),sourceArgs:JSON.stringify(a),style:Object.freeze({start,end,bold:role.bold,italic:false,ink:role.ink,underlineOffset:offset,underlineThickness:thickness}),sourceOnly:true,paintAuthority:false,saveAuthority:false});issuedOrdinaryUnderlineBindings.add(binding);result.push(binding);
@@ -70,4 +71,78 @@ export function extendOrdinaryAuthoredUnderlineDeltaSupports({supports,marks,pro
   }
   return current()===true?Object.freeze([...supports,...extra]):null;
  }catch{return null;}
+}
+
+// The source text interval can be narrower than the independently selected
+// native SHOW's actual antialias edge (not the authored underline itself).
+// Accept only source-owned, opaque, independently omitted flat backing with
+// exactly the current mounted/host pixel. No arbitrary pixel allowance or
+// foreign/vector erasure; this does not authorize new target ink.
+const authoredShowFringes=new WeakMap();
+export function captureOrdinaryAuthoredShowFringe({marks,shows,mounted,original,clean,host,width:w,height:h,blocked,retainedVector,foreignTextBlocked,current}={}){
+ try{
+  if(current?.()!==true||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<=0||h<=0||![mounted,original,clean,host].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||!Array.isArray(marks)||!marks.length||marks.some(m=>!issuedOrdinaryUnderlineBindings.has(m))||!Array.isArray(shows)||!shows.length||![blocked,retainedVector,foreignTextBlocked].every(f=>typeof f==='function'))return null;
+  const actual=shows.map(s=>({box:s.box,ink:s.ink?.match(/^#([a-f0-9]{2})([a-f0-9]{2})([a-f0-9]{2})$/u)?.slice(1).map(v=>parseInt(v,16))}));if(actual.some(s=>!rect(s.box)||!s.ink))return null;
+  const token=Object.freeze({sourceOnly:true,paintAuthority:false,saveAuthority:false});
+  authoredShowFringes.set(token,{mounted,original,clean,host,w,h,current,allows:(x,y)=>{
+   if(!current()||blocked(x,y)||retainedVector(x,y)||foreignTextBlocked(x,y))return false;
+   const k=(y*w+x)*4,a=original.subarray(k,k+4),c=clean.subarray(k,k+4),m=mounted.subarray(k,k+4),j=host.subarray(k,k+4),paper=[255,255,255,255];
+   const eq=(x,y)=>x.every((v,i)=>v===y[i]);
+   if(!eq(c,paper)||eq(a,c)||!eq(m,j))return false;
+   return actual.some(s=>s.box[0]<=x&&x<s.box[2]&&s.box[1]<=y&&y<s.box[3]&&quantizedOrdinaryAuthoredInk(a,c,s.ink)&&(eq(m,c)||quantizedOrdinaryAuthoredInk(m,c,s.ink)));
+  }});return token;
+ }catch{return null;}
+}
+export function readOrdinaryAuthoredShowFringe(token,{mounted,original,clean,host,width,height}={}){
+ try{const r=authoredShowFringes.get(token);return r&&r.current()&&r.mounted===mounted&&r.original===original&&r.clean===clean&&r.host===host&&r.w===width&&r.h===height?r.allows:null;}catch{return null;}
+}
+
+// A projected path rectangle includes fractional-edge paper. An overlapping
+// foreign *envelope* may contain untouched paper; it is not permission to
+// erase foreign ink. The protected cell must be exactly unchanged in all
+// original/local/host/clean/merged planes.
+// Enumerate exact integer RGB colors produced by one authored alpha
+// layer. Midpoints of real quantization intervals are sufficient; no
+// guessed color-distance tolerance or fixed antialias alpha steps.
+const inkRGB=ink=>ink?.match(/^#([a-f0-9]{2})([a-f0-9]{2})([a-f0-9]{2})$/u)?.slice(1).map(v=>parseInt(v,16));
+function sourceAlphaColors(ink,background){
+ const edges=new Set([0,1]);for(let i=0;i<3;i++){const d=ink[i]-background[i];if(!d)continue;for(let v=Math.min(ink[i],background[i]);v<Math.max(ink[i],background[i]);v++){const a=(v+.5-background[i])/d;if(a>0&&a<1)edges.add(a);}}
+ const ordered=[...edges].sort((a,b)=>a-b),colors=new Map();for(let i=0;i<ordered.length;i++)for(const a of i+1<ordered.length?[ordered[i],(ordered[i]+ordered[i+1])/2]:[ordered[i]]){const p=[...ink.map((v,j)=>Math.round(background[j]+a*(v-background[j]))),255];colors.set(p.join(','),p);}return [...colors.values()];
+}
+function exactAuthoredOrderedColor(pixel,mark,shows,x,y,cache){
+ const paper=[255,255,255,255],ink=inkRGB(mark.style.ink);if(!ink)return false;
+ if(quantizedOrdinaryAuthoredInk(pixel,paper,ink))return true;
+ for(const show of shows){if(!rect(show.box)||!Number.isSafeInteger(show.index)||show.index===mark.show||!(show.box[0]<=x&&x<show.box[2]&&show.box[1]<=y&&y<show.box[3]))continue;const other=inkRGB(show.ink);if(!other||other.join(',')===ink.join(','))continue;
+  if(quantizedOrdinaryAuthoredInk(pixel,paper,other))return true;
+  const [first,last]=show.index<mark.index?[other,ink]:[ink,other],key=first.join(',');if(!cache.has(key))cache.set(key,sourceAlphaColors(first,paper));
+  if(cache.get(key).some(b=>pixel.every((v,i)=>v===b[i])||quantizedOrdinaryAuthoredInk(pixel,b,last)))return true;
+ }
+ return false;
+}
+export function verifyOrdinaryAuthoredUnderlineClean({marks,shows=[],project,mounted,original,clean,host,merged,width:w,height:h,blocked,current}={}){
+ try{
+  const valid=q=>rect(q)&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[2]<=w&&q[3]<=h,eq=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]),paper=[255,255,255,255],pixel=(a,k)=>a.subarray(k,k+4);
+  if(current?.()!==true||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<=0||h<=0||![mounted,original,clean,host,merged].every(a=>a instanceof Uint8ClampedArray&&a.length===w*h*4)||!Array.isArray(marks)||!marks.length||marks.some(m=>!issuedOrdinaryUnderlineBindings.has(m))||typeof project!=='function'||typeof blocked!=='function')return 'scope';
+  const cache=new Map();for(const mark of marks){const q=project(mark.sourceBox);if(!valid(q))return 'scope';let changed=0;
+   for(let y=q[1];y<q[3];y++)for(let x=q[0];x<q[2];x++){
+    const k=(y*w+x)*4,a=pixel(original,k),b=pixel(mounted,k),c=pixel(clean,k),j=pixel(host,k),z=pixel(merged,k);
+    if(blocked(x,y)){
+     if(eq(a,paper)&&eq(a,b)&&eq(a,c)&&eq(a,j)&&eq(a,z))continue;
+     return 'protected';
+    }
+    if(!eq(c,paper))return 'protected';
+    // The actual selected SHOW/mark combination may antialias differently
+    // in the local crop and mounted viewport. The exact original paint
+    // order and source-owned roles must represent both colors, with
+    // independent omission and unchanged mounted host; never use a
+    // generic tolerance or accept a protected/foreign ink difference.
+    if(!eq(a,b)){
+     if(eq(a,c)||eq(b,c)||!eq(b,j)||!eq(z,c)||!exactAuthoredOrderedColor(a,mark,shows,x,y,cache)||!exactAuthoredOrderedColor(b,mark,shows,x,y,cache))return 'protected';
+    }
+    if(!eq(a,c)){if(!eq(z,c))return 'uncleared';changed++;}
+   }
+   if(!changed)return 'empty';
+  }
+  return current()?'current':'scope';
+ }catch{return 'scope';}
 }

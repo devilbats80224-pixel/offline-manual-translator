@@ -447,6 +447,26 @@ export function pdfVectorMarks({fnArray,argsArray},ops){
     if(/^[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}$/u.test(code))
       mark.boundSku={code,...(neutralRestart?{pathIndex:i}:{}),baseY:matrix[5]*m[3]+m[5]};
   }
+  // A Word-generated ordinary source may reset nonpainting font/spacing/
+  // color state between BT and its first following Tm. That does not sever
+  // the immediately preceding selected SKU's authored rectangle. This is
+  // only an ordinary candidate: exact live SHOW geometry, authored color,
+  // source/target identity, annotation exclusion and source/clean/host
+  // pixel proof must still bind it before any removal or target paint.
+  // The following baseline may encode the same authored endpoint through
+  // independent floating text/path transforms. Use the actual mark's own
+  // thickness as its geometric contact, never an arbitrary pixel epsilon;
+  // exact selected SHOW bounds still authenticate the real attachment.
+  if(draw===ops.fill&&blue>red&&blue>green&&fnArray[i-2]===ops.showText&&fnArray[i-1]===ops.endText&&fnArray[i+1]===ops.beginText){
+    let j=i+2;
+    const resetOps=new Set([ops.setFillRGBColor,ops.setFillGray,ops.setFont,ops.setCharSpacing,ops.setWordSpacing].filter(Number.isSafeInteger));
+    while(j<fnArray.length&&resetOps.has(fnArray[j]))j++;
+    const following=argsArray[j]?.[0],code=glyphs?.map?.(g=>g?.unicode??'').join('');
+    if(fnArray[j]===ops.setTextMatrix&&following?.length===6&&following[1]===0&&following[2]===0&&following[3]>0&&Math.abs(following[4]-r)<=t-b&&following[5]>t&&
+       /^[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}$/u.test(code??'')&&m.every((v,k)=>v===identity[k])){
+      Object.defineProperty(mark,'ordinarySkuShow',{value:Object.freeze({code,show:i-2,restart:j})});
+    }
+  }
   // Some producers isolate the colored prefix and its even-odd fill
   // within marked-content spans. Only recognize the exact native binding:
   // no paths, transform, or unrelated paint between the paired glyphs.

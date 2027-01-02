@@ -1111,3 +1111,26 @@ test('background entry refusal emits only closed stage for each already evaluate
  assert.deepEqual(invalid,[{phase:'adaptive-stage',page:null,stage:'ordinary-entry-input-held'}]);
  assert.equal(await captureBackgroundPdfVisualPage({...args,allocate:undefined,workerObserve:()=>{throw Error('observer failure');}}),null);
 });
+
+test('settled actual direct ordinary canvas can be encoded once under the current Save lease; stale or foreign canvas cannot',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),{bindCommittedRenderFrame}=await import('../src/current-render-generation.mjs'),{createCanvas}=await import('@napi-rs/canvas');
+ const create=()=>{const c=createCanvas(12,10);c.toBlob=cb=>cb(new Blob([c.toBuffer('image/png')],{type:'image/png'}));return c;};
+ const unit={orig:'Wear PPE',text:'Wear PPE',tr:null,boxes:[{x:0,y:1,w:10,h:2,text:'Wear PPE'}]},section={p:1,view:{viewBox:[0,0,12,10],rotation:0},units:[unit]},sections=[section,{p:2,units:[]}],body={lines:[unit.orig],result:['戴防護具']},revision={};
+ let calls=0,live=true;
+ const doc={fileDigest:'a'.repeat(64),sections,nativeNormalPreviewRevision:()=>revision,renderComparison(){},async export(_notes,_rep,page,canvases){calls++;for(const c of canvases){const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,12,10);}const g=canvases[1].getContext('2d');g.fillStyle='#000';g.fillRect(1,1,3,2);return {direct:true,blob:null,layout:[],overflow:[],nativeRegion:{page,width:12,height:10,rows:[{rowId:0,source:unit.orig,boxes:[[0,0,10,4]]}],placements:[{rowId:0,source:unit.orig,translation:'戴防護具',boxes:[[0,0,10,4]]}]}};}};
+ const job={doc,file:{},sections:[body,{}],imageSections:[],repairs:[],glossary:'g'},opts={nativeScopedPreview:true,nativeNormalPreviewReady:()=>{},nativeOrdinaryVisualDraftOverlay:true,uiCurrent:()=>live,figureRevision:()=>['g']};
+ const frame=await scope.getPdfDirectPreview(job,1,()=>[create(),create()],opts);assert.ok(frame);
+ for(const c of frame.canvases)bindCommittedRenderFrame(c,frame.generation);
+ const [before,after]=frame.canvases,args={before,after,figureRevision:opts.figureRevision,current:()=>live};
+ assert.equal(scope.currentSettledMountedOrdinaryVisualIntent(job,1,args),null,'unmounted cache has no display authority');
+ assert.equal(scope.noteSettledMountedPdfPreview(job,1,{...opts,frame,pdf:frame.pdf,canvases:frame.canvases,generation:frame.generation}),true);
+ assert.equal(scope.currentSettledMountedOrdinaryVisualIntent(job,1,{...args,before:create()}),null);
+ const intent=scope.currentSettledMountedOrdinaryVisualIntent(job,1,args);assert.ok(intent?.current());
+ assert.equal(await scope.captureSettledMountedOrdinaryVisualFrameForSave({job,intent,current:()=>true}),null);
+ const lease=scope.reservePdfPreviewForSave(job,{current:()=>true},()=>true);assert.ok(lease);assert.equal(await lease.ready(),true);
+ try{
+  const snapped=await scope.captureSettledMountedOrdinaryVisualFrameForSave({job,intent,reservation:lease,body,current:()=>true});
+  assert.ok(snapped?.current());assert.equal(snapped.reusedCurrentPreview,true);assert.equal(calls,1);assert.equal(snapped.rows[0].translation,'戴防護具');
+  live=false;assert.equal(snapped.current(),false);assert.equal(await scope.captureSettledMountedOrdinaryVisualFrameForSave({job,intent,reservation:lease,body,current:()=>true}),null);
+ }finally{lease.release();}
+});

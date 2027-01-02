@@ -1,3 +1,5 @@
+import compactUI from './compact-uic-current-ui-source.json' with {type:'json'};
+import {readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
 // Exact current UIC residual source owners only. The independently verified
 // p7 institution reading provides semantic source custody for the same
 // original raster, not paint, Store or Save authority. Historical frames
@@ -17,13 +19,40 @@ const pins=new Map([
 ]);
 const reference=sourceCatalog.entries.find(e=>e.edition===edition&&e.page===7),referenceRecord=recovered.find(e=>e.edition===edition&&e.page===7),referenceCatalogue=catalogue.pages.find(e=>e.edition===edition&&e.page===7);
 const ownerFields=['xref','width','height','box','rgbaSHA','rawAssetSHA','originalRGBSHA','opaque','nonOpaquePixels'];
+const compactReviews=new WeakMap(),hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
+const compactHeader=()=>compactUI.schema==='compact-uic-current-ui-source-v1'&&compactUI.sourceOnly===true&&compactUI.automaticStore===false&&compactUI.paintAuthority===false&&compactUI.saveAuthority===false;
+// Rebind compact exact source-cell geometry to the existing independently
+// accepted source relation. No historical page image or output coordinates.
+export function readCurrentUICCompactUIReview(source){
+ try{
+  if(!compactHeader()||source?.edition!==edition||source.sourceMatches!==true)return null;
+  const rows=compactUI.entries.filter(x=>x.edition===edition&&x.page===source.page);if(rows.length!==1)return null;
+  const pin=rows[0],observed=source.sourceReviewEvidence?.sourceGraphicRows;
+  if(h(source)!==pin.sourceMetadataSHA||source.sourceReviewEvidence.currentUILocalizationSHA!==pin.currentUILocalizationSHA||!hex(pin.reviewEvidenceSHA)||!Array.isArray(observed)||pin.cells.length!==observed.length)return null;
+  const graphics=pin.cells.map((cell,i)=>{
+   const r=observed[i],owners=source.objects.filter(o=>o.xref===cell.ownerXref&&o.rgbaSHA===cell.ownerRGBA),owner=owners[0],box=cell.sourceAssetBox;
+   if(cell.ordinal!==i||r.ownerXref!==cell.ownerXref||r.ownerRGBA!==cell.ownerRGBA||owners.length!==1||!hex(cell.sourceAssetCropSHA)||!Array.isArray(box)||box.length!==4||!box.every(Number.isSafeInteger)||box[0]<0||box[1]<0||box[2]>owner.width||box[3]>owner.height||box[0]>=box[2]||box[1]>=box[3])return null;
+   const a=readAcceptedPageAssociation({edition,page:source.page,kind:'image',source:r.source}),v=readPositiveApprovedSense(r.source,{edition,page:source.page,kind:'image'});
+   if(a?.sourceSHA!==cell.sourceSHA||a.targetSHA!==cell.targetSHA||a.evidenceSHA!==cell.evidenceSHA||a.translation!==r.target||v?.scope!=='exact-source-origin'||v.targetSHA!==cell.targetSHA)return null;
+   return Object.freeze({...r,sourceAssetBox:Object.freeze(box.slice()),sourceAssetCropSHA:cell.sourceAssetCropSHA});
+  });
+  if(graphics.some(r=>!r))return null;
+  const record=Object.freeze({geometry:Object.freeze({viewBox:Object.freeze(source.view.slice()),rotation:source.rotation}),image:Object.freeze({lines:Object.freeze(graphics.map(r=>r.source)),imageReview:Object.freeze({images:source.objects.length})}),localGraphicReview:Object.freeze({schema:'actual-current-source-ui-localization-v1'}),graphics:Object.freeze(graphics),sourceOnly:true,paintAuthority:false,saveAuthority:false});
+  compactReviews.set(record,{source,pin});return record;
+ }catch{return null;}
+}
 export function readCurrentUICInstitutionSource(source,record){
  try{
-  const p=pins.get(source?.page);if(!p||source.edition!==edition||h(source)!==p[0]||h(record)!==p[1]||record.sourceReviewSHA!==p[0]||record.beforeSHA!==p[2]||record.afterSHA!==p[3]||
-   source.sourceMatches!==true||source.sourceBytes!==reference.sourceBytes||source.pageCount!==reference.pageCount||source.rotation!==reference.rotation||!same(source.view,reference.view)||!validateRecoveredInstitutionWordmark({q:referenceRecord,source:reference,cat:referenceCatalogue}))return null;
+  const p=pins.get(source?.page),compact=compactReviews.get(record);
+  if(!p||source.edition!==edition||h(source)!==p[0]||source.sourceMatches!==true||source.sourceBytes!==reference.sourceBytes||source.pageCount!==reference.pageCount||source.rotation!==reference.rotation||!same(source.view,reference.view))return null;
+  const lines=compact?['UIC Nanotechnology','UNIVERSITY OF ILLINOIS','AT CHICAGO','Core Facility','COLLEGE OF ENGINEERING']:referenceCatalogue?.section?.lines;
+  if(compact){
+   const q=compactUI.reference,r=readInstitutionWordmarkRelation(reference.objects[0].rgbaSHA,lines),a=r&&readAcceptedPageAssociation({edition,page:7,kind:'image',source:r.lines.join(' ')});
+   if(compact.source!==source||compact.pin.sourceMetadataSHA!==p[0]||compact.pin.reviewEvidenceSHA!==p[1]||!compactHeader()||h(reference)!==q.sourceMetadataSHA||!hex(q.reviewEvidenceSHA)||reference.objects[0].rgbaSHA!==q.originalAssetSHA||a?.sourceSHA!==q.sourceSHA||a.targetSHA!==q.targetSHA||a.evidenceSHA!==q.evidenceSHA||a.translation!==r.target)return null;
+  }else if(h(record)!==p[1]||record.sourceReviewSHA!==p[0]||record.beforeSHA!==p[2]||record.afterSHA!==p[3]||!validateRecoveredInstitutionWordmark({q:referenceRecord,source:reference,cat:referenceCatalogue}))return null;
   const [ro]=reference.objects,owners=source.objects.filter(o=>o.disposition==='exact-source-protected-raster-preserved-without-localization'&&ownerFields.every(k=>same(o[k],ro[k])));
   if(owners.length!==1)return null;
-  const o=owners[0],relation=readInstitutionWordmarkRelation(o.rgbaSHA,referenceCatalogue.section.lines);
+  const o=owners[0],relation=readInstitutionWordmarkRelation(o.rgbaSHA,lines);
   if(o.opaque!==true||o.nonOpaquePixels!==0||o.ref!==String(o.xref)+'R'||!relation)return null;
   const row=Object.freeze({source:relation.lines.join(' '),target:relation.target,literal:false}),group=Object.freeze({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:Object.freeze(o.box.slice()),ref:o.ref,assetSHA:o.rgbaSHA,rawAssetSHA:o.rawAssetSHA,rgbaSHA:o.rgbaSHA,originalRGBSHA:o.originalRGBSHA,decodedOpaque:true,rows:Object.freeze([Object.freeze({source:row.source,translation:row.target,ink:'#141414'})])});
   if(record.graphics.some(g=>g.ownerXref===o.xref&&g.ownerRGBA===o.rgbaSHA)||record.image.lines.includes(row.source))return null;
@@ -54,3 +83,26 @@ export function currentUICReviewedCellVariant(c,r){
 }
 
 export function exactCurrentUICFormCellGroup(claims){return Array.isArray(claims)&&claims.length===priorVariants.size&&new Set(claims.map(c=>c.source)).size===priorVariants.size&&claims.every(c=>c.edition===edition&&c.page===3&&c.group==='uic-form-fields'&&c.operatorIndex===769&&priorVariants.get(c.source)?.[0]===c.target);}
+
+// UIC p4's historical source-review manifest counted six raster paints but
+// only five upright names. Preserve the immutable old review; this separate
+// source-only closure binds the actual mirrored nontext navigation graphic
+// plus the existing actual physical vacuum switch's three readable labels.
+const reflectedP4=Object.freeze({operatorIndex:1249,xref:48,ref:'48R',width:215,height:216,box:Object.freeze([370.119,245.74,434.8,310.86]),matrix:Object.freeze([-64.681,0,0,65.12,434.8,245.74]),rgbaSHA:'728967209f5e216453b96895d4a4226eb6a064dd15fef5d785cd67ab0d0f5eea',originalRGBSHA:'d6f35d0db2f935e3b3384c3ce8cc04997c1e47f3f87239c2b94fa8e09fdbe715',rawAssetSHA:'50ca51a53699df614837487897e2cec3e1f7ca0877c54e526c89cd94d6effecf',opaque:true,nonOpaquePixels:0,disposition:'exact-source-reflected-navigation-map-nontext-preserve-original'});
+const vacuumP4=Object.freeze({operatorIndex:1228,xref:45,ref:'45R',width:324,height:203,rgbaSHA:'0efa1c18f957113cbff94c358e0251c07b7a7576ba628c77bfebea973b348cc2',originalRGBSHA:'68c091d56e4446c12ea382b4ca0dece8d161345e1bb0c1d4c423d7c2e3d14b2b',decodedAssetSHA:'3cbe9b32ddf2e7a356cdd31a43ffd2d2ee46d09cfbb74f2b20513e41f54a765a',rows:Object.freeze([Object.freeze({source:'ON',target:'開啟',literal:false}),Object.freeze({source:'STAGE VAC',target:'載台真空',literal:false}),Object.freeze({source:'OFF',target:'關閉',literal:false})])});
+export function readCurrentUICReflectedSourceClosure({source,record,reflected,current,native}={}){
+ try{
+  const institution=readCurrentUICInstitutionSource(source,record);
+  if(current?.()!==true||!institution||institution.completeRoster||source.page!==4||source.objects.length!==5||source.inventory.rasterCount!==6||record.image.imageReview.images!==5||!Array.isArray(reflected)||reflected.length!==1)return null;
+  const [live]=reflected,near=(a,b)=>Array.isArray(a)&&a.length===b.length&&a.every((v,i)=>Math.abs(v-b[i])<=1e-6);
+  if(live.operatorIndex!==reflectedP4.operatorIndex||live.width!==reflectedP4.width||live.height!==reflectedP4.height||!near(live.anchor,reflectedP4.box)||!near(live.matrix,reflectedP4.matrix)||typeof live.name!=='string'||!live.name||source.objects.some(o=>o.operatorIndex===live.operatorIndex))return null;
+  const candidates=source.objects.filter(o=>['operatorIndex','xref','width','height','rgbaSHA','originalRGBSHA','ref'].every(k=>o[k]===vacuumP4[k])&&o.opaque===true&&o.nonOpaquePixels===0&&o.rawAssetSHA===vacuumP4.decodedAssetSHA&&o.disposition==='exact-source-protected-raster-preserved-without-localization');
+  const compact=compactReviews.get(record),sourceSHA='6154e80dda314328936f0be36f7e1d94a691438b4db8078acf8a378854e36f2a',targetSHA='ed7adfb6e12f4ecfd3d18215bcf764c728458e6c43ba500c8912ed08b2678251';
+  const nativeContext=()=>compact?compact.source===source&&compact.pin.firstBodySourceSHA===sourceSHA&&compact.pin.firstBodyTargetSHA===targetSHA&&native?.p===4&&native.units?.[0]?.orig===native.units?.[0]?.text&&sha(native.units[0].orig)===sourceSHA:sha(record.body?.lines?.[0])===sourceSHA&&sha(record.body?.result?.[0])===targetSHA;
+  if(candidates.length!==1||!nativeContext())return null;const [o]=candidates;
+  const group=Object.freeze({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:Object.freeze(o.box.slice()),ref:o.ref,assetSHA:o.rgbaSHA,rgbaSHA:o.rgbaSHA,originalRGBSHA:o.originalRGBSHA,rawAssetSHA:o.rawAssetSHA,decodedOpaque:true,rows:Object.freeze(vacuumP4.rows.map(r=>Object.freeze({source:r.source,translation:r.target,ink:'#141414'})))});
+  const reflectedStamp=JSON.stringify(reflected);let valid=true;
+  const liveCurrent=()=>{try{return valid=valid&&current()===true&&nativeContext()&&JSON.stringify(reflected)===reflectedStamp;}catch{return valid=false;}};
+  return liveCurrent()?Object.freeze({owner:reflectedP4,institution,rows:vacuumP4.rows,group,completeRoster:true,current:liveCurrent,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false}):null;
+ }catch{return null;}
+}

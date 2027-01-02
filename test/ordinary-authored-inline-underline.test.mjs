@@ -48,3 +48,110 @@ test('actual Fo33 projected narrow next row did not own the preceding underline;
  const foreign=original.slice();set(foreign,790,157,[255,0,0,255]);assert.equal(extendOrdinaryAuthoredUnderlineDeltaSupports({...args,original:foreign,mounted:foreign,host:foreign}),null);
  const additional=original.slice();set(additional,780,157,[127,183,223,255]);const outside=extendOrdinaryAuthoredUnderlineDeltaSupports({...args,original:additional,mounted:additional,host:additional});assert.ok(outside);assert.equal(mergeCurrentOrdinarySelectedSource({...merge,mounted:additional,localOriginal:additional,host:additional,supports:outside}),null);
 });
+
+// Native source-only operator shapes observed in the current nine-page
+// roster. These are bounded fixtures for admission, not page paint/Save.
+test('ordinary source SKU survives nonpainting Word reset and raised next run',()=>{
+ for(const [code,box,y,resets,nextHeight,nextBaseline] of [
+  ['HT4536D',[384.4800109863281,255.36000061035156,433.8599853515625,256.1400146484375],257.1600036621094,[OPS.setFillRGBColor,OPS.setCharSpacing,OPS.setWordSpacing],12,257.1600036621094],
+  ['HT4528DC3',[162.4199981689453,568.7999877929688,225.60000610351562,569.5800170898438],570.5999755859375,[OPS.setFillRGBColor,OPS.setCharSpacing,OPS.setWordSpacing],12,570.5999755859375],
+  ['HT173280',[168.9600067138672,445.79998779296875,223.25999450683594,446.5799865722656],447.5999755859375,[],7.980000019073486,453.1199951171875]
+ ]){
+  const f=fixture({code,source:'Use '+code,target:'使用 '+code,box,y}),base=f.list.fnArray.slice(0,-1),args=f.list.argsArray.slice(0,-1);
+  f.list.fnArray=[...base,...resets,OPS.setTextMatrix];
+  f.list.argsArray=[...args,...resets.map(op=>op===OPS.setFillRGBColor?['#000000']:[0]),[[nextHeight,0,0,nextHeight,box[2],nextBaseline]]];
+  const marks=pdfVectorMarks(f.list,OPS);assert.equal(marks.length,1);assert.equal(marks[0].boundSku,undefined);assert.equal(marks[0].ordinarySkuShow.code,code);
+  assert.ok(ordinaryAuthoredUnderlineCandidate({...f,marks}));
+  const binding=bindOrdinaryAuthoredUnderline(f);assert.equal(binding?.length,1);assert.equal(f.target.slice(binding[0].style.start,binding[0].style.end),code);assert.equal(binding[0].saveAuthority,false);
+  assert.deepEqual([...bindOrdinaryAuthoredUnderlineDisplay(binding,[[1]],{groups:[[1]]},f.list,OPS)],[3]);
+  assert.equal(bindOrdinaryAuthoredUnderline({...f,trace:[{...f.trace[0],bounds:[box[0]-15,...f.trace[0].bounds.slice(1)]}]}),null);
+  assert.equal(bindOrdinaryAuthoredUnderline({...f,annotations:[{rect:[box[0],box[1],box[2],y+2],subtype:'Link',id:'1R'}]}),null);
+  assert.deepEqual(bindOrdinaryAuthoredUnderline({...f,target:'使用 OTHER123'}),[]);
+  const changed=structuredClone(f.list);changed.argsArray.at(-1)[0][4]+=1;
+  assert.equal(pdfVectorMarks(changed,OPS)[0].ordinarySkuShow,undefined);
+  const foreign=structuredClone(f.list);foreign.fnArray.splice(5,0,OPS.showText);foreign.argsArray.splice(5,0,[[{unicode:'X'}]]);
+  assert.equal(pdfVectorMarks(foreign,OPS)[0].ordinarySkuShow,undefined);
+ }
+});
+
+test('exact selected native SHOW antialias outside nominal scope is source-owned only, not a blanket fringe or foreign waiver',async()=>{
+ const {captureOrdinaryAuthoredShowFringe}=await import('../src/ordinary-authored-inline-underline.mjs'),{mergeCurrentOrdinarySelectedSource}=await import('../src/pdf-local-multiline-preview.mjs');
+ const f=fixture(),marks=bindOrdinaryAuthoredUnderline(f),w=20,h=10,supports=[[2,2,8,6]],shows=[{box:[2,2,10,8],ink:'#000000'}];assert.equal(marks.length,1);
+ let live=true;const clean=new Uint8ClampedArray(w*h*4).fill(255),original=clean.slice(),mounted=clean.slice(),set=(p,x,y,n)=>p.set([n,n,n,255],(y*w+x)*4);
+ set(original,4,4,0);set(mounted,4,4,0);
+ // Actual source witness sample: Fo09 p2 owner10 local129/mounted114,
+ // Fo09 p3 owner18 local180/mounted59; one live source pixel already
+ // white although the independent local renderer still has source ink.
+ set(original,8,4,129);set(mounted,8,4,114);set(original,8,5,180);set(mounted,8,5,59);set(original,9,5,253);
+ const host=mounted.slice(),no=()=>false,args={marks,shows,mounted,original,clean,host,width:w,height:h,blocked:no,retainedVector:no,foreignTextBlocked:no,current:()=>live};
+ const merge={mounted,localOriginal:original,clean,host,width:w,height:h,supports,authoredBacking:true};
+ let first;assert.equal(mergeCurrentOrdinarySelectedSource({...merge,onHold:r=>first=r}),null);assert.equal(first,'local-outside');
+ const proof=captureOrdinaryAuthoredShowFringe(args);assert.ok(proof);const result=mergeCurrentOrdinarySelectedSource({...merge,authoredShowFringe:proof});assert.equal(result?.changed,3);assert.deepEqual(result.pixels,clean);
+ for(const changed of [{blocked:(x,y)=>x===8&&y===4},{retainedVector:(x,y)=>x===8&&y===4},{foreignTextBlocked:(x,y)=>x===8&&y===4},{shows:[{box:[2,2,8,8],ink:'#000000'}]},{shows:[{box:[2,2,10,8],ink:'#ff0000'}]}]){
+  const rejected=captureOrdinaryAuthoredShowFringe({...args,...changed});assert.equal(mergeCurrentOrdinarySelectedSource({...merge,authoredShowFringe:rejected}),null);
+ }
+ assert.equal(captureOrdinaryAuthoredShowFringe({...args,marks:marks.map(m=>({...m}))}),null);
+ const changedHost=host.slice();set(changedHost,8,4,0);const held=captureOrdinaryAuthoredShowFringe({...args,host:changedHost});assert.equal(mergeCurrentOrdinarySelectedSource({...merge,host:changedHost,authoredShowFringe:held}),null);
+ assert.equal(mergeCurrentOrdinarySelectedSource({...merge,host:host.slice(),authoredShowFringe:proof}),null);
+ live=false;assert.equal(mergeCurrentOrdinarySelectedSource({...merge,authoredShowFringe:proof}),null);
+});
+
+test('exact Fo09 p3 projected underline envelope retains untouched protected paper, refuses each actually altered foreign plane',async()=>{
+ const {verifyOrdinaryAuthoredUnderlineClean}=await import('../src/ordinary-authored-inline-underline.mjs');
+ const f=fixture(),marks=bindOrdinaryAuthoredUnderline(f),w=100,h=10,q=[10,3,86,6],original=new Uint8ClampedArray(w*h*4).fill(255),clean=original.slice(),blocked=(x,y)=>x>=10&&x<30&&y>=3&&y<6; // actual 60 exact unchanged protected cells
+ const set=(a,x,y,c)=>a.set(c,(y*w+x)*4);
+ set(original,45,4,[0,112,192,255]);const mounted=original.slice(),host=mounted.slice(),merged=clean.slice(),args={marks,project:()=>q,mounted,original,clean,host,merged,width:w,height:h,blocked,current:()=>true};
+ assert.ok(Array.from({length:60},(_,i)=>blocked(10+i%20,3+Math.floor(i/20))).every(Boolean));
+ assert.equal(verifyOrdinaryAuthoredUnderlineClean(args),'current');
+ for(const k of ['original','clean','mounted','host','merged']){const changed=args[k].slice();set(changed,11,3,[0,0,0,255]);assert.equal(verifyOrdinaryAuthoredUnderlineClean({...args,[k]:changed}),'protected');}
+ assert.equal(verifyOrdinaryAuthoredUnderlineClean({...args,blocked:()=>true}),'protected');
+ assert.equal(verifyOrdinaryAuthoredUnderlineClean({...args,current:()=>false}),'scope');
+});
+
+test('actual retained four SKU crop planes prove exact selected fringe and untouched protected underline arithmetic',{skip:!process.env.SKU_BOUNDED_SOURCE_PLANES},async()=>{
+ const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),{loadImage,createCanvas}=await import('@napi-rs/canvas'),{captureOrdinaryAuthoredShowFringe,verifyOrdinaryAuthoredUnderlineClean}=await import('../src/ordinary-authored-inline-underline.mjs'),{mergeCurrentOrdinarySelectedSource}=await import('../src/pdf-local-multiline-preview.mjs');
+ const base=process.env.SKU_BOUNDED_SOURCE_PLANES,manifest=JSON.parse(await readFile(base+'/bounded-six-sku-actual-witness.json')),H=x=>createHash('sha256').update(x).digest('hex'),is=(q,x,y)=>q[0]<=x&&x<q[2]&&q[1]<=y&&y<q[3];
+ const names=[['local-original','oldSHA','original'],['local-clean','cleanSHA','clean'],['local-mounted','mountedSHA','mounted'],['local-host','hostSHA','host']];
+ for(const r of manifest.results.filter(r=>r.witness)){
+  const v=r.witness,[width,height]=v.size,planes={};
+  for(const [suffix,key,name]of names){const png=await loadImage(base+'/'+r.id+'-p'+r.page+'-owner'+r.ordinal+'-'+suffix+'.png'),c=createCanvas(width,height),g=c.getContext('2d');assert.equal(png.width,width);assert.equal(png.height,height);g.drawImage(png,0,0);planes[name]=g.getImageData(0,0,width,height).data;assert.equal(H(planes[name]),v[key]);c.width=c.height=0;}
+  const blocked=(x,y)=>v.protectedPixels.some(q=>is(q,x,y)),retainedVector=(x,y)=>v.vectorPixels.some(q=>is(q,x,y)),foreignTextBlocked=(x,y)=>v.foreignTextPixels.some(q=>is(q,x,y)),selectedInkAt=(x,y)=>v.selectedShowPixels.some(q=>is(q,x,y));
+  // The independently observed outside-delta cells are all black glyphs
+  // on white backing, never mark ink, foreign geometry or changed host.
+  const marks=bindOrdinaryAuthoredUnderline(fixture()),shows=v.selectedShowPixels.map(box=>({box,ink:'#000000'})),fringe=captureOrdinaryAuthoredShowFringe({marks,shows,...planes,width,height,blocked,retainedVector,foreignTextBlocked,current:()=>true});
+  const args={mounted:planes.mounted,localOriginal:planes.original,clean:planes.clean,host:planes.host,width,height,blocked,retainedVector,foreignTextBlocked,selectedInkAt,supports:v.sourceDeltaSupports,authoredBacking:true};
+  if(v.counts.outside){let reason;assert.equal(mergeCurrentOrdinarySelectedSource({...args,onHold:r=>reason=r}),null);assert.equal(reason,'local-outside');}
+  const result=mergeCurrentOrdinarySelectedSource({...args,authoredShowFringe:fringe});assert.ok(result,r.id+':'+r.page+':'+r.ordinal);
+  if(r.ordinal===17){const key=v.inline[0].projected;assert.equal(verifyOrdinaryAuthoredUnderlineClean({marks,project:()=>key,...planes,merged:result.pixels,width,height,blocked,current:()=>true}),'current');}
+  if(r.id==='foamtec-10'&&r.ordinal===8){
+   const key=v.inline[0].projected,overlapping=v.selectedShowPixels.find(q=>q.join(',')==='94,23,107,38');assert.ok(overlapping);
+   const markArgs={marks,project:()=>key,...planes,merged:result.pixels,width,height,blocked,current:()=>true};
+   assert.equal(verifyOrdinaryAuthoredUnderlineClean(markArgs),'protected');
+   assert.equal(verifyOrdinaryAuthoredUnderlineClean({...markArgs,shows:[{index:marks[0].index+1,box:overlapping,ink:'#000000'}]}),'current','actual selected glyph/mark color mixture exactly representable');
+  }
+ }
+});
+
+test('actual Fo10 authored blue mark and selected following black SHOW use exact ordered quantized source colors, not tolerance',async()=>{
+ const {verifyOrdinaryAuthoredUnderlineClean}=await import('../src/ordinary-authored-inline-underline.mjs');const marks=bindOrdinaryAuthoredUnderline(fixture()),w=10,h=8,original=new Uint8ClampedArray(w*h*4).fill(255),clean=original.slice(),mounted=clean.slice(),set=(a,x,y,c)=>a.set([...c,255],(y*w+x)*4);
+ // Current original source planes measured at exact source roles: blue
+ // mark and subsequent selected black SHOW overlap, white omission.
+ set(original,3,3,[0,57,99]);set(mounted,3,3,[0,105,180]);set(original,4,3,[99,113,124]);set(mounted,4,3,[177,203,222]);
+ const host=mounted.slice(),merged=clean.slice(),box=[2,2,6,5],shows=[{index:marks[0].index+1,box,ink:'#000000'}],args={marks,shows,project:()=>box,mounted,original,clean,host,merged,width:w,height:h,blocked:()=>false,current:()=>true};
+ assert.equal(verifyOrdinaryAuthoredUnderlineClean({...args,shows:[]}),'protected');
+ assert.equal(verifyOrdinaryAuthoredUnderlineClean(args),'current');
+ for(const wrong of [{shows:[{...shows[0],box:[6,2,8,5]}]},{blocked:()=>true}])assert.equal(verifyOrdinaryAuthoredUnderlineClean({...args,...wrong}),'protected');
+ const foreign=mounted.slice();set(foreign,4,3,[255,0,0]);assert.equal(verifyOrdinaryAuthoredUnderlineClean({...args,mounted:foreign,host:foreign}),'protected');
+ const changed=host.slice();set(changed,4,3,[0,0,0]);assert.equal(verifyOrdinaryAuthoredUnderlineClean({...args,host:changed}),'protected');
+});
+
+test('actual Fo10 FT901 second authored mark binds despite independently transformed fractional endpoint',()=>{
+ const code='FT901',box=[483.29998779296875,568.7999877929688,516.1799926757812,569.5800170898438],baseline=570.5999755859375,following=516.1798706054688;
+ const f=fixture({code,box,y:baseline,source:'onto FT901 Soft',target:'裝到 FT901 Soft'}),base=f.list.fnArray.slice(0,-1),args=f.list.argsArray.slice(0,-1);
+ f.list.fnArray=[...base,OPS.setFillRGBColor,OPS.setCharSpacing,OPS.setWordSpacing,OPS.setTextMatrix];f.list.argsArray=[...args,['#000000'],[0],[0],[[12,0,0,12,following,baseline]]];
+ assert.notEqual(following,box[2]);const marks=pdfVectorMarks(f.list,OPS);assert.equal(marks[0].ordinarySkuShow?.code,code);
+ const b=bindOrdinaryAuthoredUnderline(f);assert.equal(b.length,1);assert.equal(f.target.slice(b[0].style.start,b[0].style.end),code);assert.equal(b[0].paintAuthority,false);
+ const detached=structuredClone(f.list);detached.argsArray.at(-1)[0][4]=box[2]+(box[3]-box[1])*2;assert.equal(pdfVectorMarks(detached,OPS)[0].ordinarySkuShow,undefined);
+ assert.equal(bindOrdinaryAuthoredUnderline({...f,trace:[{...f.trace[0],bounds:[box[0]-5,...f.trace[0].bounds.slice(1)]}]}),null);
+ assert.equal(bindOrdinaryAuthoredUnderline({...f,annotations:[{rect:box,subtype:'Link'}]}),null);
+});

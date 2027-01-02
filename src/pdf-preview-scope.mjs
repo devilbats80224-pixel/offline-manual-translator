@@ -294,6 +294,31 @@ export function noteSettledMountedPdfPreview(job,page,{frame=null,pdf,canvases,g
   return true;
  }catch{return false;}
 }
+// The user already sees this exact ordinary direct canvas pair. A complete
+// mixed private draft may encode it without starting any PDF source/paint
+// work. Only the actual settled display brand, current source scope and
+// exact mounted canvases can issue this intent; no background-frame swap.
+const settledOrdinaryVisualIntents=new WeakMap();
+export function currentSettledMountedOrdinaryVisualIntent(job,page,{before,after,figureRevision,current}={}){
+ try{
+  const doc=job?.doc,state=directFrames.get(job),cached=state?.cache.get(page),settled=settledDisplayPages.get(job)?.get(page),scope=cached?.scope,generation=committedRenderFrameGeneration(before);
+  if(!doc||!Number.isSafeInteger(page)||!settled?.directId||!cached||cached.pending||!cached.visible||cached.visualDraftOverlay!==true||!scope||scope[5]!==true||scope[11]!==false||scope[13]!==false||!cached.draftRegionSeal?.current()||!generation||!fullDisplayCanvases([before,after],generation)||typeof figureRevision!=='function'||typeof current!=='function')return null;
+  const figure=previewVisualFigureReader(job,page,figureRevision).figure(job,page),section=doc.sections?.[page-1],body=job.sections?.[page-1],regionSeal=cached.draftRegionSeal;let valid=true;
+  const live=()=>{try{return valid=valid&&current()===true&&job.doc===doc&&doc.sections[page-1]===section&&job.sections[page-1]===body&&directFrames.get(job)===state&&state.cache.get(page)===cached&&settledDisplayPages.get(job)?.get(page)===settled&&directDisplayIds.get(cached)===settled.directId&&cached.pending===false&&cached.generation.current()===true&&regionSeal.current()===true&&fullDisplayCanvases([before,after],generation)&&before.isConnected!==false&&after.isConnected!==false&&previewVisualFigureReader(job,page,figureRevision).figure(job,page)===figure&&[doc,body,figure,job.repairs,job.glossary].every((v,i)=>scope[i]===v)&&scope[10]===job.doc.nativeNormalPreviewRevision?.(page);}catch{return valid=false;}};
+  if(!live())return null;
+  const token=Object.freeze({page,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false});settledOrdinaryVisualIntents.set(token,{job,doc,page,section,body,before,after,cached,regionSeal,live});return token;
+ }catch{return null;}
+}
+export async function captureSettledMountedOrdinaryVisualFrameForSave({job,intent,reservation,body,current}={}){
+ try{
+  const r=settledOrdinaryVisualIntents.get(intent),lease=draftSaveLeases.get(reservation),doc=job?.doc;
+  if(!r||r.job!==job||r.doc!==doc||!lease||lease.job!==job||lease.doc!==doc||!lease.drained()||savePreviewReservation!==lease.reservation||activePreviewExports.size||typeof current!=='function')return null;
+  const live=()=>r.live()&&lease.current()&&lease.drained()&&savePreviewReservation===lease.reservation&&activePreviewExports.size===0&&current()===true;
+  if(!live())return null;
+  const frame=await r.cached.promise;if(!frame||frame.pdf?.direct!==true||frame.pdf.blob!==null||frame.canvases?.[0]!==r.before||frame.canvases?.[1]!==r.after||!frame.generation?.current()||!live())return null;
+  return await snapshotCurrentVisualDraftFrame({frame,regionSeal:r.regionSeal,section:r.section,body:body??r.body,edition:doc.fileDigest,page:r.page,live,reusedCurrentPreview:true,captureCurrent:live});
+ }catch{return null;}
+}
 export function currentSettledMountedFallback(job,page,{imageCurrent,figureRevision,uiCurrent}={}){
  try{
   const pages=settledDisplayPages.get(job),q=pages?.get(page),entry=q?.fallback;
