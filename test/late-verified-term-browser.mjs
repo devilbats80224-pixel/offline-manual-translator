@@ -1,3 +1,4 @@
+import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createReadStream,statSync} from 'node:fs';
@@ -27,6 +28,7 @@ let browser,resumeRoute;
 try{
  browser=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.env.CHROME_PATH});
  const ctx=await browser.newContext({...ios?devices['iPhone 13']:android?devices['Pixel 7']:{},serviceWorkers:'block'});
+ await installFixtureTranslationReply(ctx);
  await ctx.addInitScript(({fixtureDigest,allowedDigest})=>{
   const original=crypto.subtle.digest.bind(crypto.subtle);
   crypto.subtle.digest=async(...args)=>{
@@ -37,10 +39,11 @@ try{
   window.Worker=function(url,options){
    if(!options?.name?.startsWith('offline-translation'))return new Native(url,options);
    return {onmessage:null,onerror:null,terminate(){},postMessage(msg){
-    if(msg.type==='translate')window.fixtureTranslationCalls.push(msg.text);
-    const value=msg.type==='prepare'?true:
-     msg.text==='Safety check'?'安全檢查':msg.text?.includes('Quartz')?'檢查石英承座。':msg.text?.includes('Plasma')?'電漿蝕刻腔室':msg.text;
-    queueMicrotask(()=>this.onmessage?.({data:{type:'result',id:msg.id,value}}));
+    const reply=globalThis.fixtureTranslationReply(msg,text=>{
+     window.fixtureTranslationCalls.push(text);
+     return text==='Safety check'?'安全檢查':text?.includes('Quartz')?'檢查石英承座。':text?.includes('Plasma')?'電漿蝕刻腔室':text;
+    });
+    if(reply.handled)queueMicrotask(()=>this.onmessage?.({data:{type:'result',id:msg.id,value:reply.value}}));
    }};
   };
   window.Worker.prototype=Object.create(Native.prototype);
