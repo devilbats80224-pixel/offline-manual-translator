@@ -437,3 +437,13 @@ test('actual complete white paragraph source and target row witnesses are not re
   assert.ok(verify(args));assert.equal(verify({...args,protectedBoxes:[[0,0,1,1]]}),null);assert.equal(verify({...args,target:clean}),null);
  }
 });
+
+test('small actual owner ink and visible target survive regardless of raster resolution, empty and foreign still fail',async()=>{
+ const {mergeMountedNativeMultilinePixels,mergeExactNativeMultilineBacking,mergeOrdinaryMixedLocalSkuBacking,composeOrdinaryNaturalOwner}=await import('../src/pdf-local-multiline-preview.mjs');
+ const w=9,h=7,white=()=>new Uint8ClampedArray(w*h*4).fill(255),clean=white(),source=white(),put=(a,x,y,c)=>a.set(c,(y*w+x)*4),support=[[1,1,4,4]],args={mounted:source,localOriginal:source,clean,host:source.slice(),width:w,height:h,supports:support};
+ put(source,2,2,[180,180,180,255]);args.host=source.slice();assert.ok(mergeMountedNativeMultilinePixels(args));assert.ok(mergeExactNativeMultilineBacking({...args,palette:['#000000']}));
+ assert.equal(mergeMountedNativeMultilinePixels({...args,blocked:()=>true}),null);assert.equal(mergeExactNativeMultilineBacking({...args,localOriginal:clean,mounted:clean,host:clean}),null);
+ const mixed=source.slice();put(mixed,3,2,[0,0,255,255]);const mr={...args,mounted:mixed,localOriginal:mixed,host:mixed.slice(),roles:[{box:[1,1,3,4],ink:[0,0,0]},{box:[3,1,4,4],ink:[0,0,255]}]};assert.ok(mergeOrdinaryMixedLocalSkuBacking(mr));assert.equal(mergeOrdinaryMixedLocalSkuBacking({...mr,roles:[{box:[1,1,3,4],ink:[0,0,0]},{box:[3,1,4,4],ink:[255,0,0]}]}),null);
+ const alpha=new Uint8ClampedArray(w*h*4);put(alpha,5,2,[0,0,0,100]);const natural={original:source,host:source.slice(),clean,alpha,width:w,height:h,sourceBox:support[0],targetBoxes:[[5,1,8,3]]};const out=composeOrdinaryNaturalOwner(natural);assert.ok(out);assert.equal(out.targetInk,1);assert.equal(composeOrdinaryNaturalOwner({...natural,alpha:new Uint8ClampedArray(w*h*4)}),null);
+ assert.equal(composeOrdinaryNaturalOwner({...natural, targetBoxes:[[5,1,8,3],[5,4,8,6]]}),null);
+});

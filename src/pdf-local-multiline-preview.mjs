@@ -57,12 +57,12 @@ export function fitNativeLocalLines(text,widths,measure){
 // subpixel/hinting can differ; only the independently bound SHOW/line support
 // with opaque white clean backing can remove dark neutral actual ink. Host
 // equality is required at every removed pixel; unrelated pixels remain exact.
-export function mergeMountedNativeMultilinePixels({mounted,localOriginal,clean,host,width:w,height:h,supports,minInk=12,ink=[0,0,0],blocked=()=>false,retainedVector=()=>false}={}){
+export function mergeMountedNativeMultilinePixels({mounted,localOriginal,clean,host,width:w,height:h,supports,ink=[0,0,0],blocked=()=>false,retainedVector=()=>false}={}){
  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||![mounted,localOriginal,clean,host].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||!Array.isArray(supports)||!supports.length||supports.some(q=>!Array.isArray(q)||q.length!==4||!q.every(Number.isSafeInteger)||q[0]<0||q[1]<0||q[2]>w||q[3]>h||q[2]<=q[0]||q[3]<=q[1]))return null;
  const samePixel=(a,b,k)=>a[k]===b[k]&&a[k+1]===b[k+1]&&a[k+2]===b[k+2]&&a[k+3]===b[k+3];
  if(!Array.isArray(ink)||ink.length!==3||!ink.every(v=>v===0||v===255)||ink.every(v=>v===255)||typeof blocked!=='function'||typeof retainedVector!=='function')return null;
  const authoredInk=(p,k)=>{const low=ink.flatMap((v,i)=>v===0?[p[k+i]]:[]);return p[k+3]===255&&Math.max(...low)-Math.min(...low)<=12&&ink.every((v,i)=>v===0||p[k+i]>=243);};
- const counts=supports.map(()=>({local:0,mounted:0,dark:0})),pixels=host.slice();let changed=0,x0=w,y0=h,x1=0,y1=0;
+ const counts=supports.map(()=>({local:0,mounted:0})),pixels=host.slice();let changed=0,x0=w,y0=h,x1=0,y1=0;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const k=(y*w+x)*4,found=supports.flatMap((q,i)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]?[i]:[]),localDelta=!samePixel(localOriginal,clean,k);
   if(localDelta){if(found.length!==1||blocked(x,y)||!white(clean,k)||!authoredInk(localOriginal,k))return null;counts[found[0]].local++;}
@@ -72,10 +72,10 @@ export function mergeMountedNativeMultilinePixels({mounted,localOriginal,clean,h
   // unchanged on all four planes. Never remove or redraw that mark.
   if(!localDelta&&!white(clean,k)&&retainedVector(x,y)&&!blocked(x,y)&&samePixel(mounted,clean,k)&&samePixel(mounted,host,k))continue;
   if(found.length!==1||blocked(x,y)||!white(clean,k)||!authoredInk(mounted,k)||!samePixel(mounted,host,k))return null;
-  const c=counts[found[0]];c.mounted++;if(Math.min(mounted[k],mounted[k+1],mounted[k+2])<128)c.dark++;
+  const c=counts[found[0]];c.mounted++;
   pixels.set([255,255,255,255],k);changed++;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+1);y1=Math.max(y1,y+1);
  }
- return counts.every(c=>c.local>=minInk&&c.mounted>=minInk&&c.dark>=Math.min(4,minInk))?{pixels,changed,box:[x0,y0,x1,y1]}:null;
+ return counts.every(c=>c.local>0&&c.mounted>0)?{pixels,changed,box:[x0,y0,x1,y1]}:null;
 }
 // The original source reconciling proof and the actual host delta are
 // separate: neighboring committed owners need not equal the original crop.
@@ -88,14 +88,14 @@ export function reconcileRetainedVectorLocalHost({mounted,localOriginal,clean,ho
 }
 // Exact selected SHOW source delta only: restore its genuine clean
 // backing, including a neighboring glyph edge, without a drift tolerance.
-export function mergeExactNativeMultilineBacking({mounted,localOriginal,clean,host,width:w,height:h,supports,palette,minInk=12}={}){
+export function mergeExactNativeMultilineBacking({mounted,localOriginal,clean,host,width:w,height:h,supports,palette}={}){
  if(![mounted,localOriginal,clean,host].every(v=>v instanceof Uint8ClampedArray&&v.length===w*h*4)||!Array.isArray(supports)||!supports.length||!eq(localOriginal,mounted))return null;
  const contains=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3],counts=supports.map(()=>0),sourceAllowed=(x,y)=>supports.filter(q=>contains(q,x,y)).length===1;
  for(let k=0;k<localOriginal.length;k+=4)if(!eq(localOriginal.subarray(k,k+4),clean.subarray(k,k+4))){
   const x=(k/4)%w,y=Math.floor(k/(4*w)),which=supports.flatMap((q,i)=>contains(q,x,y)?[i]:[]);
   if(which.length!==1)return null;counts[which[0]]++;
  }
- if(!counts.every(n=>n>=minInk))return null;
+ if(!counts.every(n=>n>0))return null;
  const exact=reconcileOrdinaryLocalOwnerInk({mounted,localOriginal,localClean:clean,w,h,palette,allowMismatch:false,sourceAllowed,extraAllowed:sourceAllowed});
  const joined=exact&&mergeOrdinaryLocalOwnerHost({original:mounted,rendered:exact.pixels,host});
  return joined?{pixels:joined.pixels,changed:joined.changedPixels,box:exact.bounds}:null;
@@ -124,7 +124,7 @@ function localSkuSourceBlend(p,back,k,ink){
  for(let c=0;c<3;c++){const b=back[k+c],d=ink[c]-b,x=p[k+c]-b;if(!d){if(x!==0)return false;continue;}const a=(x-.51)/d,z=(x+.51)/d;low=Math.max(low,Math.min(a,z));high=Math.min(high,Math.max(a,z));if(high<low)return false;}
  return high>=Math.max(low,0)&&high>0;
 }
-export function mergeOrdinaryMixedLocalSkuBacking({mounted,localOriginal,clean,host,width:w,height:h,supports,roles,minInk=12,blocked=()=>false}={}){
+export function mergeOrdinaryMixedLocalSkuBacking({mounted,localOriginal,clean,host,width:w,height:h,supports,roles,blocked=()=>false}={}){
  try{
   if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||![mounted,localOriginal,clean,host].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||!Array.isArray(supports)||!supports.length||supports.some(q=>!localSkuRect(q,w,h))||!Array.isArray(roles)||roles.length<2||roles.some(r=>!localSkuRect(r.box,w,h)||!localSkuInk(r.ink))||typeof blocked!=='function')return null;
   const roleAt=(x,y,p,k)=>roles.filter(r=>localSkuContains(r.box,x,y)&&localSkuSourceBlend(p,clean,k,r.ink)),counts=supports.map(()=>({local:0,mounted:0})),palette=new Set(roles.map(r=>r.ink.join(','))),seen=new Set(),mask=new Uint8Array(w*h),pixels=host.slice();let changed=0,x0=w,y0=h,x1=0,y1=0;
@@ -150,7 +150,7 @@ export function mergeOrdinaryMixedLocalSkuBacking({mounted,localOriginal,clean,h
    if(owners.length!==1||!localSkuSame(mounted,host,k)||!roleAt(x,y,mounted,k).length)return null;
    counts[owners[0]].mounted++;pixels.set(clean.subarray(k,k+4),k);changed++;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+1);y1=Math.max(y1,y+1);
   }
-  return counts.every(c=>c.local>=minInk&&c.mounted>=minInk)?{pixels,changed,box:[x0,y0,x1,y1]}:null;
+  return counts.every(c=>c.local>0&&c.mounted>0)?{pixels,changed,box:[x0,y0,x1,y1]}:null;
  }catch{return null;}
 }
 // Ordinary prior text placements can overlap only in geometric whitespace.
@@ -828,9 +828,9 @@ export function composeOrdinaryNaturalOwner({original,host,clean,alpha,width:w,h
     let composed;
     if(targetRoleLayers){const active=targetRoleLayers.filter(r=>r.alpha[k+3]);if(!active.length||active.some(r=>targetInkRoles&&!targetInkRoles.some(v=>whiteContains(v.box,x,y)&&v.ink.every((n,i)=>n===r.ink[i]))))return fail('target-ink-role');composed=background.slice(0,3);for(const r of active){const a=r.alpha[k+3]/255;composed=composed.map((v,i)=>Math.round(r.ink[i]*a+v*(1-a)));}}
     else{const candidates=targetInkRoles?targetInkRoles.filter(r=>whiteContains(r.box,x,y)).map(r=>r.ink):[ink];const chosen=candidates.length&&candidates.every(r=>r.every((v,i)=>v===candidates[0][i]))?candidates[0]:candidates.find(r=>r.every((v,i)=>v===alpha[k+i]));if(!chosen||alpha[k+3]===255&&chosen.some((v,i)=>v!==alpha[k+i]))return fail('target-ink-role');const coverage=alpha[k+3]/255;composed=chosen.map((v,i)=>Math.round(v*coverage+clean[k+i]*(1-coverage)));}
-    out.set([...composed,255],k);lineCounts[lines[0]]++;targetInk++;if(alpha[k+3]>=128&&composed.some((v,i)=>Math.abs(v-clean[k+i])>=24))strong++;}
+    if(composed.some((v,i)=>v!==clean[k+i])){out.set([...composed,255],k);lineCounts[lines[0]]++;targetInk++;if(alpha[k+3]>=128&&composed.some((v,i)=>Math.abs(v-clean[k+i])>=24))strong++;}}
   }
-  return sourceInk>=12&&targetInk>=20&&strong>=8&&lineCounts.every(n=>n>=12)?{pixels:out,sourceInk,targetInk,strong}:fail(sourceInk<12?'source-ink':targetInk<20?'target-ink':strong<8?'target-contrast':'target-coverage');
+  return sourceInk>0&&targetInk>0&&lineCounts.every(n=>n>0)?{pixels:out,sourceInk,targetInk,strong}:fail(!sourceInk?'source-ink':!targetInk?'target-ink':'target-coverage');
  }catch{return null;}
 }
 // Exact ordinary owner delta, independent of untouched rectangle margins.
@@ -989,7 +989,7 @@ export async function prepareOrdinaryWhiteParagraphPreview({readings,doc,section
   const whiteBacking=new Uint8ClampedArray(w*h*4);whiteBacking.fill(255);
   const create=()=>{const c=createCanvas(w,h);if(!c||c===before||c===host.canvas||c===cleanCanvas||made.includes(c)||c.width!==w||c.height!==h)throw Error('canvas');made.push(c);return c;};
   if(!scopedCjkGlyphCoverage(createCanvas))return hold('target-glyph');
-  const one=ordinarySingleDraw===true&&!typed,c=create(),second=one?null:create(),g=c.getContext('2d',{willReadFrequently:true}),g2=second?.getContext('2d',{willReadFrequently:true});if(!g||!one&&!g2)return hold('target-canvas');
+  const one=ordinarySingleDraw===true&&!typed,c=create(),g=c.getContext('2d',{willReadFrequently:true});if(!g)return hold('target-canvas');
   const targetPlans=[],targetBounds=[];
   if(natural){const row=members[0],plan=[];for(const l of natural.lines){const band=local(clipProject(l.scope,viewport)),run=[];for(const r of l.runs){const [X,Y]=viewport.convertToViewportPoint(l.x+r.advance,l.y),f=`${r.italic?'italic ':''}${r.bold?'bold ':''}${l.size*viewport.scale}px ${font}`;g.font=f;const m=g.measureText(r.text),x=X-L,y=Y-T,inkBox=[Math.floor(x-m.actualBoundingBoxLeft),Math.floor(y-m.actualBoundingBoxAscent),Math.ceil(x+m.actualBoundingBoxRight),Math.ceil(y+m.actualBoundingBoxDescent)];if(!whiteRect(inkBox)||inkBox[0]<band[0]||inkBox[1]<band[1]||inkBox[2]>band[2]||inkBox[3]>band[3])return hold('natural-ink-fit');run.push({text:r.text,bold:r.bold,ink:r.ink,font:f,x,y,inkBox});}plan.push({run,band});}
    targetPlans.push({row,plan});targetBounds.push(...plan.map(x=>x.band));
@@ -1014,18 +1014,18 @@ export async function prepareOrdinaryWhiteParagraphPreview({readings,doc,section
   }
   const inkRuns=targetPlans.flatMap(q=>q.plan.flatMap(p=>p.run)).filter(r=>r.text.trim());
   const paint=(ctx,transparent=false)=>{if(transparent)ctx.clearRect(0,0,w,h);else{ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);}ctx.textAlign='left';ctx.textBaseline='alphabetic';for(const r of targetPlans.flatMap(q=>q.plan.flatMap(p=>p.run))){ctx.font=r.font;ctx.fillStyle=r.ink??'#000000';if(typed&&ctx.fillStyle.toLowerCase()!==(r.ink??'#000000'))return null;ctx.fillText(r.text,r.x,r.y);if(r.underline)ctx.fillRect(...r.underline);}return ctx.getImageData(0,0,w,h).data;};
-  let a,b,typedAlpha=null,naturalAlpha=null;
-  if(naturalComposite){let naturalHeld=null;const colors=[...new Set(inkRuns.map(r=>r.ink??'#000000'))],targetRoleLayers=[];naturalAlpha=new Uint8ClampedArray(w*h*4);for(const color of colors){g.clearRect(0,0,w,h);g.fillStyle='#000000';g.textAlign='left';g.textBaseline='alphabetic';for(const r of inkRuns.filter(v=>(v.ink??'#000000')===color)){g.font=r.font;g.fillText(r.text,r.x,r.y);if(r.underline)g.fillRect(...r.underline);}const alpha=g.getImageData(0,0,w,h).data;targetRoleLayers.push({alpha,ink:color.slice(1).match(/../gu).map(v=>parseInt(v,16))});for(let k=3;k<alpha.length;k+=4)naturalAlpha[k]=Math.max(naturalAlpha[k],alpha[k]);}const merged=composeOrdinaryNaturalOwner({original:snapshot.data,host:prior.data,clean:backing,alpha:naturalAlpha,width:w,height:h,sourceBox:local(sourceRect),targetBoxes:targetBounds,background:naturalBackground,ink:(ordinaryInk??'#000000').slice(1).match(/../gu).map(v=>parseInt(v,16)),onHold:r=>{naturalHeld=r;},targetInkRoles:ordinaryMixed?inkRuns.map(r=>({box:r.inkBox,ink:r.ink.slice(1).match(/../gu).map(v=>parseInt(v,16))})):null,targetRoleLayers});if(!merged)return hold('natural-composite-'+(naturalHeld??'unknown'));a=merged.pixels;b=a;}
-  else if(typed&&typedMarks.length){const alpha=paint(g,true),other=paint(g2,true);if(!alpha||!other||!eq(alpha,other))return hold('typed-transparent-target');typedAlpha=alpha;
+  let a,typedAlpha=null,naturalAlpha=null;
+  if(naturalComposite){let naturalHeld=null;const colors=[...new Set(inkRuns.map(r=>r.ink??'#000000'))],targetRoleLayers=[];naturalAlpha=new Uint8ClampedArray(w*h*4);for(const color of colors){g.clearRect(0,0,w,h);g.fillStyle='#000000';g.textAlign='left';g.textBaseline='alphabetic';for(const r of inkRuns.filter(v=>(v.ink??'#000000')===color)){g.font=r.font;g.fillText(r.text,r.x,r.y);if(r.underline)g.fillRect(...r.underline);}const alpha=g.getImageData(0,0,w,h).data;targetRoleLayers.push({alpha,ink:color.slice(1).match(/../gu).map(v=>parseInt(v,16))});for(let k=3;k<alpha.length;k+=4)naturalAlpha[k]=Math.max(naturalAlpha[k],alpha[k]);}const merged=composeOrdinaryNaturalOwner({original:snapshot.data,host:prior.data,clean:backing,alpha:naturalAlpha,width:w,height:h,sourceBox:local(sourceRect),targetBoxes:targetBounds,background:naturalBackground,ink:(ordinaryInk??'#000000').slice(1).match(/../gu).map(v=>parseInt(v,16)),onHold:r=>{naturalHeld=r;},targetInkRoles:ordinaryMixed?inkRuns.map(r=>({box:r.inkBox,ink:r.ink.slice(1).match(/../gu).map(v=>parseInt(v,16))})):null,targetRoleLayers});if(!merged)return hold('natural-composite-'+(naturalHeld??'unknown'));a=merged.pixels;}
+  else if(typed&&typedMarks.length){const alpha=paint(g,true);if(!alpha)return hold('typed-transparent-target');typedAlpha=alpha;
    // Each actual fully opaque pixel must carry one authored source role.
-   // Partial AA is the independently repeated actual renderer output,
+   // Partial AA is the single actual renderer output,
    // never a guessed color or an expanded classifier tolerance.
    for(let i=0;i<alpha.length;i+=4)if(alpha[i+3]===255){const x=i/4%w,y=Math.floor(i/(4*w));if(!inkRuns.some(r=>whiteContains(r.inkBox,x,y)&&matchesOrdinaryTypedOpaqueColor(alpha.subarray(i,i+4),r.ink??'#000000')))return hold('typed-opaque-target');}
-   const replay=layer=>{const out=create(),ctx=out.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(layer,0,0);return ctx.getImageData(0,0,w,h).data;};a=replay(c);b=replay(second);
-  }else{a=paint(g);b=one?a:paint(g2);}
-  if(!a||!b)return hold('target-canvas');
+   const replay=layer=>{const out=create(),ctx=out.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(layer,0,0);return ctx.getImageData(0,0,w,h).data;};a=replay(c);
+  }else{a=paint(g);}
+  if(!a)return hold('target-canvas');
   const inkAt=r=>{const q=r.inkBox;if(!whiteRect(q)||q[0]<0||q[1]<0||q[2]>w||q[3]>h)return false;for(let y=q[1];y<q[3];y++)for(let x=q[0];x<q[2];x++)if(naturalAlpha?naturalAlpha[(y*w+x)*4+3]>0:!white(a,(y*w+x)*4))return true;return false;};
-  if(inkRuns.some(r=>!inkAt(r)))return hold('target-ink');if(!eq(a,b))return hold('target-repeat');// For the ordinary single owner, the entire actual white crop has
+  if(inkRuns.some(r=>!inkAt(r)))return hold('target-ink');// For the ordinary single owner, the entire actual white crop has
   // already been independently proven to contain no foreign native item,
   // artwork, link or earlier placement. Its selected glyph ink need not
   // be divided into the same English line bands. The target still has
@@ -1037,8 +1037,8 @@ export async function prepareOrdinaryWhiteParagraphPreview({readings,doc,section
   const naturalDelta=naturalComposite?captureOrdinaryNaturalDelta(prior.data,a,naturalAlpha):null;if(naturalComposite&&!naturalDelta)return hold('natural-delta');
   let terminal=true;const readbackCurrent=()=>{try{return terminal=terminal&&terminalActive()&&members.every(q=>q.member.current())&&eq(originalContext.getImageData(L,T,w,h).data,snapshot.data)&&(naturalDelta?naturalDelta.current(host.getImageData(L,T,w,h).data):eq(host.getImageData(L,T,w,h).data,a));}catch{return terminal=false;}};
   const colorCounts=typed&&typedMarks.length?Object.freeze(Object.fromEntries([...new Set(inkRuns.map(r=>r.ink??'#000000'))].map(ink=>{let n=0;for(let i=0;i<a.length;i+=4)if(matchesOrdinaryTypedOpaqueColor(a.subarray(i,i+4),ink))n++;return [ink,n];}))):null;
-  const roleInk=typedAlpha?inkRuns.filter(r=>ordinaryBlueInk(r.ink)).map(r=>{let changed=0,strong=0;for(let y=r.inkBox[1];y<r.inkBox[3];y++)for(let x=r.inkBox[0];x<r.inkBox[2];x++){const k=(y*w+x)*4;if(typedAlpha[k+3]&&ordinaryBluePixel(a,k)){changed++;if(typedAlpha[k+3]>=128)strong++;}}return {ink:r.ink,changed,strong};}):[];
-  if(colorCounts&&(Object.values(colorCounts).some(n=>n<1)||roleInk.some(r=>r.changed<12||r.strong<8)))return hold('typed-color-ink');
+  const roleInk=typedAlpha?inkRuns.filter(r=>ordinaryBlueInk(r.ink)).map(r=>{let changed=0,strong=0;for(let y=r.inkBox[1];y<r.inkBox[3];y++)for(let x=r.inkBox[0];x<r.inkBox[2];x++){const k=(y*w+x)*4;if(typedAlpha[k+3]&&!white(a,k)&&ordinaryBluePixel(a,k)){changed++;if(typedAlpha[k+3]>=128)strong++;}}return {ink:r.ink,changed,strong};}):[];
+  if(colorCounts&&roleInk.some(r=>!r.changed))return hold('typed-color-ink');
   note('ready');return {x:L,y:T,imageData:result,backup:prior,placements,current:stable,scope:rect,readbackCurrent,...(colorCounts?{typedSourceStyle:Object.freeze({marks:typedMarks.length,opaqueTargetColorCounts:colorCounts,roleInk:Object.freeze(roleInk.map(Object.freeze)),sourceOnly:true,paintAuthority:false,saveAuthority:false})}:{})};
  }catch{return hold('exception');}finally{for(const c of made){c.width=0;c.height=0;}}
 }

@@ -394,3 +394,13 @@ test('exact selected recorded native SHOW ranges reuse one current synthetic ori
   const ctx=before.getContext('2d');ctx.fillStyle='red';ctx.fillRect(0,0,1,1);assert.equal(ranges.verifyOriginal(),false);
  });}finally{await direct.close();await f.close();globalThis.ImageData=old;}
 });
+
+test('real red native label remains eligible at a larger actual viewport, with source and target measured independently',async()=>{
+ const old=globalThis.ImageData;globalThis.ImageData=ImageData;const f=await fixture('white',3.5);try{
+  const original=pix(f.input.before),result=await renderOrdinaryOwnedWhiteLabelPreview(f.input);assert.ok(result,f.stages.join(','));assert.ok(result.current());assert.equal(result.placements[0].translation,'邊緣');assert.ok(verifyDetachedOrdinaryLabelDelta({previous:original,next:pix(f.input.after),width:f.input.before.width,height:f.input.before.height,regions:result.deltaBoxes,protectedBoxes:[]}));
+ }finally{await f.close();globalThis.ImageData=old;}
+});
+test('detached current owner delta has no arbitrary count of genuine regions or protected objects',()=>{
+ const width=40,height=40,previous=new Uint8ClampedArray(width*height*4).fill(255),next=previous.slice(),regions=Array.from({length:30},(_,i)=>[i,0,i+1,1]);for(let i=0;i<regions.length;i++)next[i*4]=0;
+ const protectedBoxes=Array.from({length:4100},()=>[0,2,1,3]);assert.ok(verifyDetachedOrdinaryLabelDelta({previous,next,width,height,regions,protectedBoxes}));assert.equal(verifyDetachedOrdinaryLabelDelta({previous,next,width,height,regions,protectedBoxes:[...protectedBoxes,[0,0,1,1]]}),false);
+});
