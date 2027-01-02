@@ -1,3 +1,4 @@
+import {hasCurrentApprovedInterleavedNativeRecipe} from './approved-interleaved-native-source.mjs';
 // Current approved whole-source group, independent of any prior page image
 // or unapproved draft. The stored roster contains only source extent/hash;
 // actual text, geometry and every owner are read from the user's local input.
@@ -7,7 +8,7 @@ import {readAcceptedPageAssociation,readPositiveApprovedSense} from './reviewed-
 import {nativeItemOwnershipForDocument,captureNativeOwnedOrdinaryLineMemberships,readNativeOwnedMultilineLineIndicesAndOwner} from './native-item-ownership.mjs';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),byPage=new Map();
 for(const r of roster.rows) {const k=r.edition+':'+r.page,rows=byPage.get(k)??[];rows.push(Object.freeze(r));byPage.set(k,rows);}
-export const hasCurrentApprovedNativeWholeRecipe=(doc,page)=>byPage.has(doc?.fileDigest+':'+page);
+export const hasCurrentApprovedNativeWholeRecipe=(doc,page)=>byPage.has(doc?.fileDigest+':'+page)||hasCurrentApprovedInterleavedNativeRecipe(doc,page);
 // Candidate matching is linear in the local owner list times the distinct
 // current source lengths for this exact edition/page, not all combinations.
 // No per-group member, pixel, scale, or arbitrary line-count cap.
@@ -23,7 +24,7 @@ export function readCurrentApprovedNativeWholeGroups(doc,page){
   if(typeof doc?.renderComparison!=='function'||doc.scannedPages?.includes(page)||!hasCurrentApprovedNativeWholeRecipe(doc,page))return [];
   const section=doc.sections[page-1],sections=doc.sections,units=section?.units,edition=doc.fileDigest;if(!Array.isArray(units))return [];
   const sources=units.map(u=>u.orig);if(units.some((u,i)=>u.text!==sources[i]))return [];
-  const matches=matchApprovedGroupExtents(sources,byPage.get(edition+':'+page));if(!matches.length)return [];
+  const matches=matchApprovedGroupExtents(sources,byPage.get(edition+':'+page)??[]);if(!matches.length)return [];
   const census=nativeItemOwnershipForDocument(doc,page);if(!census)return [];
   const ids=[...new Set(matches.flatMap(m=>m.ordinals))],memberships=captureNativeOwnedOrdinaryLineMemberships(doc,page,ids);if(!memberships)return [];
   const out=[];

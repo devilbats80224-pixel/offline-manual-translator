@@ -1055,7 +1055,8 @@
           "a52b4d8cce34b6f50e74155ecc9770e22c73128115857162e8e67367747a3ab6"
         ],
         "operatorRawSHA": "959b4db558851f0aa1b2b0ae06440414888c33f0e82a6917d249165ea0573d19",
-        "visibleRawSHA": "07593155293c735bb62b8cd92e4fc28a1182f3d83f275e91c2466b1a1cbb46b7"
+        "visibleRawSHA": "07593155293c735bb62b8cd92e4fc28a1182f3d83f275e91c2466b1a1cbb46b7",
+        "approvedWholeSource": {"source": "Aluminum Fluoride Applied Materials® Producer® HARP™ Heater Assembly", "sourceSHA": "0dc99c3faa59433ff6c6271e9ac4d641bb8060291ddbb6839ada458b1a5e8a6c", "targetSHA": "c6610beff2cdc99e49b1e610f75f7770d7dea39381ddf29b594c86b2fe87d55c", "evidenceSHA": "8841f5e789e20bd39213cf8dbc5964a2237b401d48a36f61f46500198d839d88"}
       }
     }
   ]

@@ -1,3 +1,4 @@
+import {readCurrentApprovedInterleavedNativeWholeGroups} from './approved-interleaved-native-source.mjs';
 import {readCurrentApprovedNativeWholeGroups} from './approved-native-group-source.mjs';
 import {currentApprovedCommittedParagraphReading,compatibleReviewedParagraphTerms} from './source-semantic-group.mjs';
 import {printedLiteralPolicy,printedNumericInvariant} from './printed-literal-policy.mjs';
@@ -63,7 +64,7 @@ export async function prepareReconstructedBodyOwnerDrafts({doc,section,terms,pro
 // owner set is necessary even when its earlier logical slices omitted glyphs.
 const fullRawDraftTokens=new WeakMap(),fullRawDraftBodies=new WeakMap(),usedFullRawDrafts=new WeakSet(),pendingCanonicalViews=new WeakMap(),exactSupplementalReceipts=new WeakMap();
 function currentClosedRecipeTerms(g,terms,profile,source){
- if(g?.approvedCurrentGroup===true){const relevant=k=>typeof k!=='string'||!k.trim()||source.toLowerCase().includes(k.toLowerCase());return ![...(terms.userKeys??[]),...(terms.conflicts??[])].some(relevant)&&projectRequiredTerminology(g.source,g.expectedTarget,terms)===g.expectedTarget;}
+ if(g?.approvedCurrentGroup===true){const relevant=k=>typeof k!=='string'||!k.trim()||source.toLowerCase().includes(k.toLowerCase());return ![...(terms.userKeys??[]),...(terms.conflicts??[])].some(relevant)&&projectRequiredTerminology(g.logicalSource??g.source,g.expectedTarget,terms)===g.expectedTarget;}
  if(g?.currentClosedSemantic!==true)return compatibleReviewedParagraphTerms(terms,profile,source);
  if(g.plainTermsRole==='fo13-figure-caption')return compatibleReviewedParagraphTerms(terms,profile,source);
  if(g.plainTermsRole!=='nitride-residue-explanation')return false;
@@ -274,14 +275,14 @@ export function prepareNativeMainBodyProjection({doc,body,records,current,splitP
   const wholeSelected=[];
   if(approvedWhole?.terms instanceof Map&&typeof approvedWhole.current==='function'&&typeof approvedWhole.blocked==='function'&&approvedWhole.current()===true){
    const {terms,profile,blocked}=approvedWhole,stamp=()=>JSON.stringify([[...terms],[...terms.userKeys??[]],[...terms.conflicts??[]]]),initial=stamp();
-   for(const g of readCurrentApprovedNativeWholeGroups(doc,page)){
+   for(const g of [...readCurrentApprovedNativeWholeGroups(doc,page),...readCurrentApprovedInterleavedNativeWholeGroups(doc,page)]){
     if(g.ordinals.some(i=>occupied.has(i)||!rawOwnerUnresolved(i)))continue;
-    const sources=[g.source,...g.ordinals.map(i=>lines[i])],intents=sources.map(source=>captureReviewedReconstructedTermIntent(terms,source));
-    if(intents.some(f=>!f)||sources.some(source=>!currentClosedRecipeTerms(g,terms,profile,source))||!printedNumericInvariant(g.source,g.expectedTarget).exact||!admitsDomainSentence(g.source,g.expectedTarget))continue;
+    const logical=g.logicalSource??g.source,sources=[g.source,logical,...g.ordinals.map(i=>lines[i])],intents=sources.map(source=>captureReviewedReconstructedTermIntent(terms,source));
+    if(intents.some(f=>!f)||sources.some(source=>!currentClosedRecipeTerms(g,terms,profile,source))||!printedNumericInvariant(logical,g.expectedTarget).exact||!admitsDomainSentence(logical,g.expectedTarget))continue;
     let valid=true;const live=()=>{if(!valid)return false;try{
      const exact=()=>bodyCurrent()&&stamp()===initial&&g.ordinals.every(rawOwnerUnresolved)&&g.ordinals.map(i=>lines[i]).join(' ')===g.source;
      const invoke=f=>exact()&&f()===true&&exact();
-     return valid=invoke(current)&&invoke(approvedWhole.current)&&invoke(g.current)&&intents.every(f=>invoke(f))&&g.ordinals.every(i=>invoke(()=>blocked(units[i],lines[i])===false)&&invoke(()=>blocked(units[i],g.source)===false))&&exact();
+     return valid=invoke(current)&&invoke(approvedWhole.current)&&invoke(g.current)&&intents.every(f=>invoke(f))&&g.ordinals.every(i=>invoke(()=>blocked(units[i],lines[i])===false)&&invoke(()=>blocked(units[i],g.source)===false)&&invoke(()=>blocked(units[i],logical)===false))&&exact();
     }catch{return valid=false;}};
     if(!live())continue;
     g.ordinals.forEach(i=>occupied.add(i));wholeSelected.push({g,live});
