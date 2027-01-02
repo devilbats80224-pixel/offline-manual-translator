@@ -1120,6 +1120,13 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     {text:rpsBody.text,caution:true,review:false,verifiedProcedure:true};
   const exactMaintenanceLiteral=readVerifiedMaintenanceLiteral(source,{maintenanceContext:fromPage||documentMaintenanceContext});
   if(exactMaintenanceLiteral)return {text:exactMaintenanceLiteral,caution:true,review:false,verifiedProcedure:true};
+  // Exact complete temperature-hold grammar is an established native source
+  // relation, not a recovery from a model's swapped value/time proposal.
+  // Admit before either native whole-source or legacy marker generation.
+  // Current conflicting/user-selected terminology stays on its own route.
+  const hold=!relevantUserOrConflict?renderExplicitTemperatureHold(source):null;
+  if(hold!==null&&printedNumericInvariant(source,hold).exact&&!translationIssues(source,hold,fromPage).length&&admitsDomainSentence(source,hold))
+    return {text:hold,caution:true,review:false,verifiedProcedure:true};
   const native=readFinalWipingCombination(source)??readNitrideResidueExplanation(source)??renderControlSettings(source)??readMaintenanceHeading(source)??readSemiconductorRecipeNavigation(source)??readWaferTransferAfter(source)??renderExplicitWaferTransfer(source)??renderExplicitWaferMoveMenu(source)??readProcedureZh(source)??chamberProcessWording(source,chamberScope)??(fromPage||documentMaintenanceContext?readHdpMaintenanceLabel(source)??readMaintenanceRationale(source)??renderCleaningGrammar(source):null);
   if(native)return {text:native,caution:true,review:false,verifiedProcedure:true};
   const componentField=readChamberComponentField(source,nativePageLines);
@@ -1405,9 +1412,6 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   const primarySubtype=modelFailureProbe&&primaryIssues[0]==='protected-anchor-unmatched'&&whole===null?anchorFailureSubtype(raw,protectedInput):null;
   observeLocalBodyModelFailure(modelFailureProbe,lockedTerminology?'protected-primary':'primary',primaryIssues[0],primarySubtype);
 
-  const hold=renderExplicitTemperatureHold(source);
-  if(hold!==null&&!translationIssues(source,hold,fromPage).length)
-    return {text:hold,caution:true,review:false,verifiedProcedure:true};
   // A failed closed-shape data action gets at most one optional local
   // contextual inference. The rendered target is never accepted solely
   // because it has Han text and the same printed number.
