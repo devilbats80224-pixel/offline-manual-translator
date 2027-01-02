@@ -219,3 +219,26 @@ test('actual shared Fo09 authored paths use only independently clear source mark
   current=false;assert.equal(proveOrdinarySharedAuthoredMarkDelta(args),null);assert.equal(projectOrdinarySharedSelectedClean(proj),null);
  }
 });
+
+test('FO17 exact tagged BOM/inline native SKU rectangle crosses only nonpainting marked-content delimiters',()=>{
+ const cases=[
+  {code:'HT4536DS',source:'• (1) HT4536DS-10 OR alternate',target:'•（1）HT4536DS-10 或替代品',box:[127.5,289.20001220703125,183.60000610351562,289.9800109863281],y:291.0000915527344},
+  {code:'HT4560S',source:'• (1) HT4560S-10 OR alternate',target:'•（1）HT4560S-10 或替代品',box:[127.5,274.67999267578125,175.44000244140625,275.4599914550781],y:276.4800109863281},
+  {code:'HT4536DS',source:'Use HT4536DS-10',target:'使用 HT4536DS-10',box:[108,641.4600219726562,164.10000610351562,642.239990234375],y:643.260009765625}];
+ for(const row of cases){
+  const f=fixture(row);
+  f.list.fnArray.splice(2,0,OPS.endMarkedContent);f.list.argsArray.splice(2,0,null);
+  f.list.fnArray.splice(6,0,OPS.beginMarkedContentProps,OPS.setFillRGBColor,OPS.setCharSpacing);f.list.argsArray.splice(6,0,['Span',{}],['#000000'],[0]);
+  const marks=pdfVectorMarks(f.list,OPS);
+  assert.equal(marks[0].ordinarySkuShow?.show,1);
+  assert.ok(ordinaryAuthoredUnderlineCandidate({...f,marks}));
+  const b=bindOrdinaryAuthoredUnderline(f);assert.equal(b?.length,1);
+  assert.equal(f.target.slice(b[0].style.start,b[0].style.end),row.code);
+  assert.deepEqual([...bindOrdinaryAuthoredUnderlineDisplay(b,[[1]],{groups:[[1]]},f.list,OPS)],[4]);
+  const moved=structuredClone(f.list);moved.argsArray[4][2][0]++;assert.equal(bindOrdinaryAuthoredUnderlineDisplay(b,[[1]],{groups:[[1]]},moved,OPS),null);
+  const changed=structuredClone(f.list);changed.fnArray[2]=OPS.showText;changed.argsArray[2]=[[{unicode:'X'}]];assert.equal(pdfVectorMarks(changed,OPS)[0].ordinarySkuShow,undefined);assert.equal(bindOrdinaryAuthoredUnderlineDisplay(b,[[1]],{groups:[[1]]},changed,OPS),null);
+  const detached=structuredClone(f.list);detached.argsArray.at(-1)[0][4]+=2;assert.equal(pdfVectorMarks(detached,OPS)[0].ordinarySkuShow,undefined);
+  assert.equal(bindOrdinaryAuthoredUnderline({...f,annotations:[{rect:row.box,subtype:'Link'}]}),null);
+  assert.deepEqual(bindOrdinaryAuthoredUnderline({...f,target:'使用 OTHER123'}),[]);
+ }
+});

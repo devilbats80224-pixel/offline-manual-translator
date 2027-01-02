@@ -457,14 +457,19 @@ export function pdfVectorMarks({fnArray,argsArray},ops){
   // independent floating text/path transforms. Use the actual mark's own
   // thickness as its geometric contact, never an arbitrary pixel epsilon;
   // exact selected SHOW bounds still authenticate the real attachment.
-  if(draw===ops.fill&&blue>red&&blue>green&&fnArray[i-2]===ops.showText&&fnArray[i-1]===ops.endText&&fnArray[i+1]===ops.beginText){
-    let j=i+2;
+  const taggedSkuShow=fnArray[i-3]===ops.showText&&fnArray[i-2]===ops.endMarkedContent&&fnArray[i+2]===ops.beginMarkedContentProps,
+    ordinaryShow=taggedSkuShow?i-3:i-2;
+  if(draw===ops.fill&&blue>red&&blue>green&&fnArray[ordinaryShow]===ops.showText&&fnArray[i-1]===ops.endText&&fnArray[i+1]===ops.beginText){
+    // A tagged Word/PDF source closes its selected Span before ET and
+    // opens the next Span after BT. Those exact nonpainting delimiters
+    // preserve the independently authored SKU/rectangle relationship.
+    let j=i+(taggedSkuShow?3:2);
     const resetOps=new Set([ops.setFillRGBColor,ops.setFillGray,ops.setFont,ops.setCharSpacing,ops.setWordSpacing].filter(Number.isSafeInteger));
     while(j<fnArray.length&&resetOps.has(fnArray[j]))j++;
-    const following=argsArray[j]?.[0],code=glyphs?.map?.(g=>g?.unicode??'').join('');
+    const following=argsArray[j]?.[0],code=argsArray[ordinaryShow]?.[0]?.map?.(g=>g?.unicode??'').join('');
     if(fnArray[j]===ops.setTextMatrix&&following?.length===6&&following[1]===0&&following[2]===0&&following[3]>0&&Math.abs(following[4]-r)<=t-b&&following[5]>t&&
        /^[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}$/u.test(code??'')&&m.every((v,k)=>v===identity[k])){
-      Object.defineProperty(mark,'ordinarySkuShow',{value:Object.freeze({code,show:i-2,restart:j})});
+      Object.defineProperty(mark,'ordinarySkuShow',{value:Object.freeze({code,show:ordinaryShow,restart:j})});
     }
   }
   // Some producers isolate the colored prefix and its even-odd fill

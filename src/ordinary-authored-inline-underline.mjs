@@ -20,23 +20,25 @@ export function bindOrdinaryAuthoredUnderline({edition,page,source,target,list,O
  try{
   const result=[];
   for(const m of pdfVectorMarks(list,OPS)){
-   const show=m.pathIndex-2,r=trace.find(x=>x.i===show),role=roles.find(x=>x.index===show),code=sku(m)?.code,from=code&&literalSpan(source,code),to=code&&literalSpan(target,code);
+   const show=m.ordinarySkuShow?.show??m.pathIndex-2,r=trace.find(x=>x.i===show),role=roles.find(x=>x.index===show),code=sku(m)?.code,from=code&&literalSpan(source,code),to=code&&literalSpan(target,code);
    const isWarning=warning(edition,page,source,target)&&m.ink==='#000000'&&r?.text==='!!!! IMPORTANT'&&same(m.box,[260.2799987792969,424.79998779296875,347.2200012207031,426.17999267578125]);
    if(!selected.includes(show)||!(from&&to&&from[0]===to[0]||isWarning))continue;
    const a=list.argsArray[m.pathIndex],glyphs=list.argsArray[show]?.[0],path=a?.[1]?.[0],box=m.box;
-   if(!r?.eligible||!role||role.ink!==m.ink||role.text!==r.text||role.italic||!rect(r.bounds)||list.fnArray[show]!==OPS.showText||list.fnArray[show+1]!==OPS.endText||list.fnArray[m.pathIndex]!==OPS.constructPath||a?.[0]!==OPS.fill||!same(Array.from(a[2]??[]),box)||!same(Array.from(path??[]),[0,box[0],box[1],1,box[2],box[1],1,box[2],box[3],1,box[0],box[3],4])||glyphs?.filter(g=>typeof g!=='number').map(g=>g.unicode).join('')!==r.text||!isWarning&&r.text!==code||annotations.some(v=>rect(v.rect)&&overlap(v.rect,box)))return null;
+   const gap=list.fnArray.slice(show+1,m.pathIndex),gapArgs=list.argsArray.slice(show+1,m.pathIndex);
+   if(!same(gap,[OPS.endText])&&!same(gap,[OPS.endMarkedContent,OPS.endText]))return null;
+   if(!r?.eligible||!role||role.ink!==m.ink||role.text!==r.text||role.italic||!rect(r.bounds)||list.fnArray[show]!==OPS.showText||list.fnArray[m.pathIndex]!==OPS.constructPath||a?.[0]!==OPS.fill||!same(Array.from(a[2]??[]),box)||!same(Array.from(path??[]),[0,box[0],box[1],1,box[2],box[1],1,box[2],box[3],1,box[0],box[3],4])||glyphs?.filter(g=>typeof g!=='number').map(g=>g.unicode).join('')!==r.text||!isWarning&&r.text!==code||annotations.some(v=>rect(v.rect)&&overlap(v.rect,box)))return null;
    const height=(r.bounds[3]-r.bounds[1])/1.1,baseline=r.bounds[1]+.22*height,offset=(baseline-box[3])/height,thickness=(box[3]-box[1])/height;
    if(!Number.isFinite(offset)||offset<=0||!Number.isFinite(thickness)||thickness<=0||!isWarning&&(m.boundSku?Math.abs(m.boundSku.baseY-baseline)>box[3]-box[1]:!m.ordinarySkuShow||m.ordinarySkuShow.show!==show||box[1]<r.bounds[1]||box[3]>=baseline||Math.abs(box[0]-r.bounds[0])>box[3]-box[1]||Math.abs(box[2]-r.bounds[2])>box[3]-box[1]))return null;
    const start=isWarning?target.indexOf('重要'):to.index,end=start+(isWarning?'重要'.length:code.length);
    if(start<0||result.some(x=>x.style.start<end&&start<x.style.end))return null;
-   const binding=Object.freeze({show,index:m.pathIndex,sourceBox:Object.freeze(box.slice()),sourceShowBox:Object.freeze(r.bounds.slice()),sourceArgs:JSON.stringify(a),style:Object.freeze({start,end,bold:role.bold,italic:false,ink:role.ink,underlineOffset:offset,underlineThickness:thickness}),sourceOnly:true,paintAuthority:false,saveAuthority:false});issuedOrdinaryUnderlineBindings.add(binding);result.push(binding);
+   const binding=Object.freeze({show,index:m.pathIndex,sourceBox:Object.freeze(box.slice()),sourceShowBox:Object.freeze(r.bounds.slice()),sourceArgs:JSON.stringify(a),sourceGap:Object.freeze(gap.slice()),sourceGapArgs:JSON.stringify(gapArgs),style:Object.freeze({start,end,bold:role.bold,italic:false,ink:role.ink,underlineOffset:offset,underlineThickness:thickness}),sourceOnly:true,paintAuthority:false,saveAuthority:false});issuedOrdinaryUnderlineBindings.add(binding);result.push(binding);
   }
   return Object.freeze(result);
  }catch{return null;}
 }
 export function bindOrdinaryAuthoredUnderlineDisplay(marks,sourceGroups,displayBinding,actual,OPS){
  try{const mapped=new Map(sourceGroups.flatMap((g,n)=>g.map((i,j)=>[i,displayBinding.groups[n][j]]))),out=new Set();
- for(const m of marks){const i=mapped.get(m.show)+2;if(!Number.isSafeInteger(i)||out.has(i)||actual.fnArray[i-1]!==OPS.endText||actual.fnArray[i]!==OPS.constructPath||JSON.stringify(actual.argsArray[i])!==m.sourceArgs)return null;out.add(i);}return out;
+ for(const m of marks){const show=mapped.get(m.show),i=show+1+m.sourceGap.length;if(!Number.isSafeInteger(i)||out.has(i)||!same(actual.fnArray.slice(show+1,i),m.sourceGap)||JSON.stringify(actual.argsArray.slice(show+1,i))!==m.sourceGapArgs||actual.fnArray[i]!==OPS.constructPath||JSON.stringify(actual.argsArray[i])!==m.sourceArgs)return null;out.add(i);}return out;
  }catch{return null;}
 }
 export function ordinaryUnderlineTargetStyles(baseStyle,styles,marks,target){
