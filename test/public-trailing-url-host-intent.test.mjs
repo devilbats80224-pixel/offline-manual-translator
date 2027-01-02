@@ -47,7 +47,8 @@ test('auth-bound mixed no-op typed count diagnostic cannot mint receipt or inclu
  async function run(mutate,mixed=true){const a=make(mixed?'5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630':edition);const got=[];a.onStage=(stage,detail)=>got.push({stage,detail});const client=createNativePdfWorkerClient({version,newChannel:()=>new MessageChannel(),deadline:2000,start(){return {terminate(){},postMessage(m){const d={kind:'scoped-no-op',version,nonce:m.nonce,sourceSha:m.sourceSha,pageNumber:2,stage:'mixed-joint-pixels',urlPixelFailure:structuredClone(pixel)};mutate?.(d);m.replyPort.postMessage(d);m.replyPort.close();}};}});assert.equal(await client(a),null);return got[0];}
  const valid=await run();assert.deepEqual(valid,{stage:'mixed-joint-pixels',detail:pixel});
  const base={page:2,expected:2,intent:2,enabled:true,stage:'worker-held',placed:0,fallback:false,workerStage:valid.stage,workerPixel:valid.detail};assert.deepEqual(publicTrailingUrlDiagnostic(base).workerPixel,pixel);
- for(const m of [d=>d.nonce='f'.repeat(32),d=>d.urlPixelFailure.raw='secret',d=>d.urlPixelFailure.counts.nonWhiteClean=2_000_001,d=>d.urlPixelFailure.rows=1,d=>d.stage='source-page'])assert.equal((await run(m)).detail,null);
+ for(const m of [d=>d.nonce='f'.repeat(32),d=>d.urlPixelFailure.raw='secret',d=>d.urlPixelFailure.counts.nonWhiteClean=-1,d=>d.urlPixelFailure.rows=1,d=>d.stage='source-page'])assert.equal((await run(m)).detail,null);
+ const larger=await run(d=>d.urlPixelFailure.counts.nonWhiteClean=2_000_001);assert.equal(larger.detail?.counts.nonWhiteClean,2_000_001);
  assert.equal(publicTrailingUrlDiagnostic({...base,workerPixel:{...pixel,raw:'secret'}}).workerPixel,undefined);
  const structural={reason:'rows-shape',scale:null,rows:0,counts:null,delta:null};
  const empty={reason:'ink-count',scale:1,rows:0,counts:Object.fromEntries(Object.keys(pixel.counts).map(k=>[k,0])),delta:Object.fromEntries(Object.keys(pixel.delta).map(k=>[k,[]]))};

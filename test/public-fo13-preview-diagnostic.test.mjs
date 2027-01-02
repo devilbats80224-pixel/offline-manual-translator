@@ -113,7 +113,8 @@ test('exact Fo13 preview raster phase rejects a gap at default scale; independen
  const proofs=[1,1.5].map(scale=>({scale,removed:[20,20],written:[20,20],finalDelta:[20,20]}));
  const preferred=1200/792,scale=scopedWorkerPreviewScale(proofs,2,preferred);
  assert.equal(scale,1.5);
- for(const q of [null,[proofs[1]],proofs.slice().reverse(),[{...proofs[0],removed:[19,20]},proofs[1]],[proofs[0],{...proofs[1],scale:1.515}],new Array(2)])assert.equal(scopedWorkerPreviewScale(q,2,preferred),null);
+ for(const q of [null,[proofs[1]],proofs.slice().reverse(),[{...proofs[0],removed:[0,20]},proofs[1]],[proofs[0],{...proofs[1],scale:1.515}],new Array(2)])assert.equal(scopedWorkerPreviewScale(q,2,preferred),null);
+ assert.equal(scopedWorkerPreviewScale([{...proofs[0],removed:[19,20]},proofs[1]],2,preferred),1.5);
  assert.equal(scopedWorkerPreviewScale(proofs,2,1.5),null);
  const frames=k=>{
   const width=Math.ceil(612*k),height=Math.ceil(792*k),view={scale:k,convertToViewportPoint:(x,y)=>[k*x,k*(792-y)]};

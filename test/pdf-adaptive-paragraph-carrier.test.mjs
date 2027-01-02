@@ -80,7 +80,7 @@ test('real adaptive layout loop refuses exterior drift occurring during next own
  // body-only frame. Keep the actual private null-session teardown/lookup.
  const direct=true,explicitSave=false,ordinaryAdaptiveOperation=null,backgroundOrdinaryVisual=false,releaseOrdinaryAdaptiveSession=closeAdaptivePreviewSourceSession,directOriginalLease=null,uiCheckpoint=null,separatedFooterRows=new Set(),provedInlineOwners=new Set(),offeredSupplementMembers=new Set(),atomicSupplement=false,authoredInlineRouteOwns=()=>false;
  ${priorDeclaration}
- const pendingCurrent=()=>true,artwork={stopped:()=>false},retainedPreviewHardBoxes=()=>[],retainedPreviewProtectedCurrent=()=>true,adaptiveNote=()=>{},staleProcedure='stale',rejected='rejected';
+ const publishOrdinaryProgress=async()=>{},pendingCurrent=()=>true,artwork={stopped:()=>false},retainedPreviewHardBoxes=()=>[],retainedPreviewProtectedCurrent=()=>true,adaptiveNote=()=>{},staleProcedure='stale',rejected='rejected';
  ${code.slice(begin,end)}
  return 'accepted';`);
  let merges=0,exterior=true,drift=true;

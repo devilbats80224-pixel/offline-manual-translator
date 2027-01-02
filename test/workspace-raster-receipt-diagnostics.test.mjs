@@ -104,10 +104,11 @@ test('publisher Save reports only closed mounted audit, actual input events and 
 test('native URL output failure reports exact missing literal versus its source placement without exposing strings',async()=>{
  const source=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8'),a=source.indexOf('async function verifyUrlOutput('),b=source.indexOf('async function verifyFo17Output(',a);assert.ok(a>=0&&b>a);
  const sample={url:'https://private.example/path',box:[0,10,100,30],baseline:20},row={pages:7};
- const make=new Function('urlSourceInfo','getDocument','VerbosityLevel','row','need',`let firstVisualFailure=null;\n${source.slice(a,b)}\nreturn {run:()=>verifyUrlOutput(new Uint8Array([1])),failure:()=>firstVisualFailure};`);
+ const {nativeVisibleReading}=await import('./current-native-visible-reading.mjs');
+ const make=new Function('nativeVisibleReading','urlSourceInfo','getDocument','VerbosityLevel','row','need',`let firstVisualFailure=null;\n${source.slice(a,b)}\nreturn {run:()=>verifyUrlOutput(new Uint8Array([1])),failure:()=>firstVisualFailure};`);
  for(const [items,kind] of [[[],'literal-multiplicity'],[[{str:sample.url,transform:[0,0,0,0,5,55],height:2,width:5}],'literal-placement']]){
   const page={rotate:0,view:[0,0,612,792],getTextContent:async()=>({items})},pdf={numPages:7,getPage:async()=>page},task={promise:Promise.resolve(pdf),destroy:async()=>{}};
-  const api=make(async()=>({rows:[sample]}),()=>task,{ERRORS:0},row,(x)=>{if(!x)throw Error('held');});await assert.rejects(api.run(),/held/u);
+  const api=make(nativeVisibleReading,async()=>({rows:[sample]}),()=>task,{ERRORS:0},row,(x)=>{if(!x)throw Error('held');});await assert.rejects(api.run(),/held/u);
   const failure=api.failure();assert.equal(failure.case,'save-native-url-'+kind);assert.equal(failure.page,2);assert.equal(failure.actualExact,items.length);assert.equal(JSON.stringify(failure).includes('private'),false);
  }
 });

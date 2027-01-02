@@ -128,7 +128,8 @@ test('exact historical edition-specific omission retains its original resource r
  for(const page of [4,5])assert.equal(adaptiveAuthoredOriginalWitnessEligible(fo13NativeEdition,page),false);
  assert.equal(adaptiveAuthoredOriginalWitnessEligible(fo13NativeEdition,3),true);
  assert.equal(adaptiveAuthoredOriginalWitnessEligible('a'.repeat(64),4),true);
- assert.equal(adaptiveAuthoredOriginalWitnessEligible('a'.repeat(64),25),false);
+ assert.equal(adaptiveAuthoredOriginalWitnessEligible('a'.repeat(64),25),true);
+ assert.equal(adaptiveAuthoredOriginalWitnessEligible('a'.repeat(64),0),false);
 });
 
 test('ordinary disjoint raster exact numeric advance requires real authored witness and preserves its original graph',async()=>{

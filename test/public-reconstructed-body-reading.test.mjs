@@ -608,7 +608,7 @@ test('exact standalone URL logical role is shown before unrelated model work usi
 test('exact reviewed source-byte lease uses fixed full word equality, preserving subviews, tail and sticky refusal',async()=>{
  const {readFile}=await import('node:fs/promises'),code=await readFile(new URL('../src/public-reconstructed-body-reading.mjs',import.meta.url),'utf8'),a=code.indexOf('const sourceTypedPrototype='),b=code.indexOf('const plainCrossArray=',a);
  assert.ok(a>=0&&b>a);const body=code.slice(a,b);
- const capture=new Function(body+'return captureExactSourceBytes;')();
+ const capture=new Function(body.replace(/^export /gmu,'')+'return captureExactSourceBytes;')();
  for(const offset of [0,1,4,7]){
   const backing=new ArrayBuffer(99),source=new Uint8Array(backing,offset,79);for(let i=0;i<source.length;i++)source[i]=(i*37)&255;
   for(const at of [0,1,3,4,29,31,32,63,64,76,77,78]){

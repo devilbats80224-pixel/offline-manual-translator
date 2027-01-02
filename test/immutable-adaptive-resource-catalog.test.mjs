@@ -17,21 +17,20 @@ async function synthetic(){
  const d=await PDFDocument.create(),p=d.addPage([200,140]),f=await d.embedFont(StandardFonts.Courier);p.node.setFontDictionary(N('Courier'),f.ref);
  const content=d.context.register(d.context.flateStream('BT /Courier 12 Tf 1 0 0 1 20 80 Tm (TEST) Tj ET\n'));p.node.addContentStream(content);return await PDFDocument.load(await d.save({useObjectStreams:false}));
 }
-test('generic adaptive readonly source witness still passes ordinary input and refuses unknown over-budget graph, including forged exact edition/page',async()=>{
+test('generic adaptive readonly source witness hashes complete actual graph without budget or forged certificate authority',async()=>{
  const doc=await synthetic(),p=doc.getPage(0),r=p.node.Resources(),base={document:doc,pageNumber:1,ordered:true,adaptiveDecorationResources:true};
- assert.ok(await readNativePageResourceWitness(base));
- // 65 distinct inert indirect refs exceed old generic ref budget, but the
- // raw graph is not the independently measured immutable certificate.
- r.set(N('Unrelated'),doc.context.obj(Array.from({length:65},(_,i)=>doc.context.register(doc.context.obj(i)))));
- assert.equal(await readNativePageResourceWitness(base),null);assert.equal(await readNativePageResourceWitness({...base,scopedOriginalSha:edition}),null);
- r.delete(N('Unrelated'));assert.ok(await readNativePageResourceWitness(base));
- r.set(N('Oversized'),doc.context.register(doc.context.stream(new Uint8Array(512*1024+1))));
- assert.equal(await readNativePageResourceWitness({...base,scopedOriginalSha:edition}),null);
- r.delete(N('Oversized'));r.set(N('ManyNodes'),doc.context.obj(Array.from({length:20020},()=>0)));
- assert.equal(await readNativePageResourceWitness(base),null);assert.equal(await readNativePageResourceWitness({...base,scopedOriginalSha:edition}),null);
+ const original=await readNativePageResourceWitness(base);assert.ok(original);
+ // Complete current inert resources contribute to the actual graph, never
+ // mint the independent historical certificate by supplying an edition.
+ const check=async()=>{const actual=await readNativePageResourceWitness(base),claimed=await readNativePageResourceWitness({...base,scopedOriginalSha:edition});assert.ok(actual&&claimed);assert.equal(actual.adaptiveDecorationResourceClosure,claimed.adaptiveDecorationResourceClosure);assert.notEqual(actual.adaptiveDecorationResourceClosure,original.adaptiveDecorationResourceClosure);assert.notEqual(actual.adaptiveDecorationResourceClosure,immutableAdaptiveResourceCertificate(edition,1).graphSHA);};
+ r.set(N('Unrelated'),doc.context.obj(Array.from({length:65},(_,i)=>doc.context.register(doc.context.obj(i)))));await check();
+ r.delete(N('Unrelated'));assert.equal((await readNativePageResourceWitness(base)).adaptiveDecorationResourceClosure,original.adaptiveDecorationResourceClosure);
+ r.set(N('Oversized'),doc.context.register(doc.context.stream(new Uint8Array(512*1024+1))));await check();
+ r.delete(N('Oversized'));r.set(N('ManyNodes'),doc.context.obj(Array.from({length:20020},()=>0)));await check();
+ r.delete(N('ManyNodes'));r.set(N('Missing'),(await import('pdf-lib')).PDFRef.of(99999));assert.equal(await readNativePageResourceWitness(base),null);assert.equal(await readNativePageResourceWitness({...base,scopedOriginalSha:edition}),null);
 });
 const retained=process.env.FO16_RESOURCE_FIXTURE;
-test('retained two exact pages old RED and catalog GREEN; unknown/mutated scopes remain closed, no paint', {skip:!retained},async()=>{
+test('retained two exact pages old RED and complete source graph GREEN; unknown or mutated graph never inherits a certificate, no paint', {skip:!retained},async()=>{
  const raw=new Uint8Array(await readFile(retained));assert.equal(raw.length,5440848);assert.equal(H(raw),edition);
  const {readNativePageResourceWitness:old}=await import('../src/.qa-prior-resource-witness.mjs');
  for(const pageNumber of [1,2]){
@@ -41,11 +40,11 @@ test('retained two exact pages old RED and catalog GREEN; unknown/mutated scopes
   assert.equal(await old(args),null,'RED original adaptive graph budget');
   const now=await readNativePageResourceWitness(args),cert=immutableAdaptiveResourceCertificate(edition,pageNumber);assert.ok(now&&cert,'GREEN exact adaptive source closure');
   assert.equal(now.adaptiveDecorationResourceClosure,cert.graphSHA);assert.equal(now.decodedSha,newOrdinary.decodedSha);assert.deepEqual(now.fonts,newOrdinary.fonts);assert.deepEqual(now.graphics,newOrdinary.graphics);assert.deepEqual(now.streams,newOrdinary.streams);
-  assert.equal(await readNativePageResourceWitness({...args,scopedOriginalSha:'0'.repeat(64)}),null);assert.equal(await readNativePageResourceWitness({...args,scopedOriginalSha:undefined}),null);
-  // Direct metadata mutation preserves refs and raw stream bytes but changes
-  // the full graph digest: the larger certificate must not authorize it.
+  // A generic source graph is complete regardless of the edition hint;
+  // the historical certificate remains separately exact and unforgeable.
+  for(const hinted of ['0'.repeat(64),undefined])assert.equal((await readNativePageResourceWitness({...args,scopedOriginalSha:hinted})).adaptiveDecorationResourceClosure,now.adaptiveDecorationResourceClosure);
   doc.getPage(pageNumber-1).node.Resources().set(N('QAChanged'),doc.context.obj(0));
-  assert.equal(await readNativePageResourceWitness(args),null,'mutated exact-edition graph remains closed');
-  console.log(JSON.stringify({page:pageNumber,oldAdaptive:false,newAdaptive:true,graphSHA:cert.graphSHA,ordinaryParity:true,wrongEditionRejected:true,missingEditionRejected:true,mutatedGraphRejected:true,sourceOnly:true,paintAuthority:false,saveVerified:false}));
+  const mutated=await readNativePageResourceWitness(args);assert.ok(mutated);assert.notEqual(mutated.adaptiveDecorationResourceClosure,cert.graphSHA,'mutated actual graph cannot inherit exact-edition certificate');
+  console.log(JSON.stringify({page:pageNumber,oldAdaptive:false,newAdaptive:true,graphSHA:cert.graphSHA,ordinaryParity:true,mutatedCertificateRejected:true,sourceOnly:true,paintAuthority:false,saveVerified:false}));
  }
 });

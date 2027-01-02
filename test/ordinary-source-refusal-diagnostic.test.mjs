@@ -19,7 +19,8 @@ test('owner diagnostic exact native line predicate only, existing result unchang
   assert.deepEqual(notes,[expected]);
   assert.deepEqual(matchBoundedNativeLineShows(rows,q,source,{...args,onRefusal:()=>{throw Error('observer');}}),observed);
  }
- const notes=[];assert.equal(matchRecoveredPhysicalLineShows([row('A')],scope,'A',{onRefusal:c=>notes.push(c)}),null);assert.deepEqual(notes,['m9']);
+ const notes=[];assert.deepEqual(matchRecoveredPhysicalLineShows([row('A')],scope,'A',{onRefusal:c=>notes.push(c)}),[[0]]);assert.deepEqual(notes,[]);
+ assert.equal(matchRecoveredPhysicalLineShows([row('A')],scope,'',{onRefusal:c=>notes.push(c)}),null);assert.deepEqual(notes,['m9']);
  notes.length=0;assert.deepEqual(matchBoundedNativeLineShows([row('Alpha'),row('Beta')],scope,'Alpha Beta',{microIdentity:true,onRefusal:c=>notes.push(c)}),[[0,1]]);assert.deepEqual(notes,[]);
 });
 test('owner diagnostic exact existing style and underline refusal predicates, not color/geometry acceptance',()=>{

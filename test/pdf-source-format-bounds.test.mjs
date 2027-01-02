@@ -65,7 +65,7 @@ test('actual 25-page native independent readback keeps every foreign page and ta
  assert.equal(await rereadNativeFinal({...args,plan:{...plan,pageNumber:26}}),null);
  assert.equal(await rereadNativeFinal({...args,plan:{...plan,pageCount:24}}),null);
 });
-test('actual unfamiliar >8MiB original shares exact ordinary reader but not strict native session',async()=>{
+test('actual unfamiliar >8MiB original shares exact ordinary reader and strict native source session',async()=>{
  const source=await make(1,'ORIGINAL',false,true),edition=H(source);
  assert.ok(source.length>8*1024*1024);assert.equal(canShareAdaptiveUploadSource({identify:true,edition,byteLength:source.length}),true);
  const identity=beginPdfUploadIdentity(source);assert.equal(await identity.digest,edition);
@@ -75,7 +75,8 @@ test('actual unfamiliar >8MiB original shares exact ordinary reader but not stri
   assert.equal(readPdfDirectOriginalLease(lease,{source,edition}),pdf);
   const got=await readAdaptiveUploadSourcePage({directLease:lease,source,edition,page:1,sections:doc.sections,OPS});assert.ok(got);doc.sections.push(got.extracted.section);
   const args={doc,source,edition,page:1,open,OPS,directLease:lease,borrowedPage:got.page};
-  assert.equal(createAdaptivePreviewSourceSession(args),null,'large ordinary identity never grants strict source path');
+  const strict=createAdaptivePreviewSourceSession(args);assert.ok(strict);
+  try{assert.ok(await acquireAdaptivePreviewSourcePage(strict,{source,page:1,edition,doc}));}finally{await closeAdaptivePreviewSourceSession(strict);}
   const token=createAdaptivePreviewSourceSession({...args,ordinaryVisual:true});assert.ok(token);
   try{assert.ok(await acquireAdaptivePreviewSourcePage(token,{source,page:1,edition,doc}));}finally{await closeAdaptivePreviewSourceSession(token);}
   source[0]^=1;assert.equal(readPdfDirectOriginalLease(lease,{source,edition}),null);source[0]^=1;

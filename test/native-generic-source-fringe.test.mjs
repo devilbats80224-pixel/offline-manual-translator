@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 // Extract the actual local predicate so pure negatives do not need a browser.
 export async function readActualGenericLocalPixels(){
- const s=await readFile(new URL('../src/native-generic-target-tile.mjs',import.meta.url),'utf8'),a=s.indexOf('function localPixels('),b=s.indexOf('// Exact full single-line target',a);
+ const s=await readFile(new URL('../src/native-generic-target-tile.mjs',import.meta.url),'utf8'),a=s.indexOf('export function verifyGenericNativeTilePixelOwnership('),b=s.indexOf('// Exact full single-line target',a);
  assert.ok(a>=0&&b>a);
  const rgba=v=>v instanceof Uint8ClampedArray&&Object.getPrototypeOf(v)===Uint8ClampedArray.prototype&&!v.buffer.resizable,
  sameRGBA=(a,b)=>rgba(a)&&rgba(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]),
  white=(p,i)=>p[i]===255&&p[i+1]===255&&p[i+2]===255&&p[i+3]===255;
- return new Function('rgba','sameRGBA','white','reviewedGenericNativeTileScale',s.slice(a,b)+'return localPixels;')(rgba,sameRGBA,white,2.5);
+ return new Function('rgba','sameRGBA','white','reviewedGenericNativeTileScale',s.slice(a,b).replace(/^export /gmu,'')+'return verifyGenericNativeTilePixelOwnership;')(rgba,sameRGBA,white,2.5);
 }
 test('only exact one right padding column can be provisional, target and other exterior remain strict',async()=>{
  const check=await readActualGenericLocalPixels(),w=8,h=8,box={w:2.8},geometry={bounds:[0,0,3.2,3.2],allowed:[0,0,2.8,3.2]};
