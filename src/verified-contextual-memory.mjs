@@ -1,3 +1,4 @@
+import {captureLocalNativeActionOwner} from './local-native-action-source.mjs';
 // Exact current context-dependent complete procedures. Local bytes contain
 // only a domain-separated digest and Traditional Chinese. A hit always
 // independently proves the current deterministic relation before use.
@@ -112,7 +113,7 @@ export async function prepareVerifiedContextualLearning(input,{entry,target,imme
    if(!exact())return null;const lease=await captureCurrentAutomaticRelationKey(input.doc,input.context.automaticMemoryScope,r.source,target);
    if(!lease||!exact())return null;
    let currentValid=true;const current=()=>currentValid=currentValid&&lease.current()&&exact()&&lease.current();
-   if(!current())return null;const token=Object.freeze({});tokens.set(token,Object.freeze({key:lease.key,text:target,genericSource:r.source,current}));return token;
+   if(!current())return null;const token=Object.freeze({});tokens.set(token,Object.freeze({key:lease.key,text:target,genericSource:r.source,nativeAction:captureLocalNativeActionOwner({doc:input.doc,page:input.page,ordinals:[r.ordinal],source:r.source,profile:input.profile,terms:input.terms}),current}));return token;
   }
   // A reused generic target is deliberately not a fresh proposal receipt.
   // Re-prove the existing exact durable key before suppressing a redundant
@@ -136,7 +137,7 @@ export async function prepareVerifiedContextualLearning(input,{entry,target,imme
    }
   }
   if(!exact()||!await r.prove(target)||!exact())return null;
-  const token=Object.freeze({});tokens.set(token,Object.freeze({key:r.key,text:target,current:exact}));return token;
+  const token=Object.freeze({});tokens.set(token,Object.freeze({key:r.key,text:target,nativeAction:captureLocalNativeActionOwner({doc:input.doc,page:input.page,ordinals:[r.ordinal],source:r.source,profile:input.profile,terms:input.terms}),current:exact}));return token;
  }catch{return null;}
 }
 export function readVerifiedContextualLearning(token){const r=tokens.get(token);return r?.current()?r:null;}
@@ -341,6 +342,6 @@ export async function prepareVerifiedContextualGroupLearning(input,{body,target,
   if(!r||!committed.current()||!targetOK(input.source,target)||!(committed.approved===true&&typeof committed.approvedTermsCurrent==='function'&&committed.approvedTermsCurrent(input.terms)&&committed.current()&&r.live()&&committed.approvedTermsCurrent(input.terms)||await r.prove(target))||!committed.current()||!r.live())return null;
   let valid=true;const usedApproved=committed.approved===true&&typeof committed.approvedTermsCurrent==='function'&&committed.approvedTermsCurrent(input.terms);
   const live=()=>{try{return valid=valid&&committed.current()&&r.live()&&committed.current()&&(!usedApproved||committed.approvedTermsCurrent(input.terms));}catch{return valid=false;}};
-  if(!live())return null;const token=Object.freeze({});tokens.set(token,Object.freeze({key:r.key,text:target,current:live}));return token;
+  if(!live())return null;const token=Object.freeze({});tokens.set(token,Object.freeze({key:r.key,text:target,nativeAction:captureLocalNativeActionOwner({doc:input.doc,page:input.page,ordinals:input.ordinals,source:input.source,profile:input.profile,terms:input.terms}),current:live}));return token;
  }catch{return null;}
 }

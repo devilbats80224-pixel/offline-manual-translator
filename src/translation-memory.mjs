@@ -1,3 +1,5 @@
+import {cleanLocalNativeActions} from './local-native-action-format.mjs';
+import {exactSourceSHA256 as nativeSourceSHA} from './bounded-source-sha.mjs';
 import {unrelatedDomainSenseIssues,isUnrelatedDomainSenseIssue,equipmentModelSpans} from './domain-source-sense.mjs';
 import {canonicalMiraWipeReading} from './approved-domain-relations.mjs';
 import {sourceSlotBinding} from './private-reviewed-source-association.mjs';
@@ -52,15 +54,19 @@ function check(item,{retainInactiveSense=false}={}){
  // The lookup may use a normalized key, but its live identity fence below
  // still requires the exact original model span. Ordinary prose is unchanged.
  const modelBound=equipmentModelSpans(source).length>0||unrelatedDomainSenseIssues(source,translation).includes('printed-equipment-model-identity');
- const original=association||modelBound?source:normalize(source),zh=modelBound?translation:normalize(translation);
+ const nativeActions=item.nativeActions===undefined?null:cleanLocalNativeActions(item.nativeActions);
+ const pendingNativeActions=item.pendingNativeActions===undefined?null:cleanLocalNativeActions(item.pendingNativeActions);
+ if(item.nativeActions!==undefined&&(!nativeActions||nativeActions.some(a=>a.sourceSHA!==nativeSourceSHA(source)))||item.pendingNativeActions!==undefined&&(!pendingNativeActions||pendingNativeActions.some(a=>a.sourceSHA!==nativeSourceSHA(source))))throw Error('核准原生來源不符。');
+ const original=association||modelBound||nativeActions||pendingNativeActions?source:normalize(source),zh=modelBound?translation:normalize(translation);
  if(association?.version!==2&&(original.match(/[A-Za-z]+/gu)??[]).length<4)throw Error('短詞請存術語詞庫；確切句子才收入修正記憶。');
  // Whitespace-normalized storage must not hide a changed printed model span.
  if(!retainInactiveSense&&unrelatedDomainSenseIssues(source,translation).includes('printed-equipment-model-identity')||!/[\p{Script=Han}]/u.test(zh)||quality(original,zh).length)throw Error('修正未通過數字、條件或動作核對，請先對照原文。');
- return {scope,source:original,translation:zh,...(association?{association}:{})};
+ return {scope,source:original,translation:zh,...(association?{association}:{}),...(nativeActions?{nativeActions}:{}),...(pendingNativeActions?{pendingNativeActions}:{})};
 }
+export const correctionSourceSlotKey=x=>!x.association&&!equipmentModelSpans(x.source).length?normalize(x.source):x.source;
 const reviewedKey=x=>JSON.stringify(x.association?.role==='rotated-raster'
  ?[x.scope,x.association.page,x.source,'rotated-raster',x.association.box]
- :[x.scope,x.association?.page,x.source]);
+ :[x.scope,x.association?.page,correctionSourceSlotKey(x)]);
 export function rememberCorrection(items,entry){
  const next=check(entry),at=items.findIndex(x=>Boolean(x.association)===Boolean(next.association)&&reviewedKey(x)===reviewedKey(next));
  if(at<0)return [...items,next];

@@ -282,3 +282,60 @@ test('verified recovery intents remain durable beyond former pending-count and t
  storage.setItem=()=>{throw new Error('QuotaExceededError');};
  const other=fixture({sourceText:'Once the etch is complete, transfer the wafers back into the cassette.',targetText:'蝕刻完成後，將這些晶圓移回晶圓盒。',edition:'d'.repeat(64)});assert.equal(await sealTranslationAssociationPage(other),true);const otherToken=await prepareVerifiedContextualLearning(other.input,{entry:other.entry,target:other.entry.result[other.index]});assert.ok(otherToken);assert.equal(await retainPendingVerifiedAssociation(storage,otherToken),false);
 });
+
+import {createLocalNativeActionSnapshot,localNativeActionKey} from '../src/local-native-action-format.mjs';
+import {configureLocalNativeActionInventory,captureLocalNativeActionInventory,captureLocalNativeRequestScope} from '../src/local-native-action-source.mjs';
+import {createTrainedMozillaNativeSession} from '../src/trained-mozilla-native-session.mjs';
+import {resolveTrainedMozillaResult} from '../src/trained-mozilla-product-authority.mjs';
+import {rememberCorrection,serializeCorrections,readCorrections} from '../src/translation-memory.mjs';
+import {createDurableMemory} from '../src/local-durable-memory.mjs';
+
+test('actual verified page CAS updates native decoder decision inventory before generation; scoped explicit replacement, revocation and portable migration',async()=>{
+ const x=fixture(),y=fixture({edition:'b'.repeat(64),note:'Chamber preventive maintenance procedure'});assert.equal(await sealTranslationAssociationPage(x),true);assert.equal(await sealTranslationAssociationPage(y),true);
+ const tx=await prepareVerifiedContextualLearning(x.input,{entry:x.entry,target}),ty=await prepareVerifiedContextualLearning(y.input,{entry:y.entry,target});
+ assert.ok(tx&&ty);const rx=readVerifiedContextualLearning(tx),ry=readVerifiedContextualLearning(ty),owner=rx.nativeAction;
+ assert.ok(owner);assert.notEqual(localNativeActionKey(owner),localNativeActionKey(ry.nativeAction));
+ const learned=learnVerifiedContextualTranslations([],[tx,ty]);assert.equal(learned.length,2);assert.equal(learned.every(r=>r.nativeActions?.length===1),true);
+ let stored;const move=async update=>{if(update){const next=update(stored);if(next!==undefined)stored=structuredClone(next);}return structuredClone(stored);};
+ const vm=createDurableMemory({move,seed:()=>({automatic:'',corrections:'',glossary:''}),validate:x=>x});
+ await vm.start();const bytes=serializeAutomaticMemory(learned),readback=await vm.save({automatic:bytes},{expected:{automatic:''}});assert.equal(readback.data.automatic,bytes);
+ let automatic=readAutomaticMemory(readback.data.automatic),corrections=[];
+ configureLocalNativeActionInventory(()=>({automatic,corrections}));
+ const provenance=q=>({area:'body',source:q.input.unit,context:{...q.input.context,nativeActiveTerms:q.input.terms}});
+ const provenanceX=provenance(x),provenanceY=provenance(y),scope=(q,inventory)=>({localInventoryRevision:inventory.revision,localNativeAction:captureLocalNativeRequestScope(source,q,inventory)});
+ const old=target,changed='MiraWIPES® 高纖無塵布是減少缺陷及改善機台復機的關鍵步驟。';
+ const surfaces=[old,changed].map(t=>t.normalize('NFKC').replace(/\s+/gu,' ').trim()),idsFor=t=>surfaces.indexOf(t)+70;
+ let decoderCalls=0,ordinaryCalls=0;
+ const native={ids:[4],spans:[{id:4,start:0,end:new TextEncoder().encode(source).length}]};
+ const model={encodeNativeSourceSpans:()=>native,encodeNativeTarget:t=>[idsFor(t)],decodeNativeTarget:ids=>surfaces[ids[0]-70],
+  translateNativeSourceActions(s,plans){decoderCalls+=s.length;return plans.map(p=>{assert.equal(p.slots.length,1);assert.equal(p.slots[0].targetTokenVariants.length,1);const ids=p.slots[0].targetTokenVariants[0];assert.deepEqual(p.slots[0].sourceTokenIndices,[0]);return {complete:true,candidateCoverage:true,targetIds:[...ids,0],neuralSteps:1,traces:[{actionIndex:0,begin:0,end:ids.length}]};});}};
+ const index={schema:'trained-mozilla-product-native-ref-index-v1',negativeChoicesEncoded:0,final35Unused:true,sourceCorpusSHA:'test',directExactSourceMap:{},standaloneApprovedTermContextActions:[],v16ContextualPositiveActions:[],v16EscContextWitnesses:[]},session=createTrainedMozillaNativeSession({model,index,ordinary:()=>{ordinaryCalls++;throw Error('native known source must not fall through');}});
+ try{
+  const first=captureLocalNativeActionInventory();assert.equal(session.installLocalNativeActions(first),first.revision);
+  const firstScope=scope(provenanceX,first),firstResult=await session.translate(source,firstScope);assert.equal(firstResult.targetRef.kind,'local-approved-native');assert.equal(resolveTrainedMozillaResult(source,firstResult,firstScope),old);
+  const otherScope=scope(provenanceY,first);assert.ok(otherScope.localNativeAction);assert.equal(resolveTrainedMozillaResult(source,await session.translate(source,otherScope),otherScope),old);
+  // Approval, not another guessed candidate, replaces the exact owner in
+  // the same existing canonical correction CAS and gives no stale choices.
+  corrections=rememberCorrection([],{scope:'fab:document-'+x.doc.fileDigest,source,translation:changed,nativeActions:[owner]});
+  const correctedBytes=serializeCorrections(corrections),corrected=await vm.save({corrections:correctedBytes},{expected:{automatic:bytes,corrections:''}});corrections=readCorrections(corrected.data.corrections);
+  const second=captureLocalNativeActionInventory();assert.notEqual(second.revision,first.revision);session.installLocalNativeActions(second);
+  const calls=decoderCalls;await assert.rejects(session.translate(source,firstScope),e=>e.reason==='local-native-inventory-stale');assert.equal(decoderCalls,calls);
+  assert.throws(()=>resolveTrainedMozillaResult(source,firstResult,firstScope),/revision mismatch/);
+  const secondScope=scope(provenanceX,second),replace=await session.translate(source,secondScope);assert.equal(resolveTrainedMozillaResult(source,replace,secondScope),changed);
+  const sameTermOtherScope=scope(provenanceY,second);assert.equal(resolveTrainedMozillaResult(source,await session.translate(source,sameTermOtherScope),sameTermOtherScope),old);
+  assert.equal(ordinaryCalls,0);
+  // Transfer preserves old source proof metadata but is dormant until this
+  // device independently re-proves current native ownership/target.
+  let other;const move2=async update=>{if(update){const next=update(other);if(next!==undefined)other=structuredClone(next);}return structuredClone(other);};
+  const recipient=createDurableMemory({move:move2,seed:()=>({automatic:'',corrections:'',glossary:''}),validate:x=>x});await recipient.start();
+  const portable=await vm.exportPortable(),imported=await recipient.importPortable(portable);const transferred=readAutomaticMemory(imported.record.data.automatic);
+  assert.ok(transferred.every(r=>!r.nativeActions&&r.pendingNativeActions?.length));
+  const again=learnVerifiedContextualTranslations(transferred,[tx]);assert.ok(again.find(r=>r.key===rx.key).nativeActions?.length);assert.ok(!again.find(r=>r.key===rx.key).pendingNativeActions);
+  // Exact source conflict cannot return either old automatic option or
+  // frozen model option; unrelated same spelling owner remains intact.
+  corrections=[];automatic=automatic.map(r=>r.key===rx.key?{key:r.key,blocked:true,nativeActions:r.nativeActions}:r);
+  const revoked=captureLocalNativeActionInventory();session.installLocalNativeActions(revoked);
+  const before=decoderCalls;await assert.rejects(session.translate(source,scope(provenanceX,revoked)),e=>e.reason==='local-native-source-conflicting-approved-meaning');assert.equal(decoderCalls,before);
+  assert.equal(resolveTrainedMozillaResult(source,await session.translate(source,scope(provenanceY,revoked)),scope(provenanceY,revoked)),old);
+ }finally{configureLocalNativeActionInventory(()=>({automatic:[],corrections:[]}));}
+});

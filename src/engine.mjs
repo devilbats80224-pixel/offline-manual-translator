@@ -1,3 +1,4 @@
+import {captureLocalNativeActionInventory,currentLocalNativeActionInventory,captureLocalNativeRequestScope} from './local-native-action-source.mjs';
 import {trainedMozillaNativeScope,resolveTrainedMozillaResult} from './trained-mozilla-product-authority.mjs';
 const trainedNative=typeof __TRAINED_MOZILLA_NATIVE__!=='undefined'&&__TRAINED_MOZILLA_NATIVE__;
 import {recordLocalModelRequest,recordRawFigureModelMemo,recordLocalModelBatchDispatch} from './local-model-request-observation.mjs';
@@ -176,19 +177,37 @@ function prepare(progress){
  ready=loading.catch(e=>{if(epoch===pageEpoch)ready=null;throw e;});
  return ready;
 }
+let installedLocalInventory=null,inventoryTail=Promise.resolve();
+async function ensureLocalInventory(snapshot){
+ if(!trainedNative)return;
+ const owner=localFallback??worker,revision=snapshot.revision;
+ const work=inventoryTail.then(async()=>{
+  if(owner!==(localFallback??worker)||!currentLocalNativeActionInventory(snapshot))throw new DOMException('原生核准關聯已變更。','AbortError');
+  if(installedLocalInventory?.owner===owner&&installedLocalInventory.revision===revision)return;
+  const actual=localFallback?await localFallback.installLocalNativeActions(snapshot):await call('native-inventory',{snapshot});
+  if(actual!==revision||owner!==(localFallback??worker)||!currentLocalNativeActionInventory(snapshot))throw new DOMException('原生核准關聯已變更。','AbortError');
+  installedLocalInventory={owner,revision};
+ });
+ inventoryTail=work.catch(()=>{});return work;
+}
+function nativeScopeFor(source,provenance,snapshot){
+ const base=trainedMozillaNativeScope(source,provenance),localNativeAction=captureLocalNativeRequestScope(source,provenance,snapshot);
+ return {...(base??{}),localInventoryRevision:snapshot.revision,...(localNativeAction?{localNativeAction}:{})};
+}
 const session={async translateBatch(rows,opts){
  if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');await prepare(progressReporter);
  const epoch=pageEpoch,owner=worker,sources=rows.map(r=>r.text),provenance=rows.map(r=>r.provenance);
  if(opts?.signal?.aborted||epoch!==pageEpoch)throw new DOMException('已暫停','AbortError');
- const nativeScopes=trainedNative?sources.map((s,i)=>trainedMozillaNativeScope(s,provenance[i])):undefined;
- const unwrapBatch=v=>trainedNative?v.map((row,i)=>{if(row?.ok===false)return row;try{return {ok:true,target:resolveTrainedMozillaResult(sources[i],row,nativeScopes[i])};}catch{return {ok:false,code:'MOZILLA_VECTOR_ITEM_HELD'};}}):v;
+ const snapshot=trainedNative?captureLocalNativeActionInventory():null;if(snapshot)await ensureLocalInventory(snapshot);
+ const nativeScopes=trainedNative?sources.map((s,i)=>nativeScopeFor(s,provenance[i],snapshot)):undefined;if(snapshot&&!currentLocalNativeActionInventory(snapshot))throw new DOMException('原生核准關聯已變更。','AbortError');
+ const unwrapBatch=v=>trainedNative?v.map((row,i)=>{if(row?.ok===false)return row;try{if(snapshot&&(!currentLocalNativeActionInventory(snapshot)&&captureLocalNativeRequestScope(sources[i],provenance[i],captureLocalNativeActionInventory())||nativeScopes[i]?.localNativeAction&&(!currentLocalNativeActionInventory(snapshot)||row.targetRef?.kind!=='local-approved-native')))throw Error('local native approval stale');return {ok:true,target:resolveTrainedMozillaResult(sources[i],row,nativeScopes[i])};}catch{return {ok:false,code:'MOZILLA_VECTOR_ITEM_HELD'};}}):v;
  if(localFallback){if(typeof localFallback.translateBatch!=='function')throw Error('本機引擎不支援批次翻譯。');for(let i=0;i<sources.length;i++)recordLocalModelRequest(sources[i],provenance[i],'local-fallback');return unwrapBatch(await localFallback.translateBatch(sources,{...opts,nativeScopes}));}
  const value=await call('translate-batch',{sources,...(trainedNative?{nativeScopes}:{})},provenance);if(opts?.signal?.aborted||owner!==worker||epoch!==pageEpoch)throw new DOMException('已暫停','AbortError');return unwrapBatch(value);
 },async translate(t,opts){
  if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
  await prepare(progressReporter);
  const epoch=pageEpoch;
- let result;const nativeScope=trainedNative?trainedMozillaNativeScope(t,opts?.provenance):undefined;
+ let result;const snapshot=trainedNative?captureLocalNativeActionInventory():null;if(snapshot)await ensureLocalInventory(snapshot);const nativeScope=trainedNative?nativeScopeFor(t,opts?.provenance,snapshot):undefined;if(snapshot&&!currentLocalNativeActionInventory(snapshot))throw new DOMException('原生核准關聯已變更。','AbortError');
  if(localFallback){recordLocalModelRequest(t,opts?.provenance,'local-fallback');result=await localFallback.translate(t,{...opts,nativeScope});}
  else try{
   const generation=worker,send=()=>call('translate',{text:t,...(trainedNative?{nativeScope}:{})},opts?.provenance);
@@ -203,9 +222,10 @@ const session={async translateBatch(rows,opts){
   }
   await ready;
   if(epoch!==pageEpoch||opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
-  recordLocalModelRequest(t,opts?.provenance,'local-fallback');result=await localFallback.translate(t,{...opts,nativeScope});
+  if(snapshot)await ensureLocalInventory(snapshot);recordLocalModelRequest(t,opts?.provenance,'local-fallback');result=await localFallback.translate(t,{...opts,nativeScope});
  }
  if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
+ if(snapshot&&(!currentLocalNativeActionInventory(snapshot)&&captureLocalNativeRequestScope(t,opts?.provenance,captureLocalNativeActionInventory())||nativeScope?.localNativeAction&&(!currentLocalNativeActionInventory(snapshot)||result?.targetRef?.kind!=='local-approved-native')))throw Error('原生核准關聯已變更或未完成。');
  return trainedNative?resolveTrainedMozillaResult(t,result,nativeScope):result;
 }};
  async function open(progress){

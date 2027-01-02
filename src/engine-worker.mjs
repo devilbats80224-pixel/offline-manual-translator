@@ -20,6 +20,10 @@ addEventListener('message',async ({data})=>{
   if(data.type==='prepare'){
    const attempt=start??=loadWasmEngine(load,new Set(data.resources),(phase,name)=>postMessage({type:'progress',phase,name}));
    try{await attempt;}catch(error){if(start===attempt)start=undefined;throw error;}postMessage({type:'result',id:data.id,value:true});
+  }else if(data.type==='native-inventory'){
+   if(!start)throw Error('本機翻譯引擎未就緒。');
+   const session=await start;if(typeof session.installLocalNativeActions!=='function')throw Error('本機引擎不支援核准原生關聯。');
+   postMessage({type:'result',id:data.id,value:session.installLocalNativeActions(data.snapshot)});
   }else if(data.type==='translate'){
    if(!start)throw Error('本機翻譯引擎未就緒。');
    const value=await (await start).translate(data.text, data.nativeScope===undefined?undefined:{nativeScope:data.nativeScope});

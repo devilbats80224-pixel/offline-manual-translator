@@ -3,14 +3,14 @@
 // the same durable revision. An external backup is not a source of approval.
 import {readOnlineDraftMemory,serializeOnlineDraftMemory} from './online-draft-memory.mjs';
 import {customGlossaryRows,updateGlossaryText} from './manual-glossary-editor.mjs';
-import {readCorrections,serializeCorrections} from './translation-memory.mjs';
+import {readCorrections,serializeCorrections,correctionSourceSlotKey} from './translation-memory.mjs';
 import {readAutomaticMemory,serializeAutomaticMemory} from './automatic-translation-memory.mjs';
 const presets=new Set(['auto','fab','litho']);
 const uid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const invalid=message=>new DOMException(message,'InvalidStateError');
 const text=value=>typeof value==='string'&&value.length>0;
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const correctionSlot=x=>JSON.stringify([x.scope,Boolean(x.association),x.association?.page,x.source,x.association?.role==='rotated-raster'?['rotated-raster',x.association.box]:null]);
+const correctionSlot=x=>JSON.stringify([x.scope,Boolean(x.association),x.association?.page,correctionSourceSlotKey(x),x.association?.role==='rotated-raster'?['rotated-raster',x.association.box]:null]);
 const normalizedCorrection=x=>readCorrections(serializeCorrections([x]),{contextual:'trusted-local'})[0];
 const normalizedAutomatic=x=>readAutomaticMemory(serializeAutomaticMemory([x]))[0];
 // Permanent deletion retains only a digest of the existing normalized scoped

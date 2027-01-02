@@ -1,3 +1,4 @@
+import {configureLocalNativeActionInventory,captureLocalNativeActionOwner} from './local-native-action-source.mjs';
 import {tagImagePipelineFailure,readImagePipelineFailure} from './ocr-first-failure.mjs';
 import {readProtectedNativePreparedArtifact} from './protected-native-prepared-artifact.mjs';
 import {nextStrictNativePreviewPreparation} from './strict-native-preview-preparation.mjs';
@@ -600,6 +601,18 @@ function loadOptIn(key,parse){
 }
 const memoryOption=storageOption('memory-enabled',memoryKey,{defaultEnabled:true}), learningOption=storageOption('learning-collect',learningKey);
 let corrections=[],automaticMemory=[],onlineDraftMemory=[],automaticMemoryStoredBytes='',automaticMemoryBasis=null,memoryPending=!fullSopOffline&&memoryOption.checkbox.checked;
+const emptyLocalNativeRows=Object.freeze([]);
+let localNativeReadbackCache=null;
+configureLocalNativeActionInventory(()=>{
+ if(fullSopOffline||memoryPending||!memoryOption.checkbox.checked||!automaticMemoryBasis)return {automatic:emptyLocalNativeRows,corrections:emptyLocalNativeRows};
+ const identity=[automaticMemory,automaticMemoryStoredBytes,automaticMemoryBasis,corrections];
+ // Canonical arrays are replaced only by the existing local CAS/readback
+ // publisher. Reuse this already checked revision until that publisher changes.
+ if(localNativeReadbackCache?.identity.every((v,i)=>v===identity[i]))return localNativeReadbackCache.value;
+ const value={automatic:automaticMemoryStoredBytes===serializeAutomaticMemory(automaticMemory)?automaticMemory:emptyLocalNativeRows,corrections:automaticMemoryBasis.corrections===serializeCorrections(corrections)?corrections:emptyLocalNativeRows};
+ localNativeReadbackCache={identity,value};return value;
+});
+
 let memoryBootstrap=Promise.resolve(),memoryEpoch=0,memoryNeedsRetry=false,contextualBackfillSummary=null;
 function legacyVettedPayload(){
  const get=key=>{try{return localStorage.getItem(key)??'';}catch{return '';}};
@@ -3019,7 +3032,8 @@ function card(s,j=null){
         if(loading||running||activeBatch){hint.textContent='請等目前文件處理完成。';return;}
         if(!reviewCurrent()){hint.textContent='來源或譯文已變更，請重新開啟校對。';return;}
         try{
-          const approvedCorrection={scope:memoryScopeFor(j),source:s.lines[Number(selector.value)],translation:translation.value};
+          const ordinal=Number(selector.value),source=s.lines[ordinal],candidate=j.doc?.sections?.find(q=>q.label===s.label),nativeAction=candidate&&captureLocalNativeActionOwner({doc:j.doc,page:candidate.p,ordinals:[ordinal],source,profile:j.profile,terms:termsFor(j)});
+          const approvedCorrection={scope:memoryScopeFor(j),source,translation:translation.value,...(nativeAction?{nativeActions:[nativeAction]}:{})};
           hint.textContent=await explicitCorrectionMessage(approvedCorrection,'已記住。下次讀到相同原文時會直接沿用。','本次分頁有效，未保存到瀏覽器；需要可匯出。');
         }catch(e){hint.textContent=e.message;}
       });
@@ -8820,12 +8834,12 @@ async function editLocalRelation(action,relation,values){
    // Reviewed page/raster associations bind exact source and approved content:
    // dispose only the explicitly chosen record, never forge a new approval.
    if(entry.association||values.source!==entry.source)return false;
-   next=rememberCorrection(corrections,{scope:entry.scope,source:entry.source,translation:values.target});
+   next=rememberCorrection(corrections,{scope:entry.scope,source:entry.source,translation:values.target,...(entry.nativeActions?{nativeActions:entry.nativeActions}:{})});
   }
   const serialized=serializeCorrections(next);
   memoryPending=true;setButtons();
-  await vettedMemory.save({corrections:serialized});
-  corrections=next;localCache.clear();queueFolderBackup();
+  const readback=await vettedMemory.save({corrections:serialized});if(readback?.data?.corrections!==serialized)throw Error('Correction readback');
+  corrections=next;if(automaticMemoryBasis)automaticMemoryBasis=Object.freeze({...automaticMemoryBasis,corrections:serialized});localCache.clear();queueFolderBackup();
   $('memory-status').textContent=action==='delete'?'已刪除所選本機核准詞句。':'本機詞句已儲存。';return true;
  }catch{$('memory-status').textContent='未能確認儲存，原資料保留。';return false;}
  finally{memoryPending=false;setButtons();}

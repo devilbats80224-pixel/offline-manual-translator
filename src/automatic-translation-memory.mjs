@@ -1,3 +1,4 @@
+import {cleanLocalNativeActions,mergeLocalNativeActions} from './local-native-action-format.mjs';
 import {readNativeTypedOccurrence} from './native-typed-occurrence-memory.mjs';
 import {readNativeTypedRole} from './native-typed-role-source.mjs';
 import {readVerifiedContextualLearning} from './verified-contextual-memory.mjs';
@@ -209,9 +210,14 @@ export function readAutomaticMemory(json){
   const entries=[],seen=new Set();
   for(const row of rows){
    if(!sha.test(row?.key??'')||seen.has(row.key))return [];seen.add(row.key);
-   if(row.blocked===true&&Object.keys(row).length===2){entries.push({key:row.key,blocked:true});continue;}
-   if(Object.keys(row).length!==2||!acceptable(row.translation))return [];
-   entries.push({key:row.key,translation:row.translation});
+   const nativeActions=row.nativeActions===undefined?null:cleanLocalNativeActions(row.nativeActions);
+   if(row.nativeActions!==undefined&&!nativeActions)return [];
+   const pendingNativeActions=row.pendingNativeActions===undefined?null:cleanLocalNativeActions(row.pendingNativeActions);
+   if(row.pendingNativeActions!==undefined&&!pendingNativeActions)return [];
+   const fields=2+Number(!!nativeActions)+Number(!!pendingNativeActions),metadata={...(nativeActions?{nativeActions}:{}),...(pendingNativeActions?{pendingNativeActions}:{})};
+   if(row.blocked===true&&Object.keys(row).length===fields){entries.push({key:row.key,blocked:true,...metadata});continue;}
+   if(Object.keys(row).length!==fields||!acceptable(row.translation))return [];
+   entries.push({key:row.key,translation:row.translation,...metadata});
   }
   return entries;
  }catch{return [];}
@@ -239,7 +245,7 @@ export async function learnFinishedTranslations(base,proposals,{completed,verify
   if(!allowed()||!editionAllowed(row.scope,row.source,sourceGuard))return base;
   if(!verified){report.reproofRejected++;continue;}
   if(old&&equivalentVerifiedRinseOutcome(row.source,old.translation,row.translation)){report.alreadyBound++;continue;}
-  if(old){const blocked={key,blocked:true};if(memory===base)memory=base.slice();memory[position]=blocked;report.conflictBlocked++;continue;}
+  if(old){const blocked={key,blocked:true,...(old.nativeActions?{nativeActions:old.nativeActions}:{})};if(memory===base)memory=base.slice();memory[position]=blocked;report.conflictBlocked++;continue;}
   if(memory===base)memory=base.slice();index.set(key,memory.length);memory.push(addition);report.newPairs++;
  }
  if(completeBatch&&allowed()&&typeof onReport==='function'){const oldKeys=new Set(base.map(r=>r.key));report.newPairs=memory.filter(r=>!r.blocked&&!oldKeys.has(r.key)).length;onReport(Object.freeze(report));}
@@ -257,10 +263,12 @@ function learnExactOccurrenceTranslations(base,tokens,read,{allowed=()=>true,onR
  const report={input:tokens?.length??0,eligible:0,alreadyBound:0,duplicateOrHeld:0,reproofRejected:0,capacityHeld:0,newPairs:0,conflictBlocked:0};
  if(!Array.isArray(tokens)||!allowed())return base;
  let memory=base;
- const index=new Map(base.map((r,i)=>[r.key,i])),seen=new Map(),records=[];
+ const index=new Map(base.map((r,i)=>[r.key,i])),seen=new Map(),seenNative=new Set(),records=[];
  for(const token of tokens){
   const r=read(token);if(!r||!acceptable(r.text))return base;
-  if(seen.has(r.key)&&(!contextual||seen.get(r.key)===r.text)){report.duplicateOrHeld++;continue;}seen.set(r.key,r.text);records.push(r);
+  const scoped=r.nativeAction?JSON.stringify([r.key,r.text,r.nativeAction]):null;
+  if(seen.has(r.key)&&(!contextual||seen.get(r.key)===r.text)&&(!scoped||seenNative.has(scoped))){report.duplicateOrHeld++;continue;}
+  if(scoped)seenNative.add(scoped);seen.set(r.key,r.text);records.push(r);
  }
  const live=()=>allowed()&&records.every(r=>r.current());
  if(!live())return base;
@@ -268,12 +276,20 @@ function learnExactOccurrenceTranslations(base,tokens,read,{allowed=()=>true,onR
  for(const r of records){
   if(!contextual&&!live())return base;
   const position=index.get(r.key),old=position===undefined?null:memory[position];
-  if(old?.blocked){report.duplicateOrHeld++;continue;}
-  if(old?.translation===r.text||old&&r.genericSource&&equivalentVerifiedRinseOutcome(r.genericSource,old.translation,r.text)){report.alreadyBound++;continue;}
-  if(old){
-   const blocked={key:r.key,blocked:true};if(memory===base)memory=base.slice();memory[position]=blocked;report.conflictBlocked++;continue;
+  const nativeActions=mergeLocalNativeActions(old?.nativeActions??[],contextual&&r.nativeAction?[r.nativeAction]:[]);
+  const pendingNativeActions=(old?.pendingNativeActions??[]).filter(a=>!nativeActions.some(b=>JSON.stringify(a)===JSON.stringify(b)));
+  const metadata={...(nativeActions.length?{nativeActions}:{}),...(pendingNativeActions.length?{pendingNativeActions}:{})};
+  const updatedOld=old?{key:r.key,...(old.blocked?{blocked:true}:{translation:old.translation}),...metadata}:null;
+  const changedMetadata=JSON.stringify(nativeActions)!==JSON.stringify(old?.nativeActions??[]);
+  if(old?.blocked){if(changedMetadata){if(memory===base)memory=base.slice();memory[position]=updatedOld;}report.duplicateOrHeld++;continue;}
+  if(old?.translation===r.text||old&&r.genericSource&&equivalentVerifiedRinseOutcome(r.genericSource,old.translation,r.text)){
+   if(changedMetadata&&old.translation===r.text){if(memory===base)memory=base.slice();memory[position]=updatedOld;}
+   report.alreadyBound++;continue;
   }
-  const addition={key:r.key,translation:r.text};
+  if(old){
+   const blocked={key:r.key,blocked:true,...metadata};if(memory===base)memory=base.slice();memory[position]=blocked;report.conflictBlocked++;continue;
+  }
+  const addition={key:r.key,translation:r.text,...metadata};
   if(memory===base)memory=base.slice();index.set(r.key,memory.length);memory.push(addition);report.newPairs++;
  }
  if(!live())return base;

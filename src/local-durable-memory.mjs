@@ -1,8 +1,22 @@
+import {readAutomaticMemory,serializeAutomaticMemory} from './automatic-translation-memory.mjs';
+import {readCorrections,serializeCorrections} from './translation-memory.mjs';
+import {mergeLocalNativeActions} from './local-native-action-format.mjs';
 import {portableMemoryDTO,consumePortableMemory,mergePortableMemory} from './portable-memory.mjs';
 import {consumeContextualFolderRestore} from './private-contextual-reviewed-batch.mjs';
 import {validateLocalMemoryRecycle,validateCorrectionTombstones,guardCorrectionPatch,guardLocalDraftPatch} from './local-memory-recycle.mjs';
 export const durableMemoryName='paperflow-vetted-memory-v1';
 const store='memory', key='vetted', version=1;
+// Imported backup retains all source/action metadata but does not mint a new
+// locally verified action. Existing reproof/explicit confirmation promotes it.
+function dormantNativeActions(record){
+ const dormant=r=>{if(!r?.nativeActions)return r;const {nativeActions,...base}=r;return {...base,pendingNativeActions:mergeLocalNativeActions(r.pendingNativeActions??[],nativeActions)};};
+ const data={...record.data};
+ if(data.automatic){const rows=readAutomaticMemory(data.automatic);if(rows.some(r=>r.nativeActions))data.automatic=serializeAutomaticMemory(rows.map(dormant));}
+ if(data.corrections){const rows=readCorrections(data.corrections,{contextual:'trusted-local',retainInactiveSense:true});if(rows.some(r=>r.nativeActions))data.corrections=serializeCorrections(rows.map(dormant));}
+ const recycle=record.recycle?.map(r=>['automatic','correction'].includes(r.kind)?{...r,value:dormant(r.value)}:r);
+ return {...record,data,...(recycle?{recycle}:{})};
+}
+
 const folderId=x=>typeof x==='string'&&/^[a-f0-9-]{36}$/u.test(x),sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
 function checkedFences(raw){if(raw===undefined)return [];if(!Array.isArray(raw)||!raw.every(x=>folderId(x.folderId)&&Number.isSafeInteger(x.floor)&&x.floor>=1&&sha(x.beforeDigest))||new Set(raw.map(x=>x.folderId)).size!==raw.length)throw Error('Invalid recycle backup fence');return raw.map(({folderId,floor,beforeDigest})=>({folderId,floor,beforeDigest}));}
 
@@ -101,7 +115,8 @@ export function createDurableMemory({move,seed,validate}){
   }),
   exportPortable:()=>enqueue(async()=>{const r=await move();return r===undefined?null:portableMemoryDTO(checked(r));}),
   importPortable:(raw,{contextualApproval}={})=>enqueue(async()=>{
-   const incoming=consumePortableMemory(raw,contextualApproval);if(!incoming)throw new DOMException('尚未確認原文件位置譯文。','DataError');
+   const approved=consumePortableMemory(raw,contextualApproval);if(!approved)throw new DOMException('尚未確認原文件位置譯文。','DataError');
+   const incoming=dormantNativeActions(approved);
    // Async slot digest/merge preparation precedes the native synchronous CAS.
    const previous=await move(),current=previous===undefined?null:checked(previous);
    const plan=await mergePortableMemory(current,incoming);
@@ -117,7 +132,7 @@ export function createDurableMemory({move,seed,validate}){
   }),
   restoreIfEmpty:(record,{contextualApproval}={})=>enqueue(async()=>{
    if(!consumeContextualFolderRestore(record,contextualApproval))return false;
-   const candidate=checked(record);
+   const candidate=checked(dormantNativeActions(record));
    // Recycle is a local recovery store, never an external approval channel.
    if(candidate.cleared||candidate.draftsCleared||candidate.recycle?.length||candidate.recycleFences?.length||candidate.correctionTombstones?.length)return false;
    let restored=false;
