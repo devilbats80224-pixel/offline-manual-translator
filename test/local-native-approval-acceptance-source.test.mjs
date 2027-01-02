@@ -1,0 +1,27 @@
+import test from 'node:test';
+import A from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {exactSourceSHA256 as H} from '../src/bounded-source-sha.mjs';
+import {recordNativeItemOwnership,nativeLineSourceProjection,bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
+import {captureLocalNativeActionOwner} from '../src/local-native-action-source.mjs';
+import {localNativeActionKey} from '../src/local-native-action-format.mjs';
+const source='Once the etch is complete, transfer the wafers back into the cassette.';
+test('closed acceptance event only reads actual current native source and invokes existing model route with no supplied target',async()=>{
+ const s=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=s.indexOf("let nativeApprovalObservationBusy=false;"),b=s.indexOf('\n});',a)+4;
+ A.ok(a>0&&b>a);
+ const raw={items:[{str:source,dir:'ltr',transform:[10,0,0,10,30,100],width:420,height:10,hasEOL:true,fontName:'F1'}]},unit={orig:source,text:source,tr:null,boxes:[{...nativeLineSourceProjection(raw.items),noOverlay:false}]},section={p:1,label:'PDF 第 1 頁',units:[unit],view:{width:600,height:200,rotation:0,viewBox:[0,0,600,200],transform:[1,0,0,-1,0,200]}};
+ recordNativeItemOwnership(raw,section,new Map([[unit.boxes[0],[0]]]));
+ const doc={fileDigest:'a'.repeat(64),sections:[section],scannedPages:[],renderComparison(){}};
+ doc.nativeSourceItemAt=bindNativeItemOwnershipDocument(doc.sections,doc.fileDigest);const terms=new Map(),body={label:section.label,lines:[source],result:['蝕刻完成後，將晶圓移回晶圓盒。']},job={doc,sections:[body],profile:'fab',automaticScope:'fab:test'};
+ const control={dataset:{},addEventListener(name,fn){this.listener=fn;}},requestMeta=(area,context,source,reason)=>({area,context,source,reason});
+ let opt=false,calls=0;
+ const engine={translate:async(t,options)=>{calls++;A.equal(t,source);A.equal(options.provenance.source,unit);A.equal(options.provenance.area,'body');A.equal(options.provenance.context.nativePageUnits,section.units);options.nativeApprovalObservation({sourceSHA:H(t),targetSHA:H('繁中'),kind:'local-approved-native',nativeSteps:2,allowedMeaningCount:1});return '繁中';}};
+ const install=new Function('$','reviewedPairEligibilityObservationEnabled','loading','running','activeBatch','memoryPending','current','termsFor','maintenanceRenderingContext','chamberScopeFor','documentMaintenanceFor','captureLocalNativeActionOwner','localNativeActionKey','coverageRevision','ensureEngine','requestMeta',s.slice(a,b));
+ install(()=>control,()=>opt,false,false,null,false,job,()=>terms,()=>({nativePageUnits:section.units}),()=>null,()=>true,captureLocalNativeActionOwner,localNativeActionKey,()=>['current'],async()=>engine,requestMeta);
+ const event={detail:{nonce:'actual-source',page:1,ordinal:0}};
+ await control.listener(event);A.equal(calls,0);A.equal(control.dataset.nativeApprovalObservation,undefined);
+ opt=true;await control.listener({detail:{...event.detail,target:'偽造'}});A.equal(calls,0);
+ await control.listener({detail:{...event.detail,ordinal:1}});A.equal(calls,0);A.equal(JSON.parse(control.dataset.nativeApprovalObservation).state,'not-admitted');
+ await control.listener(event);A.equal(calls,1);const proof=JSON.parse(control.dataset.nativeApprovalObservation);A.equal(proof.state,'complete');A.equal(proof.sourceSHA,H(source));A.equal(proof.worker.allowedMeaningCount,1);A.ok(!JSON.stringify(proof).includes(source)&&!JSON.stringify(proof).includes('繁中'));
+ unit.orig='changed';await control.listener(event);A.equal(calls,1);A.equal(JSON.parse(control.dataset.nativeApprovalObservation).state,'not-admitted');
+});

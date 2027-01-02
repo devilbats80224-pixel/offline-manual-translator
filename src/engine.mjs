@@ -1,7 +1,8 @@
+import {exactSourceSHA256} from './bounded-source-sha.mjs';
 import {captureLocalNativeActionInventory,currentLocalNativeActionInventory,captureLocalNativeRequestScope} from './local-native-action-source.mjs';
 import {trainedMozillaNativeScope,resolveTrainedMozillaResult} from './trained-mozilla-product-authority.mjs';
 const trainedNative=typeof __TRAINED_MOZILLA_NATIVE__!=='undefined'&&__TRAINED_MOZILLA_NATIVE__;
-import {recordLocalModelRequest,recordRawFigureModelMemo,recordLocalModelBatchDispatch} from './local-model-request-observation.mjs';
+import {recordLocalModelRequest,recordRawFigureModelMemo,recordLocalModelBatchDispatch,reviewedPairEligibilityObservationEnabled} from './local-model-request-observation.mjs';
 import {prepareRawFigureWorkerCandidate,invalidateRawFigureGeneration} from './raw-figure-model-candidate.mjs';
 import {decodePackedResource,packedResources} from './packed-resource.mjs';
 import {getPrivatePortableModel,usesPrivatePortableModel} from './portable-private-model.mjs';
@@ -226,7 +227,14 @@ const session={async translateBatch(rows,opts){
  }
  if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
  if(snapshot&&(!currentLocalNativeActionInventory(snapshot)&&captureLocalNativeRequestScope(t,opts?.provenance,captureLocalNativeActionInventory())||nativeScope?.localNativeAction&&(!currentLocalNativeActionInventory(snapshot)||result?.targetRef?.kind!=='local-approved-native')))throw Error('原生核准關聯已變更或未完成。');
- return trainedNative?resolveTrainedMozillaResult(t,result,nativeScope):result;
+ const resolved=trainedNative?resolveTrainedMozillaResult(t,result,nativeScope):result;
+ if(trainedNative&&reviewedPairEligibilityObservationEnabled()&&typeof opts?.nativeApprovalObservation==='function'){
+  const ref=result?.targetRef,proof=result?.nativeActionProof;
+  // Closed hashes/counts from the actual decoder result, never raw source or target.
+  const observed={sourceSHA:exactSourceSHA256(t),targetSHA:exactSourceSHA256(resolved),kind:ref?.kind==='local-approved-native'?'local-approved-native':result?.exactNativeAction===true?'release-approved-native':result?.provisional===true?'provisional':'unknown',nativeSteps:Number.isSafeInteger(result?.nativeSteps)?result.nativeSteps:null,...(ref?.kind==='local-approved-native'?{ownerKey:ref.ownerKey,revision:ref.revision,sourceTokenSHA:proof?.sourceTokenSHA,targetTokenSHA:proof?.targetTokenSHA,sourceTokens:proof?.sourceTokens,targetTokens:proof?.targetTokens,allowedMeaningCount:proof?.allowedMeaningCount}:{}),transport:localFallback?'local-fallback':'worker'};
+  opts.nativeApprovalObservation(Object.freeze(observed));
+ }
+ return resolved;
 }};
  async function open(progress){
   await prepare(progress);

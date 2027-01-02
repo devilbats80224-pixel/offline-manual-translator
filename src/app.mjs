@@ -1,3 +1,4 @@
+import {localNativeActionKey} from './local-native-action-format.mjs';
 import {configureLocalNativeActionInventory,captureLocalNativeActionOwner} from './local-native-action-source.mjs';
 import {tagImagePipelineFailure,readImagePipelineFailure} from './ocr-first-failure.mjs';
 import {readProtectedNativePreparedArtifact} from './protected-native-prepared-artifact.mjs';
@@ -45,7 +46,7 @@ import {retainedNativePreviewDiagnostic} from './native-retained-preview.mjs';
 import {bindNativeParagraphPhysicalReading,nativeParagraphPhysicalReadingCurrent,readReviewedNativeParagraphAdaptiveOwner} from './native-paragraph-physical-runtime.mjs';
 import {stickyHeldConfirmationCurrent,takeHeldConfirmationRecord,takeOwnerContinuationRecord} from './ocr-coverage.mjs';
 import {atomicPrimaryHostStage,atomicPrimaryHostRasterEvidence,atomicPrimaryHostPreviewPhases} from './pdf-native-atomic-primary-wire.mjs';
-import {requestMeta,recordReviewedPairEligibility} from './local-model-request-observation.mjs';
+import {requestMeta,recordReviewedPairEligibility,reviewedPairEligibilityObservationEnabled} from './local-model-request-observation.mjs';
 import {readAdaptivePlacementObservation,readAdaptiveGroupPlacementObservation} from './pdf-adaptive-paragraph-carrier.mjs';
 import {readOrdinaryFastPagePlacementObservation} from './ordinary-rendered-page-preview.mjs';
 import {localBodyFailureProbe,recordCommittedLocalBodyFailures} from './local-body-failure-observation.mjs';
@@ -4658,6 +4659,36 @@ $('progress').addEventListener('paperflow-native-selected-main-observe',e=>{
  try{const v=e.detail;if(!v||Object.keys(v).sort().join('|')!=='edition|page'||typeof v.edition!=='string'||!(/^[a-f0-9]{64}$/u.test(v.edition)))return;const result=readSelectedNativeMainObservation(current,v.edition,v.page);if(result)target.dataset.nativeSelectedMainObservation=JSON.stringify(result);}catch{}
 });
 $('progress').addEventListener('paperflow-association-terminal-observe',()=>updateAssociationBatchTerminal(current));
+// Opt-in local acceptance observer only. It exercises the same model
+// request route for a genuine loaded native source when normal approved
+// display reuse would deliberately skip inference. It cannot supply a
+// target, mutate association data, or export source/target prose.
+let nativeApprovalObservationBusy=false;
+$('progress').addEventListener('paperflow-native-approval-observe',async event=>{
+ if(!reviewedPairEligibilityObservationEnabled())return;
+ const detail=event.detail,j=current,doc=j?.doc,page=detail?.page,ordinal=detail?.ordinal,nonce=detail?.nonce;
+ if(!detail||Object.keys(detail).sort().join(',')!=='nonce,ordinal,page'||typeof nonce!=='string'||!/^[-a-zA-Z0-9]{1,80}$/u.test(nonce)||!Number.isSafeInteger(page)||page<1||!Number.isSafeInteger(ordinal)||ordinal<0)return;
+ const refused=code=>{$('progress').dataset.nativeApprovalObservation=JSON.stringify({nonce,state:'not-admitted',code});};
+ if(nativeApprovalObservationBusy||loading||running||activeBatch||memoryPending)return refused('busy');
+ if(!doc?.renderComparison)return refused('native-document-required');
+ const section=doc.sections[page-1],unit=section?.units[ordinal],source=unit?.orig,body=j.sections.find(s=>s.label===section?.label);
+ if(typeof source!=='string'||!body||body.lines[ordinal]!==source||unit.text!==source)return refused('current-source-owner-required');
+ const terms=termsFor(j),context=maintenanceRenderingContext(doc,page-1,chamberScopeFor(j),documentMaintenanceFor(doc),j.cassetteFeedContext,j.automaticScope);context.nativeActiveTerms=terms;
+ const candidate=()=>captureLocalNativeActionOwner({doc,page,ordinals:[ordinal],source,profile:j.profile,terms});
+ const owner=candidate(),ownerKey=localNativeActionKey(owner),revision=coverageRevision(j);
+ if(!ownerKey||!revision)return refused('native-owner-proof-held');
+ const currentOwner=()=>current===j&&j.doc===doc&&doc.sections[page-1]===section&&section.units[ordinal]===unit&&j.sections.includes(body)&&unit.text===source&&unit.orig===source&&body.lines[ordinal]===source&&localNativeActionKey(candidate())===ownerKey&&JSON.stringify(coverageRevision(j))===JSON.stringify(revision);
+ const publish=result=>{$('progress').dataset.nativeApprovalObservation=JSON.stringify({nonce,edition:owner.edition,page,ordinal,sourceSHA:owner.sourceSHA,ownerKey,...result});};
+ nativeApprovalObservationBusy=true;publish({state:'running'});try{
+  const engine=await ensureEngine();if(!currentOwner())return publish({state:'stale'});
+  let observed=null;await engine.translate(source,{provenance:requestMeta('body',context,unit,'primary'),nativeApprovalObservation:r=>{observed=r;}});
+  if(!currentOwner())return publish({state:'stale'});
+  if(!observed||observed.sourceSHA!==owner.sourceSHA)return publish({state:'unobserved'});
+  publish({state:'complete',worker:observed});
+ }catch(error){publish({state:currentOwner()?'held':'stale',code:error?.code==='MOZILLA_NATIVE_SOURCE_HELD'?'native-source-held':error?.name==='AbortError'?'aborted':'error'});}
+ finally{nativeApprovalObservationBusy=false;}
+});
+
 // Office preview is independent of the PDF preview/export generation. A
 // local OOXML DOM view is available as soon as a document is loaded and
 // tracks the exact editable text nodes while translated units commit.
