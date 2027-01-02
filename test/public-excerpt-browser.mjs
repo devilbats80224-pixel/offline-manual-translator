@@ -90,17 +90,20 @@ try{
   return publicQueueSnapshot();
  }
  await choose(published);
- const firstQueue=await waitPublicQueue('公開短段自動查證');
- assert.ok(await page.evaluate(k=>Boolean(localStorage.getItem(k)),key),'expected independent reference readback: '+JSON.stringify({firstQueue,requests,blocked}));
- assert.deepEqual(requests,[{query:phrase,method:'GET',body:null,referer:undefined}]);
- const records=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
- assert.ok(records.some(r=>r.matches.includes('graphite electrode')));
- assert.ok(!JSON.stringify(records).includes(phrase));
+ // R17 actual local model already translated this entire source correctly;
+ // the user requires no lookup when all local knowledge suffices. Do not
+ // treat arbitrary Chinese text as success: bind the exact full meaning.
+ await page.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'&&document.querySelector('#stop').disabled,null,{timeout:0});
+ const graphiteTarget='檢查氧化物蝕刻腔室內的石墨電極。';
+ assert.deepEqual(await page.locator('#results pre[data-side=source]').allTextContents(),[phrase]);
+ assert.deepEqual(await page.locator('#results pre[data-side=translation]').allTextContents(),[graphiteTarget]);
+ assert.deepEqual(requests,[],'complete exact local reading needs no public bibliography');
+ assert.deepEqual(blocked,[]);
+ assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null,'no online evidence fabricated');
  await page.reload({timeout:90000});
- assert.match(await page.locator('#public-excerpt-results').textContent(),/graphite electrode/u);
  await choose(privateCopy);
  await page.locator('.doc-tab[data-stage=ready]').waitFor({timeout:65000});
- assert.equal(requests.length,1,'selecting the same filename with a changed, unverified document must not query');
+ assert.equal(requests.length,0,'selecting the same filename with a changed, unverified document must not query');
  await page.reload({timeout:90000});
  await choose(novelPublished);
  const termQueue=await waitPublicQueue('公開新術語查證');
