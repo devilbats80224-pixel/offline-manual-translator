@@ -246,6 +246,7 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
    let section=noteSection(page,photo.reviewedCount,rows);
    if(photo.sourcePhotoRedCallouts&&!rows.length){section.lines[0]='本頁無可確認的獨立待譯圖字。';section.result[0]='原始設備照片、紅框和箭頭完整保留。';}
    if(photo.sourcePhotoDistantBackgroundOnly&&!rows.length)section.result[0]='已沿用既有辨識，未確認的圖形來源保留原圖。';
+   if(photo.sourceNativeTextAndEquipmentPhotosOnly&&!rows.length)section.result[0]='本頁僅有原生文字與設備照片，無須另行翻譯的圖中文字。';
    section=correctReviewedCameraLiteralReading(section,photo)??section;
    const stamp=JSON.stringify(section);let valid=true;const live=()=>{try{return valid=valid&&stable()&&photo.current()&&JSON.stringify(section)===stamp&&rows.every(r=>!overridden(r.source));}catch{return valid=false;}};
    if(!live())return null;sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),rows:Object.freeze(rows.map(r=>Object.freeze({...r,literal:true}))),reviewedCount:photo.reviewedCount,live});
