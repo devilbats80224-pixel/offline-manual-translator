@@ -9,15 +9,14 @@ import {hasReviewedVectorWordmark,reviewedVectorWordmarkReadingCurrent} from '..
 // not a fabricated vector proof or a claim about original pixels.
 const edition='6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7';
 const source=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
-const segment=source.slice(source.indexOf('        let wordmarkReplaced=false;'),source.indexOf('          if(claims&&current()){',source.indexOf('        let wordmarkReplaced=false;')));
+const segment=source.slice(source.indexOf('        let wordmarkReplaced=false;'),source.indexOf('        if(backgroundOrdinaryVisual&&direct&&!explicitSave&&originalPage.rotate===0&&sourcePlaneInputCurrent()){',source.indexOf('        let wordmarkReplaced=false;')));
 function run({background=false,ordinary=true,direct=true,save=false,base=false,live=true,page=4,verified=true,targetChanged=false,unresolved=false,duplicate=false}={}){
  const layout=[],nativeRegion={protectedPaint:[]},committedCaptions=[],adaptivePreviewGuards=[],calls=[];
  const rect=[62,136,272,174],rows=[{source:'Foamtec International',translation:'豐美國際'},{source:'Wilshire Contamination Control Division',translation:'Wilshire 污染管制部'}],s={p:page},originalPage={rotate:0,pageNumber:page};
  const notes={lines:[...rows.map(r=>r.source),...(duplicate?[rows[0].source]:[])],result:[targetChanged?'其他譯文':rows[0].translation,rows[1].translation],unresolved:[unresolved,false]};
  const env={adaptiveGuardNames:new WeakMap(),notes,reviewedVectorWordmarkReadingCurrent,backgroundOrdinaryVisual:background,direct,explicitSave:save,basePreviewOnly:base,artworkControl:{nativeOrdinaryVisualDraftOverlay:ordinary},originalPage,sourcePlaneInputCurrent:()=>live,pendingCurrent:()=>live,artwork:{stopped:()=>false},localPhotoLabels:{pages:[]},exactEdition:edition,s,hasReviewedVectorWordmark,prepareReviewedVectorWordmarkCaption:async args=>{calls.push(args);return verified?{current:args.current,commit:()=>true,captionBox:rect,rows}:null;},uploadBytes:new Uint8Array([1]),opList:{},readOriginalRaw:async()=>({items:[]}),pdfjs:{OPS:{}},canvasViewport:{rotation:0,convertToPdfPoint:(x,y)=>[x,1200-y]},directCanvases:[{},{}],target:{},document:{createElement:()=>({})},readOriginalAnnotations:async()=>[],nativeRegion,committedCaptions,layout,adaptivePreviewGuards,adaptiveNote:()=>{}};
- // The terminating source boundary is inside the existing background
- // photo-label block; close its opening brace to evaluate exact dispatch.
- const invoke=new Function(...Object.keys(env),'return (async()=>{'+segment+'} return wordmarkReplaced;})()');
+ // The exact vector-owner dispatch ends before the distinct background raster-owner block.
+ const invoke=new Function(...Object.keys(env),'return (async()=>{'+segment+' return wordmarkReplaced;})()');
  return invoke(...Object.values(env)).then(done=>({done,calls,layout,nativeRegion,committedCaptions,adaptivePreviewGuards,rect,notes}));
 }
 test('current mounted ordinary page receives the same strict exact vector wordmark paint admission as background',async()=>{

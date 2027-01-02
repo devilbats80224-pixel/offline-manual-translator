@@ -71,25 +71,29 @@ test('both retained preview owners reject prior hard halo, display, graphics and
 });
 
 test('real adaptive layout loop refuses exterior drift occurring during next owner preparation before merge',async()=>{
+ const {isCurrentFo13SeparateFigureLabelOwner}=await import('../src/current-fo13-figure-source.mjs');
  const {readFile}=await import('node:fs/promises'),code=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
  const begin=code.indexOf('          const acceptedAdaptive=[];'),end=code.indexOf("          if(acceptedAdaptive.length){adaptiveNote('adaptive-owner-accepted');const terminal=",begin);assert.ok(begin>=0&&end>begin);
  const priorDeclaration=code.match(/const priorVectorOwners=\[\];/u)?.[0];assert.ok(priorDeclaration);
- const run=Object.getPrototypeOf(async function(){}).constructor('state','readCurrentBodyOnlyPreview','closeAdaptivePreviewSourceSession','deferOrdinaryOptionalNativeFallback',`
+ const arrowOwner=code.match(/const requiresSeparateArrowRows=ordinal=>[^;]+;/u)?.[0];assert.ok(arrowOwner);
+ const run=Object.getPrototypeOf(async function(){}).constructor('state','readCurrentBodyOnlyPreview','closeAdaptivePreviewSourceSession','deferOrdinaryOptionalNativeFallback','isCurrentFo13SeparateFigureLabelOwner',`
  const {nativeRegion,adaptiveCover,artworkControl,canvasViewport,directCanvases,s,layout,overflow,sourceOwnerDocument,stampedRegions,physical}=state;
  // This scenario has neither a borrowed original reader nor a retained
  // body-only frame. Keep the actual private null-session teardown/lookup.
  const direct=true,explicitSave=false,ordinaryAdaptiveOperation=null,backgroundOrdinaryVisual=false,releaseOrdinaryAdaptiveSession=closeAdaptivePreviewSourceSession,directOriginalLease=null,uiCheckpoint=null,separatedFooterRows=new Set(),provedInlineOwners=new Set(),offeredSupplementMembers=new Set(),atomicSupplement=false,authoredInlineRouteOwns=()=>false;
  ${priorDeclaration}
+ const exactEdition='synthetic-no-figure-label';
+ ${arrowOwner}
  const publishOrdinaryProgress=async()=>{},pendingCurrent=()=>true,artwork={stopped:()=>false},retainedPreviewHardBoxes=()=>[],retainedPreviewProtectedCurrent=()=>true,adaptiveNote=()=>{},staleProcedure='stale',rejected='rejected';
  ${code.slice(begin,end)}
  return 'accepted';`);
  let merges=0,exterior=true,drift=true;
- const state={nativeRegion:{placements:[],protectedPaint:[]},stampedRegions:[],physical:q=>q,adaptiveCover:{current:()=>true,surface:'normal',rows:[{ordinal:0,source:'a',target:'甲'},{ordinal:1,source:'b',target:'乙'}]},artworkControl:{},canvasViewport:{scale:1},directCanvases:[{},{}],s:{p:1},layout:[],overflow:[]};
+ const state={nativeRegion:{placements:[],protectedPaint:[]},stampedRegions:[],physical:q=>q,adaptiveCover:{current:()=>true,surface:'normal',rows:[{ordinal:0,source:'a',target:'甲'},{ordinal:1,source:'b',target:'乙'}]},artworkControl:{},canvasViewport:{scale:1},directCanvases:[{},{}],s:{p:1,units:[{orig:'a'},{orig:'b'}]},layout:[],overflow:[]};
  const doc={prepareOrdinaryAdaptiveParagraphPreview:async({ordinal,sourceSession})=>{assert.equal(sourceSession,null);if(ordinal===1&&drift)exterior=false;return {mergeInto:async()=>{merges++;return {wholePageComposed:true,current:()=>ordinal===0?exterior:true,scopeCurrent:()=>true,pixelScopes:[[ordinal,0,ordinal+1,1]]};},previewReceipt:()=>({wholePageComposed:true,target:ordinal===0?'甲':'乙',current:()=>true,binding:{sourceLineCount:2,targetLineCount:1}})};}};
- state.sourceOwnerDocument=doc;assert.equal(await run(state,readCurrentBodyOnlyPreview,closeAdaptivePreviewSourceSession,deferOrdinaryOptionalNativeFallback),'stale');assert.equal(merges,1,'next merge cannot snapshot an already drifted ordinary plate');
+ state.sourceOwnerDocument=doc;assert.equal(await run(state,readCurrentBodyOnlyPreview,closeAdaptivePreviewSourceSession,deferOrdinaryOptionalNativeFallback,isCurrentFo13SeparateFigureLabelOwner),'stale');assert.equal(merges,1,'next merge cannot snapshot an already drifted ordinary plate');
  drift=false;exterior=true;merges=0;
  const intact={...state,nativeRegion:{placements:[],protectedPaint:[]},layout:[],overflow:[]};
- assert.equal(await run(intact,readCurrentBodyOnlyPreview,closeAdaptivePreviewSourceSession,deferOrdinaryOptionalNativeFallback),'accepted');assert.equal(merges,2,'unchanged earlier owner permits exact next merge');assert.equal(intact.nativeRegion.placements.length,2);
+ assert.equal(await run(intact,readCurrentBodyOnlyPreview,closeAdaptivePreviewSourceSession,deferOrdinaryOptionalNativeFallback,isCurrentFo13SeparateFigureLabelOwner),'accepted');assert.equal(merges,2,'unchanged earlier owner permits exact next merge');assert.equal(intact.nativeRegion.placements.length,2);
 });
 
 import {bindAdaptiveSourceOperationsFilter,bindAdaptiveAlphaPaintFilter,prepareAdaptiveSourceCrop,prepareAdaptiveSourceBaselineViewport,prepareAdaptiveAuthoredSourceFilterSession,verifyAdaptiveFullSourceExterior,prepareAdaptiveOrdinaryHostRasterPair,composeAdaptiveOpticalImage,copyAdaptiveOpticalImagePage} from '../src/pdf-native-display-replacement.mjs';

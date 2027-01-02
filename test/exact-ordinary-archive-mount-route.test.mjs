@@ -41,12 +41,14 @@ test('fresh privately captured fully positioned ordinary preview mounts before u
  // an archive scheduler bit. This is display only, not the Save reservation.
  const autoQueue={...queue,doc,complete:new Set([page])},autoInput={job,queue:autoQueue,preferred:2,allowFresh:true,includes:()=>true,current:()=>live};
  const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('function publishOrdinaryVisualCompletion('),end=app.indexOf('let sharedOrdinaryVisualRun=',start);assert.ok(start>=0&&end>start);
+ const refreshStart=app.indexOf('function refreshMountedOrdinarySnapshot('),refreshEnd=app.indexOf('function refreshPdfPreviewProgress(',refreshStart);assert.ok(refreshStart>=0&&refreshEnd>refreshStart);
  const run=new Function('job','q','readCompletedOrdinaryAutoMount','options',`let current=job,compareJob=options.foreignJob?{}:null,compareTicket=0;job.previewWasOpened=!!options.manualClosed;
  const earlyMountedArchivePresentations=new WeakMap(),ordinaryVisualCompletionStates=new WeakMap([[job,q]]),sharedOrdinaryVisualRun=null,fullSopOffline=false,syntheticPublic=false,__LITE__=false,cancelled=false,ordinarySaveHandoffPending=false,ordinarySaveWaitingJob=options.saveWaiting?job:null,activeNativeUiRenderTicket=options.nativeRender?1:null;
  const node={hidden:true,textContent:''},stage={dataset:{}},select={value:'',replaceChildren(){}},panel={hidden:true},count={dataset:{}},range={value:''};
  const $=id=>({'ordinary-visual-progress':node,'queue':{querySelectorAll:()=>[]},'pdf-compare':panel,'pdf-compare-page':select,'pdf-compare-range':range,'pdf-compare-stage':stage,'count':count,'page-step':{checked:false}}[id]);
  const retainedPreviewFirst=()=>2,retainedPreviewIncludes=()=>true,isAutomaticRetainedArchivePreview=()=>false,pdfPreviewSaveReserved=()=>!!options.save,applySplit=()=>{},ordinaryVisualTerminalSummary=()=>({}),hasSourceReviewedRaster=()=>false,previewReadyCount=()=>1,Option=class{};
  let mounted=null;const mountOrdinaryVisualCompletionFrame=async(j,p,s,live)=>{mounted={same:j===job,p,live:live()};return true;};
+ ${app.slice(refreshStart,refreshEnd)}
  ${app.slice(start,end)}
  publishOrdinaryVisualCompletion(job,q);return {mounted,selected:select.value,open:!panel.hidden};`);
  autoQueue.started=performance.now();autoQueue.peak=1;
