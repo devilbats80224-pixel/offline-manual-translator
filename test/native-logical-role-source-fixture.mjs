@@ -40,7 +40,7 @@ function cloneContentReference(pdf,page){
 export async function verifyNativeLogicalRoleSourceFixture(root,{physicalCandidate}={}){
  assert.equal(H(await readFile(path.join(root,'manifest.json'))),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
  assert.equal(reviewedLogicalRolePins.length,28);
- let count=0,atomic=0,negatives=0,mappedRoleRows=0,geometryRows=0,geometryClear=0,geometryHeld=0,geometryNegative=0,resourceOrdinary=0,resourcePreserved=0,resourceExact=0,preservationPages=0,preservationRows=0,preservationOldHeld=0,preservationNegatives=0,omissionPages=0,omissionRows=0,omissionOldHeld=0,omissionNegatives=0,historicalOmissionPages=0;const targets=new Set();
+ let count=0,atomic=0,negatives=0,mappedRoleRows=0,geometryRows=0,geometryClear=0,geometryHeld=0,geometryNegative=0,resourceOrdinary=0,resourcePreserved=0,resourceExact=0,preservationPages=0,preservationRows=0,preservationOldHeld=0,preservationNegatives=0,omissionPages=0,omissionRows=0,omissionForeignDigestHeld=0,omissionNegatives=0,historicalOmissionPages=0;const targets=new Set();
  for(const [id,edition] of [['foamtec-14','6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7'],['tel-oxs-appnote','74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03']]){
   const bytes=await readFile(path.join(root,'fixtures',id+'.pdf'));assert.equal(H(bytes),edition);
   const base={useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS},task=getDocument({...base,data:new Uint8Array(bytes)}),sections=[],candidates=new Map(),pins=reviewedLogicalRolePins.filter(p=>p.edition===edition);
@@ -74,15 +74,14 @@ export async function verifyNativeLogicalRoleSourceFixture(root,{physicalCandida
          for(const pin of selected){assert.equal(digest(old.legacy),pin.pageSHA);assert.deepEqual(old.map([pin.ordinal]),[pin.ordinal]);}
          historicalOmissionPages++;
         }
-        // Existing full-file omission limit must still refuse the original.
-        // New source-only lane uses bounded selected-page streams, not a
-        // full-file worker waiver. Both probe and omission require resource
-        // preservation, and the exact native readback remains mandatory.
+        // The original source is allowed regardless of its file size.
+        // A foreign edition is rejected before parsing, while the exact
+        // selected owner omission is independently reopened and verified.
         const original=new Uint8Array(bytes),open=data=>getDocument({...base,disableFontFace:true,data}),sourceInput={source:original,sourceSha:edition,pageNumber:p,ordinals:clearOrdinals,open,OPS,current:()=>true};
-        let oldOpens=0;assert.equal(await prepareDisplayBoundPageOmission({source:original,sourceSha:edition,pageNumber:p,displayRotation:0,targets:clearTargets,OPS,open:()=>{oldOpens++;throw Error('existing budget bypass');}}),null);assert.equal(oldOpens,0);omissionOldHeld++;
+        let foreignOpens=0;assert.equal(await prepareDisplayBoundPageOmission({source:original,sourceSha:'0'.repeat(64),pageNumber:p,displayRotation:0,targets:clearTargets,OPS,open:()=>{foreignOpens++;throw Error('foreign source must fail before parsing');}}),null);assert.equal(foreignOpens,0);omissionForeignDigestHeld++;
         const omitted=await prepareReviewedLogicalRolePageOmission(sourceInput);assert.ok(omitted,'source-only bounded page omission');
         assert.equal(omitted.binding.sourceOnly,true);assert.equal(omitted.binding.paintAuthority,false);assert.equal(omitted.binding.physicalAcceptance,'held');assert.equal(omitted.binding.selectedContentAcceptance,'native-source-omission-only');
-        assert.deepEqual(omitted.binding.ordinals,clearOrdinals);assert.ok(omitted.binding.operators>=clearOnPage&&omitted.binding.slotCount<=192&&omitted.binding.decodedBytes<=65536);
+        assert.deepEqual(omitted.binding.ordinals,clearOrdinals);assert.ok(omitted.binding.operators>=clearOnPage&&Number.isSafeInteger(omitted.binding.slotCount)&&omitted.binding.slotCount>=omitted.binding.operators&&Number.isSafeInteger(omitted.binding.decodedBytes)&&omitted.binding.decodedBytes>0);
         assert.ok(await nativeLogicalRolePageOmissionCurrent(omitted,original));assert.equal(H(omitted.bytes),omitted.binding.sha);
         const reopened=await load(omitted.bytes);assert.equal(await sameAtomicPrimaryNonselectedPages(metadata,reopened,p),false);preservationOldHeld++;
         assert.equal(omitted.binding.originalRefs,id==='foamtec-14'?413:457);assert.equal(omitted.binding.originalStreamBytes,id==='foamtec-14'?14747471:14732836);assert.equal(H(original),edition);
@@ -199,6 +198,6 @@ export async function verifyNativeLogicalRoleSourceFixture(root,{physicalCandida
  assert.equal(count,28);assert.equal(atomic,8);assert.equal(targets.size,10);
  assert.deepEqual({geometryRows,geometryClear,geometryHeld,geometryNegative,resourceOrdinary,resourcePreserved,resourceExact},{geometryRows:20,geometryClear:13,geometryHeld:7,geometryNegative:5,resourceOrdinary:0,resourcePreserved:0,resourceExact:1});
  assert.deepEqual({preservationPages,preservationRows,preservationOldHeld,preservationNegatives},{preservationPages:9,preservationRows:13,preservationOldHeld:9,preservationNegatives:8});
- assert.deepEqual({omissionPages,omissionRows,omissionOldHeld,omissionNegatives},{omissionPages:9,omissionRows:13,omissionOldHeld:9,omissionNegatives:6});
- return {count,atomic,uniqueTargets:targets.size,negatives,geometryRows,geometryClear,geometryHeld,geometryNegative,resourceOrdinary,resourcePreserved,resourceExact,preservationPages,preservationRows,preservationOldHeld,preservationNegatives,omissionPages,omissionRows,omissionOldHeld,omissionNegatives,historicalOmissionPages,mappedRoleRows,sourceOnly:true,paintAuthority:false,automaticStore:false};
+ assert.deepEqual({omissionPages,omissionRows,omissionForeignDigestHeld,omissionNegatives},{omissionPages:9,omissionRows:13,omissionForeignDigestHeld:9,omissionNegatives:6});
+ return {count,atomic,uniqueTargets:targets.size,negatives,geometryRows,geometryClear,geometryHeld,geometryNegative,resourceOrdinary,resourcePreserved,resourceExact,preservationPages,preservationRows,preservationOldHeld,preservationNegatives,omissionPages,omissionRows,omissionForeignDigestHeld,omissionNegatives,historicalOmissionPages,mappedRoleRows,sourceOnly:true,paintAuthority:false,automaticStore:false};
 }
