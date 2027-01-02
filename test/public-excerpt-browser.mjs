@@ -81,7 +81,11 @@ try{
  async function waitPublicQueue(label){
   await page.waitForFunction(()=>{const s=document.querySelector('.doc-tab')?.dataset.stage;return ['ready','error','held'].includes(s)&&document.querySelector('#stop').disabled;},null,{timeout:0});
   const admitted=await publicQueueSnapshot();assert.equal(admitted.stage,'ready',label+' document did not settle ready');
-  assert.ok(admitted.state&&admitted.status,label+' actual failed source did not enter bibliography: '+JSON.stringify({admitted,requests,blocked}));
+  if(!admitted.state||!admitted.status){
+   const actual=await page.evaluate(()=>[...document.querySelectorAll('#results pre[data-side]')].map(n=>({side:n.dataset.side,text:n.textContent??''})));
+   const ownerObservations=actual.map(r=>({side:r.side,readingSHA:createHash('sha256').update(r.text).digest('hex'),length:r.text.length,hasChinese:/\p{Script=Han}/u.test(r.text),equalsFixtureSource:r.text.trim()===phrase}));
+   assert.fail(label+' actual failed source did not enter bibliography: '+JSON.stringify({admitted,ownerObservations,requestCount:requests.length,blockedCount:blocked.length}));
+  }
   await page.waitForFunction(()=>{const q=document.querySelector('#public-excerpt-status');return q?.dataset.researchState==='idle'&&q.dataset.pending==='0';},null,{timeout:0});
   return publicQueueSnapshot();
  }

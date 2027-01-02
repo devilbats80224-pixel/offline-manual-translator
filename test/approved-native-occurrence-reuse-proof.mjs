@@ -14,7 +14,7 @@ export function assertApprovedNativeOccurrenceReuse({before,after,priorEdition,e
   assert.ok(prior.every(a=>next.some(b=>localNativeActionKey(a)===localNativeActionKey(b))),'existing native owner removed or rewritten');
   for(const action of next.filter(a=>!prior.some(b=>localNativeActionKey(a)===localNativeActionKey(b)))){
    const rule=expected.find(x=>row.key===x.key&&action.sourceSHA===x.sourceSHA&&action.profile===x.profile&&action.page===x.page&&action.role===x.role&&JSON.stringify(action.ordinals)===JSON.stringify(x.ordinals));
-   assert.ok(rule&&action.edition===edition,'unrelated native owner was added to existing approved memory');
+   assert.ok(rule&&action.edition===edition,'unrelated native owner was added to existing approved memory: '+JSON.stringify({actual:{key:row.key,sourceSHA:action.sourceSHA,ownerSHA:action.ownerSHA,termsSHA:action.termsSHA,page:action.page,profile:action.profile,role:action.role,ordinals:action.ordinals,editionMatches:action.edition===edition},expected:expected.filter(x=>x.key===row.key)}));
    const original=prior.filter(a=>a.edition===priorEdition&&a.sourceSHA===action.sourceSHA&&a.profile===action.profile&&a.page===action.page&&a.role===action.role&&JSON.stringify(a.ordinals)===JSON.stringify(action.ordinals));
    if(original.length){assert.equal(original.length,1);assert.equal(action.ownerSHA,original[0].ownerSHA);assert.equal(action.termsSHA,original[0].termsSHA);}
    assert.ok(!delta.some(d=>d.key===row.key&&JSON.stringify(d.action.ordinals)===JSON.stringify(action.ordinals)),'duplicate exact current owner');

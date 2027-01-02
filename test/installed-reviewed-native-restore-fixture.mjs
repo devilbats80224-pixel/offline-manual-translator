@@ -35,7 +35,11 @@ export async function verifyInstalledReviewedNativeRestore({app,doc,source,page,
  const input={prior,terms,context,sourceProof:proof,revision,readRevision:()=>revision,current:()=>true,blocked:()=>false,overrides:[],technical:await tech.preparePublicTechnicalPhrasePage(doc,s,{terms}),seeds:new Map()};
  const current=await run(job,s,input);assert.ok(current);
  const singleton=current.readings.filter(q=>q.group.role==='native-reviewed-singleton');
- assert.deepEqual(singleton.map(q=>q.group.members[0].ordinal).sort((a,b)=>a-b),expected.slice().sort((a,b)=>a-b),'current exact reviewed singleton(s) must precede retained per-line drafts');
+ const actualOrdinals=singleton.map(q=>q.group.members[0].ordinal).sort((a,b)=>a-b),expectedOrdinals=expected.slice().sort((a,b)=>a-b);
+ if(JSON.stringify(actualOrdinals)!==JSON.stringify(expectedOrdinals)){
+  console.log(JSON.stringify({stage:'installed-reviewed-native-singleton-first-mismatch',page,edition,expected:expectedOrdinals.map(ordinal=>({ordinal,sourceSHA:H(s.units[ordinal].orig)})),actual:current.readings.map(q=>({role:q.group.role,members:q.group.members.map(m=>({page:m.page,ordinal:m.ordinal,sourceSHA:H(sections[m.page-1].units[m.ordinal].orig)})),targetSHA:H(q.reading.text)}))}));
+ }
+ assert.deepEqual(actualOrdinals,expectedOrdinals,'current exact reviewed singleton(s) must precede retained per-line drafts');
  for(const q of singleton){assert.equal(q.reading.sourceOnly,true);assert.equal(q.reading.paintAuthority,false);assert.ok(q.current()&&semantic.commitContinuedParagraphReading(q.reading,doc,q.current));assert.ok(semantic.continuedParagraphReadingCurrent(q.reading,doc));}
  const forged=await run(job,s,{...input,prior:{...prior}});assert.equal(forged?.readings?.length,0,'copying archived result cannot supply installed custody');
  const blocked=await run(job,s,{...input,overrides:s.units.map(()=>({manual:'synthetic override'}))});assert.equal(blocked?.readings?.length,0,'owner overrides retain precedence');
