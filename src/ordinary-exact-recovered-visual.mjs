@@ -364,10 +364,12 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
      else if(!actualRawMatches)first('show-raw-mismatch');else first('show-prior-owner');
      break;
     }
-    // A logical transcript does not necessarily carry the actual source
-    // style. Only the independently resolved shifted owner can use the
-    // existing source-authored SHOW role reader below; never infer ink.
-    const needsSourceRole=!!shifted&&actual.some(r=>!r.style);
+    // A strict embedded-font transcript can lack the role of an actual
+    // ordinary renderer font. Every already authenticated current raw/SHOW
+    // owner (not just an unrelated raised baseline) can use the exact
+    // same-scene authored role reader below. It still requires real roles
+    // for each SHOW and refuses mixed/unproved ink; never infer a style.
+    const needsSourceRole=scene?.current()===true&&actual.some(r=>!r.style);
     if(!needsSourceRole){if(actual.some(r=>!r.style))return {hold:'show-style'};const inks=new Set(actual.map(r=>r.style.ink));if(inks.size!==1||!/^#[0-9a-f]{6}$/iu.test(actual[0].style.ink))return {hold:'show-style'};}
     const ids=actual.map(r=>r.i),supports=actual.map(r=>project(r.bounds,viewport));lines.push({ids,supports,pdfScope:q,ordinal:i,q:project(q,viewport),style:actual[0].style,styles:actual.map(r=>r.style),text:b.text,needsSourceRole});
    }
@@ -422,7 +424,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
   if(!rows.length){const first=held[0]?.stage,stage='retained-physical-'+first+'-held';if(isRetainedPhysicalStage(stage))note(stage);return hold('no-source-owners');}
   let actualRoles=null;
   if(protectedApprovedOccurrences){const ids=rows.flatMap(r=>r.ids).sort((a,b)=>a-b);actualRoles=await readOrdinaryWhiteRenderedShowRoles({source:sourceBytes,pageNumber:section.p,page,list,OPS,indices:ids,edition:doc.fileDigest,sourceSession,current,ordinaryAuthoredInk:true});if(!actualRoles?.current())return hold('selected-source-roles');const table=new Map(actualRoles.roles.map(r=>[r.index,r]));for(const r of rows)for(const l of r.lines){l.styles=l.ids.map(i=>table.get(i));if(l.styles.some(v=>!v))return hold('selected-source-style');l.style=l.styles[0];}for(const r of rows){r.targetInk=exactApprovedTargetInkPlan(r.lines.map(l=>l.ids.map((id,k)=>({text:trace.out.find(q=>q.i===id)?.text,ink:l.styles[k].ink}))),r.reading.text);if(!r.targetInk)return hold('selected-source-style');}}
-  const shiftedRoleProofs=[];
+  const retainedRoleProofs=[];
   for(let index=rows.length-1;index>=0;index--){
    const r=rows[index];if(!r.lines.some(l=>l.needsSourceRole))continue;
    const ids=r.ids.slice().sort((a,b)=>a-b),proof=await readOrdinaryWhiteRenderedShowRoles({source:sourceBytes,pageNumber:section.p,page,list,OPS,indices:ids,edition:doc.fileDigest,sourceSession,current:()=>current()&&scene?.current()&&ownerRaw.current()&&r.reading.current(),ordinaryAuthoredInk:true});
@@ -431,7 +433,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
     ownerHeld(r.ordinal,'show-style',r.ordinals);rows.splice(index,1);r.ids.forEach(id=>used.delete(id));r.raw.forEach(id=>allRaw.delete(id));continue;
    }
    for(const [i,l]of r.lines.entries()){l.styles=styles[i];l.style=styles[i][0];}
-   shiftedRoleProofs.push(proof);
+   retainedRoleProofs.push(proof);
   }
   if(!rows.length)return hold('no-source-owners');
   const ownerGroups=rows.flatMap(r=>r.lines.map(l=>l.ids)).sort((a,b)=>a[0]-b[0]),groups=protectedApprovedOccurrences?[ownerGroups.flat().sort((a,b)=>a-b)]:ownerGroups,hashes=scene?ordinarySelectedShowHashes(scene,{page,list,OPS,groups}):reviewedSingletonSelectedRawSHAs(list,OPS,groups);
@@ -449,7 +451,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
   // may be resolved in an overlapping nontext authored mark.
   const fringeHard=nonNativeHard.concat(geometry.filter(r=>r.kind==='vector').map(r=>project(r.scope,viewport)));
   const W=before.width,H=before.height,old=before.getContext('2d').getImageData(0,0,W,H),prior=host.getImageData(0,0,W,H),make=(w,h)=>{const c=createCanvas(w,h);if(!c||c===before||c===host.canvas||made.includes(c)||c.width!==w||c.height!==h)throw Error('canvas');made.push(c);return c;};let active=true;
-  const live=()=>{try{return active=active&&current()&&ownerRaw.current()&&opCurrent()&&protectedGeometry.current()&&(scene?scene.current()&&(!protectedApprovedOccurrences||actualRoles?.current())&&shiftedRoleProofs.every(p=>p.current()):JSON.stringify(raw.items)===stamp)&&rows.every(r=>r.reading.current());}catch{return active=false;}};
+  const live=()=>{try{return active=active&&current()&&ownerRaw.current()&&opCurrent()&&protectedGeometry.current()&&(scene?scene.current()&&(!protectedApprovedOccurrences||actualRoles?.current())&&retainedRoleProofs.every(p=>p.current()):JSON.stringify(raw.items)===stamp)&&rows.every(r=>r.reading.current());}catch{return active=false;}};
   // One shared selected-only clean plane at the exact retained display
   // viewport (zero original redraws). Offset crops can change raster
   // sampling and therefore cannot certify unchanged foreign pixels.
