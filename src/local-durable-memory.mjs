@@ -97,9 +97,14 @@ export function createDurableMemory({move,seed,validate}){
      if(current.revision!==state.revision)throw Error('Memory changed in another tab');
      if(expected!==null&&(!expected||typeof expected!=='object'||Object.keys(expected).some(k=>!Object.hasOwn(current.data,k)||current.data[k]!==expected[k])))throw Error('Memory payload changed in another tab');
      const next={...current,revision:current.revision+1,cleared:false,data:validate({...current.data,...patch})};
-     if(typeof onOwnAutomaticReadback==='function'&&Object.keys(patch).length===1&&typeof patch.automatic==='string'&&next.data.automatic===patch.automatic&&
-       expected&&['automatic','corrections','glossary'].every(k=>Object.hasOwn(expected,k)&&typeof expected[k]==='string'&&expected[k]===current.data[k])&&expected.automatic!==patch.automatic)
-      ownAutomatic=Object.freeze({beforeAutomatic:expected.automatic,afterAutomatic:patch.automatic,beforeRevision:current.revision,afterRevision:next.revision});
+     if(typeof onOwnAutomaticReadback==='function'&&Object.keys(patch).length===1&&typeof patch.automatic==='string'&&
+       expected&&['automatic','corrections','glossary'].every(k=>Object.hasOwn(expected,k)&&typeof expected[k]==='string'&&expected[k]===current.data[k])&&expected.automatic!==next.data.automatic){
+      // A guarded own write can deterministically retire a historical
+      // key/target during validation. Only the canonical automatic reader
+      // may alter the proposed bytes; arbitrary validator changes are not proof.
+      const exact=next.data.automatic===patch.automatic,canonical=()=>{const rows=readAutomaticMemory(patch.automatic,{auditHistoricalShape:true});return serializeAutomaticMemory(rows)===patch.automatic&&serializeAutomaticMemory(readAutomaticMemory(patch.automatic))===next.data.automatic;};
+      if(exact||canonical())ownAutomatic=Object.freeze({beforeAutomatic:expected.automatic,proposedAutomatic:patch.automatic,afterAutomatic:next.data.automatic,beforeRevision:current.revision,afterRevision:next.revision});
+     }
      return next;
     });
     const candidate=checked(committed),readback=await read(candidate);

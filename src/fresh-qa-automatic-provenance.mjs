@@ -1,4 +1,5 @@
 import {readOwnAutomaticMemoryReadback} from './local-durable-memory.mjs';
+import {readAutomaticMemory,serializeAutomaticMemory} from './automatic-translation-memory.mjs';
 // Test-only authority for existing automatic-memory CAS outputs. Ordinary
 // product readers never use this ledger unless the exact fresh canonical QA
 // hook attests the selected job. No stored/imported proof can mint a row.
@@ -29,7 +30,7 @@ export function createFreshQaAutomaticProvenance({bundled,serialize}={}){
     try{
      diagnostic.ownReadbacks++;if(closed)return failure('commit-duplicate');closed=true;
      const own=readOwnAutomaticMemoryReadback(receipt);
-     if(!own)return failure('commit-receipt-missing');if(own.beforeAutomatic!==expectedBytes)return failure('commit-expected-base-mismatch');if(own.afterRevision!==own.beforeRevision+1)return failure('commit-revision-mismatch');if(!current(base,authorized))return failure('commit-base-no-longer-current');if(!Array.isArray(next)||serialize(next)!==own.afterAutomatic)return failure('commit-readback-bytes-mismatch');
+     if(!own)return failure('commit-receipt-missing');if(own.beforeAutomatic!==expectedBytes)return failure('commit-expected-base-mismatch');if(own.afterRevision!==own.beforeRevision+1)return failure('commit-revision-mismatch');if(!current(base,authorized))return failure('commit-base-no-longer-current');if(!Array.isArray(next)||serialize(next)!==own.proposedAutomatic)return failure('commit-readback-bytes-mismatch');
      const oldByKey=new Map(base.map(r=>[r.key,r])),nextByKey=new Map(next.map(r=>[r.key,r]));
      if(nextByKey.size!==next.length||base.some(r=>!nextByKey.has(r.key)))return failure('commit-duplicate-or-removed-key');
      for(const r of next){
@@ -40,7 +41,13 @@ export function createFreshQaAutomaticProvenance({bundled,serialize}={}){
       if(!positive(r)||old&&(old.blocked||old.translation!==r.translation))return failure('commit-changed-or-unapproved-target');
      }
      if(!current(base,authorized))return failure('commit-base-no-longer-current');
-     ledgerBytes=own.afterAutomatic;stamps=stampsFor(next);diagnostic.committed++;return true;
+     const durable=own.afterAutomatic===own.proposedAutomatic?next:readAutomaticMemory(own.proposedAutomatic);
+     const durableStamps=stampsFor(durable);
+     if(serialize(durable)!==own.afterAutomatic||base.some(r=>!durableStamps.has(r.key)))return failure('commit-readback-bytes-mismatch');
+     // Only the actual canonical durable rows can be admitted to later
+     // stages. Historical values retired during validation never become
+     // positive QA authority; original source observations were checked above.
+     ledgerBytes=own.afterAutomatic;stamps=durableStamps;diagnostic.committed++;return true;
     }catch{return failure('commit-error');}
    }
   });

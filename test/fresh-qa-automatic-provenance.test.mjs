@@ -90,3 +90,32 @@ test('QA-only diagnostics report the first exact closed stage/refusal and counts
  const q=make(),nextStage=q.stage(base,true);nextStage.observe(row);assert.equal((await commit(await fixture(base),nextStage,base,next,{allowed:()=>false})).receipt,null);
  assert.equal(q.diagnostics().firstRefusal,'writer-precondition-held');assert.equal(q.diagnostics().ownReadbacks,0);
 });
+
+test('own guarded CAS canonical retirement is durable even when validated automatic bytes differ from proposal; obsolete meaning never becomes active and next exact stage rebases',async()=>{
+ const {execFileSync}=await import('node:child_process');
+ const {readAutomaticMemory,serializeAutomaticMemory}=await import('../src/automatic-translation-memory.mjs');
+ const {exactSourceSHA256}=await import('../src/bounded-source-sha.mjs');
+ const retired=JSON.parse(await readFile(new URL('../src/retired-bundled-contextual-memory-keys.json',import.meta.url),'utf8'));
+ const historic=JSON.parse(execFileSync('git',['cat-file','blob','54e4aa1111dae62038bc94b4136d5dc12a6b8774']));
+ const x=historic.rows.find(r=>retired.rows.some(t=>t.key===r.key&&t.targetSHA===r.targetSHA));
+ assert.ok(x&&exactSourceSHA256(x.translation)===x.targetSHA);
+ const nativeAction={schema:'local-native-approved-owner-v1',edition:x.edition,page:x.page,profile:'fab',role:'body',ordinals:[x.ordinal],sourceSHA:x.sourceSHA,ownerSHA:'f'.repeat(64),termsSHA:'e'.repeat(64)};
+ const old={key:x.key,translation:x.translation,nativeActions:[nativeAction]},base=[seed],proposal=[seed,row,old];
+ const canonical=readAutomaticMemory(serializeAutomaticMemory(proposal));assert.equal(canonical.length,3);assert.equal(canonical[2].blocked,true);assert.equal('translation' in canonical[2],false);
+ let disk;const move=async update=>{if(update){const next=update(structuredClone(disk));if(next!==undefined)disk=structuredClone(next);}return structuredClone(disk);};
+ const store=createDurableMemory({move,seed:()=>({automatic:serialize(base),corrections:'',glossary:''}),validate:x=>({...x,automatic:serializeAutomaticMemory(readAutomaticMemory(x.automatic))})});await store.start();
+ const p=make(),stage=p.stage(base,true);stage.observe(row);stage.observe(old);
+ assert.ok((await commit(store,stage,base,proposal)).accepted);
+ assert.ok(p.current(canonical,true));assert.equal(p.current(proposal,true),false);
+ const stage2=p.stage(canonical,true),next=[...canonical,other];stage2.observe(other);assert.ok((await commit(store,stage2,canonical,next)).accepted);
+ assert.ok(p.current(next,true));assert.equal(await store.peek().then(v=>v.data.automatic),serialize(next));
+});
+
+test('arbitrary validator modification cannot mint canonical retirement own-write provenance',async()=>{
+ let disk;const move=async update=>{if(update){const next=update(structuredClone(disk));if(next!==undefined)disk=structuredClone(next);}return structuredClone(disk);};
+ const base=[seed],proposal=[seed,row],altered=[seed,other];
+ const store=createDurableMemory({move,seed:()=>({automatic:serialize(base),corrections:'',glossary:''}),validate:x=>({...x,automatic:x.automatic===serialize(proposal)?serialize(altered):x.automatic})});await store.start();
+ const p=make(),stage=p.stage(base,true);stage.observe(row);
+ assert.equal((await commit(store,stage,base,proposal)).receipt,null);
+ assert.equal(p.current(altered,true),false);assert.equal(p.current(proposal,true),false);
+});

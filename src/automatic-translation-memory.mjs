@@ -209,7 +209,7 @@ const isRetiredBundledContextualRow=r=>!!r&&!r.blocked&&typeof r.translation==='
 // native-action metadata without retaining its obsolete display reading.
 export function retireBundledHistoricalAutomaticRows(rows){
  let retired=0;const current=[];
- for(const r of rows){if(!isRetiredBundledContextualRow(r)){current.push(r);continue;}retired++;if(r.nativeActions||r.pendingNativeActions){const {translation,...metadata}=r;current.push({...metadata,blocked:true});}}
+ for(const r of rows){if(!isRetiredBundledContextualRow(r)){current.push(r);continue;}retired++;if(r.nativeActions||r.pendingNativeActions){const {key,translation,...metadata}=r;current.push({key,blocked:true,...metadata});}}
  return {rows:retired?current:rows,retired};
 }
 export function readAutomaticMemory(json,{auditHistoricalShape=false}={}){
