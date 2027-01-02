@@ -244,10 +244,10 @@ function physicalPairTermsCurrent(terms,source){
   const initial=stamp();if(initial===null)return null;let valid=true;return ()=>{try{return valid=valid&&stamp()===initial;}catch{return valid=false;}};
  }catch{return null;}
 }
-export function currentReviewedPairTargetAvailable({edition,page,source,target}={}){
+export function currentReviewedPairTargetAvailable({edition,page,source,target,freshBaseline=false}={}){
  const compiled=compileCurrentApprovedDomainSource(source,{edition,page,kind:'body'});
  if(!compiled)return true;
- return compiled.state==='approved-current-scope'&&typeof target==='string'&&target.normalize('NFC').replace(/\s/gu,'')===compiled.target.normalize('NFC').replace(/\s/gu,'');
+ return compiled.state==='approved-current-scope'&&(freshBaseline===true&&target===null||typeof target==='string'&&target.normalize('NFC').replace(/\s/gu,'')===compiled.target.normalize('NFC').replace(/\s/gu,''));
 }
 export async function lookupReviewedPairs(index,document,units,{verifyRelation,terms,verifyFallbackPolicy,observeContext=null}={}){
  try{
@@ -260,7 +260,7 @@ export async function lookupReviewedPairs(index,document,units,{verifyRelation,t
    // The active current source selects its only target *before* any historic
    // proof index is consulted. Old physical custody may reprove this current
    // target, not offer a competing legacy reading.
-   if(!currentReviewedPairTargetAvailable({edition:document.edition,page:entry.page,source:entry.source,target:entry.target})){note(entry,'current-approved-source-target-mismatch');continue;}
+   if(!currentReviewedPairTargetAvailable({edition:document.edition,page:entry.page,source:entry.source,target:entry.target,freshBaseline:true})){note(entry,'current-approved-source-target-mismatch');continue;}
    const sourceSHA=await hashSource(d,i);if(!requestCurrent())return null;if(!sourceSHA||!ix.bySource.has(sourceSHA)){note(entry,sourceSHA?'no-catalogue':'source-ineligible');continue;}
    const alternatives=ix.bySource.get(sourceSHA),matched=[],keysSeen=new Set(),contexts=new Map(),currentAliases=new Map();let conflict=false,contextMatched=false,occurrenceConsidered=false;
    const physical=r=>r.state==='approved-complete'&&ix.verifyApprovedOccurrence?r.edition===document.edition&&r.page===entry.page&&r.ordinal===entry.ordinal:!reviewedContextualLabelRoles.includes(r.role)||r.scope!==null||r.edition===document.edition&&r.page===entry.page&&r.ordinal===entry.ordinal;
@@ -322,6 +322,10 @@ export async function lookupReviewedPairs(index,document,units,{verifyRelation,t
     if(!successor?.current()||successor.priorTargetSHA!==selected.targetSHA||successor.automaticStore!==false||successor.paintAuthority!==false||!hex(successor.targetSHA)||!hex(successor.reviewEvidenceSHA)||!sourceSafe(entry.source,successor.text,selected)||await hash(successor.text)!==successor.targetSHA||!successor.current()){note(entry,'reproof-held');continue;}
     if(!requestCurrent()||!d.live())return null;target=successor.text;targetSHA=successor.targetSHA;occurrenceCurrent=successor.current;occurrenceSourceCurrent=successor.current;
    }
+   // A captured null translation is only a fresh baseline, never a target.
+   // The independently re-proved final candidate still must match the active
+   // exact approved source decision; historical alternatives stay rejected.
+   if(!currentReviewedPairTargetAvailable({edition:document.edition,page:entry.page,source:entry.source,target})){note(entry,'current-approved-source-target-mismatch');continue;}
    let valid=true;
    const current=()=>{if(!valid)return false;try{return valid=Boolean(requestCurrent()&&d.live()&&unit.tr===entry.target&&(!occurrenceCurrent||occurrenceCurrent()));}catch{return valid=false;}};
    if(!current())continue;
