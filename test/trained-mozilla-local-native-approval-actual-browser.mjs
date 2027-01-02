@@ -115,6 +115,12 @@ try{
  if(await page.locator('#utility-close').isVisible())await page.locator('#utility-close').click();
  const revoked=await readDigestState(page);assert.ok(!revoked.rows.some(r=>r.edition===editions[0]&&!r.blocked));
  const afterRevoke=await probe(page,editions[0],a.ordinal);assert.notEqual(afterRevoke.worker?.kind,'local-approved-native');assert.ok(['complete','held'].includes(afterRevoke.state));note(stage,{durableRevision:revoked.raw.revision,proof:afterRevoke});
+ stage='cross-computer-native-approval-backup';await context.close();await isolatedProfile();
+ await page.locator('#relation-open').click();await page.locator('#relation-add').click();await page.locator('#relation-edit-source').fill('Independent Local Fixture');await page.locator('#relation-edit-target').fill('獨立測試詞');await page.locator('#relation-detail form button[type=submit]').click();await page.locator('#relation-edit-source').waitFor({state:'detached'});
+ await openUtility(page,'storage');page.on('dialog',d=>d.accept());await page.locator('#portable-backup-import').setInputFiles({name:'synthetic-approval.json',mimeType:'application/json',buffer:Buffer.from(backupRaw)});
+ await page.waitForFunction(()=>document.getElementById('portable-backup-status')?.dataset.importOutcome==='merged',null,{timeout:90000});await page.locator('#utility-close').click();
+ const imported=await readDigestState(page);assert.ok(imported.raw.data.glossary.includes('獨立測試詞'));assert.ok(imported.corrections.some(r=>r.translation===newTarget&&r.nativeActions?.some(o=>o.edition===editions[0])));assert.ok(imported.automatic.some(r=>r.nativeActions?.some(o=>o.edition===editions[1])));
+ const importedA=await upload(page,one,'context-a.pdf',newTarget),importedProof=await probe(page,editions[0],importedA.ordinal),currentImport=await readDigestState(page);assertLocal(importedProof,currentImport,newTarget);assert.equal(importedProof.ownerKey,actualNew.ownerKey);assert.equal(importedProof.worker.targetTokenSHA,actualNew.worker.targetTokenSHA);note(stage,{targetSHA:importedProof.worker.targetSHA,localExistingTermRetained:true,verifiedOwnerReopened:true});
  assert.equal(outbound,0);note('actual-native-approval-acceptance-complete',{actualSHA,outbound,allStages:receipts.length});
 }catch(e){console.error(JSON.stringify({stage,actualSHA,outbound,actual:e?.name??'Error',message:e?.message?.slice(0,180)}));throw e;}
 finally{await context?.close();await browser?.close();server.closeAllConnections();server.close();}
