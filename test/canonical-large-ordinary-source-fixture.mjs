@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {beginPdfUploadIdentity,pdfDirectSourceSession,readPdfDirectOriginalLease} from '../src/pdf-preview-session.mjs';
-import {canShareAdaptiveUploadSource,readAdaptiveUploadSourcePage,createAdaptivePreviewSourceSession,closeAdaptivePreviewSourceSession} from '../src/adaptive-preview-source-session.mjs';
+import {canShareAdaptiveUploadSource,readAdaptiveUploadSourcePage,createAdaptivePreviewSourceSession,closeAdaptivePreviewSourceSession,acquireAdaptivePreviewSourcePage} from '../src/adaptive-preview-source-session.mjs';
 import {verifiedCanonicalLargeOrdinarySource} from '../src/verified-public-query.mjs';
 const [fo14,oxs]=process.argv.slice(2),fixtures=[[fo14,'6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7',[3,4,5,6,7,8]],[oxs,null,[2,3,4,5,6,7]]],result=[];
 for(const [file,expected,wanted]of fixtures){
@@ -19,7 +19,7 @@ for(const [file,expected,wanted]of fixtures){
    oldLease=lease;assert.ok(lease);assert.equal(pdf.numPages,record.pages);assert.equal(readPdfDirectOriginalLease(lease,{source,edition:'0'.repeat(64)}),null,'foreign edition never borrows an authenticated original lease');
    const sections=Array.from({length:pdf.numPages},(_,i)=>({p:i+1}));
    const r=await readAdaptiveUploadSourcePage({directLease:lease,source,edition,page:p,sections,OPS});assert.ok(r?.extracted?.section?.units?.length);const section=sections[p-1]=r.extracted.section,doc={fileDigest:edition,sections};
-   const args={doc,source,page:p,edition,open,OPS,directLease:lease,borrowedPage:r.page};assert.equal(createAdaptivePreviewSourceSession(args),null,'large source cannot enter nonordinary session');
+   const args={doc,source,page:p,edition,open,OPS,directLease:lease,borrowedPage:r.page};const strict=createAdaptivePreviewSourceSession(args);assert.ok(strict,'current source admission is not arbitrarily size limited');try{assert.ok(await acquireAdaptivePreviewSourcePage(strict,{source,page:p,edition,doc}));}finally{await closeAdaptivePreviewSourceSession(strict);}assert.equal(createAdaptivePreviewSourceSession({...args,edition:'0'.repeat(64)}),null,'unrelated edition does not gain native authority');
    const session=createAdaptivePreviewSourceSession({...args,ordinaryVisual:true});assert.ok(session,'exact live ordinary lease should not hit old size bound');await closeAdaptivePreviewSourceSession(session);rows.push({page:p,units:section.units.length,retained:r.retained});
   });
  }finally{await direct.close();}
