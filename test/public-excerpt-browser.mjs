@@ -1,3 +1,4 @@
+import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
 import {assertCurrentFixedUploadWorkflow} from './current-fixed-upload-workflow.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -21,7 +22,8 @@ const published=await fixture(phrase),privateCopy=await fixture(phrase+' Private
 const fixtureDigest=createHash('sha256').update(published).digest('hex');
 const novelQuery='defect reduction semiconductor wafer plasma etch';
 const additionalTerms=['defect analysis','defect classification','vacuum seal'];
-const novelPublished=await fixture('Plasma etch chamber: defect reduction, defect analysis, defect classification, and vacuum seal.');
+const novelPhrase='Plasma etch chamber: defect reduction, defect analysis, defect classification, and vacuum seal.';
+const novelPublished=await fixture(novelPhrase);
 const secondPhrase='Metal etch chamber: defect reduction, defect analysis, defect classification, and vacuum seal.';
 const secondPublished=await fixture(secondPhrase);
 const txz=await PDFDocument.create(),txzFont=await txz.embedFont(StandardFonts.Helvetica);
@@ -41,7 +43,17 @@ const origin='http://127.0.0.1:'+server.address().port+'/';
 let b;
 try{
  b=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.env.CHROME_PATH});
+ const requests=[],blocked=[],supplemental=[];let verifyReuse=false;
+ async function newContext(unsupportedProvider=false){
  const ctx=await b.newContext({...ios?devices['iPhone 13']:profile==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
+ // Isolate the genuine missing-provider branch from the real-model success
+ // branch. This deliberately simulates unavailable local inference, not a
+ // claim that the current model fails to translate this known public phrase.
+ if(unsupportedProvider){
+  await installFixtureTranslationReply(ctx);
+  await ctx.addInitScript(()=>{if(sessionStorage.getItem('fixture-provider-recovered'))return;globalThis.fixtureUnsupportedTranslationCalls=0;const send=Worker.prototype.postMessage;Worker.prototype.postMessage=function(m,...args){const reply=globalThis.fixtureTranslationReply(m,()=>{globalThis.fixtureUnsupportedTranslationCalls++;return 'unverified word sequence';});if(reply.handled){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:reply.value}})));return;}return send.call(this,m,...args);};});
+ }
+
  // Synthetic file only: treat its exact binary SHA as registered. This is
  // the original CI HTML; there is no replacement for the search or store.
  await ctx.addInitScript(({fixtureDigest,allowedDigest,novelDigest,secondDigest,secondAllowed,txzDigest,txzAllowed})=>{
@@ -52,7 +64,6 @@ try{
    return replacement?Uint8Array.from(replacement.match(/.{2}/g),h=>parseInt(h,16)).buffer:res;
   };
  },{fixtureDigest,allowedDigest,novelDigest,secondDigest,secondAllowed,txzDigest,txzAllowed});
- const requests=[],blocked=[],supplemental=[];let verifyReuse=false;
  await ctx.route(/^https?:/u,async r=>{
   const req=r.request(),u=new URL(req.url());
   if(req.isNavigationRequest()&&req.url()===origin)return r.continue();
@@ -75,7 +86,9 @@ try{
    known===phrase?[{DOI:'10.1234/ci-graphite',title:['Graphite electrode performance in oxide etch chambers']}]:[];
   return r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({message:{items:evidence}})});
  });
- const page=await ctx.newPage();await page.goto(origin,{timeout:90000});
+ return ctx;
+ }
+ let ctx=await newContext(),page=await ctx.newPage();await page.goto(origin,{timeout:90000});
  const choose=bytes=>page.locator('#file').setInputFiles({name:'do-not-send-name.pdf',mimeType:'application/pdf',buffer:bytes});
  const publicQueueSnapshot=()=>page.evaluate(()=>{const q=document.querySelector('#public-excerpt-status');return {state:q?.dataset.researchState??null,pending:q?.dataset.pending??null,status:q?.textContent??'',document:document.querySelector('#status')?.textContent??'',stage:document.querySelector('.doc-tab')?.dataset.stage??''};});
  async function waitPublicQueue(label){
@@ -83,7 +96,7 @@ try{
   const admitted=await publicQueueSnapshot();assert.equal(admitted.stage,'ready',label+' document did not settle ready');
   if(!admitted.state||!admitted.status){
    const actual=await page.evaluate(()=>[...document.querySelectorAll('#results pre[data-side]')].map(n=>({side:n.dataset.side,text:n.textContent??''})));
-   const ownerObservations=actual.map(r=>({side:r.side,readingSHA:createHash('sha256').update(r.text).digest('hex'),length:r.text.length,hasChinese:/\p{Script=Han}/u.test(r.text),equalsFixtureSource:r.text.trim()===phrase}));
+   const ownerObservations=actual.map(r=>({side:r.side,readingSHA:createHash('sha256').update(r.text).digest('hex'),length:r.text.length,hasChinese:/\p{Script=Han}/u.test(r.text),equalsFixtureSource:r.text.trim()===novelPhrase||r.text.trim()===phrase}));
    assert.fail(label+' actual failed source did not enter bibliography: '+JSON.stringify({admitted,ownerObservations,requestCount:requests.length,blockedCount:blocked.length}));
   }
   await page.waitForFunction(()=>{const q=document.querySelector('#public-excerpt-status');return q?.dataset.researchState==='idle'&&q.dataset.pending==='0';},null,{timeout:0});
@@ -106,7 +119,21 @@ try{
  assert.equal(requests.length,0,'selecting the same filename with a changed, unverified document must not query');
  await page.reload({timeout:90000});
  await choose(novelPublished);
- const termQueue=await waitPublicQueue('公開新術語查證');
+ await page.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'&&document.querySelector('#stop').disabled,null,{timeout:0});
+ // R18 complete real local result (exact observed source and target hashes);
+ // all four terms are correct. This branch must not create web knowledge.
+ assert.deepEqual(await page.locator('#results pre[data-side=source]').allTextContents(),[novelPhrase]);
+ assert.deepEqual(await page.locator('#results pre[data-side=translation]').allTextContents(),['電漿蝕刻腔室 減少缺陷、 缺陷分析、 缺陷分類及 真空密封。']);
+ assert.deepEqual(requests,[]);assert.deepEqual(blocked,[]);
+ assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null);
+ await ctx.close();
+ // A separate clean profile replaces ONLY the local translation transport
+ // with a deterministic unsupported response. The full real bibliography
+ // discovery, query scope, persistent evidence, and reuse paths stay intact.
+ ctx=await newContext(true);page=await ctx.newPage();await page.goto(origin,{timeout:90000});await choose(novelPublished);
+ const termQueue=await waitPublicQueue('模擬本機模型不支援：公開新術語查證');
+ assert.ok(await page.evaluate(()=>globalThis.fixtureUnsupportedTranslationCalls>0),'actual local provider unsupported path must be exercised');
+
  const terms=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)??'[]').flatMap(r=>r.learned??[]),key);
  assert.ok([['defect reduction',31283],['defect analysis',31264],['defect classification',31267],['vacuum seal',134350]].every(([en,row])=>terms.some(x=>x.en===en&&x.row===row)),'expected all four independent term references: '+JSON.stringify({termQueue,terms,requests,blocked}));
  for(const q of [novelQuery,...additionalTerms.map(x=>x+' semiconductor wafer plasma etch')]){
@@ -124,6 +151,7 @@ try{
   localStorage.setItem(key,JSON.stringify(recent));
  },{key,acceptedKey,legacyKey});
  verifyReuse=true;
+ await page.evaluate(()=>sessionStorage.setItem('fixture-provider-recovered','true'));
  await page.reload({timeout:90000});
  assert.match(await page.locator('#public-excerpt-results').textContent(),/國家教育研究院/u);
  await choose(secondPublished);
