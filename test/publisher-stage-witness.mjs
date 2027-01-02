@@ -16,6 +16,7 @@ export async function publisherDomWitness({pageNumber, targets}){
   const corroborating=strongKeys.length?source.flatMap((row,index)=>strongKeys.every(token=>row.includes(norm(token)))?[index]:[]):[];
   const matches=matched.length?matched:corroborating,unique=source.length===translation.length&&matches.length===1;
   out.push({sameNativeText:matched.length===1,sourceMatches:Math.min(99,matches.length),sourceHash:unique?await sha(source[matches[0]]):null,
+   sourceLength:unique?source[matches[0]].length:null,targetHash:unique?await sha(translation[matches[0]]):null,targetLength:unique?translation[matches[0]].length:null,
    inReading:unique&&translatedTokens.every(token=>translation[matches[0]]?.includes(norm(token))),
    readingOriginalUnchanged:unique&&translation[matches[0]]===source[matches[0]]});
  }
@@ -126,4 +127,26 @@ export function publisherBoxTextEvidence(source,target,region){
 
 export function publisherScopedPDFText(page,box){
  return page.items.filter(r=>r.x>=box[0]&&r.x<box[2]&&r.y>=box[1]&&r.y<box[3]).map(r=>r.text).join(' ');
+}
+
+// Resolve the exact current independently observed source/target hash in
+// the actual native PDF text stream. Preserve whitespace for literal role
+// validation, and derive actual target geometry instead of assuming the
+// earlier English box. No raw text is emitted by the browser witness.
+export function findPublisherNativeReading(items,digest,length,hash){
+ if(!Array.isArray(items)||!Number.isSafeInteger(length)||length<1||typeof digest!=='string'||!(/^[a-f0-9]{64}$/u.test(digest))||typeof hash!=='function')return [];
+ let text='',normalizedText='',positions=[],owners=[];
+ for(const item of items){
+  const value=String(item.text??'').normalize('NFC');if(!value.trim())continue;
+  if(text)text+=' ';
+  const start=text.length;text+=value;
+  for(let i=0;i<value.length;i++)if(!/\s/u.test(value[i])){normalizedText+=value[i];positions.push(start+i);owners.push(item);}
+ }
+ const matches=[];
+ for(let i=0;i+length<=normalizedText.length;i++)if(hash(normalizedText.slice(i,i+length))===digest){
+  const selected=[...new Set(owners.slice(i,i+length))],boxes=selected.map(x=>x.box);
+  if(boxes.some(b=>!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[0]<0||b[1]<0||b[2]>1||b[3]>1||b[0]>=b[2]||b[1]>=b[3]))continue;
+  matches.push({text:text.slice(positions[i],positions[i+length-1]+1),box:[Math.min(...boxes.map(b=>b[0])),Math.min(...boxes.map(b=>b[1])),Math.max(...boxes.map(b=>b[2])),Math.max(...boxes.map(b=>b[3]))]});
+ }
+ return matches;
 }

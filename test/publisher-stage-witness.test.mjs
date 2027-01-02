@@ -100,3 +100,16 @@ test('publisher Save refusal reports the exact closed stage and bounded page wor
   assert.doesNotMatch(JSON.stringify(publisherSaveStageWitness()),/private/);
  }finally{globalThis.document=previous;}
 });
+
+test('independent native publisher reading follows exact current hashed owner across moved and wrapped target lines',async()=>{
+ const {findPublisherNativeReading,publisherBoxTextEvidence}=await import('./publisher-stage-witness.mjs'),{createHash}=await import('node:crypto');
+ const hash=s=>createHash('sha256').update(s).digest('hex'),compact=s=>s.replace(/\s/gu,'').normalize('NFC');
+ const old='MiraWIPE Wipers HT5790S-5 (5pc)',target='高纖無塵布 HT5790S-5 (5pc)',source=[{text:old,box:[.05,.1,.4,.12]}],saved=[{text:'高纖無塵布',box:[.5,.55,.65,.58]},{text:'HT5790S-5 (5pc)',box:[.5,.59,.75,.62]}];
+ const a=findPublisherNativeReading(source,hash(compact(old)),compact(old).length,hash),b=findPublisherNativeReading(saved,hash(compact(target)),compact(target).length,hash);
+ assert.equal(a.length,1);assert.equal(b.length,1);assert.deepEqual(b[0].box,[.5,.55,.75,.62]);
+ assert.deepEqual(publisherBoxTextEvidence(a[0].text,b[0].text,{terms:['高纖無塵布'],tokens:['HT5790S-5','(5pc)'],english:['MiraWIPE Wipers']}),{withoutEnglish:true,approved:true,literals:true});
+ assert.equal(findPublisherNativeReading(saved,hash(compact(old)),compact(old).length,hash).length,0);
+ assert.equal(findPublisherNativeReading([...saved,...saved],hash(compact(target)),compact(target).length,hash).length,2);
+ assert.equal(findPublisherNativeReading([{...saved[0],box:[.5,.55,1.1,.58]},saved[1]],hash(compact(target)),compact(target).length,hash).length,0);
+ assert.equal(findPublisherNativeReading(saved.slice(0,1),hash(compact(target)),compact(target).length,hash).length,0);
+});

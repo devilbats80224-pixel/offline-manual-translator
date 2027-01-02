@@ -8,7 +8,7 @@ const emphasis={segments:[{start:0,end:2,bold:false},{start:2,end:4,bold:true},{
 const args={wire,faceSHAs,plan,emphasis,target};
 const run=(line,start,end,bold,x=.75)=>({start,end,bold,sha:H(target.slice(start,end)),x,y:plan.lines[line].y,size:10,width:10,carrier:10});
 const fixture=()=>({stage:'browser-signed-fit-proved',wire,workerSourceWire:wire,faceSHAs,sourceOnly:true,paintAuthority:false,fontAuthority:false,physicalAcceptance:'held',calls:9,pixelRuns:3,rows:[0,1,2,3].map(i=>{const start=Math.min(i*2,6),end=Math.min(start+2,6),used=end>start;return {line:i,used,scope:plan.scopes[i],start,end,sha:H(target.slice(start,end)),runs:used?[run(i,start,end,i===1)]:[]};})});
-test('actual Chromium receipt requires complete typed per-row runs and bounded positive calls',()=>{
+test('actual Chromium receipt requires complete typed per-row runs and actual positive calls',()=>{
  assert.equal(verifyReviewedCompleteGroupBrowserReceipt(fixture(),args),true);
  const missingWorker=fixture();delete missingWorker.workerSourceWire;assert.equal(verifyReviewedCompleteGroupBrowserReceipt(missingWorker,args),false);assert.equal(verifyReviewedCompleteGroupBrowserReceipt({...fixture(),workerSourceWire:{...args.wire,revision:99}},args),false);
  const partial=fixture();partial.rows[0].runs=[run(0,1,2,false)];assert.equal(verifyReviewedCompleteGroupBrowserReceipt(partial,args),false);
@@ -16,5 +16,13 @@ test('actual Chromium receipt requires complete typed per-row runs and bounded p
  const wrongRole=fixture();wrongRole.rows[0].runs[0].bold=0;assert.equal(verifyReviewedCompleteGroupBrowserReceipt(wrongRole,args),false);
  const wrongIndex=fixture();wrongIndex.rows[0].runs[0].start=NaN;assert.equal(verifyReviewedCompleteGroupBrowserReceipt(wrongIndex,args),false);
  const unused=fixture();unused.rows[3].runs=[run(3,4,6,false)];unused.pixelRuns=4;assert.equal(verifyReviewedCompleteGroupBrowserReceipt(unused,args),false);
- for(const calls of [NaN,true,0,2,Infinity,72001])assert.equal(verifyReviewedCompleteGroupBrowserReceipt({...fixture(),calls},args),false);
+ for(const calls of [NaN,true,0,2,Infinity])assert.equal(verifyReviewedCompleteGroupBrowserReceipt({...fixture(),calls},args),false);
+});
+
+test('actual available owner geometry permits varied anchors, short fonts, and complete split bold spans without arbitrary work ceilings',()=>{
+ const m=fixture();m.calls=72001;for(const row of m.rows)for(const r of row.runs){r.x=12;r.y+=1;r.size=5;}
+ const a=m.rows[1].runs[0];m.rows[1].runs=[{...a,end:3,sha:H(target.slice(2,3))},{...a,start:3,sha:H(target.slice(3,4)),x:32}];m.pixelRuns=4;
+ assert.equal(verifyReviewedCompleteGroupBrowserReceipt(m,args),true);
+ m.rows[1].runs[1].x=13;assert.equal(verifyReviewedCompleteGroupBrowserReceipt(m,args),false);
+ m.rows[1].runs[1].x=99;assert.equal(verifyReviewedCompleteGroupBrowserReceipt(m,args),false);
 });
