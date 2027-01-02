@@ -22,7 +22,7 @@ import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
 import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 import {currentRequiredReadingEquivalent} from './current-required-reading-equivalence.mjs';
-import {boundedSourceSHA256} from './bounded-source-sha.mjs';
+import {exactSourceSHA256} from './bounded-source-sha.mjs';
 const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/u.test(v);
 const pairKey=(s,t)=>s+':'+t;
 const pageKey=(e,p)=>e+':'+p;
@@ -59,7 +59,7 @@ function index(){
  }
  return compiled={pairs,origins,seeds,pairIndices,wholeByPage,inactiveOriginKeys};
 }
-function targetCurrent(p){return boundedSourceSHA256(p.translation)===p.targetSHA;}
+function targetCurrent(p){return exactSourceSHA256(p.translation)===p.targetSHA;}
 // Source-semantic revisions supersede the effective installed association,
 // not the historical actual frame evidence. The old pair remains readable
 // only to historical frame auditors, never as an active semantic candidate.
@@ -87,8 +87,8 @@ function effectivePair(p,o=null,source=null){
  }
  if(!targetCurrent(p)||origins.length!==1||!origins.some(r=>r.edition===c.edition&&r.page===c.page&&r.kind===c.kind&&r.evidenceSHA===c.priorEvidenceSHA)||
     o&&(o.edition!==c.edition||o.page!==c.page||o.kind!==c.kind||o.evidenceSHA!==c.priorEvidenceSHA)||
-    boundedSourceSHA256(c.translation)!==c.targetSHA||boundedSourceSHA256(JSON.stringify(['accepted-native-source-semantic-correction-v1',c.edition,c.page,c.kind,c.sourceSHA,c.priorTargetSHA,c.targetSHA,c.priorEvidenceSHA,c.role]))!==c.evidenceSHA||
-    source!==null&&boundedSourceSHA256(source)!==c.sourceSHA)return null;
+    exactSourceSHA256(c.translation)!==c.targetSHA||exactSourceSHA256(JSON.stringify(['accepted-native-source-semantic-correction-v1',c.edition,c.page,c.kind,c.sourceSHA,c.priorTargetSHA,c.targetSHA,c.priorEvidenceSHA,c.role]))!==c.evidenceSHA||
+    source!==null&&exactSourceSHA256(source)!==c.sourceSHA)return null;
  return Object.freeze({...p,translation:c.translation,targetSHA:c.targetSHA,semanticCorrection:c});
 }
 
@@ -98,7 +98,7 @@ function effectivePair(p,o=null,source=null){
 export function compileCurrentApprovedDomainSource(source,{edition,page,kind}={}){
  try{
   if(typeof source!=='string'||!source.trim()||!positiveIndex())return null;
-  const s=boundedSourceSHA256(source),ix=index(),kinds=['body','body-group','image'];
+  const s=exactSourceSHA256(source),ix=index(),kinds=['body','body-group','image'];
   if(hex(edition)&&Number.isSafeInteger(page)&&page>0){
    const wanted=kinds.includes(kind)?[kind]:kinds,choices=new Map();let known=false;
    for(const role of wanted){const key=pageKey(edition,page)+':'+role+':'+s,rows=ix.origins.get(key)??[];
@@ -116,7 +116,7 @@ export function hasCurrentApprovedAssociationBinding({edition,page,kind,sourceSH
  try{if(!positiveIndex()||!hex(edition)||!hex(sourceSHA)||!hex(targetSHA)||!Number.isSafeInteger(page))return false;const rows=index().origins.get(pageKey(edition,page)+':'+kind+':'+sourceSHA);if(rows?.length!==1)return false;const {p,o}=rows[0],effective=effectivePair(p,o);return !!effective&&targetCurrent(effective)&&effective.targetSHA===targetSHA;}catch{return false;}
 }
 export function readAcceptedPageAssociation({edition,page,kind,source}={}){
- const s=boundedSourceSHA256(source);if(!s||!hex(edition)||!Number.isSafeInteger(page)||!positiveIndex())return null;
+ const s=exactSourceSHA256(source);if(!s||!hex(edition)||!Number.isSafeInteger(page)||!positiveIndex())return null;
  const list=index().origins.get(pageKey(edition,page)+':'+kind+':'+s);
  if(list?.length!==1||!targetCurrent(list[0].p))return null;
  const {p:prior,o}=list[0],p=effectivePair(prior,o,source);if(!p)return null;return Object.freeze({sourceSHA:p.sourceSHA,targetSHA:p.targetSHA,translation:p.translation,evidenceSHA:p.semanticCorrection?.evidenceSHA??o.evidenceSHA,...(p.semanticCorrection?{semanticCorrection:true,priorTargetSHA:prior.targetSHA,priorEvidenceSHA:o.evidenceSHA}:{}),edition,page,kind,paintAuthority:false,saveAuthority:false,automaticStore:false});
@@ -126,12 +126,12 @@ export function readAcceptedPageAssociation({edition,page,kind,source}={}){
 // alongside the current positive authority in this exact original scope.
 export function isSupersededCurrentNativeBodyTarget({edition,page,source,targetSHA}={}){
  const f=currentFo07Step27Revision;
- if(edition===f.edition&&page===f.page&&boundedSourceSHA256(source)===f.sourceSHA&&[f.priorTargetSHA,f.historicalWrongVisibleTargetSHA].includes(targetSHA)){
+ if(edition===f.edition&&page===f.page&&exactSourceSHA256(source)===f.sourceSHA&&[f.priorTargetSHA,f.historicalWrongVisibleTargetSHA].includes(targetSHA)){
   const a=readAcceptedPageAssociation({edition,page,kind:'body',source});
   return a?.targetSHA===f.targetSHA&&a.evidenceSHA===f.evidenceSHA;
  }
- if(isSupersededFo13Page4Target({edition,page,sourceSHA:boundedSourceSHA256(source),targetSHA}))return true;
- if(edition!=='817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc'||page!==3||boundedSourceSHA256(source)!=='05a88cacecc6a24e15d0127b0f9d14c6dabfe8b3373b397026e18e4eeaa127f3'||targetSHA!=='63bccceac3ce049fcf8fdb4e1f524519b1272d06e1427503f9c1c7d2a1a4e258')return false;
+ if(isSupersededFo13Page4Target({edition,page,sourceSHA:exactSourceSHA256(source),targetSHA}))return true;
+ if(edition!=='817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc'||page!==3||exactSourceSHA256(source)!=='05a88cacecc6a24e15d0127b0f9d14c6dabfe8b3373b397026e18e4eeaa127f3'||targetSHA!=='63bccceac3ce049fcf8fdb4e1f524519b1272d06e1427503f9c1c7d2a1a4e258')return false;
  const a=readAcceptedPageAssociation({edition,page,kind:'body',source}),p=readPositiveApprovedSense(source,{edition,page,kind:'body'});
  return a?.targetSHA==='468ff5e111c9d7ecfa663155d13be53b3881f0cc7823fdf6ac0a76f6359346bd'&&p?.scope==='exact-source-origin'&&p.targetSHA===a.targetSHA;
 }
@@ -159,7 +159,7 @@ export function acceptedReviewedContextualSeedsForPage(edition,page){
 // contains only normalized-source digests, pair ordinals and a membership
 // bitset, plus source keys requiring scope. No negative sense candidates.
 let positiveBits,scopeKeys;
-const canonicalKey=s=>boundedSourceSHA256(s.normalize('NFKC').toLowerCase().replace(/\s+/gu,' ').trim());
+const canonicalKey=s=>exactSourceSHA256(s.normalize('NFKC').toLowerCase().replace(/\s+/gu,' ').trim());
 function positiveIndex(){
  if(positiveBits)return true;
  if(positive.schema!=='exact-current-positive-reference-index-v1'||positive.sourceOnly!==true||positive.automaticStore!==false||positive.paintAuthority!==false||positive.saveAuthority!==false||positive.associationLedgerSHA!==pack.ledgerSHA||positive.pairCount!==pack.pairs.length)return false;
@@ -173,7 +173,7 @@ const answer=(p,scope)=>Object.freeze({status:'approved-sense',translation:p.tra
 export function readPositiveApprovedSense(source,{edition,page,kind}={}){
  if(typeof source!=='string'||!source.trim()||!positiveIndex())return null;
  if(hex(edition)&&Number.isSafeInteger(page)&&kind){
-  const key=boundedSourceSHA256(source),scopeKey=pageKey(edition,page)+':'+kind+':'+key,ix=index(),rows=ix.origins.get(scopeKey);
+  const key=exactSourceSHA256(source),scopeKey=pageKey(edition,page)+':'+kind+':'+key,ix=index(),rows=ix.origins.get(scopeKey);
   if(!rows?.length&&ix.inactiveOriginKeys.has(scopeKey))return Object.freeze({status:'approved-scope-required',candidateCount:0});
   // Never turn an unresolved exact source occurrence into an unrelated
   // default. This is positive source admission, not a generated filter.
@@ -203,8 +203,8 @@ function closedPublisherPartConjunction(source,context,ordinal,edition,page){
  const m=typeof source==='string'&&source.match(/^([A-Z]{2,}[0-9][A-Z0-9-]*) and ([A-Z]{2,}[0-9][A-Z0-9-]*)$/u);if(!m||m[1]===m[2])return null;
  const lines=context.nativePageLines,translation=readPublisherShortLabelRelation(source,{...context,sourceOrdinal:ordinal,prev:lines[ordinal-1],prev2:lines[ordinal-2],next:lines[ordinal+1],next2:lines[ordinal+2]});
  if(translation!==m[1]+' 及 '+m[2])return null;
- const sourceSHA=boundedSourceSHA256(source),targetSHA=boundedSourceSHA256(translation);if(!sourceSHA||!targetSHA)return null;
- return Object.freeze({sourceSHA,targetSHA,translation,edition,page,kind:'body',closedSourceRelation:'publisher-part-conjunction',relationProofSHA:boundedSourceSHA256(JSON.stringify(['publisher-part-conjunction',sourceSHA,targetSHA,edition,page])),sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
+ const sourceSHA=exactSourceSHA256(source),targetSHA=exactSourceSHA256(translation);if(!sourceSHA||!targetSHA)return null;
+ return Object.freeze({sourceSHA,targetSHA,translation,edition,page,kind:'body',closedSourceRelation:'publisher-part-conjunction',relationProofSHA:exactSourceSHA256(JSON.stringify(['publisher-part-conjunction',sourceSHA,targetSHA,edition,page])),sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
 }
 const issuedAcceptedNativeOccurrences=new WeakMap();
 export function readAcceptedNativeBodyOccurrence(entry,{doc,section}={}){

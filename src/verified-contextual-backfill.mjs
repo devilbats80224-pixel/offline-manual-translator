@@ -3,36 +3,41 @@
 // current source/context/term/QA reproof in verified-contextual-memory.
 import pack from './verified-contextual-backfill.json' with {type:'json'};
 import {bundledReviewedPairSourcePins} from './reviewed-pair-bundled.mjs';
-import {boundedSourceSHA256} from './bounded-source-sha.mjs';
+import {exactSourceSHA256} from './bounded-source-sha.mjs';
 import {hasCurrentApprovedAssociationBinding} from './reviewed-accepted-page-associations.mjs';
 import {readAutomaticMemory,serializeAutomaticMemory,retireBundledHistoricalAutomaticRows} from './automatic-translation-memory.mjs';
 const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
 const keyOf=r=>JSON.stringify([r.edition,r.page,r.ordinal,r.sourceSHA,r.targetSHA,r.contextSHA,r.reviewEvidenceSHA]);
 const allowedState=new Set(['verified-relation','context-verified-relation','approved-complete','page-local-context-verified']);
 const fields=['key','translation','edition','page','ordinal','sourceSHA','targetSHA','contextSHA','reviewEvidenceSHA'];
-let verified=null,verifiedPageRows=null,verifiedKeyTargets=null;const emptyPage=Object.freeze([]);
-function verifiedRows(){
- if(verified)return verified;
- if(pack.schema!=='approved-contextual-backfill-v1'||!Array.isArray(pack.rows))return null;
- const source=new Map(bundledReviewedPairSourcePins().filter(r=>r.role==='complete-native-prose'&&allowedState.has(r.state)).map(r=>[keyOf(r),r]));
+let verified=null,verifiedKeyTargets=null;const emptyPage=Object.freeze([]);
+// Pure index construction; only the local production wrapper below supplies
+// the immutable bundled pack and canonical source authority. No caller can
+// install a supplied test index or substitute it for the live registry.
+export function buildVerifiedContextualBackfillIndex(pack,pins,approvedBinding){
+ if(pack?.schema!=='approved-contextual-backfill-v1'||!Array.isArray(pack.rows)||!Array.isArray(pins)||typeof approvedBinding!=='function')return null;
+ const source=new Map(pins.filter(r=>r.role==='complete-native-prose'&&allowedState.has(r.state)).map(r=>[keyOf(r),r]));
  const keys=new Set(),rows=[],pages=new Map();
  for(const r of pack.rows){
   if(Object.keys(r).length!==fields.length||fields.some(k=>!Object.hasOwn(r,k))||![r.key,r.edition,r.sourceSHA,r.targetSHA,r.contextSHA,r.reviewEvidenceSHA].every(hex)||keys.has(r.key)||
-    typeof r.translation!=='string'||r.translation.length>760||!/[\p{Script=Han}]/u.test(r.translation)||boundedSourceSHA256(r.translation)!==r.targetSHA||!source.has(keyOf(r)))return null;
+    !Number.isSafeInteger(r.page)||r.page<1||!Number.isSafeInteger(r.ordinal)||r.ordinal<0||typeof r.translation!=='string'||!/[\p{Script=Han}]/u.test(r.translation)||exactSourceSHA256(r.translation)!==r.targetSHA||!source.has(keyOf(r)))return null;
   const prior=source.get(keyOf(r));if(prior.target!==null&&prior.target!==r.translation)return null;
-  if(!hasCurrentApprovedAssociationBinding({edition:r.edition,page:r.page,kind:'body',sourceSHA:r.sourceSHA,targetSHA:r.targetSHA}))continue;
+  if(!approvedBinding({edition:r.edition,page:r.page,kind:'body',sourceSHA:r.sourceSHA,targetSHA:r.targetSHA}))continue;
   keys.add(r.key);const row=Object.freeze({key:r.key,translation:r.translation});rows.push(row);
   const k=r.edition+':'+r.page,list=pages.get(k)??[];
   list.push(Object.freeze({ordinal:r.ordinal,row}));pages.set(k,list);
  }
- verifiedPageRows=new Map([...pages].map(([key,list])=>[key,Object.freeze(list.slice())]));
- return verified=Object.freeze(rows);
+ const pageRows=new Map([...pages].map(([key,list])=>[key,Object.freeze(list.slice())]));
+ return Object.freeze({rows:Object.freeze(rows),page(edition,page){
+  return hex(edition)&&Number.isSafeInteger(page)&&page>0?pageRows.get(edition+':'+page)??emptyPage:emptyPage;
+ }});
 }
+function verifiedIndex(){return verified??=buildVerifiedContextualBackfillIndex(pack,bundledReviewedPairSourcePins(),hasCurrentApprovedAssociationBinding);}
+const verifiedRows=()=>verifiedIndex()?.rows??null;
 // Immutable application input; this does not initialize, read or write a
 // browser ledger. The consumer must independently reprove every live owner.
 export function readBundledVerifiedContextualBackfillPage(edition,page){
- if(!hex(edition)||!Number.isSafeInteger(page)||page<1||page>400||!verifiedRows())return emptyPage;
- return verifiedPageRows.get(edition+':'+page)??emptyPage;
+ return verifiedIndex()?.page(edition,page)??emptyPage;
 }
 // Equality of the current ledger to a subset of independently verified
 // immutable seed entries is not evidence of a user-specific override.
