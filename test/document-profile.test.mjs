@@ -27,3 +27,19 @@ test('document profile considers later title and terminology evidence across the
  assert.equal(detectDocumentProfile([page(...Array(120).fill('Ordinary text.'),'Wafer alignment, overlay measurement.')]),'litho');
  assert.equal(detectDocumentProfile([page('x'.repeat(250001)+' Wafer alignment, overlay measurement.')]),'litho');
 });
+
+// Actual R18 automatic-context owner classification on an independently
+// verified named source family. Broad lexical profile is not family memory
+// authority, so a new P-series model remains unscoped.
+test('typed profilometer title selects a coherent source profile without borrowing another model memory',async()=>{
+ const {detectAutomaticMemoryScope}=await import('../src/automatic-translation-memory.mjs');
+ const title='KLA Tencor P15 Step Profilometer',source=doc(title,'Inspection procedure for the lid:');
+ assert.equal(detectDocumentProfile(source),'litho');
+ assert.equal(detectAutomaticMemoryScope(source),'litho:kla-tencor-p15');
+ const reopened=structuredClone(source);assert.equal(detectDocumentProfile(reopened),detectDocumentProfile(source));assert.equal(detectAutomaticMemoryScope(reopened),detectAutomaticMemoryScope(source));
+ const unknown=doc('KLA Tencor P159A Step Profilometer','Inspection procedure for the lid:');
+ assert.equal(detectDocumentProfile(unknown),'litho');assert.equal(detectAutomaticMemoryScope(unknown),null);
+ assert.equal(detectDocumentProfile(doc('See the KLA Tencor P15 Step Profilometer for the result.')),'fab');
+ assert.equal(detectDocumentProfile(doc('KLA Tencor P15')),'fab');
+ assert.equal(detectDocumentProfile(doc(title,'AMAT Endura PVD Degas Chamber')),'fab');
+});

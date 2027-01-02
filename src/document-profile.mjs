@@ -18,7 +18,7 @@ const film=[
 // family. Ordinary prose and vendor mentions cannot select a profile.
 const titleModels=[
  {group:'litho',pattern:/^(?:(?:Karl\s+Suss|Suss(?:\s+MicroTec)?)\s+)?MA\s*6(?:\s*[/–-]\s*BA\s*6)?\s+Mask Aligner(?:\s+(?:SOP|Operating Procedures?))?$/iu},
- {group:'litho',pattern:/^(?:(?:KLA[- ]?)?Tencor\s+)P[- ]?(?:7|16|17)\s+(?:Stylus\s+)?Profilometer(?:\s+(?:SOP|Operating Procedures?))?$/iu},
+ {group:'litho',pattern:/^(?:(?:KLA[- ]?)?Tencor\s+)P[- ]?\d+[a-z]?\s+(?:(?:Step|Stylus)\s+)?Profilometer(?:\s+(?:SOP|Operating Procedures?))?[:.]?$/iu},
  {group:'fab',pattern:/^(?:(?:AMAT|Applied Materials)\s+)?Endura[®™]?(?:\s+PVD)?\s+(?:Degas|Preclean)\s+Chamber(?:\s+(?:PM\s+)?(?:SOP|Procedures?))?$/iu},
 ];
 function titleProfile(text){
