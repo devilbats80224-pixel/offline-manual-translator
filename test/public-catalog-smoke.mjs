@@ -1,4 +1,4 @@
-import {openAdvanced,openUtility,setTestWorkflowState,readTestWorkflowState,assertTestWorkflowState,armRealStopAfterBody} from './open-advanced.mjs';
+import {openAdvanced,openUtility,readTestWorkflowState,assertTestWorkflowState,armRealStopAfterBody} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createReadStream,statSync} from 'node:fs';
 import {createServer} from 'node:http';
@@ -23,6 +23,12 @@ async function bounded(phase,ms,operation){
  try{
   return await Promise.race([operation(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(device+': '+phase+' exceeded '+ms+' ms')),ms);})]);
  }finally{clearTimeout(timer);}
+}
+// Current upload always starts the real reading. Wait for its actual
+// completed document/body and released controls, not the former manual
+// pending status or a fabricated automatic-start switch.
+async function waitAutomaticCatalogSource(pg){
+ await pg.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'&&!document.querySelector('#file').disabled&&!!document.querySelector('#results pre[data-side=translation]'),null,{timeout:65000});
 }
 async function verifyCatalogReuse(pg,seen){
   const tracePrefix='CATALOG_REUSE_STAGE:';
@@ -202,13 +208,14 @@ try{
  }else{
  const file=await PDFDocument.create(),font=await file.embedFont(StandardFonts.Helvetica);
  const sheet=file.addPage([500,360]);
- sheet.drawText('Foamtec International: PRIVATE MARKER 715149',{font,size:10,x:40,y:250});
+ sheet.drawText('CONFIDENTIAL - PRIVATE MARKER 715149',{font,size:10,x:40,y:280});
+ sheet.drawText('Foamtec International',{font,size:10,x:40,y:250});
  sheet.drawText('Vacuum Chamber: LAM 4520 oxide etch',{font,size:10,x:40,y:220});
  sheet.drawText('HT4580D 800 Grit Diamond ScrubPAD',{font,size:10,x:40,y:190});
- await page.evaluate(()=>{document.querySelector('#auto-start').checked=false;});
+ await assertTestWorkflowState(page,'public-auto',true);
  await page.locator('#file').setInputFiles({name:'private-715149.pdf',mimeType:'application/pdf',buffer:Buffer.from(await file.save())});
- await page.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='pending'&&!document.querySelector('#file').disabled&&document.querySelector('#status').textContent.includes('讀到 1 份'),null,{timeout:30000});
- assert.equal(seen.length,0,'Selecting a private PDF with real-looking SKU must be offline');
+ await waitAutomaticCatalogSource(page);
+ assert.equal(seen.length,0,'Automatic reading of the explicitly confidential PDF with public-looking SKU must remain offline');
  await openAdvanced(page,'public-sku');
  assert.deepEqual(await page.locator('#public-suggestions button').allTextContents(),['HT4580D','LAM 4520']);
  await page.locator('#public-suggestions button',{hasText:'HT4580D'}).click();
@@ -217,13 +224,13 @@ try{
  assert.equal(await page.locator('#public-model').inputValue(),'LAM 4520');
  assert.equal(await readTestWorkflowState(page,'public-auto'),true);
  assert.equal(await page.locator('#public-approved').count(),0);
- assert.equal(seen.length,0,'Prefilling before translation does not send anything');
+ assert.equal(seen.length,0,'Prefilling verified public query fields is not a network request');
  await page.locator('button.remove').first().click();
  assert.equal(await page.locator('#public-sku').inputValue(),'');
  assert.equal(seen.length,0);
  assert.equal(await page.locator('#document-actions').isVisible(),false,'Removing last source removes its optional actions');
  await page.locator('#file').setInputFiles({name:'private-715149.pdf',mimeType:'application/pdf',buffer:Buffer.from(await file.save())});
- await page.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='pending'&&!document.querySelector('#file').disabled,null,{timeout:30000});
+ await waitAutomaticCatalogSource(page);
  await openAdvanced(page,'public-sku');
  assert.equal(seen.length,0,'Reopening the source still makes no request');
  await page.locator('#public-sku').fill('HT4580D');
@@ -249,25 +256,32 @@ try{
  assert.match(await page.locator('#public-catalog-results').textContent(),/800 Grit 鑽石研磨墊.*HT4580D/u);
  assert.equal(await readTestWorkflowState(page,'public-auto'),true);
  assert.equal(seen.length,3,'Reload and saved result must cause no requests');
- await page.locator('#public-catalog-clear').dispatchEvent('click');
+ await page.locator('#file').setInputFiles({name:'reopened-confidential-715149.pdf',mimeType:'application/pdf',buffer:Buffer.from(await file.save())});
+ await waitAutomaticCatalogSource(page);
+ assert.equal(seen.length,3,'Reopening the same confidential source cannot send its data');
+ await openAdvanced(page,'public-sku');
+ await page.locator('#public-catalog-clear').click();
  assert.equal(await page.locator('#public-catalog-results li').count(),0);
  assert.equal(await page.evaluate(()=>localStorage.getItem('paperflow.verified-public-catalog.v1')),null);
  if(process.env.PUBLIC_SOURCE_PDF){
-  await page.evaluate(()=>{document.querySelector('#auto-start').checked=false;});
+  await page.locator('button.remove').first().click();
   await page.locator('#file').setInputFiles(process.env.PUBLIC_SOURCE_PDF);
-  await page.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='pending'&&!document.querySelector('#file').disabled&&document.querySelector('#status').textContent.includes('讀到 1 份'),null,{timeout:30000});
+  await waitAutomaticCatalogSource(page);
+  await openAdvanced(page,'public-sku');
   const original=await page.locator('#public-suggestions button').allTextContents();
   assert.ok(original.includes('LAM 4520')&&original.includes('HT4580D'),JSON.stringify(original));
-  assert.equal(seen.length,3,'Preview without translation stays local');
+  assert.ok(seen.slice(3).every(r=>r.method==='GET'&&r.body===null&&r.cookie===undefined&&r.referrer===undefined&&!/715149|private/i.test(r.url)),'Automatic lookup of the independently supplied public source cannot send the prior confidential document');
  }
  if(process.env.TEST_CATALOG_RESUME==='1'){
   const resume=await PDFDocument.create(),ff=await resume.embedFont(StandardFonts.Helvetica);
   for(let i=0;i<2;i++){
    const page=resume.addPage([600,400]);
-   page.drawText('Foamtec International',{font:ff,size:12,x:35,y:290});
+   page.drawText('CONFIDENTIAL - PRIVATE RESUME SOURCE',{font:ff,size:12,x:35,y:290});
+   page.drawText('Foamtec International',{font:ff,size:12,x:35,y:265});
    page.drawText('• (1) HT4580D ScrubPAD',{font:ff,size:14,x:35,y:210});
   }
   console.log('catalog resume: start resume scenario');
+  const beforeResume=seen.length;
   const pg=await ctx.newPage();
   await pg.goto(pageUrl,{timeout:90000});
   await openUtility(pg,'tools');
@@ -280,9 +294,11 @@ try{
   await armRealStopAfterBody(pg);
   await pg.locator('#file').setInputFiles({name:'resume-private.pdf',mimeType:'application/pdf',buffer:Buffer.from(await resume.save())});
 
-  await pg.waitForFunction(()=>document.querySelector('#count').textContent.includes('1 / 2'),null,{timeout:60000});
+  await pg.waitForFunction(()=>document.querySelector('#count').textContent.includes('1 / 2')&&!document.querySelector('#file').disabled&&document.querySelector('#go').disabled===false,null,{timeout:60000});
   console.log('catalog resume: page one translated');
   const before=await pg.locator('#results pre[data-side=translation]').first().textContent();
+  const beforeResumeLookup=seen.length;
+  assert.equal(beforeResumeLookup,beforeResume,'Real Stop after the first confidential page still sends no document data');
   assert.doesNotMatch(before,/800 (?:號|Grit)/);
   await openAdvanced(pg,'public-sku');
   await pg.locator('#public-suggestions button',{hasText:'HT4580D'}).click();
@@ -294,20 +310,30 @@ try{
   console.log('catalog resume: page two translated');
   assert.equal(await pg.locator('#results pre[data-side=translation]').first().textContent(),before,'Already rendered page unchanged');
   assert.match(await pg.locator('#results pre[data-side=translation]').nth(1).textContent(),/800 Grit 鑽石研磨墊/);
-  assert.equal(seen.length,5,'One manual SKU lookup and detail, nothing while auto is off');
-  await pg.locator('#public-catalog-clear').dispatchEvent('click');
+  assert.equal(seen.length,beforeResumeLookup+2,'One explicitly typed public SKU lookup and detail; automatic confidential continuation sends no document data');
+  await openAdvanced(pg,'public-sku');
+  await pg.locator('#public-catalog-clear').click();
   await pg.locator('button.remove').first().click();
   await assertTestWorkflowState(pg,'public-auto',true);await openUtility(pg,'tools');
   await assertTestWorkflowState(pg,'page-step',false);
-  await pg.locator('#file').setInputFiles({name:'private-715149.pdf',mimeType:'application/pdf',buffer:Buffer.from(await file.save())});
+  // Separate ordinary synthetic source: genuine unresolved public SKU
+  // (no preprinted grade), with an already-known equipment model. Automatic
+  // current lookup should send only the typed public SKU search and detail.
+  const autoDoc=await PDFDocument.create(),autoFont=await autoDoc.embedFont(StandardFonts.Helvetica),autoPage=autoDoc.addPage([500,360]);
+  autoPage.drawText('Foamtec International PRIVATE MARKER 715149',{font:autoFont,size:10,x:40,y:250});
+  autoPage.drawText('LAM 4520 oxide etch',{font:autoFont,size:10,x:40,y:220});
+  autoPage.drawText('HT4580D ScrubPAD',{font:autoFont,size:12,x:40,y:190});
+  const autoBefore=seen.length;
+  await pg.locator('#file').setInputFiles({name:'ordinary-private-marker-715149.pdf',mimeType:'application/pdf',buffer:Buffer.from(await autoDoc.save())});
   await pg.waitForFunction(()=>document.querySelector('#public-lookup-status').textContent.includes('已補入本機型錄'),null,{timeout:35000});
-  await pg.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready',null,{timeout:65000});
-  assert.equal(seen.length,8,'Automatic translation sends only two short known search fields and one product ID');
+  await waitAutomaticCatalogSource(pg);
+  const autoRequests=seen.slice(autoBefore);
+  assert.deepEqual(autoRequests.map(r=>new URL(r.url).pathname).sort(),['/wp-json/wp/v2/product/3219','/wp-json/wp/v2/search'].sort(),'Automatic unknown public SKU queries its exact search/detail; known model needs no remote discovery');
   assert.equal(await pg.locator('#public-approved').count(),0);
   assert.match(await pg.locator('#public-catalog-results').textContent(),/800 Grit 鑽石研磨墊.*HT4580D/u);
-  for(const req of seen.slice(5)){
+  for(const req of autoRequests){
    assert.doesNotMatch(req.url,/715149|private/i);
-   assert.equal(req.body,null);assert.equal(req.cookie,undefined);assert.equal(req.referrer,undefined);
+   assert.equal(req.method,'GET');assert.equal(req.body,null);assert.equal(req.cookie,undefined);assert.equal(req.referrer,undefined);assert.equal(new URL(req.url).searchParams.get('search'),new URL(req.url).pathname.endsWith('/search')?'HT4580D':null);
   }
   const nohit=await PDFDocument.create(),nf=await nohit.embedFont(StandardFonts.Helvetica),sh=nohit.addPage([550,370]);
   sh.drawText('Foamtec International',{font:nf,x:40,y:270,size:11});
