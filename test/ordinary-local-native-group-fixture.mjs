@@ -1,7 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';import {createHash} from 'node:crypto';import {fileURLToPath} from 'node:url';import {join} from 'node:path';
 import {currentOrdinaryCompleteSupplementGroups,prepareOrdinaryCompleteSupplementSource,captureOrdinarySupplementVisualBody} from '../src/ordinary-complete-supplement-source.mjs';
-import {captureOrdinaryArchiveBody} from '../src/ordinary-archive-body.mjs';
+import {captureOrdinaryArchiveBody,readOrdinaryArchiveBody} from '../src/ordinary-archive-body.mjs';
+import {readCurrentApprovedNativeWholeGroups} from '../src/approved-native-group-source.mjs';
 import {pdfDirectSourceSession,beginPdfUploadIdentity} from '../src/pdf-preview-session.mjs';
 import {readAdaptiveUploadSourcePage,createAdaptivePreviewSourceSession,acquireAdaptivePreviewSourcePage,closeAdaptivePreviewSourceSession,currentOrdinaryVisualOperatorScene} from '../src/adaptive-preview-source-session.mjs';
 import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
@@ -46,7 +47,13 @@ test('Fo16 real current groups mount with one selected page source scene per pag
      const keep=[body.result[first],body.unresolved[first],section.units[first].tr];body.result[first]='使用者自己校正';body.unresolved[first]=false;section.units[first].put(body.result[first]);assert.equal(wanted(),undefined);
      body.result[first]=body.lines[first];body.unresolved[first]=true;section.units[first].put(null);
      assert.ok(wanted(),'an exact source-held group may be offered only for visual proof');
-     assert.equal(captureOrdinaryArchiveBody({doc,page:pageNo,body,readings:[],terms,blocked:()=>false,current}),null,'no local candidate is a completed archive reading without mounted evidence');
+     const archiveArgs={doc,page:pageNo,body,readings:[],terms,blocked:()=>false,current},sourceGroups=readCurrentApprovedNativeWholeGroups(doc,pageNo),candidate=wanted(),independent=sourceGroups.find(g=>g.current()&&g.approvedCurrentGroup===true&&sameOrd(g.ordinals,candidate.ordinals)&&g.source===candidate.source&&g.expectedTarget===candidate.target),tokenArchive=captureOrdinaryArchiveBody(archiveArgs);
+     // Local visual offers alone remain held. An independently approved
+     // whole source may already give a logical reading projection, but does
+     // not certify any actual painted, mounted or saved page.
+     if(independent&&body.unresolved.every((held,i)=>!held||sourceGroups.some(g=>g.current()&&g.ordinals.includes(i)))){
+      const archive=readOrdinaryArchiveBody(tokenArchive,archiveArgs);assert.ok(archive?.current());assert.equal(archive.effective.result[first],independent.expectedTarget);assert.equal(archive.effective.unresolved[first],false);assert.equal(body.result[first],body.lines[first]);assert.equal(body.unresolved[first],true);assert.equal(section.units[first].tr,null);assert.equal(independent.sourceOnly,true);assert.equal(independent.paintAuthority,false);assert.equal(independent.automaticStore,false);assert.equal(captureOrdinaryArchiveBody({...archiveArgs,blocked:u=>u===section.units[first]}),null);
+     }else assert.equal(tokenArchive,null,'no purely local visual candidate grants archive reading authority');
      body.result[first]=keep[0];body.unresolved[first]=keep[1];section.units[first].put(keep[2]);
      const vp=page.getViewport({scale:1200/a.view.height}),before=createCanvas(Math.ceil(vp.width),Math.ceil(vp.height)),after=createCanvas(before.width,before.height),host=after.getContext('2d');
      if(retained){const bytes=await readFile(retained);assert.equal(h(bytes),retainedSHA);const img=await loadImage(bytes);assert.equal(img.width,before.width);assert.equal(img.height,before.height);before.getContext('2d').drawImage(img,0,0);}else{await page.render({canvas:before,viewport:vp,background:'white'}).promise;expectedPaint++;}
