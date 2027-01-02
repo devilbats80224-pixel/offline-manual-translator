@@ -18,3 +18,17 @@ test('23 existing source-bound native readings use correct generic chamber termi
   assert.ok(style.includes("sourceSHA:'"+q[3]+"',targetSHA:'"+q[5]+"'"));assert.ok(style.includes("start:"+start+",end:"+end+",spanSHA:'"+H(span)+"'"));
  }
 });
+import {readAcceptedPageAssociation,readPositiveApprovedSense} from '../src/reviewed-accepted-page-associations.mjs';
+import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+test('actual R16 Fo18 source-only primary heading no longer offers historical untranslated CHAMBER instead of current exact approved native owner',()=>{
+ const d=packs.find(x=>x.id==='foamtec-18'),page=1,index=6,source=d.nativeSkeleton[page-1].units[index].orig,sourceSHA=H(source);
+ const current=readAcceptedPageAssociation({edition:d.rawSHA,page,kind:'body',source}),positive=readPositiveApprovedSense(source,{edition:d.rawSHA,page,kind:'body'});
+ assert.equal(current?.sourceSHA,'f7d4153898680447da7ce206c48b0cd66e95f93efb16614e619a49c230b673b7');
+ assert.equal(current?.targetSHA,'63ded5e99827adf664388348efa3356ed3001c53db0504ebd3457fc58e7fcc61');
+ assert.equal(positive?.scope,'exact-source-origin');assert.equal(positive.targetSHA,current.targetSHA);
+ const p=catalog.find(x=>x.edition===d.rawSHA&&x.page===page),row=p.members.find(x=>x.index===index),primary=p.primaryGroups.flatMap(g=>g.rows).find(x=>x.index===index);
+ assert.equal(p.rawSHA,'97a69029f2604af98d91c523bd84ce28130b077df7694a09b3eb0aa13b6cb835');assert.equal(p.nativeSHA,'7dc1d2c846d51df25387bb466fbd08d57944929f39f9a4a44d249e596a12649c');
+ assert.deepEqual(p.affected,[{index,sourceSHA}]);
+ for(const r of [row,primary]){assert.equal(r.sourceSHA,sourceSHA);assert.equal(r.targetSHA,current.targetSHA);assert.equal(r.target,current.translation);assert.equal(H(r.target),current.targetSHA);assert.doesNotMatch(r.target,/\bCHAMBER\b/u);}
+ assert.ok(!JSON.stringify(p).includes('e52fe66ad18c44456559474464fb691b745e06e70df27e8d819f93907728e4e8'));
+});

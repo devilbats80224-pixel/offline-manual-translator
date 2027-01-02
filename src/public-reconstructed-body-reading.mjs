@@ -27,7 +27,7 @@ import {singleReadingPins,reviewedReadingTargets} from './reviewed-reconstructed
 import {recoveredMaintenanceReading} from './recovered-maintenance-reading.mjs';
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 import {readClosedReviewedFragmentRole} from './native-reviewed-closed-fragment-role.mjs';
-import {readAcceptedPageAssociation} from './reviewed-accepted-page-associations.mjs';
+import {readAcceptedPageAssociation,readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
 const freeze=x=>{if(x&&typeof x==='object'){for(const v of Object.values(x))freeze(v);Object.freeze(x);}return x;};
 freeze(catalog);
 freeze(reviewedComplete);
@@ -477,6 +477,18 @@ export function selectReviewedActiveTargetVariant(pin,group,source,variants=revi
 // translations in the current page association pack. The existing native
 // source pin supplies identity and geometry; the exact current accepted origin
 // supplies only its reading. Never use a generic positive sense as a carrier.
+// The validated legacy source recipe is not a competing semantic choice.
+// Only a unique current source-scoped canonical origin can displace its
+// historical target. Independent native layout/owner witnesses remain intact.
+// This runs before any source reading is exposed, not after generation.
+export function reconstructedCurrentSemanticCandidate({edition,page,kind,source,sourceSHA,target,targetSHA}={}){
+ try{
+  if(!['body','body-group'].includes(kind)||typeof source!=='string'||typeof target!=='string'||boundedSourceSHA256(source)!==sourceSHA||boundedSourceSHA256(target)!==targetSHA)return true;
+  const scope={edition,page,kind,source},a=readAcceptedPageAssociation(scope),positive=readPositiveApprovedSense(source,scope);
+  if(!a||positive?.scope!=='exact-source-origin'||positive.targetSHA!==a.targetSHA||a.sourceSHA!==sourceSHA)return true;
+  return targetSHA===a.targetSHA||target===projectRequiredTerminology(source,a.translation);
+ }catch{return false;}
+}
 const currentAcceptedSingletonScopes=new Set([
  '80a9dbd7c3b4c7e74c3508572c1fb9231078e355896fdf477b501792a64c307e:1:65322a76df5004967a941bf5362f2444033fb3d657ad9bcf695321ec32108a3e',
  '80a9dbd7c3b4c7e74c3508572c1fb9231078e355896fdf477b501792a64c307e:2:86cfb2ded980afc5e8791a43de2703612706935d0741980b02b7ef4842578960',
@@ -1070,10 +1082,22 @@ async function prepareReconstructedBodyReading({source,edition,pageCount,raw,sec
   // its authenticated current whole association; never duplicate it.
   for(const q of reviewed?.groups??[])if(q.closedFragmentRole?.role==='raised-degree-procedure-v1'&&q.sourceSHA===g.supplementalNativeGroup?.sourceSHA&&q.closedFragmentRole.priorTargetSHA===g.supplementalNativeGroup?.targetSHA)
    for(const r of readings)if(r.sourceSHA===q.sourceSHA&&r.targetSHA===q.closedFragmentRole.priorTargetSHA)declaredLegacy.add(r);
-  const ordinary=base?scope(readings.filter(r=>!declaredLegacy.has(r)),affected):null;
+  // Exact current source/role authority is applied to every eligible active
+  // semantic route. Historical validated records remain available internally
+  // for original source geometry/role verification, not as old choices.
+  const roleByReading=new Map();
+  for(const [i,m] of g.members.entries()){
+   const r=readings[i],ids=Number.isSafeInteger(m.index)?[m.index]:m.nativeIndices;
+   if(r&&Array.isArray(ids)&&ids.length&&ids.map(n=>s.nativeRows[n]?.[0]).join(' ')===r.source)roleByReading.set(r,ids.length===1?'body':'body-group');
+  }
+  for(const q of complete?.reviewedGroups??[])if(q?.reading&&Array.isArray(q.indices)&&q.indices.length&&q.indices.map(n=>s.nativeRows[n]?.[0]).join(' ')===q.reading.source)roleByReading.set(q.reading,q.indices.length===1?'body':'body-group');
+  const activeReading=r=>!roleByReading.has(r)||reconstructedCurrentSemanticCandidate({edition:g.edition,page:g.page,kind:roleByReading.get(r),source:r.source,sourceSHA:r.sourceSHA,target:r.target,targetSHA:r.targetSHA});
+  const activePrimaryGroups=primaryGroups.filter(p=>activeReading(readings[p.member]));
+  const activeReviewedGroups=complete?.reviewedGroups.filter(p=>activeReading(p.reading))??null;
+  const ordinary=base?scope(readings.filter(r=>!declaredLegacy.has(r)&&activeReading(r)),affected):null;
   let reviewedValid=!!complete;
   const legacyByPrior=new Map(legacyComplete?.reviewedGroups.map(r=>[r.supersedes,r.reading])??[]);
-  const reviewedScope=complete?{...scope([...readings.flatMap(r=>legacyByPrior.has(r)?[legacyByPrior.get(r)]:declaredLegacy.has(r)?[]:[r]),...(reviewedNative?.readings??[])],[...affected,...complete.affected]),supersededReadings:Object.freeze(complete.superseded.slice())}:null;
+  const reviewedScope=complete?{...scope([...readings.flatMap(r=>legacyByPrior.has(r)?[legacyByPrior.get(r)]:declaredLegacy.has(r)?[]:[r]),...(reviewedNative?.readings??[])].filter(activeReading),[...affected,...complete.affected]),supersededReadings:Object.freeze(complete.superseded.slice())}:null;
   const reviewedCurrent=()=>{if(!reviewedValid)return false;try{if(!current()){reviewedValid=false;return false;}const state=complete.current();if(state===null)return false;reviewedValid=state===true;}catch{reviewedValid=false;}return reviewedValid;};
   let singletonLive=!!complete?.reviewedGroups.some(g=>g.singletonBeforeProvider);
   const singletonCurrent=()=>{if(!singletonLive)return false;try{singletonLive=plainCrossInput(raw,section,sections)&&current();}catch{singletonLive=false;}return singletonLive;};
@@ -1082,7 +1106,7 @@ async function prepareReconstructedBodyReading({source,edition,pageCount,raw,sec
   const supplementary=[supplemental,finalWipe,wipe,nitride,...(amatScrub?.readings??[]).map(reading=>({reading,affected:amatScrub.affected.filter(r=>r.index===reading.index)}))].filter(Boolean);
   const supplementalWhole=base?reconstructedSupplementalWholeBridge(s,supplementary,current,complete,primaryGroups,oldRawFullBridge):null;
   const rawFullBridge=oldRawFullBridge&&supplementalWhole?Object.freeze({groups:Object.freeze([...oldRawFullBridge.groups,...supplementalWhole.groups]),current:()=>oldRawFullBridge.current()&&supplementalWhole.current()}):oldRawFullBridge??supplementalWhole;
-  const token=Object.freeze({});tokens.set(token,{current,edition,section,sections,pageCount,independentCatalogueShape,graph:null,duration,rawNativeBridge,rawFullBridge,primaryGroups:Object.freeze(primaryGroups),primaryWholeReadings:Object.freeze(primaryGroups.map(g=>readings[g.member]??null)),legacyPrimaryCurrent,ordinary,reviewedScope,reviewedGroups:complete?.reviewedGroups??null,reviewedCurrent,singletonCurrent});return token;
+  const token=Object.freeze({});tokens.set(token,{current,edition,section,sections,pageCount,independentCatalogueShape,graph:null,duration,rawNativeBridge,rawFullBridge,primaryGroups:Object.freeze(activePrimaryGroups),primaryWholeReadings:Object.freeze(activePrimaryGroups.map(g=>readings[g.member]??null)),legacyPrimaryCurrent,ordinary,reviewedScope,reviewedGroups:activeReviewedGroups,reviewedCurrent,singletonCurrent});return token;
  }catch{return null;}
 }
 export function readPublicReconstructedBodyReading(token){
