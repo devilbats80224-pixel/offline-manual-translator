@@ -152,7 +152,9 @@ test('ordinary local owner loop uses one exact page source session and closes af
  assert.match(loop,/finally\{await releaseOrdinaryAdaptiveSession\(localSourceSession\);adaptiveNote\('local-multiline-end'\);\}/);
  assert.match(layout,/if\(!ordinaryLocalVisual&&\(explicitSave\|\|exactOwnerLedger\|\|!args.directLease\)\)return createAdaptivePreviewSourceSession\(args\)/);
  assert.match(layout,/ordinarySharedAdaptiveSource=createAdaptivePreviewSourceSession\(\{\.\.\.args,ordinaryVisual:ordinaryLocalVisual\}\)/);
- assert.match(layout,/sourceTerminal=ordinarySharedAdaptiveSource\?await closeAdaptivePreviewSourceSession\(ordinarySharedAdaptiveSource\):true/);
+ assert.match(layout,/sourceTerminal=ordinarySharedAdaptiveSource\?await closeAdaptivePreviewSourceSession\(ordinarySharedAdaptiveSource,\{onStage:adaptiveNote\}\):true/);
+ assert.match(layout,/if\(sourceTerminal===false\)\{adaptiveNote\('ordinary-final-source-session-terminal-held'\);adaptiveNote\('ordinary-final-source-held'\);return staleProcedure;\}/);
+ assert.match(layout,/if\(ordinaryRetainedSceneCurrent&&!ordinaryRetainedSceneCurrent\(\)\)\{adaptiveNote\('ordinary-final-source-retained-scene-held'\);adaptiveNote\('ordinary-final-source-held'\);return staleProcedure;\}/);
  assert.match(helper,/acquireAdaptivePreviewSourcePage\(sourceSession,/);
  assert.match(helper,/sourceSession:retainedSource\?sourceSession:null/);
 });

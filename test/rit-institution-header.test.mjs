@@ -56,22 +56,22 @@ test('actual RIT restore branch publishes original through the shared staged pag
   const restoreSplitUnits=new Set(),publicPendingUnits=new Set(),restoreFooterUnits=new Set(),builtin=new Map(),restoredIndependent=new Map(),sourcePage={units:[u]};
   const receiptCurrent=()=>receipt[i]===originalReceipt;let provePublicResult=true;
   `+app.slice(rowStart,rowEnd)+`
-  for(const [k,unit] of [[0,u]]){const u=unit;
+  for(const [k,unit] of [[0,u]]){const u=unit,trace=state.trace;
   `+app.slice(roleStart,roleEnd)+`
    state.fellThrough=true;
   }
   state.beforeCommit={target:receipt[0].result[0],unresolved:receipt[0].unresolved[0],puts:[...state.puts]};
   `+commit+'if(restoredIndependent.get(restoredRow)?.size!==0)throw Error("foreign independent owner in institution-only fixture");return provePublicResult;');
  const setup=(stagedMemory=true,live=true,restoredContext=exact)=>{
-  const state={stagedMemory,live,restoredContext,receipt:[{result:['wrong institution'],unresolved:[true]}],j:{publicResultRevision:'old'},puts:[],fellThrough:false};
+  const state={stagedMemory,live,restoredContext,receipt:[{result:['wrong institution'],unresolved:[true]}],j:{publicResultRevision:'old'},puts:[],fellThrough:false,trace:{stages:[]}};
   state.u={text:'RIT',put:value=>state.puts.push(value)};return state;
  };
  const staged=setup();assert.equal(run(verifiedInstitutionHeaderLiteral,staged),null);
  assert.deepEqual(staged.beforeCommit,{target:'wrong institution',unresolved:true,puts:[]});
- assert.deepEqual(staged.receipt[0],{result:['RIT'],unresolved:[false]});assert.deepEqual(staged.puts,[null]);assert.equal(staged.j.publicResultRevision,undefined);assert.equal(staged.fellThrough,false);
+ assert.deepEqual(staged.receipt[0],{result:['RIT'],unresolved:[false]});assert.deepEqual(staged.puts,[null]);assert.equal(staged.j.publicResultRevision,undefined);assert.equal(staged.fellThrough,false);assert.deepEqual(staged.trace.stages,['institution-literal']);
  const ordinary=setup(false);assert.equal(run(verifiedInstitutionHeaderLiteral,ordinary),null);assert.deepEqual(ordinary.puts,[null]);assert.equal(ordinary.receipt[0].result[0],'RIT');
  const stale=setup(true,false);assert.throws(()=>run(verifiedInstitutionHeaderLiteral,stale),/已核對譯文來源已變動/);assert.deepEqual(stale.puts,[]);assert.equal(stale.receipt[0].result[0],'wrong institution');assert.equal(stale.receipt[0].unresolved[0],true);
- const foreign=setup(true,true,{...exact,documentDigest:'0'.repeat(64)});assert.equal(run(verifiedInstitutionHeaderLiteral,foreign),true);assert.equal(foreign.fellThrough,true);assert.deepEqual(foreign.puts,[]);assert.equal(foreign.receipt[0].result[0],'wrong institution');
+ const foreign=setup(true,true,{...exact,documentDigest:'0'.repeat(64)});assert.equal(run(verifiedInstitutionHeaderLiteral,foreign),true);assert.equal(foreign.fellThrough,true);assert.deepEqual(foreign.trace.stages,[]);assert.deepEqual(foreign.puts,[]);assert.equal(foreign.receipt[0].result[0],'wrong institution');
 });
 test('actual RIT ASML reticle diagram school marks are two exact printed source identifiers, never translated or duplicated into the diagram',async()=>{
  const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{default:records}=await import('../src/current-zero-raster-vector-reading.json',{with:{type:'json'}}),{boundedSourceSHA256}=await import('../src/bounded-source-sha.mjs');

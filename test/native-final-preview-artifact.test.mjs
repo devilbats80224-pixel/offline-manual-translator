@@ -2,6 +2,8 @@ import {unmountedCurrentVisualDraft,currentArchiveFramesFixture} from './unmount
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import{createHash}from'node:crypto';
 import{PDFDocument,StandardFonts}from'pdf-lib';import{getDocument,VerbosityLevel}from'pdfjs-dist/legacy/build/pdf.mjs';
 import{attachSearchFont}from'../src/visual-draft-pdf.mjs';
+import {captureCurrentCompleteVisualSave} from '../src/current-complete-visual-save.mjs';
+import {isCapturedVisualDraftFrame} from '../src/pdf-preview-scope.mjs';
 import{sealReviewedSingletonFinalPreview,readReviewedSingletonFinalPreview}from'../src/native-reviewed-singleton-carrier.mjs';
 
 test('actual native preview artifact keeps exact searchable PDF bytes and current full document lease; Save uses no repeated renderer',async()=>{
@@ -31,7 +33,7 @@ test('actual native preview artifact keeps exact searchable PDF bytes and curren
  assert.equal(retain(job,{nativeFinalSingletonPreview:token},generation),true);
  assert.equal(release({...job},generation),null,'same document is not another job');
  const s=app.indexOf('async function exportResult('),e=app.indexOf('let sopWarmComparison',s),observed=[];
- const run=new Function('$','compareJob','reservePdfPreviewForSave','currentDocumentExport','readCompletedNativePreviewFile','StaleRenderGenerationError','currentIndependentMountedVisualDraft','currentCompleteArchiveFrames','fullSopOffline',app.slice(s,e)+'return exportResult;')(()=>({dataset:{}}),null,()=>({ready:async()=>true,current:()=>valid,release(){}}),(_job,g,fn)=>fn(g.current),release,Error,unmountedCurrentVisualDraft(app),currentArchiveFramesFixture(app),false);
+ const run=new Function('$','compareJob','reservePdfPreviewForSave','currentDocumentExport','readCompletedNativePreviewFile','StaleRenderGenerationError','currentIndependentMountedVisualDraft','currentCompleteArchiveFrames','fullSopOffline','syntheticPublic','__LITE__','ordinaryVisualCompletionStates','compareTicket','captureCurrentCompleteVisualSave','isCapturedVisualDraftFrame',app.slice(s,e)+'return exportResult;')(()=>({dataset:{}}),null,()=>({ready:async()=>true,current:()=>valid,release(){}}),(_job,g,fn)=>fn(g.current),release,Error,unmountedCurrentVisualDraft(app),currentArchiveFramesFixture(app),false,false,false,new WeakMap(),0,captureCurrentCompleteVisualSave,isCapturedVisualDraftFrame);
  const saved=await run(job,generation,current,x=>observed.push(x));assert.equal(hash(new Uint8Array(await saved.blob.arrayBuffer())),finalSHA);assert.ok(observed.includes('native-preview-artifact-reused'));assert.ok(!observed.includes('native-export-entered'));
  assert.equal(saved.layout[1].stage,'save-reopen-proved');assert.equal(saved.layout[1].reusedExactPreviewArtifact,true);assert.equal(saved.overflow.length,0);
  const reopened=getDocument({data:new Uint8Array(await saved.blob.arrayBuffer()),verbosity:VerbosityLevel.ERRORS}),result=await reopened.promise;try{assert.equal(result.numPages,1);const text=(await(await result.getPage(1)).getTextContent()).items.map(x=>x.str).join('');assert.equal(text,searchText);}finally{await reopened.destroy();}

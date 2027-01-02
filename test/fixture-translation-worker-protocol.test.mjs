@@ -46,7 +46,13 @@ test('test-only synthetic model acknowledges current inventory protocol, without
 
 test('public bibliography unsupported-source fixture completes only engine health, then returns genuinely unsupported owner with no authority',async()=>{
  const {readFile}=await import('node:fs/promises'),code=await readFile(new URL('./public-excerpt-browser.mjs',import.meta.url),'utf8'),marker='Worker.prototype.postMessage=function(m,...args){';
- const start=code.indexOf(marker)+marker.length,end=code.indexOf('};});',start);assert.ok(start>=marker.length&&end>start);
+ const unsupportedStart=code.indexOf('globalThis.fixtureUnsupportedTranslationCalls=0;');assert.ok(unsupportedStart>=0);
+ const start=code.indexOf(marker,unsupportedStart)+marker.length,end=code.indexOf('};});',start);assert.ok(start>=marker.length&&end>start);
+ const recoveredStart=code.indexOf(marker,code.indexOf('globalThis.fixtureRecoveredWorkerSends='))+marker.length,recoveredEnd=code.indexOf('};',recoveredStart);assert.ok(recoveredStart>0&&recoveredEnd>recoveredStart&&recoveredEnd<unsupportedStart);
+ const actualRecoveredSend=new Function('m','args','globalThis','send',code.slice(recoveredStart,recoveredEnd));
+ let forwarded=0;const recoveryState={fixtureRecoveredWorkerSends:{prepare:0,translate:0,'translate-batch':0,'native-inventory':0}},nativeRequest={type:'translate',id:22,text:'invented local test'};
+ const realSend=(message)=>{forwarded++;assert.equal(message,nativeRequest);return 'real worker return';};
+ assert.equal(actualRecoveredSend(nativeRequest,[],recoveryState,realSend),'real worker return');assert.equal(forwarded,1);assert.equal(recoveryState.fixtureRecoveredWorkerSends.translate,1);
  const state={fixtureTranslationReply,fixtureUnsupportedTranslationCalls:0},replies=[],owner={dispatchEvent:e=>replies.push(e.data.value)};
  const handle=new Function('m','args','globalThis','queueMicrotask','send','MessageEvent',code.slice(start,end));
  const run=m=>handle.call(owner,m,[],state,f=>f(),()=>assert.fail('unexpected real allocation'),class{constructor(_type,opts){Object.assign(this,opts);}});
