@@ -1,6 +1,6 @@
 import {currentFo13FigureWholeSource} from './current-fo13-figure-source.mjs';
 import {publisherEquipmentUiAuthoredTerm} from './publisher-equipment-ui-relations.mjs';
-import {readAcceptedPageAssociation} from './reviewed-accepted-page-associations.mjs';
+import {readAcceptedPageAssociation,exactCurrentApprovedNativeBodyAuthority} from './reviewed-accepted-page-associations.mjs';
 import {nativeRaisedDegreeGroups} from './native-raised-degree-groups.mjs';
 // Private visual-only evidence for an actual current complete supplemental
 // reading. The logical target belongs to the entire group, never a fragment.
@@ -82,11 +82,23 @@ export function readExactApprovedLocalDraftVector(g,{edition,page,source,targets
   return !!accepted&&accepted.targetSHA===g.currentApprovedWholeTargetSHA&&sha(accepted.translation)===accepted.targetSHA&&projectRequiredTerminology(source,g.targetLines.join(''),terms)===accepted.translation&&printedNumericInvariant(source,accepted.translation).exact;
  }catch{return false;}
 }
+// Only existing independently approved readings on one actual shared SHOW
+// compose into this physical owner. Store exact identity, never a duplicate
+// target dictionary or new translation authority.
+const nativeCompoundPins=Object.freeze([{edition:'7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451',page:1,ordinals:[20,21],sourceSHA:['ac2cb8579669f5f3c4359aa13f92895a590f02c5a3527e2c18b9d43ee81a4e73','357b9733b401e232050ba5160b374ec3a7a7cfc1155d0ccf26ba219c1d834cc4'],targetSHA:['52b097c71879d5bac19ec3fc66346614bf014a365d4e0fa9b6cb9873480f9da7','7488a7693e3689325631b19483bb5964cb43ae6cb4991c3b9a7e867217064c7d'],show:556,rawIndices:[78,80]}]);
+function currentNativeCompoundClaims({doc,section,body,terms,current,blocked}){
+ return nativeCompoundPins.filter(p=>p.edition===doc.fileDigest&&p.page===section.p).flatMap(p=>{
+  const source=p.ordinals.map(i=>section.units[i]?.orig),approved=source.map(s=>readAcceptedPageAssociation({edition:p.edition,page:p.page,kind:'body',source:s})),targets=approved.map(a=>a?.translation);
+  const live=()=>current()===true&&p.ordinals.every((n,i)=>!blocked(section.units[n])&&section.units[n]?.orig===source[i]&&body.lines[n]===source[i]&&body.result[n]===targets[i]&&sha(source[i])===p.sourceSHA[i]&&approved[i]?.targetSHA===p.targetSHA[i]&&sha(targets[i])===p.targetSHA[i]&&!!exactCurrentApprovedNativeBodyAuthority(approved[i],{edition:p.edition,page:p.page,source:source[i]})&&!sourceHasUserKey(source[i],terms));
+  if(!live())return [];
+  return [{id:'exact-current-native-compound-'+p.ordinals[0],edition:p.edition,page:p.page,ordinals:p.ordinals,source,sourceSHA:p.sourceSHA,priorTargets:targets,priorTargetSHA:p.targetSHA,targetLines:[targets.join('')],layout:'whole',nativeCompound:p,current:live}];
+ });
+}
 function currentLocalCompleteSupplementGroups({doc,section,body,terms,current,blocked=()=>false,blockedGroup=blocked,installedGroups=[]}={}){
  try{
   if(localCatalogue.schema!=='exact-local-native-group-reading-v1'||!localCatalogue.sourceOnly||localCatalogue.paintAuthority!==false||localCatalogue.automaticStore!==false||localCatalogue.saveAuthority!==false||current?.()!==true||doc?.sections?.[section.p-1]!==section||!Array.isArray(body?.lines)||!Array.isArray(body.result))return [];
   const status=captureCompactBodyUnresolved(body);if(!status)return [];
-  const candidateRows=[...localCatalogue.groups,...readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,current,blocked,blockedGroup,installedGroups})].filter(g=>g.edition===doc.fileDigest&&g.page===section.p&&Array.isArray(g.ordinals)&&g.ordinals.length>=1&&(g.ordinals.length>1||g.visualRoute==="exact-ordinary-group")&&g.ordinals.length<=6&&!g.sourceVisualCorrection&&g.ordinals.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&(!i||n===g.ordinals[i-1]+1))&&!overlappingInstalled(g,installedGroups,terms));
+  const candidateRows=[...localCatalogue.groups,...currentNativeCompoundClaims({doc,section,body,terms,current,blocked}),...readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,current,blocked,blockedGroup,installedGroups})].filter(g=>g.edition===doc.fileDigest&&g.page===section.p&&Array.isArray(g.ordinals)&&g.ordinals.length>=1&&(g.ordinals.length>1||g.visualRoute==="exact-ordinary-group")&&g.ordinals.length<=6&&!g.sourceVisualCorrection&&g.ordinals.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&(!i||n===g.ordinals[i-1]+1))&&!overlappingInstalled(g,installedGroups,terms));
   // Two independent catalogues can identify the exact same physical owner
   // and whole meaning. Prefer the live required-whole reading whose current
   // actual target vector is authenticated; don't reject both as an overlap.
@@ -101,7 +113,7 @@ function currentLocalCompleteSupplementGroups({doc,section,body,terms,current,bl
    if(candidates.some(h=>h!==g&&h.ordinals.some(n=>g.ordinals.includes(n))))continue;
    const ids=freeze(g.ordinals),units=ids.map(n=>section.units[n]),sources=units.map(u=>u?.orig),whole=sources.join(' ');
    const reviewed=g.id?.startsWith('reviewed-retained-ordinary-')===true;if(reviewed&&!isOrdinaryReviewedRetainedGroupClaim(g))continue;
-   const local=readExactLocalNativeGroup(g,{edition:doc.fileDigest,page:section.p,lines:body.lines,current:()=>current()===true&&(!reviewed||g.current())});
+   const local=readExactLocalNativeGroup(g,{edition:doc.fileDigest,page:section.p,lines:body.lines,current:()=>current()===true&&(!(reviewed||g.nativeCompound)||g.current())});
    if(!local?.current()||sourceHasUserKey(whole,terms)||!Array.isArray(g.priorTargetSHA)||g.priorTargetSHA.length!==ids.length||!Array.isArray(g.priorTargets)||g.priorTargets.length!==ids.length||g.priorTargets.some((t,i)=>typeof t!=='string'||sha(t)!==g.priorTargetSHA[i])||units.some((u,i)=>!u||blocked(u)||u.text!==sources[i]||sources[i]!==g.source[i]))continue;
    const alternate=g.raisedCelsius?.actualFragmentTargets,alternateSHAs=g.raisedCelsius?.actualFragmentTargetSHA,alternateCurrent=Array.isArray(alternate)&&alternate.length===ids.length&&Array.isArray(alternateSHAs)&&same(alternate.map(sha),alternateSHAs);const values=ids.map(n=>[body.result[n],status.at(n),section.units[n].tr]),allowed=(n,i)=>body.lines[n]===sources[i]&&(values[i][1]===true?values[i][2]===null&&(values[i][0]===sources[i]||reviewed&&(sha(values[i][0])===g.priorTargetSHA[i]||values[i][0]===projectRequiredTerminology(sources[i],g.priorTargets[i],terms)||alternateCurrent&&values[i][0]===alternate[i])):(values[i][0]===values[i][2]||reviewed&&values[i][2]===null)&&(sha(values[i][0])===g.priorTargetSHA[i]||values[i][0]===projectRequiredTerminology(sources[i],g.priorTargets[i],terms)||alternateCurrent&&values[i][0]===alternate[i]));
    const exactCurrentDraft=values.every(v=>v[1]===false&&v[0]===v[2])&&readExactApprovedLocalDraftVector(g,{edition:doc.fileDigest,page:section.p,source:whole,targets:values.map(v=>v[0]),terms});
@@ -300,6 +312,21 @@ export function composeInterleavedOwnedCellRows(rows,raw,spec){
   return [...rows.slice(0,start),{b,indices,ordinal:pieces[0].ordinal,joined:true},...rows.slice(start+pieces.length)];
  }catch{return null;}
 }
+// A compound source may occupy several distinct raw extraction items but
+// one actual SHOW. Both complementary independently owned slices must
+// consume that same SHOW in order, with no omitted or foreign source glyph.
+export function composeOrdinaryNativeCompoundRows(physical,raw,trace,spec,current){
+ try{
+  if(!Array.isArray(physical)||physical.length!==spec?.ordinals?.length||!same(physical.map(q=>q.ordinal),spec.ordinals)||!same(physical.flatMap(q=>q.indices),spec.rawIndices)||current?.()!==true)return null;
+  const source=physical.map(q=>q.b.text),show=trace.out.find(r=>r.i===spec.show);
+  if(!show?.eligible||normal(show.text)!==normal(source.join(' '))||!same(source.map(sha),spec.sourceSHA))return null;
+  const slices=physical.map(({b,indices})=>matchOwnedSharedShowLine(trace.out,[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88],b,raw,indices,current));
+  if(slices.some(p=>!p?.current()||p.entries.length!==1||p.entries[0].operatorIndex!==show.i)||slices[0].entries[0].prefix||slices.at(-1).entries[0].suffix)return null;
+  const entries=slices.map(p=>p.entries[0]);if(normal(entries.map(e=>e.roleText).join(''))!==normal(show.text)||entries.some((e,i)=>i&&entries[i-1].selectedBounds[2]>e.selectedBounds[0]))return null;
+  const first=physical[0].b,b={...first,text:source.join(' '),orig:source.join(' '),x:show.bounds[0],w:show.bounds[2]-show.bounds[0]};
+  return current()?[{b,indices:physical.flatMap(q=>q.indices),ordinal:physical[0].ordinal,memberOrdinals:spec.ordinals.slice(),joined:true}]:null;
+ }catch{return null;}
+}
 export function localPhysicalRows(rows,raw){
  try{
   const out=[];
@@ -425,7 +452,7 @@ export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,
     physical.push({b,indices,ordinal:n});selected.push(...indices);
    }
   }
-  const interleaved=localProof?.candidate?.interleavedCell,actualRows=interleaved?composeInterleavedOwnedCellRows(physical,a.raw.items,interleaved):local?localPhysicalRows(physical,a.raw.items):physical;if(!actualRows)return hold("physical-rows");
+  const interleaved=localProof?.candidate?.interleavedCell,compound=localProof?.candidate?.nativeCompound,actualRows=compound?composeOrdinaryNativeCompoundRows(physical,a.raw.items,trace,compound,logicalCurrent):interleaved?composeInterleavedOwnedCellRows(physical,a.raw.items,interleaved):local?localPhysicalRows(physical,a.raw.items):physical;if(!actualRows)return hold("physical-rows");
   for(const [physicalRow,{b,indices,joined,ordinal}] of actualRows.entries()){
     let scope=[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88],refusal,detail,matched=matchBoundedNativeLineShows(trace.out,scope,b.text,{microIdentity:true,onRefusal:(x,y)=>{refusal=x;detail=y;}});
     if(matched?.length===0&&refusal==='m7'&&detail==='n10'){const shifted=matchOwnedShiftedNativeLineShows(trace.out,scope,b,a.raw.items,indices)??matchOwnedAlignedMixedRunShows(trace.out,scope,b,a.raw.items,indices);if(shifted){scope=shifted.scope;matched=shifted.matches;}}

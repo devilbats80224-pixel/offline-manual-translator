@@ -31,6 +31,11 @@ test('actual original Fo03 authored affine two native owners and shared prefix o
  assert.deepEqual(sourceProof.selectedShows,[536,540,544]);assert.equal(sourceProof.sharedShowSources.length,1);assert.equal(sourceProof.affineSources.length,2);assert.equal(sourceProof.paintAuthority,false);assert.equal(sourceProof.saveAuthority,false);
  const selected=new Set(sourceProof.selectedRawIndices);assert.equal(readOrdinarySourceSceneGeometry(scene,selected,scene.view.viewBox,OPS),null);const geometry=readOrdinarySourceSceneGeometry(scene,selected,scene.view.viewBox,OPS,{affineSources:sourceProof.affineSources});assert.ok(geometry?.current());
  assert.ok(sourceProof.stylePlan.styles.some(r=>r.italic));
+ for(const i of [20,21]){section.units[i].tr=body.result[i];body.unresolved[i]=false;}
+ const compound=currentOrdinaryCompleteSupplementGroups(args).find(g=>g.ordinals.join(',')==='20,21');assert.ok(compound?.current(),'exact approved shared compound');
+ const miss=[],joint=await prepareOrdinaryCompleteSupplementSource({...args,ordinals:compound.ordinals,target:compound.target,preparedReading:compound,source,edition,sourceSession:session,OPS,onRefusal:x=>miss.push(x)});
+ assert.ok(joint?.current(),'current native shared compound '+miss.join(','));assert.deepEqual(joint.selectedShows,[556]);assert.deepEqual(joint.selectedRawIndices,[78,80]);assert.equal(joint.rows.length,1);assert.equal(joint.target,'機台恢復時間：<24 小時');assert.equal(joint.paintAuthority,false);assert.equal(joint.saveAuthority,false);
+ const original=body.result[21];body.result[21]='<25 小時';assert.equal(compound.current(),false);assert.equal(currentOrdinaryCompleteSupplementGroups(args).some(g=>g.ordinals.join(',')==='20,21'),false);body.result[21]=original;
  }finally{await closeAdaptivePreviewSourceSession(session);}});
  }finally{await direct.close();}
 });
