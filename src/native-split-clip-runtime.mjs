@@ -410,9 +410,11 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
   if(ordinaryRetainedReading!==true||!bound||bound.token!==token||bound.doc!==doc||bound.page!==page||bound.unit!==unit||bound.terms!==terms||bound.context!==context||!requiredRetainedReading.current()||!exactReviewedReconstructedContext(doc,page,context)||!compatibleExactRecoveredTerms(doc,source,terms)){attempt.state='source-context-held';return null;}
   archiveReading=requiredRetainedReading;
   relation=Object.freeze({...archiveReading,kind:'bundled-reviewed-complete-reading',retainedArchive:true,retainedReadingOnly:true});
- }else if(ordinaryRetainedReading===true&&exactReviewedReconstructedContext(doc,page,context)&&compatibleExactRecoveredTerms(doc,source,terms)){
-  archiveReading=prepareExactRecoveredRetainedBodyReading({token,doc,page,unit,terms,current,blocked:()=>false});
-  if(archiveReading?.current()&&relation?.targetSHA!==archiveReading.targetSHA)relation=Object.freeze({...archiveReading,kind:'bundled-reviewed-complete-reading',retainedArchive:true,retainedReadingOnly:true});
+ }else if(exactReviewedReconstructedContext(doc,page,context)&&compatibleExactRecoveredTerms(doc,source,terms)){
+  // A current exact original-source approval is language authority in both
+  // ordinary and SOP modes. Historic retained-only candidates remain ordinary.
+  archiveReading=prepareExactRecoveredRetainedBodyReading({token,doc,page,unit,terms,current,blocked:()=>false,currentOriginOnly:ordinaryRetainedReading!==true});
+  if(archiveReading?.current()&&(archiveReading.sourceApprovedExactOrigin===true||relation?.targetSHA!==archiveReading.targetSHA))relation=Object.freeze({...archiveReading,kind:'bundled-reviewed-complete-reading',retainedArchive:true,retainedReadingOnly:true});
   else if(relation?.retainedArchive!==true)archiveReading=null;
  }
  if(!relation&&hasReviewedMergedOwnerVariant({edition:doc.fileDigest,page,ordinal:proof.ordinal,originalSourceSHA:proof.originalSourceSHA,source})){attempt.state='active-override-or-source-conflict-held';return null;}

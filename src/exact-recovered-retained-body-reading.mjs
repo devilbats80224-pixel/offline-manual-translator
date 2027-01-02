@@ -42,7 +42,7 @@ for(const r of knownCatalogue.witnessedRecords??[]){
  knownPins.set(key,Object.freeze({witnessedOwnerSHA:ownerSHA,originalSourceSHA,logicalSourceSHA,text,targetSHA}));
 }
 const contexts=new Map((knownCatalogue.contextMembers??[]).map(r=>[JSON.stringify(r.slice(0,3)),r]));
-export function prepareExactRecoveredRetainedBodyReading({token,doc,page,unit,terms,current,blocked}={}){
+export function prepareExactRecoveredRetainedBodyReading({token,doc,page,unit,terms,current,blocked,currentOriginOnly=false}={}){
  try{
   if(typeof current!=='function'||typeof blocked!=='function'||!(terms instanceof Map)||!current())return null;
   const proof=readSplitClipNativeInput(token,doc,page,unit),identity=readSplitClipLogicalIdentity(token,doc,page,unit);
@@ -53,6 +53,7 @@ export function prepareExactRecoveredRetainedBodyReading({token,doc,page,unit,te
    return positive?.scope==='exact-source-origin'&&positive.targetSHA===r.targetSHA&&r.sourceSHA===identity.originalSourceSHA?r:null;
   };
   const exactOrigin=readCurrentOrigin(),cataloguePin=pins.get(key)??knownPins.get(key);
+  if(currentOriginOnly&&!exactOrigin)return null;
   // The logical source spelling comes only from the independently minted
   // current glyph recovery token. The complete approved relation is already
   // bound to the exact raw occurrence; no new spelling or fragment is learned.
@@ -61,8 +62,10 @@ export function prepareExactRecoveredRetainedBodyReading({token,doc,page,unit,te
   // wording only after matching the same independently recovered source.
   const approvedFallback=exactOrigin&&compatiblePin&&(!cataloguePin||cataloguePin.targetSHA!==exactOrigin.targetSHA||cataloguePin.ownerSHA&&cataloguePin.ownerSHA!==identity.ownerSHA)?Object.freeze({originalSourceSHA:identity.originalSourceSHA,logicalSourceSHA:identity.logicalSourceSHA,text:exactOrigin.translation,targetSHA:exactOrigin.targetSHA}):null;
   const pin=approvedFallback??cataloguePin;
+  const approvedOrigin=exactOrigin?.targetSHA===pin?.targetSHA&&exactOrigin?.translation===pin?.text?exactOrigin:null;
+  if(currentOriginOnly&&!approvedOrigin)return null;
   if(!pin||!hex(identity.ownerSHA)||pin.ownerSHA&&pin.ownerSHA!==identity.ownerSHA||['originalSourceSHA','logicalSourceSHA'].some(k=>pin[k]!==identity[k])||sha(proof.source)!==pin.logicalSourceSHA)return null;
-  const context=contexts.get(key),neighbor=context&&doc.sections[page-1].units[context[3]],originCurrent=()=>{if(!approvedFallback)return true;const r=readCurrentOrigin();return r?.targetSHA===exactOrigin.targetSHA&&r.evidenceSHA===exactOrigin.evidenceSHA&&r.translation===exactOrigin.translation;},contextCurrent=()=>originCurrent()&&(!context||neighbor&&doc.sections[page-1].units[context[3]]===neighbor&&neighbor.orig===context[6]&&sha(neighbor.orig)===context[4]&&sha(context[7])===context[5]&&!blocked(neighbor,neighbor.orig));
+  const context=contexts.get(key),neighbor=context&&doc.sections[page-1].units[context[3]],originCurrent=()=>{if(!approvedOrigin)return true;const r=readCurrentOrigin();return r?.targetSHA===approvedOrigin.targetSHA&&r.evidenceSHA===approvedOrigin.evidenceSHA&&r.translation===approvedOrigin.translation;},contextCurrent=()=>originCurrent()&&(!context||neighbor&&doc.sections[page-1].units[context[3]]===neighbor&&neighbor.orig===context[6]&&sha(neighbor.orig)===context[4]&&sha(context[7])===context[5]&&!blocked(neighbor,neighbor.orig));
   if(!contextCurrent())return null;
   const source=proof.source,text=pin.text,termIntent=captureReviewedReconstructedTermIntent(terms,source),stamp=JSON.stringify([...Map.prototype.entries.call(terms)]);
   if(!termIntent||!printedNumericInvariant(source,text).exact||!admitsDomainSentence(source,text)||!conditionScreen(source,text)||!exactBrandOrder(source,text)||!currentRequiredReadingEquivalent(source,text,projectRequiredTerminology(source,text,terms),terms))return null;
@@ -70,7 +73,7 @@ export function prepareExactRecoveredRetainedBodyReading({token,doc,page,unit,te
    const now=readSplitClipLogicalIdentity(token,doc,page,unit),read=readSplitClipNativeInput(token,doc,page,unit);
    return valid=current()===true&&contextCurrent()&&termIntent()&&JSON.stringify([...Map.prototype.entries.call(terms)])===stamp&&!blocked(unit,unit.orig)&&!blocked(unit,source)&&now?.edition===identity.edition&&now?.page===page&&now?.ordinal===identity.ordinal&&now.ownerSHA===identity.ownerSHA&&['originalSourceSHA','logicalSourceSHA'].every(k=>now[k]===pin[k])&&read?.source===source&&current()===true;
   }catch{return valid=false;}};
-  return live()?Object.freeze({...identity,source,text,sourceSHA:pin.logicalSourceSHA,targetSHA:pin.targetSHA,sourceOnly:true,review:true,semanticAccepted:false,paintAuthority:false,saveAuthority:false,automaticStore:false,oldMemoryEligible:false,...(approvedFallback?{sourceApprovedExactOrigin:true,sourceEvidenceSHA:exactOrigin.evidenceSHA}:{}),current:live}):null;
+  return live()?Object.freeze({...identity,source,text,sourceSHA:pin.logicalSourceSHA,targetSHA:pin.targetSHA,sourceOnly:true,review:true,semanticAccepted:false,paintAuthority:false,saveAuthority:false,automaticStore:false,oldMemoryEligible:false,...(approvedOrigin?{sourceApprovedExactOrigin:true,sourceEvidenceSHA:approvedOrigin.evidenceSHA}:{}),current:live}):null;
  }catch{return null;}
 }
 

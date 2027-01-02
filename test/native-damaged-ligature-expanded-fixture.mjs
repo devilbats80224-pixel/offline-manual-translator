@@ -68,15 +68,19 @@ export async function verifyExpandedDamagedGlyphFixture(root){
      }
      assert.equal(foreignMapCalls,0);
      const reading=await translateSplitClipLogicalInput(token,doc,p,unit,{terms:activeTerms,context,current:()=>true,companionCurrent:u=>{if(mutate)activeTerms.userKeys.add('before');return u===mate;},translate:async()=>{providerCalls++;throw Error('paired comparison must not invoke model');}});
-     assert.equal(reading?.targetSHA,'ade39a88c14e55685a77f58f958227ed7d105394722293b106e8324979f5107b');
-     assert.equal(reading.reviewedRelation?.kind,'bundled-reviewed-comparison-caption');
+     // Same exact witnessed original owner now has the canonical current
+     // cleaning-context label, not the older generic 'after' wording.
+     assert.equal(reading?.targetSHA,'3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd');
+     assert.equal(reading.reviewedRelation?.kind,'bundled-reviewed-complete-reading');
+     assert.equal(reading.reviewedRelation?.retainedReadingOnly,true);
      const body={label:section.label,lines:nativePageLines.slice(),result:nativePageLines.slice(),unresolved:nativePageLines.map(()=>true)};
      const record={token,page:p,ordinal:9,source:proof.source,sourceSHA:proof.sourceSHA};
      const args={doc,body,records:[record],terms:activeTerms,current:()=>true,blocked:()=>false};
      const main=prepareNativeReviewedSplitBodyProjection(args);
      assert.ok(main?.current());assert.equal(H(main.result[9]),reading.targetSHA);assert.equal(main.raw[9],body.result[9]);assert.equal(unit.tr,null);assert.equal(main.paintAuthority,false);assert.equal(prepareNativeReviewedSplitAssociationProjection(args),null);
-     assert.ok(activeTerms.userKeys instanceof Set&&!activeTerms.userKeys.has('before'));mutate=true;
-     assert.equal(main.current(),false);activeTerms.userKeys.delete('before');mutate=false;assert.equal(main.current(),false);assert.equal(readSplitClipLogicalDraft(token,doc,p,unit),null);
+     assert.ok(activeTerms.userKeys instanceof Set&&!activeTerms.userKeys.has('after'));
+     const oldAfter=activeTerms.get('after');activeTerms.set('after','非核准清潔狀態');
+     assert.equal(main.current(),false);if(oldAfter===undefined)activeTerms.delete('after');else activeTerms.set('after',oldAfter);assert.equal(main.current(),false);assert.equal(readSplitClipLogicalDraft(token,doc,p,unit),null);
     }
     for(const [_,ordinal,original,recovered,expected] of records.filter(r=>r[0]===p)){
      const unit=sections[p-1].units[ordinal-1];assert.equal(H(unit.orig),original);
