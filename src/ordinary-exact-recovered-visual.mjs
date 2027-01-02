@@ -4,7 +4,7 @@ import {acquireAdaptivePreviewSourcePage,currentOrdinaryVisualOperatorScene} fro
 import {readOrdinaryWhiteRenderedShowRoles} from './native-adaptive-authored-font.mjs';
 import approvedGeometry from './approved-native-target-geometry.json' with {type:'json'};
 import {readAcceptedNativeBodyOccurrence,readAcceptedPageAssociation,readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
-import {prepareOrdinaryNativeSourceFacingFallback,retainedSourceFacingReasonAllowed,uniqueNativeSourceCue} from './ordinary-native-source-facing-fallback.mjs';
+import {prepareOrdinaryNativeSourceFacingFallback,retainedSourceFacingReasonAllowed,uniqueNativeSourceCue,groupRetainedNativeCalloutCandidates} from './ordinary-native-source-facing-fallback.mjs';
 import {ordinarySourceStage,isRetainedPhysicalStage,ordinaryPhysicalFirstRefusalStage} from './ordinary-source-stage-diagnostic.mjs';
 import {selectCurrentIntactOrdinaryReading} from './ordinary-current-intact-reading.mjs';
 // Ordinary draft-only placement for exact authenticated recovered readings.
@@ -539,7 +539,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
     if(!retainedSourceFacingReasonAllowed(refusals.reason(i)))return false;
     let visible=false;for(const q of r.supports){for(let y=Math.max(0,q[1]);y<Math.min(H,q[3])&&!visible;y++)for(let x=Math.max(0,q[0]);x<Math.min(W,q[2]);x++){const k=(y*W+x)*4;if(!eq(old.data.subarray(k,k+4),cleaned.subarray(k,k+4))){visible=true;break;}}if(visible)break;}if(!visible)return false;
    }else if(!deltas[i].length)return false;
-   sourceFacing.push({id:r.ordinal,source:r.reading.source,target:r.reading.text,anchor:union([r.scope,...r.supports]),style:{ink:style.ink,bold:style.bold,italic:style.italic},nominal:Math.min(...r.lines.map(l=>l.q[3]-l.q[1]))*.9,retained,explicitSourceCue:retained?uniqueNativeSourceCue(section.units,r.ordinals,r.reading.source):null,deltas:retained?[]:deltas[i],current:()=>live()&&r.reading.current()});return true;
+   sourceFacing.push({id:r.ordinal,ordinals:r.ordinals.slice(),source:r.reading.source,target:r.reading.text,anchor:union([r.scope,...r.supports]),style:{ink:style.ink,bold:style.bold,italic:style.italic},nominal:Math.min(...r.lines.map(l=>l.q[3]-l.q[1]))*.9,retained,explicitSourceCue:retained?uniqueNativeSourceCue(section.units,r.ordinals,r.reading.source):null,deltas:retained?[]:deltas[i],current:()=>live()&&r.reading.current()});return true;
   };
   for(const [i,r]of rows.entries()){
    if(invalid.has(i)||!deltas[i].length){
@@ -580,10 +580,21 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
   }
   if(sourceFacing.length&&live()){
    const clip=q=>[Math.max(0,q[0]),Math.max(0,q[1]),Math.min(W,q[2]),Math.min(H,q[3])],fixed=[...hard,...rows.flatMap(r=>r.supports),...committed].map(clip).filter(rect);
-   const fallback=prepareOrdinaryNativeSourceFacingFallback({original:old.data,host:output.data,clean:cleaned,width:W,height:H,protectedRects:fixed,candidates:sourceFacing,createCanvas:make,current:live});
+   // Only the existing ordinary source scene, never a strict protected
+   // native artifact grant, may display a combined retained callout note.
+   // Distinct current reading owners remain separately live in the group.
+   const callouts=scene&&!protectedApprovedOccurrences?groupRetainedNativeCalloutCandidates({original:old.data,host:output.data,width:W,height:H,candidates:sourceFacing,allOwners:rows.map(r=>({id:r.ordinal,anchor:clip(union([r.scope,...r.supports]))})),foreignRects:foreignNative.map(clip).filter(rect),units:section.units,current:live}):[];
+   const sourceCandidates=[...callouts,...sourceFacing];
+   const fallback=prepareOrdinaryNativeSourceFacingFallback({original:old.data,host:output.data,clean:cleaned,width:W,height:H,protectedRects:[...fixed,...callouts.map(c=>c.anchor)],candidates:sourceCandidates,createCanvas:make,current:live});
    if(fallback&&live()){
     output.data.set(fallback.pixels);
-    for(const p of fallback.placements){const r=rows.find(r=>r.ordinal===p.id),c=sourceFacing.find(c=>c.id===p.id);if(!r||!c)continue;committed.push(p.box);placements.push({ordinal:r.ordinal,ordinals:r.ordinals.slice(),source:p.source,target:p.target,boxes:[p.box],size:p.size/viewport.scale,sourcePixels:c.deltas.length,targetPixels:p.targetPixels,sourceSupports:r.supports.map(q=>q.slice()),adjacentSourceFacing:true,...(p.retained?{originalRetained:true,...(p.explicitSourceLinked?{explicitSourceLinked:true}:{})}: {})});note(p.retained?'retained-approved-source-facing-note-current':'retained-approved-source-facing-reflow-current');}
+    for(const p of fallback.placements){
+     const c=sourceCandidates.find(c=>c.id===p.id),members=p.memberIds??[p.id],rs=members.map(i=>rows.find(r=>r.ordinal===i));if(!c||rs.some(r=>!r)||!members.length)continue;
+     const r=rs[0],ordinals=rs.flatMap(v=>v.ordinals),sourceSupports=rs.flatMap(v=>v.supports.map(q=>q.slice()));
+     if(p.memberIds)sourceSupports.push(c.anchor.slice());
+     committed.push(p.box);placements.push({ordinal:r.ordinal,ordinals,source:p.source,target:p.target,boxes:[p.box],size:p.size/viewport.scale,sourcePixels:c.deltas.length,targetPixels:p.targetPixels,sourceSupports,adjacentSourceFacing:true,...(p.memberIds?{retainedCalloutGroup:true}:{}),...(p.retained?{originalRetained:true,...(p.explicitSourceLinked?{explicitSourceLinked:true}:{})}: {})});
+     note(p.retained?'retained-approved-source-facing-note-current':'retained-approved-source-facing-reflow-current');if(p.memberIds)note('retained-approved-source-facing-callout-group-current');
+    }
    }
   }
   ordinarySourceStage('shared-target-end');
@@ -591,7 +602,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
   if(!placements.length)note('no-placements-'+JSON.stringify(held));
   if(!placements.length||!live()||!eq(host.getImageData(0,0,W,H).data,prior.data)||!eq(before.getContext('2d').getImageData(0,0,W,H).data,old.data))return hold('target-current');
   const final=output.data.slice(),source=old.data.slice();let committedOnce=false,mounted=null;
-  const logical=()=>typeof mountedCurrent==='function'&&mountedCurrent()===true&&rows.filter(r=>placements.some(p=>p.ordinal===r.ordinal)).every(r=>r.reading.mountedCurrent?.()===true),protectedDelta=protectedApprovedOccurrences?issueProtectedOrdinaryBatchPixelDelta({before:prior.data,after:final,width:W,height:H,placements,current:logical}):null;
+  const logical=()=>typeof mountedCurrent==='function'&&mountedCurrent()===true&&rows.filter(r=>placements.some(p=>p.ordinals.includes(r.ordinal))).every(r=>r.reading.mountedCurrent?.()===true),protectedDelta=protectedApprovedOccurrences?issueProtectedOrdinaryBatchPixelDelta({before:prior.data,after:final,width:W,height:H,placements,current:logical}):null;
   if(protectedApprovedOccurrences&&!protectedDelta)return hold('protected-batch-owner-delta');const sourceCurrent=()=>live()&&eq(before.getContext('2d').getImageData(0,0,W,H).data,source);const stillCurrent=()=>committedOnce?mounted?.current()===true:sourceCurrent()&&eq(host.getImageData(0,0,W,H).data,prior.data);
   const commit=()=>{if(committedOnce||!stillCurrent()||!eq(output.data,final))return false;host.putImageData(output,0,0);committedOnce=true;
    // Whole-host equality remains mandatory at the atomic commit boundary.
@@ -599,7 +610,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
    // actual mounted owner's exact source/target union, not the whole host.
    let protectedCurrent=false;try{protectedCurrent=postCommit(protectedDelta??undefined)===true;}catch{}
    if(!sourceCurrent()||!eq(host.getImageData(0,0,W,H).data,final)||!protectedCurrent){host.putImageData(prior,0,0);return false;}
-   const retainedMounted=scene&&!protectedApprovedOccurrences?sealRetainedOrdinaryMountedLogical({sourceCurrent,current,doc,section,readings:rows.filter(r=>placements.some(p=>p.ordinal===r.ordinal)).map(r=>r.reading)}):null;
+   const retainedMounted=scene&&!protectedApprovedOccurrences?sealRetainedOrdinaryMountedLogical({sourceCurrent,current,doc,section,readings:rows.filter(r=>placements.some(p=>p.ordinals.includes(r.ordinal))).map(r=>r.reading)}):null;
    if(scene&&!protectedApprovedOccurrences&&!retainedMounted){host.putImageData(prior,0,0);return false;}
    mounted=captureOrdinaryMountedOwnerScopes({host,final,before,original:source,placements,current:protectedApprovedOccurrences&&typeof mountedCurrent==='function'?()=>logical()&&postCommit(protectedDelta)===true:retainedMounted??live});if(!mounted?.current()){host.putImageData(prior,0,0);return false;}return true;};
   ordinarySourceStage('shared-output-proof-end');

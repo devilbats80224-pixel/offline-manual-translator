@@ -45,13 +45,59 @@ export function uniqueNativeSourceCue(units,ordinals,source){
   return source.trim();
  }catch{return null;}
 }
+// Group independently approved retained native rows only when the actual
+// current original bitmap itself proves a closed rectangular callout. This
+// reads the existing plane once, not a new PDF render or guessed vector box.
+// The original/host enclosure is unchanged and every interior mark is in
+// one of the current source owners. Every member keeps its existing reading.
+export function groupRetainedNativeCalloutCandidates({original,host,width:w,height:h,candidates,allOwners,foreignRects=[],units,current}={}){
+ try{
+  if(typeof current!=='function'||!current()||!Number.isSafeInteger(w*h*4)||![original,host].every(a=>a instanceof Uint8ClampedArray&&a.length===w*h*4)||!Array.isArray(candidates)||!Array.isArray(allOwners)||!Array.isArray(foreignRects)||!Array.isArray(units))return [];
+  const rows=candidates.filter(c=>c.retained&&c.deltas?.length===0&&c.current?.()===true&&inBox(c.anchor,w,h)&&Array.isArray(c.ordinals)&&c.ordinals.length===1&&c.id===c.ordinals[0]);
+  if(rows.length<2||new Set(rows.map(c=>c.id)).size!==rows.length)return [];
+  if(allOwners.some(q=>!inBox(q.anchor,w,h))||foreignRects.some(q=>!inBox(q,w,h)))return [];
+  const labels=new Uint32Array(w*h),components=[null],queue=new Uint32Array(w*h),isWhite=n=>white(original,n*4),boxContains=(a,b)=>a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3];
+  const component=n=>{
+   if(labels[n])return components[labels[n]];
+   const id=components.length;let head=0,tail=1,l=w,t=h,r=0,b=0;
+   queue[0]=n;labels[n]=id;
+   const add=p=>{if(!labels[p]&&isWhite(p)){labels[p]=id;queue[tail++]=p;}};
+   while(head<tail){const q=queue[head++],x=q%w,y=Math.floor(q/w);l=Math.min(l,x);r=Math.max(r,x+1);t=Math.min(t,y);b=Math.max(b,y+1);if(x>0)add(q-1);if(x<w-1)add(q+1);if(y>0)add(q-w);if(y<h-1)add(q+w);}
+   let closed=l>0&&t>0&&r<w&&b<h;
+   for(let x=l;closed&&x<r;x++)closed=!isWhite((t-1)*w+x)&&!isWhite(b*w+x);
+   for(let y=t;closed&&y<b;y++)closed=!isWhite(y*w+l-1)&&!isWhite(y*w+r);
+   const frame=closed?{id,inside:[l,t,r,b],outer:[l-1,t-1,r+1,b+1]}:null;components.push(frame);return frame;
+  };
+  const byFrame=new Map();
+  for(const c of rows){let frame=null;const visited=new Set();
+   for(let y=c.anchor[1];y<c.anchor[3]&&!frame;y++)for(let x=c.anchor[0];x<c.anchor[2]&&!frame;x++){const n=y*w+x;if(!isWhite(n)||labels[n]&&visited.has(labels[n]))continue;const f=component(n);visited.add(labels[n]);if(f&&boxContains(f.inside,c.anchor))frame=f;}
+   if(frame){const g=byFrame.get(frame.id)??{frame,rows:[]};g.rows.push(c);byFrame.set(frame.id,g);}
+  }
+  const grouped=[];
+  for(const {frame,rows:members} of byFrame.values()){
+   if(members.length<2)continue;
+   members.sort((a,b)=>a.id-b.id);const ids=members.map(c=>c.id),inside=frame.inside,outer=frame.outer;
+   // A table, separate controls, or unrelated source inside the same frame
+   // is not one callout. Keep the exact original textual sequence and
+   // require a single vertical column of contiguous current source owners.
+   const first=members[0],style=first.style,source=members.map(c=>c.source).join(' '),target=members.map(c=>c.target).join(' ');
+   if(members.some((c,i)=>i&&c.id!==ids[i-1]+1||i&&c.anchor[1]<members[i-1].anchor[3]||c.style?.ink!==style?.ink||c.style?.bold!==style?.bold||c.style?.italic!==style?.italic)||Math.max(...members.map(c=>c.anchor[0]))>=Math.min(...members.map(c=>c.anchor[2]))||foreignRects.some(q=>overlap(q,inside))||allOwners.some(q=>overlap(q.anchor,inside)&&!ids.includes(q.id)))continue;
+   const cue=uniqueNativeSourceCue(units,ids,source);if(!cue)continue;
+   let exact=true;
+   for(let y=outer[1];exact&&y<outer[3];y++)for(let x=outer[0];x<outer[2];x++){const k=(y*w+x)*4;if(!same(original.subarray(k,k+4),host.subarray(k,k+4))||contains(inside,x,y)&&!white(original,k)&&!members.some(c=>contains(c.anchor,x,y))){exact=false;break;}}
+   if(!exact||!members.every(c=>c.current()===true)||!current())continue;
+   grouped.push({id:'retained-callout:'+ids.join(','),memberIds:ids,ordinals:ids,source,target,anchor:outer,nominal:Math.max(...members.map(c=>c.nominal)),style,retained:true,deltas:[],explicitSourceCue:cue,current:()=>current()&&members.every(c=>c.current()===true)});
+  }
+  return grouped;
+ }catch{return [];}
+}
 export function prepareOrdinaryNativeSourceFacingFallback({original,host,clean,width:w,height:h,protectedRects=[],candidates=[],createCanvas,current}={}){
  let measure;try{
   if(typeof current!=='function'||!current()||typeof createCanvas!=='function'||!Number.isSafeInteger(w*h*4)||![original,host,clean].every(a=>a instanceof Uint8ClampedArray&&a.length===w*h*4)||!Array.isArray(protectedRects)||protectedRects.some(q=>!inBox(q,w,h))||!Array.isArray(candidates))return null;
   const eligible=candidates.filter(c=>c?.current?.()===true&&inBox(c.anchor,w,h)&&typeof c.source==='string'&&typeof c.target==='string'&&c.source!==c.target&&/\p{Script=Han}/u.test(c.target)&&Number.isFinite(c.nominal)&&c.nominal>0&&/^#[0-9a-f]{6}$/iu.test(c.style?.ink??'')&&typeof c.style.bold==='boolean'&&typeof c.style.italic==='boolean'&&Array.isArray(c.deltas)&&typeof c.retained==='boolean'&&(c.retained?c.deltas.length===0:c.deltas.length>0));
   if(!eligible.length||new Set(eligible.map(c=>c.id)).size!==eligible.length)return null;
   const occupancy=new Uint8ClampedArray(original.length);for(let i=0;i<occupancy.length;i++)occupancy[i]=Math.min(original[i],host[i]);
-  const groups=eligible.map(c=>({id:c.id,figure:c.anchor,ownerBounds:c.anchor,compact:true,sourceFacingOnly:true,nominalFontSize:c.nominal,nativeSourceStyle:c.style,lines:[c.retained?'譯：'+c.target:c.target],...(c.retained&&c.explicitSourceCue===c.source.trim()?{explicitSourceLinkLine:'譯：'+c.explicitSourceCue+'＝'+c.target}:{})}));
+  const groups=eligible.map(c=>({id:c.id,memberKeys:c.memberIds??[c.id],figure:c.anchor,ownerBounds:c.anchor,compact:true,sourceFacingOnly:true,nominalFontSize:c.nominal,nativeSourceStyle:c.style,lines:[c.retained?'譯：'+c.target:c.target],...(c.retained&&c.explicitSourceCue===c.source.trim()?{explicitSourceLinkLine:'譯：'+c.explicitSourceCue+'＝'+c.target}:{})}));
   measure=createCanvas(1,1);const metrics=measure.getContext('2d'),measureText=(text,size,g)=>{metrics.font=nearPhotoLabelFont(size,g.nativeSourceStyle);return metrics.measureText(text).width;};
   const plan=buildNearPhotoLabelPlan({pixels:occupancy,width:w,height:h,protectedRects,groups,measureText,threshold:255,margin:0,padding:2,preferSourceAttachment:true});
   const byId=new Map(eligible.map(c=>[c.id,c])),pixels=host.slice(),placements=[];
@@ -66,8 +112,13 @@ export function prepareOrdinaryNativeSourceFacingFallback({original,host,clean,w
     if(bad||!current()||!c.current())continue;
     if(!c.retained)for(const [j,k]of c.deltas)pixels.set(clean.subarray(k,k+4),j);
     for(const [j,k]of changed){const a=mask[k+3];for(let v=0;v<3;v++)pixels[j+v]=Math.round((mask[k+v]*a+255*(255-a))/255);}
-    placements.push({id:c.id,source:c.source,target:c.target,shownText:n.lines[0],box,size:n.fontSize,targetPixels:changed.length,retained:c.retained,explicitSourceLinked:n.explicitSourceLinked===true});
+    placements.push({id:c.id,source:c.source,target:c.target,shownText:n.lines[0],box,size:n.fontSize,targetPixels:changed.length,retained:c.retained,explicitSourceLinked:n.explicitSourceLinked===true,...(c.memberIds?{memberIds:c.memberIds.slice()}: {})});
    }finally{local.width=local.height=0;}
+  }
+  const failedGroups=plan.filter(n=>byId.get(n.id)?.memberIds&&!placements.some(p=>p.id===n.id));
+  if(failedGroups.length&&current()){
+   const released=new Set(failedGroups.flatMap(n=>byId.get(n.id).memberIds)),unplaced=eligible.filter(c=>!c.memberIds&&released.has(c.id)&&!placements.some(p=>p.id===c.id||p.memberIds?.includes(c.id)));
+   if(unplaced.length){const retry=prepareOrdinaryNativeSourceFacingFallback({original,host:pixels,clean,width:w,height:h,protectedRects:[...protectedRects,...placements.map(p=>p.box)],candidates:unplaced,createCanvas,current});if(retry){pixels.set(retry.pixels);for(const p of retry.placements)placements.push(p);}}
   }
   return placements.length&&current()?{pixels,placements}:null;
  }catch{return null;}finally{if(measure)measure.width=measure.height=0;}

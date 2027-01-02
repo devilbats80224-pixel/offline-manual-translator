@@ -51,3 +51,18 @@ test('an authenticated unique retained source cue chooses a larger safe note out
  const ambiguous={...note,explicitSourceCue:m.uniqueNativeSourceCue([{orig:'Chiller Fill'},{orig:'Chiller Fill'}],[0],'Chiller Fill')};assert.equal(m.prepareOrdinaryNativeSourceFacingFallback({...args,candidates:[ambiguous]}),null);
  const blocked=host.slice();for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(!(x>=frame[0]&&x<frame[2]&&y>=frame[1]&&y<frame[3]))blocked.set([0,0,0,255],(y*W+x)*4);assert.equal(m.prepareOrdinaryNativeSourceFacingFallback({...args,host:blocked}),null);
 });
+
+test('two original closed callouts bind only their exact contiguous approved fragments into unique full labels',async()=>{
+ const m=await import('../src/ordinary-native-source-facing-fallback.mjs'),W=500,H=250,original=new Uint8ClampedArray(W*H*4).fill(255),frames=[[145,38,240,92],[150,150,235,226]],boxes=[[155,47,226,63],[155,68,200,81],[160,159,218,174],[160,180,209,195],[160,202,208,216]],str=['Chiller Fill','Line','Chiller','Power','Start'],target=['冷卻機補水','標示線','冷卻機','電源','啟動'],units=str.map(orig=>({orig})),mark=(x,y)=>original.set([0,0,0,255],(y*W+x)*4),style={ink:'#000000',bold:false,italic:false};
+ for(const [l,t,r,b] of frames){for(let x=l;x<r;x++){mark(x,t);mark(x,b-1);}for(let y=t;y<b;y++){mark(l,y);mark(r-1,y);}}
+ for(const [l,t,r,b] of boxes)for(let y=t+1;y<b-1;y++)for(let x=l+1;x<r-1;x++)if(x%3)mark(x,y);
+ const candidates=boxes.map((anchor,id)=>({id,ordinals:[id],source:str[id],target:target[id],anchor,nominal:16,style,retained:true,deltas:[],current:()=>true}));
+ const allOwners=candidates.map(c=>({id:c.id,anchor:c.anchor})),host=original.slice(),args={original,host,width:W,height:H,candidates,allOwners,foreignRects:[],units,current:()=>true};
+ const groups=m.groupRetainedNativeCalloutCandidates(args);assert.deepEqual(groups.map(g=>g.memberIds),[[0,1],[2,3,4]]);assert.deepEqual(groups.map(g=>g.source),['Chiller Fill Line','Chiller Power Start']);assert.deepEqual(groups.map(g=>g.target),['冷卻機補水 標示線','冷卻機 電源 啟動']);
+ const out=m.prepareOrdinaryNativeSourceFacingFallback({original,host,clean:original.slice(),width:W,height:H,protectedRects:frames,candidates:[...groups,...candidates],createCanvas,current:()=>true});assert.equal(out?.placements.length,2);assert.deepEqual(out.placements.map(p=>p.memberIds),[[0,1],[2,3,4]]);assert.ok(out.placements.every(p=>p.retained&&p.size===16));for(const [l,t,r,b] of frames)for(let y=t;y<b;y++)for(let x=l;x<r;x++){const k=(y*W+x)*4;assert.deepEqual(out.pixels.slice(k,k+4),original.slice(k,k+4));}
+ const foreign=[...allOwners,{id:99,anchor:[180,82,210,90]}];assert.deepEqual(m.groupRetainedNativeCalloutCandidates({...args,allOwners:foreign}).map(g=>g.memberIds),[[2,3,4]]);
+ const changed=host.slice();changed.set([80,80,80,255],(50*W+148)*4);assert.deepEqual(m.groupRetainedNativeCalloutCandidates({...args,host:changed}).map(g=>g.memberIds),[[2,3,4]]);
+ const unknown=original.slice();unknown.set([0,0,0,255],(85*W+180)*4);assert.deepEqual(m.groupRetainedNativeCalloutCandidates({...args,original:unknown,host:unknown}).map(g=>g.memberIds),[[2,3,4]]);
+ const open=original.slice();open.set([255,255,255,255],(38*W+190)*4);assert.deepEqual(m.groupRetainedNativeCalloutCandidates({...args,original:open,host:open}).map(g=>g.memberIds),[[2,3,4]]);
+ assert.deepEqual(m.groupRetainedNativeCalloutCandidates({...args,units:[...units,...units.slice(0,2)]}).map(g=>g.memberIds),[[2,3,4]]);
+});
