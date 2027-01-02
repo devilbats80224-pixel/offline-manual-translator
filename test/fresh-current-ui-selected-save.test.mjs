@@ -35,7 +35,7 @@ test('selected current mounted private frames permit the existing partial Save o
  selected=3;assert.deepEqual(read(j,()=>true),[]);assert.equal(enabled(j),false);selected=2;
  q.strictPreviewPages.set(2,true);assert.deepEqual(read(j,()=>true),[]);assert.equal(enabled(j),false);q.strictPreviewPages.clear();
  live=false;assert.deepEqual(read(j,()=>true),[]);assert.equal(enabled(j),false);
- assert.match(app,/if\(sourceHeld.length&&!independentMounted\)/u);
+ assert.match(app,/if\(sourceHeld.length&&!independentMounted&&!\(mixedCompletePlan\?\.partial&&mixedCompletePlan.current\(\)\)\)/u);
  assert.match(app,/if\(requireMountedPartial\).*throw new StaleRenderGenerationError/u);
 });
 
@@ -72,6 +72,14 @@ test('complete mixed plan owns exact selected live display plus independently ve
  const deps=['ordinaryVisualCompletionStates','fullSopOffline','syntheticPublic','__LITE__','$','compareTicket','compareJob','eligibleCurrentInstalledVisualArchive','currentOrdinaryArchiveReader','activeGlossary','currentSettledMountedOrdinaryVisualIntent','coverageRevision'];
  const make=(sop=false)=>new Function(...deps,code+'return currentCompleteMixedMountedVisualPlan;')(new WeakMap([[j,q]]),sop,false,false,k=>nodes[k],1,j,({page})=>archiveEligible.has(page),{proof:f=>frames.includes(f)?{current:()=>true}:null},()=>j.glossary,(_j,p,{current})=>intentCurrent?{current}:null,()=>0);
  const read=make(),plan=read(j,()=>active);
+ // Actual Fo13 shape has 5/6 complete with one unrelated held source.
+ // Complete selected direct or snapshot evidence must not be denied solely
+ // because that sibling cannot participate in a whole-file draft.
+ q.complete.delete(3);const partial=read(j,()=>active);assert.ok(partial?.partial&&partial.current());assert.deepEqual(partial.siblings.map(o=>o.page),[1]);
+ q.mountedVisualDraftFrames=new Map([[2,frames[1]]]);nodes['pdf-compare-stage'].dataset.visualDraftSnapshot='true';const mountedPartial=read(j,()=>active);assert.ok(mountedPartial?.partial&&mountedPartial.existing&&mountedPartial.current());q.mountedVisualDraftFrames.delete(2);delete nodes['pdf-compare-stage'].dataset.visualDraftSnapshot;
+ q.strictPreviewPages.set(2,true);assert.equal(read(j,()=>active),null,'selected strict proof remains held');q.strictPreviewPages.clear();
+ q.complete.add(3);
+
  assert.ok(plan?.current());assert.equal(plan.page,2);assert.deepEqual(plan.siblings.map(o=>o.page),[1,3]);
  q.frames.set(1,{...frames[0]});assert.equal(plan.current(),false);assert.deepEqual(read(j,()=>active),{held:true,reason:'sibling-inspection-held',page:1});q.frames.set(1,frames[0]);
  q.strictPreviewPages.set(3,true);assert.equal(read(j,()=>active),null);q.strictPreviewPages.clear();
@@ -110,4 +118,12 @@ test('complete queue with a stale sibling can independently Save only genuinely 
  selected=1;assert.deepEqual(read(j,()=>live),[]);selected=2;q.strictPreviewPages.set(2,true);assert.deepEqual(read(j,()=>live),[]);q.strictPreviewPages.clear();
  q.mountedVisualDraftFrames.set(2,{...frames[1]});assert.deepEqual(read(j,()=>live),[]);q.mountedVisualDraftFrames.set(2,frames[1]);live=false;assert.deepEqual(read(j,()=>live),[]);live=true;
  assert.deepEqual(make(true)(j,()=>live),[]);
+});
+
+test('selected fresh partial writer preserves omitted original source pages and does not claim a complete/native export',()=>{
+ const exp=section('    if(mixedCompletePlan){','    const completedArchive=currentCompleteArchiveFrames');
+ assert.match(exp,/plan.partial\?\{nativeBase:\{bytes:originalSource.bytes,sha:originalSource.sha,sourceSHA:doc.fileDigest,pageCount:doc.sections.length,current:live\}/u);
+ assert.match(exp,/doc.sections.map\(s=>s.p\).filter\(p=>!frames.some\(f=>f.page===p\)\)/u);
+ assert.match(exp,/original-source-page-held/u);assert.match(exp,/saveVerified:false/u);
+ assert.match(app,/out.retainedOriginalDraftPages.join\('、'\)/u);
 });

@@ -3713,9 +3713,10 @@ function rememberCurrentDirectOrdinaryDisplay(j,page,{ticket,before,after,uiCurr
 function currentCompleteMixedMountedVisualPlan(j,current){
  try{
   const doc=j?.doc,q=ordinaryVisualCompletionStates.get(j),prior=j?.bundledDraftPrior;
-  if(!doc?.renderComparison||!q||q.doc!==doc||fullSopOffline||syntheticPublic||__LITE__||j.reviewedAtlas||j.repairs?.length||j.sessionContextualEntries?.length||j.reviewedPackCheck!=='draft'||!prior||q.complete.size!==doc.sections.length||!current())return null;
+  if(!doc?.renderComparison||!q||q.doc!==doc||fullSopOffline||syntheticPublic||__LITE__||j.reviewedAtlas||j.repairs?.length||j.sessionContextualEntries?.length||j.reviewedPackCheck!=='draft'||!prior||!current())return null;
+  const partial=q.complete.size<doc.sections.length;
   const stage=$('pdf-compare-stage'),page=Number(stage.dataset.page),before=$('pdf-compare-before'),after=$('pdf-compare-after'),ticket=compareTicket,fresh=q.currentFreshCompleteInspectionInputs?.get(page);
-  if(!fresh||q.frames.get(page)!==fresh.frame||!fresh.proof.current()||!fresh.frame.current())return null;
+  if(!currentFreshOrdinaryInspection(q,j,page,fresh))return null;
   const siblings=[];
   const sourceDisplayCurrent=(display,p)=>!!display&&display.body===j.sections[p-1]&&display.image===j.imageSections[p-1]&&display.section===doc.sections[p-1]&&display.glossary===j.glossary&&display.repairs===j.repairs;
   const siblingCurrent=o=>{
@@ -3727,26 +3728,26 @@ function currentCompleteMixedMountedVisualPlan(j,current){
    return q.frames.get(p)===f&&(q.mountedVisualDraftFrames?.get(p)===f||!sourceDisplayCurrent(q.currentNonSnapshotDisplays?.get(p),p));
   };
   for(const {p} of doc.sections){
-   if(!q.complete.has(p)||q.strictPreviewPages?.get(p)===true)return null;
+   if(!q.complete.has(p)||q.strictPreviewPages?.get(p)===true){if(partial)continue;return null;}
    if(p===page)continue;
    const frame=q.frames.get(p),body=j.sections[p-1],image=j.imageSections[p-1],display=q.currentNonSnapshotDisplays?.get(p);
    if(eligibleCurrentInstalledVisualArchive({job:j,prior,page:p,ordinaryVerifiedAdjacent:true})&&currentOrdinaryArchiveReader.proof(frame,{page:p,body,image})?.current()&&frame?.current()&&(!sourceDisplayCurrent(display,p)||q.mountedVisualDraftFrames?.get(p)===frame)){
     siblings.push(Object.freeze({page:p,frame,body,image,archive:true}));continue;
    }
    const sibling=q.currentFreshCompleteInspectionInputs?.get(p);
-   if(!currentFreshOrdinaryInspection(q,j,p,sibling))return Object.freeze({held:true,reason:'sibling-inspection-held',page:p});
+   if(!currentFreshOrdinaryInspection(q,j,p,sibling)){if(partial)continue;return Object.freeze({held:true,reason:'sibling-inspection-held',page:p});}
    const direct=q.currentDirectMountedSnapshots?.get(p),captured=direct?.fresh===sibling&&direct.source===display&&sourceDisplayCurrent(display,p)&&direct.proof.current()&&direct.frame.current()?direct:null;
    if(q.mountedVisualDraftFrames?.get(p)===frame||!sourceDisplayCurrent(display,p))siblings.push(Object.freeze({page:p,frame,body,image,fresh:sibling}));
    else if(captured)siblings.push(Object.freeze({page:p,frame:captured.frame,body,image,fresh:sibling,direct:captured}));
-   else return Object.freeze({held:true,reason:'sibling-mounted-held',page:p});
+   else if(!partial)return Object.freeze({held:true,reason:'sibling-mounted-held',page:p});
   }
-  const live=()=>current()&&j.doc===doc&&j.glossary===activeGlossary(j)&&q.complete.size===doc.sections.length&&currentFreshOrdinaryInspection(q,j,page,fresh)&&siblings.every(siblingCurrent);
+  const live=()=>current()&&j.doc===doc&&j.glossary===activeGlossary(j)&&(partial||q.complete.size===doc.sections.length)&&currentFreshOrdinaryInspection(q,j,page,fresh)&&siblings.every(siblingCurrent);
   const mounted=()=>live()&&compareJob===j&&compareTicket===ticket&&stage===$('pdf-compare-stage')&&stage.dataset.page===String(page)&&Number($('pdf-compare-page').value)===page&&stage.dataset.ready==='true'&&stage.dataset.imagesReady==='true'&&stage.dataset.updating!=='true'&&before===$('pdf-compare-before')&&after===$('pdf-compare-after');
   const existing=mounted()&&stage.dataset.visualDraftSnapshot==='true'&&q.mountedVisualDraftFrames?.get(page)===fresh.frame;
   const intent=existing||!mounted()?null:currentSettledMountedOrdinaryVisualIntent(j,page,{before,after,figureRevision:()=>coverageRevision(j),current:mounted});
   if(!existing&&!intent)return Object.freeze({held:true,reason:'selected-mounted-held',page});
   const chosenDirect=q.currentDirectMountedSnapshots?.get(page),selectedSnapshot=!existing&&chosenDirect?.fresh===fresh&&chosenDirect.source===q.currentNonSnapshotDisplays?.get(page)&&chosenDirect.source.ticket===ticket&&sourceDisplayCurrent(chosenDirect.source,page)&&chosenDirect.frame.current()&&chosenDirect.proof.current()?chosenDirect:null;
-  return Object.freeze({page,fresh,siblings:Object.freeze(siblings),existing:!!existing,intent,selectedSnapshot,current:()=>mounted()&&(existing?q.mountedVisualDraftFrames?.get(page)===fresh.frame:intent.current()&&(!selectedSnapshot||q.currentDirectMountedSnapshots?.get(page)===selectedSnapshot&&selectedSnapshot.frame.current()&&selectedSnapshot.proof.current()))});
+  return Object.freeze({page,partial,fresh,siblings:Object.freeze(siblings),existing:!!existing,intent,selectedSnapshot,current:()=>mounted()&&(existing?q.mountedVisualDraftFrames?.get(page)===fresh.frame:intent.current()&&(!selectedSnapshot||q.currentDirectMountedSnapshots?.get(page)===selectedSnapshot&&selectedSnapshot.frame.current()&&selectedSnapshot.proof.current()))});
  }catch{return null;}
 }
 function currentIndependentMountedVisualDraft(j,current){
@@ -3844,10 +3845,13 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
       const originalSource=await currentVisualOriginalSource(j,doc,live);
       if(!originalSource||!live())throw new StaleRenderGenerationError();
       const {composeCurrentVisualDraftPdf}=await import('./visual-draft-pdf.mjs');observe('visual-draft-pdf-compose-entered');
-      const draft=await composeCurrentVisualDraftPdf({frames,sourceSHA:doc.fileDigest,current:()=>live()&&proof.current(),originalSource,allowOriginalLinkFallback:true,onStage:visualDraftSourceLinkObserver()});
+      const draft=await composeCurrentVisualDraftPdf({frames,sourceSHA:doc.fileDigest,current:()=>live()&&proof.current(),originalSource,allowOriginalLinkFallback:true,onStage:visualDraftSourceLinkObserver(),...(plan.partial?{nativeBase:{bytes:originalSource.bytes,sha:originalSource.sha,sourceSHA:doc.fileDigest,pageCount:doc.sections.length,current:live}}:{})});
       if(!draft?.visualDraft||!live()||!proof.current()){observe('visual-draft-compose-held');throw Error('目前原位畫面或原始連結尚未完整核對，不再重新處理原稿。');}
+      const retainedOriginalDraftPages=[...new Set([...(draft.heldOriginalPages??[]),...(plan.partial?doc.sections.map(s=>s.p).filter(p=>!frames.some(f=>f.page===p)):[])])].sort((a,b)=>a-b);
+      const report=mixedVisualDraftReport({layout:[],overflow:[]},frames,null,draft.sourceLinkRefusals);
+      if(plan.partial)for(const page of retainedOriginalDraftPages){const row={page,kind:'original-source-page-held',state:'output-reading-pending',source:'原始頁面',translation:'',reason:'此頁未取得完整現行原位譯文，保留原始頁面與連結，不視為翻譯完成。',saveVerified:false};report.layout.push(row);report.overflow.push(row);}
       observe('visual-draft-current');
-      return {blob:new Blob([draft.bytes],{type:'application/pdf'}),...mixedVisualDraftReport({layout:[],overflow:[]},frames,null,draft.sourceLinkRefusals),visualDraft:true,mixedVisualDraft:draft.mixedVisualDraft===true,retainedOriginalDraftPages:draft.heldOriginalPages??[],saveVerified:false,selectableRows:draft.selectableRows};
+      return {blob:new Blob([draft.bytes],{type:'application/pdf'}),...report,visualDraft:true,mixedVisualDraft:plan.partial||draft.mixedVisualDraft===true,retainedOriginalDraftPages,saveVerified:false,selectableRows:draft.selectableRows};
     }
     const completedArchive=currentCompleteArchiveFrames(j,()=>current()&&reservation.current());
     if(completedArchive){
@@ -8605,7 +8609,7 @@ $('save').onclick=async()=>{
  }
  if(selectedOrdinaryJob&&!independentMounted&&!mixedCompletePlan){ordinarySaveWaitingJob=selectedOrdinaryJob;try{if(!await waitForSelectedOrdinarySavePages(selectedOrdinaryJob)||current!==selectedOrdinaryJob)return;}finally{ordinarySaveWaitingJob=null;}}
  const sourceHeld=currentOrdinarySourceHeldForSave(selectedOrdinaryJob);
- if(sourceHeld.length&&!independentMounted){
+ if(sourceHeld.length&&!independentMounted&&!(mixedCompletePlan?.partial&&mixedCompletePlan.current())){
   $('save').dataset.exportStage='visual-draft-frame-held';$('save').dataset.exportFailure='exception';
   status('第 '+sourceHeld.join('、')+' 頁仍有原文或譯文待補處理，已保留現有結果。',true);return;
  }
@@ -8692,6 +8696,7 @@ $('save').onclick=async()=>{
     observeOutput('native-download-entered');
     save(out.blob??out,translatedName(j.file,suffix+'.'+ext));observe('download-issued');post('download-issued');
     status(originalOnlyCurrent(j)?'已儲存原始內容及原格式；未進行翻譯或辨識。':out.mixedVisualDraft===true?'已匯出原位混合草稿：已驗原生頁保留原生；其他原位預覽頁為影像，有位置證據的文字可搜尋。維修仍須核對核准原文。':out.visualDraft===true?'已匯出原位視覺草稿。頁面外觀沿用現行預覽；有位置證據的文字可搜尋，頁面仍為影像、非原生可編輯 PDF。維修仍須核對核准原文。':j.overflow.length?'已匯出 PDF 草稿；'+j.overflow.length+' 處保留原文（版面放不下、非水平文字或避免蓋住原圖）。':imageNotice?'已匯出待校對稿。':suffix.endsWith('待校對')?'已匯出待校對稿。請先核對預覽中標示的原文。':'已匯出。維修仍須核對核准的原文。');
+    if(out.retainedOriginalDraftPages?.length)status($('status').textContent+' 第 '+out.retainedOriginalDraftPages.join('、')+' 頁仍保留原始頁面及連結，未翻譯完成。');
     if(out.imageCodecNotice)status($('status').textContent+' '+out.imageCodecNotice);
     if(gaps.length){
      const readingReview=gaps.filter(x=>/\p{Script=Han}/u.test(j.sections?.[x.section-1]?.result?.[x.unit-1]??'')).length,missing=gaps.length-readingReview;
