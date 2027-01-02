@@ -11,7 +11,8 @@ import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.
 import {prepareOrdinaryRecoveredGroupSource,readOrdinaryRecoveredGroupSource} from './ordinary-recovered-group-source.mjs';
 import {prepareOrdinaryCompleteSupplementSource,readOrdinaryCompleteSupplementSource} from './ordinary-complete-supplement-source.mjs';
 import {acquireAdaptivePreviewSourcePage} from './adaptive-preview-source-session.mjs';
-import {captureOrdinaryVisualLogicalSourceTranscript,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
+import {captureOrdinaryVisualLogicalSourceTranscript,reviewedSingletonSelectedRawSHAs,readOrdinaryAffineVisualSource} from './pdf-native-scoped-omission.mjs';
+import {readNativeSharedShowOwnerSource} from './native-shared-show-owner-source.mjs';
 import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayTaskFinished} from './native-recovered-display-binding.mjs';
 import {bindAdaptiveGroupedAlphaPaintFilter,bindAdaptiveAlphaPaintFilter} from './pdf-native-display-replacement.mjs';
 import {planAdaptivePdfParagraph} from './pdf-paragraph-reflow.mjs';
@@ -62,8 +63,11 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   if(!a?.current()||!trace||!proof.current()||viewport.rotation!==0||!same(a.page.getViewport({scale:viewport.scale}).transform,viewport.transform))return hold('scene');
   let valid=true;const cheap=()=>valid&&current()===true&&doc.sections[section.p-1]===section&&units.every((u,i)=>section.units[proof.members[i]]===u&&u.orig===sources[i]&&u.tr===originalTranslations[i])&&same(protect,protectedBoxes),live=()=>{try{return valid=Boolean(cheap()&&proof.current()&&a.current());}catch{return valid=false;}};
   const scopes=proof.rows.map(r=>r.scope),groups=proof.rows.map(r=>r.shows),hashes=reviewedSingletonSelectedRawSHAs(a.list,OPS,groups);
-  const shows=proof.selectedShows.map(id=>trace.out.find(r=>r.i===id));if(!hashes||shows.some(r=>!r?.eligible||!rect(r.bounds))||!live())return hold('show');
-  const geometry=readOrdinarySourceSceneGeometry(a,new Set(proof.selectedRawIndices),viewport.viewBox,OPS,{onRefusal:r=>note('inventory-'+r+'-held')}),native=geometry?.native,rasters=geometry?.raster,links=geometry?.links;
+  const sharedShowSources=proof.sharedShowSources??[],affineSources=proof.affineSources??[];
+  if(sharedShowSources.some(p=>!readNativeSharedShowOwnerSource(p,{rows:trace.out,raw:a.raw.items}))||affineSources.some(p=>!readOrdinaryAffineVisualSource(p,{trace,scene:a})))return hold('show');
+  const slices=new Map(sharedShowSources.flatMap(p=>p.entries.map(e=>[e.operatorIndex,e]))),affineIDs=new Set(affineSources.map(p=>p.show));
+  const shows=proof.selectedShows.map(id=>{const r=trace.out.find(r=>r.i===id),part=slices.get(id);return part&&r?{...r,bounds:part.selectedBounds,text:part.roleText}:r;});if(!hashes||shows.some(r=>!r||!r.eligible&&!affineIDs.has(r.i)||!rect(r.bounds))||!live())return hold('show');
+  const geometry=readOrdinarySourceSceneGeometry(a,new Set(proof.selectedRawIndices),viewport.viewBox,OPS,{affineSources,onRefusal:r=>note('inventory-'+r+'-held')}),native=geometry?.native,rasters=geometry?.raster,links=geometry?.links;
   if(!native||!links?.current())return hold('inventory');
   const inline=ordinaryInlineEmphasisRequired({edition,page:section.p,proof})?bindOrdinaryInlineEmphasis({edition,page:section.p,proof,list:a.list,raw:a.raw,OPS,native}):null;
   if(inline===false)return hold('inline-emphasis-source');
@@ -168,7 +172,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   }
   if(foreignHeld||!removed){
    fallbackRoles??=await readFallbackRoles();
-   const inkRows=fallbackRoles?.current()?proof.rows.map(r=>{const actual=r.shows.map(id=>trace.out.find(x=>x.i===id)),colors=r.shows.map(id=>fallbackRoles.roles.find(x=>x.index===id)?.ink);return actual.every(x=>x?.bounds)&&colors.length&&colors.every(c=>c&&c===colors[0])?{scope:project(r.scope),supports:actual.map(x=>project(x.bounds)),ink:colors[0]}:null;}):[];
+   const inkRows=fallbackRoles?.current()?proof.rows.map(r=>{const actual=r.shows.map(id=>shows.find(x=>x.i===id)),colors=r.shows.map(id=>fallbackRoles.roles.find(x=>x.index===id)?.ink);return actual.every(x=>x?.bounds)&&colors.length&&colors.every(c=>c&&c===colors[0])?{scope:project(r.scope),supports:actual.map(x=>project(x.bounds)),ink:colors[0]}:null;}):[];
    if(inkRows.length!==proof.rows.length||inkRows.some(r=>!r)||!live()||a.terminal()!==true){note('foreign-source-'+(inkRows.length!==proof.rows.length||inkRows.some(r=>!r)?'fallback-role':'fallback-current')+'-held');return hold(foreignHeld?'foreign-source-pixel':'empty');}
    const fallbackClean=productCleared.length?new Uint8ClampedArray(cleaned):cleaned;for(const mark of productCleared)for(const k of mark.offsets)fallbackClean.set(original.data.subarray(k,k+4),k);
    const delta=reconcileRetainedSelectedSourceCrop({original:original.data,clean:fallbackClean,width:w,height:h,L,T,rows:inkRows,protectedPixels:[...hard,...native.filter(r=>r.kind==='vector').map(r=>project(r.scope))]});

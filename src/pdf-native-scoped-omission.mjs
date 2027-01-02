@@ -10,7 +10,7 @@ import {rasterBounds} from './pdf-image-bounds.mjs';
 import {sourceGraphicInventory} from './source-graphic-inventory.mjs';
 import {exactRectVectorSourceWitness,exactRectVectorSourcesEqual,rectVectorDisjointFromScopes} from './native-rect-vector-source.mjs';
 import {nativeSemanticGroupCurrent,reviewedNativeCompleteGroupTarget,currentApprovedCommittedParagraphReading} from './source-semantic-group.mjs';
-import {nativeItemOwnershipForDocument,nativeOwnedPrimaryLineIndicesForDocument} from './native-item-ownership.mjs';
+import {nativeItemOwnershipForDocument,nativeOwnedPrimaryLineIndicesForDocument,nativeLineSourceProjection} from './native-item-ownership.mjs';
 import {adjacentOperatorSnapshot,captureAdjacentOperatorCurrent} from './rotated-native-frame.mjs';
 import {samePreservedRasterResourceClosure} from './pdf-preserved-raster-resource-closure.mjs';
 import {fo13NativeScopes,fo13LineHashes,fo13OperatorGroups,fo13Page4Source,fo13Page4Scope,fo13Page4Operators,sealFo13Source,sameFo13Source} from './public-fo13-native-binding.mjs';
@@ -175,7 +175,7 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
   const x=tx+s.cx*a0+s.ly*c0,y=ty+s.cx*b0+s.ly*d0+s.rise;
   let bounds=[x*a1+y*c1+x1,y*d1+x*b1+y1-s.size*d0*d1*.22,
     (x+advance*a0)*a1+y*c1+x1,y*d1+x*b1+y1+s.size*d0*d1*.88];
-  let rotatedGlyphs;let visualDirection=false,orientation=b0===0&&c0===0&&b1===0&&c1===0&&a0>0&&d0>0&&a1>0&&d1>0;
+  let rotatedGlyphs,ordinaryAffine;let visualDirection=false,orientation=b0===0&&c0===0&&b1===0&&c1===0&&a0>0&&d0>0&&a1>0&&d1>0;
   if(display){
    // Use the original native text-space line and actual page viewport.
    // The normal PDF axis-aligned branch remains unchanged.
@@ -202,6 +202,14 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
    const xs=corners.map(r=>r[0]),ys=corners.map(r=>r[1]);bounds=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
    const [p,u,v]=[point(0,0),point(1,0),point(0,1)].map(q=>display.convertToViewportPoint(...q));
    visualDirection=s.rise===0&&u[0]>p[0]&&v[1]<p[1]&&Math.abs(u[1]-p[1])<.0001&&Math.abs(v[0]-p[0])<.0001;orientation=visualDirection&&(advance>0||ordinarySignedAdvance&&ordinaryVisualForwardGlyphSpan(visualDirection,advance,paintStart,paintEnd));
+   // Only expose factual non-axis-aligned source geometry from the private
+   // ordinary trace. It remains ineligible to every strict native omission
+   // and ordinary owner unless an exact independently owned raw line binds it.
+   const affineDirection=s.rise===0&&u[0]>p[0]&&v[1]<p[1]&&Math.abs(u[1]-p[1])<.0001&&Math.abs(v[0]-p[0])>=.0001;
+   if(genericOwned&&ordinarySignedAdvance&&styleProof&&affineDirection&&s.mode===0&&paintStart!==null&&paintEnd>paintStart&&s.size>0&&s.scale>0&&nativeOmissionUsesIdentityMatrix(s.font,s.fontId,singleRenderedFont===true)){
+    const o=point(start,0),e=point(end,0),axis=point(s.size,0),up=point(0,s.size),base=point(0,0);
+    ordinaryAffine={origin:o,end:e,textTransform:[axis[0]-base[0],axis[1]-base[1],up[0]-base[0],up[1]-base[1],o[0],o[1]]};
+   }
    if(ordinaryRotated&&glyphGeometry&&visualDirection){
     rotatedGlyphs=[];let cursor=0;
     for(const g of glyph){
@@ -231,7 +239,7 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
    const scope=Number.isFinite(radius)&&radius>=0&&finiteScope(bounds)?[bounds[0]-radius,bounds[1]-radius,bounds[2]+radius,bounds[3]+radius]:null;
    foreignPaint.push({i,mode:s.mode,scope});
   }
-  out.push({i,text,eligible,units,bounds,...(ordinaryRotated?{ordinaryVisualEligible:box(bounds)&&visualDirection&&s.mode===0&&Number.isFinite(s.size)&&s.size>0&&Number.isFinite(s.scale)&&s.scale>0&&bounded(units)&&!!style&&nativeOmissionUsesIdentityMatrix(s.font,s.fontId,singleRenderedFont===true)}:{}),...(styleProof?{style}:{}),...(glyphs?{glyphs}:{}),...(rotatedGlyphs?{rotatedGlyphs}:{})});
+  out.push({i,text,eligible,units,bounds,...(ordinaryRotated?{ordinaryVisualEligible:box(bounds)&&visualDirection&&s.mode===0&&Number.isFinite(s.size)&&s.size>0&&Number.isFinite(s.scale)&&s.scale>0&&bounded(units)&&!!style&&nativeOmissionUsesIdentityMatrix(s.font,s.fontId,singleRenderedFont===true)}:{}),...(styleProof?{style}:{}),...(ordinaryAffine?{ordinaryAffine}:{}),...(glyphs?{glyphs}:{}),...(rotatedGlyphs?{rotatedGlyphs}:{})});
   s.cx+=advance;
  }
  return !stack.length?{out,modes,...(foreignPaint.length?{foreignPaint}: {})}:refuse("unclosed-save");
@@ -249,11 +257,35 @@ export function ordinaryVisualTracePaintModesAllowed(trace,authenticatedOrdinary
  const invisible=authenticatedOrdinary===true&&Array.isArray(trace?.modes)&&trace.modes.some(m=>m?.[1]===3)&&!!currentOrdinaryVisualOperatorScene(scene,{page:scene?.page,list:scene?.list});
  return !!trace&&Array.isArray(trace.modes)&&(trace.modes.length===0||authenticatedOrdinary===true&&trace.modes.every(m=>Array.isArray(m)&&m.length===2&&Number.isSafeInteger(m[0])&&m[0]>=0&&([0,1,2].includes(m[1])||m[1]===3&&invisible))&&(trace.foreignPaint??[]).every(r=>Number.isSafeInteger(r.i)&&[1,2].includes(r.mode)&&finiteScope(r.scope)));
 }
-export function ordinaryVisualSelectedModeZeroShowsDisjoint(trace,ids){
+// This capability binds a sheared native visual SHOW to one independently
+// owned original raw line. The strict trace still reports eligible:false.
+const ordinaryAffineSourceProofs=new WeakMap();
+export function readOrdinaryAffineVisualSource(proof,{trace,scene,raw}={}){
+ const r=ordinaryAffineSourceProofs.get(proof);
+ return r&&(trace===undefined||trace===r.trace)&&(scene===undefined||scene===r.scene)&&(raw===undefined||raw===r.raw)&&proof.current()?proof:null;
+}
+export function matchOrdinaryAffineVisualSource({trace,scene,box,indices,ordinal,current}={}){
+ try{
+  if(ordinaryPrivateTranscripts.get(trace)!==scene||!currentOrdinaryVisualOperatorScene(scene,{page:scene?.page,list:scene?.list})||current?.()!==true||!Array.isArray(indices)||indices.length!==1)return null;
+  const index=indices[0],raw=scene.raw.items,item=raw[index],t=item?.transform,text=box?.text,owner=scene.proofRows?.[ordinal],native=scene.independent?.units?.[ordinal];
+  if(!Number.isSafeInteger(ordinal)||ordinal<0||!owner?.indices?.includes(index)||!native?.boxes?.some(b=>['text','orig','x','y','w','h','noOverlay'].every(k=>Object.is(b[k],box?.[k]))))return null;
+  const projected=nativeLineSourceProjection([item]);if(projected.text!==text||['x','y','w','h'].some(k=>!Object.is(projected[k],box[k])))return null;
+  const normal=x=>typeof x==='string'?x.normalize('NFC').replace(/\s/gu,''):'',near=(a,b)=>{if(!Number.isFinite(a)||!Number.isFinite(b))return false;if(Math.fround(a)===Math.fround(b))return true;const magnitude=Math.max(Math.abs(a),Math.abs(b));return magnitude>0&&Math.abs(a-b)<=Math.pow(2,Math.floor(Math.log2(magnitude))-23);}; // One PDF.js Float32 representable coordinate step, not a physical placement tolerance.
+  if(!Number.isSafeInteger(index)||!normal(text)||normal(item?.str)!==normal(text)||item.dir!=='ltr'||!Array.isArray(t)||t.length!==6||!t.every(Number.isFinite)||t[0]<=0||t[3]<=0||!near(t[1],0)||near(t[2],0)||!Number.isFinite(item.width)||item.width<=0)return null;
+  const rows=trace.out.flatMap((r,i)=>!r.eligible&&r.ordinaryAffine&&normal(r.text)===normal(text)&&t.every((n,j)=>near(n,r.ordinaryAffine.textTransform[j]))&&near(item.width,r.ordinaryAffine.end[0]-r.ordinaryAffine.origin[0])?[{r,i}]:[]);
+  if(rows.length!==1)return null;
+  const {r,i}=rows[0],scope=Object.freeze(r.bounds.slice()),stamp=JSON.stringify([item.str,item.transform,item.width,item.height]),boxStamp=JSON.stringify([box.text,box.x,box.y,box.w,box.h]);
+  let valid=true;const live=()=>{try{return valid=Boolean(valid&&current()===true&&currentOrdinaryVisualOperatorScene(scene,{page:scene.page,list:scene.list})&&scene.raw.items===raw&&raw[index]===item&&trace.out[i]===r&&JSON.stringify([item.str,item.transform,item.width,item.height])===stamp&&JSON.stringify([box.text,box.x,box.y,box.w,box.h])===boxStamp);}catch{return valid=false;}};
+  const proof=Object.freeze({index,ordinal,show:r.i,rowIndex:i,scope,current:live,sourceOnly:true,visualDraftOnly:true,paintAuthority:false,saveAuthority:false});
+  if(!live())return null;ordinaryAffineSourceProofs.set(proof,{trace,scene,raw});return proof;
+ }catch{return null;}
+}
+export function ordinaryVisualSelectedModeZeroShowsDisjoint(trace,ids,affineSources=[]){
  try{
   if(!Array.isArray(ids)||!ids.length||!Array.isArray(trace?.out))return false;
-  const owners=ids.map(i=>trace.out.find(r=>r.i===i));
-  if(owners.some(r=>!r?.eligible||!finiteScope(r.bounds)))return false;
+  if(!Array.isArray(affineSources)||affineSources.some(p=>!readOrdinaryAffineVisualSource(p,{trace})||!ids.includes(p.show)))return false;
+  const proved=new Set(affineSources.map(p=>p.show)),owners=ids.map(i=>trace.out.find(r=>r.i===i));
+  if(owners.some(r=>(!r?.eligible&&!proved.has(r?.i))||!finiteScope(r.bounds)))return false;
   const foreign=trace.foreignPaint??[];
   return foreign.every(f=>finiteScope(f.scope)&&owners.every(r=>!(r.bounds[0]<f.scope[2]&&f.scope[0]<r.bounds[2]&&r.bounds[1]<f.scope[3]&&f.scope[1]<r.bounds[3])));
  }catch{return false;}

@@ -10,7 +10,7 @@ import {PDFDocument,PDFDict,PDFName,PDFRef,PDFNumber} from 'pdf-lib';
 import {fo13NativeEdition} from './public-fo13-native-binding.mjs';
 import {readNativePageResourceWitness,attestHorizontalFont} from './pdf-native-resource-witness.mjs';
 import {tokenize,quotedShowOps} from './pdf-native-row-span-pilot.mjs';
-import {ordinaryVisualTracePaintModesAllowed,ordinaryVisualSelectedModeZeroShowsDisjoint,captureBoundedNativeLogicalOmissionTranscript,captureOrdinaryVisualLogicalSourceTranscript} from './pdf-native-scoped-omission.mjs';
+import {ordinaryVisualTracePaintModesAllowed,ordinaryVisualSelectedModeZeroShowsDisjoint,captureBoundedNativeLogicalOmissionTranscript,captureOrdinaryVisualLogicalSourceTranscript,readOrdinaryAffineVisualSource} from './pdf-native-scoped-omission.mjs';
 import {pdfFontTraits} from './pdf-style.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {sourceInkFont} from './native-artwork-source.mjs';
@@ -323,7 +323,7 @@ function selectedAdaptiveShowStates(list,OPS,indices,ordinaryScene=null){
 // ordinary scene may explicitly read exact nonwhite solid RGB as source
 // role facts; no arbitrary color/letter mapping or native, paint or Save
 // authority is implied. All original operator/lease guards still apply.
-export async function readOrdinaryWhiteRenderedShowRoles({source,pageNumber,page,list,OPS,indices,edition,sourceSession,current,typedCallout=false,ordinaryAuthoredInk=false,sharedShowSources=[]}={}){
+export async function readOrdinaryWhiteRenderedShowRoles({source,pageNumber,page,list,OPS,indices,edition,sourceSession,current,typedCallout=false,ordinaryAuthoredInk=false,sharedShowSources=[],affineSources=[]}={}){
  try{
   if(!sourceSession||!Array.isArray(indices)||!indices.length||!indices.every(Number.isSafeInteger)||new Set(indices).size!==indices.length||typeof current!=='function'||!current())return null;
   const lease=await readAdaptivePreviewSourceForRender(sourceSession,{source,page:pageNumber,edition});
@@ -332,7 +332,8 @@ export async function readOrdinaryWhiteRenderedShowRoles({source,pageNumber,page
   if(!operatorCurrent?.()||!ordinaryScene&&chosen.length>192||chosen.length>list.fnArray.length)return null;
   const actual=ordinaryScene?list:snapshot.list;
   const trace=ordinaryScene?captureOrdinaryVisualLogicalSourceTranscript(page,actual,OPS,lease):captureBoundedNativeLogicalOmissionTranscript(page,actual,OPS),states=selectedAdaptiveShowStates(actual,OPS,chosen,ordinaryScene);
-  if(!ordinaryVisualTracePaintModesAllowed(trace,!!ordinaryScene)||!states||!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,chosen))return null;
+  if(!Array.isArray(affineSources)||affineSources.length&&(!ordinaryScene||!ordinaryAuthoredInk||affineSources.some(p=>!readOrdinaryAffineVisualSource(p,{trace,scene:lease})||!chosen.includes(p.show)))||!ordinaryVisualTracePaintModesAllowed(trace,!!ordinaryScene)||!states||!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,chosen,affineSources))return null;
+  const affineIds=new Set(affineSources.map(p=>p.show));
   // Style reads from the same actual SHOW, but the shared-owner visual
   // draft may describe only its independently proved raw source slice.
   // A source-only slice cannot manufacture a style or Save authority.
@@ -343,12 +344,12 @@ export async function readOrdinaryWhiteRenderedShowRoles({source,pageNumber,page
    const show=trace.out.find(r=>r.i===index),state=states.get(index),font=state?.font&&page.commonObjs.get(state.font);
    const rgb=state?.ink?.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/u)?.slice(1).map(x=>parseInt(x,16)),blue=typedCallout===true&&rgb&&rgb[2]>rgb[0]+48&&rgb[2]>rgb[1]+20;
    const authored=ordinaryAuthoredInk===true&&!!ordinaryScene&&rgb&&rgb.some(v=>v<255);
-   if(!show?.eligible||state?.ink!=='#000000'&&!blue&&!authored||!font||typeof font.name!=='string'||!font.name||typeof font.missingFile!=='boolean')return null;
+   if(!show?.eligible&&!affineIds.has(index)||state?.ink!=='#000000'&&!blue&&!authored||!font||typeof font.name!=='string'||!font.name||typeof font.missingFile!=='boolean')return null;
    const traits=pdfFontTraits(font);if(typeof traits.italic!=='boolean'||typeof traits.bold!=='boolean')return null;
    fonts.push({font,alias:state.font,name:font.name,missingFile:font.missingFile,traits});
-   rows.push(Object.freeze({index,text:slices.get(index)?.roleText??show.text,ink:state.ink,...traits,renderedFont:state.font}));
+   rows.push(Object.freeze({index,text:slices.get(index)?.roleText??show.text,ink:state.ink,...traits,...(affineIds.has(index)?{italic:true}:{}),renderedFont:state.font}));
   }
-  let valid=true;const active=()=>{try{return valid=valid&&current()===true&&lease.current()&&operatorCurrent()&&same(chosen,indices)&&sharedShowSources.every(p=>readNativeSharedShowOwnerSource(p,{rows:trace.out,raw:lease.raw.items}))&&fonts.every(f=>page.commonObjs.get(f.alias)===f.font&&f.font.name===f.name&&f.font.missingFile===f.missingFile&&same(pdfFontTraits(f.font),f.traits));}catch{return valid=false;}};
+  let valid=true;const active=()=>{try{return valid=valid&&current()===true&&lease.current()&&operatorCurrent()&&same(chosen,indices)&&affineSources.every(p=>readOrdinaryAffineVisualSource(p,{trace,scene:lease}))&&sharedShowSources.every(p=>readNativeSharedShowOwnerSource(p,{rows:trace.out,raw:lease.raw.items}))&&fonts.every(f=>page.commonObjs.get(f.alias)===f.font&&f.font.name===f.name&&f.font.missingFile===f.missingFile&&same(pdfFontTraits(f.font),f.traits));}catch{return valid=false;}};
   if(!active())return null;
   const proof=Object.freeze({roles:Object.freeze(rows),current:active,sourceOnly:true,visualDraftOnly:true,paintAuthority:false,saveAuthority:false});
   if(ordinaryAuthoredInk===true&&ordinaryScene)ordinaryAuthoredInkProofs.add(proof);
@@ -589,6 +590,7 @@ export function readOrdinaryFlexibleAuthoredSpans({source,target,roleProof,nativ
   }
   for(const m of source.matchAll(/\bsafety procedures and guidelines\b/giu))if(!claim(m,/安全程序(?:及|與|和)(?:規範|指引|準則|指南|守則|規則)/gu,true))return null;
   for(const m of source.matchAll(/\bsafety guidelines\b/giu))claim(m,/安全(?:規範|指引|準則|指南|守則|規則)/gu);
+  for(const m of source.matchAll(/\bHigh Precision PM Technique\b/giu))if(!claim(m,/高精密度預防保養(?:（PM）|\(PM\))技術/gu,true))return null;
   for(const m of source.matchAll(/\bTHOROUGH AND EFFECTIVE FINAL WIPE(?:-DOWN)?\b/giu)){
    const st=styleAt(m.index,m.index+m[0].length),a=[...target.matchAll(/徹底且有效地|徹底有效地|徹底並有效地|徹底而有效地/gu)],b=[...target.matchAll(/最終擦拭|最後一道擦拭|最終一道擦拭/gu)];
    if(a.length===1&&b.length===1&&st){span(a[0].index,a[0].index+a[0][0].length,st);span(b[0].index,b[0].index+b[0][0].length,st);}
