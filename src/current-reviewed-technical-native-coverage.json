@@ -1,7 +1,7 @@
 {
   "schema": "current-reviewed-technical-native-whole-coverage-v1",
   "associationFileSHA": "4b350977a178cac883324d5c627f8471524d533317ba13891d7baf21a3817098",
-  "technicalSHA": "9410bd577fe4834060b06b4eac3128af3ed6e3b273404cd42e007fe432f70446",
+  "technicalSHA": "fd3e3e2ddc46324904300f53272cf19e9eebd06b6e24508b01b32f8d8bbeab96",
   "sourceOnly": true,
   "paintAuthority": false,
   "saveAuthority": false,
@@ -9,7 +9,7 @@
   "proofs": [
     {
       "group": "tel-lithius-8",
-      "groupSHA": "655e4b1e4b2f4e31eab867ec5eeae3af910f63dd0a705b51b57d38c3d5f2762f",
+      "groupSHA": "1167966359900782fd979bedecb053d856369221ec8832d6b14f5fb9019be13a",
       "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
       "page": 8,
       "pairOrdinal": 1431,
@@ -33,7 +33,7 @@
           {
             "ordinal": 11,
             "sourceSHA": "666a029e8ee37685df90ecdc165e226446d088b21503c1d5042d1e49c7fb9157",
-            "targetSHA": "c3d566b94300e404bbe6566729a91721cad8cd22adf9b1fa41ce509f3b39bc60",
+            "targetSHA": "d18cebbf0104fd7c84d766b26c54edfb3a5f02dbea5d65d8d25013daf0a243cf",
             "exactSourceRange": [
               0,
               69
@@ -42,7 +42,7 @@
           {
             "ordinal": 12,
             "sourceSHA": "b7595e2a863957fc6c225ed540d335dd1e859dd3032451c2e11bceb0329defa6",
-            "targetSHA": "10673d39f5dde877d0e2090e3cad4aea155a1c7ba25d8f2ded6f8907094f6dad",
+            "targetSHA": "c68409fcbf0eba98e2367fc3aed8e33f133d71087a7e2f56423dcdcb5c92353e",
             "exactSourceRange": [
               70,
               75
@@ -51,7 +51,7 @@
           {
             "ordinal": 13,
             "sourceSHA": "0a662025fd1641a309e082afebc3932fca6ce6142d296f10c74795359812586c",
-            "targetSHA": "5048acdf5c8a20ae3ee2f8ab57739de411cade6d10dcd7aafae6a947c068c97f",
+            "targetSHA": "604160b46bdbfbd5389cd58b5edeb9aa9c3afaad3900578e4d4eb956975e8eff",
             "exactSourceRange": [
               76,
               113
@@ -63,7 +63,7 @@
       "paintAuthority": false,
       "saveAuthority": false,
       "automaticStore": false,
-      "evidenceSHA": "b445c121682f7b5e8f871f0b6b872f4ec77de99290b855b9c1f2f6a9204ff4ec"
+      "evidenceSHA": "916ffa98c5fc98aa2c61ef71cfac7fa47956c4a286d8c688dbf69fa7406159b8"
     },
     {
       "group": "rit-illumination-pair",
@@ -356,7 +356,7 @@
     },
     {
       "group": "asml-cornell-stepper-training-role-v8-9-2",
-      "groupSHA": "31f9ab6cecb4cf7d09383b7bdf67b076b0a17c9bb9c7d590cb3a207071a9f975",
+      "groupSHA": "f513da34d2c58d844f7dc9531095a71662bbf7f7a9b217034be4653b87ad9770",
       "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
       "page": 9,
       "pairOrdinal": 3570,
@@ -379,7 +379,7 @@
           {
             "ordinal": 1,
             "sourceSHA": "5fd0cced9682fcfa599eeb89038e36b0ecba5d82ba8c0a04641470ec8bfc26ca",
-            "targetSHA": "153dd02d9f813778b58abec59f16378a547495620e139cdff8f55dc76bebf10f",
+            "targetSHA": "72f2a1cec60692042b77e2f2b3cce3f45c00135e103df9066c660c7c30b648b3",
             "exactSourceRange": [
               0,
               560
@@ -400,7 +400,7 @@
       "paintAuthority": false,
       "saveAuthority": false,
       "automaticStore": false,
-      "evidenceSHA": "1211f125527fa349aa7b572e3bed07e73a215b74a286045f26b3bcd37cee6ae6"
+      "evidenceSHA": "ccdb1275f3ab45f4e5b2cafad12bbcb165ff6d1fc09ec1aa51229755ba6ec61e"
     },
     {
       "group": "foamtec-21-reviewed-caption-8-10-11",
@@ -675,7 +675,7 @@
     },
     {
       "group": "foamtec-16-role-v8-6-6",
-      "groupSHA": "013fc166e20369334eddb09f0946adf3599f39a6a9f975811ce4e457fa2efaff",
+      "groupSHA": "0755a43a5e5046b01b1e2437d798c86cc490995b9e43a9e92ce5902f0dae14a6",
       "edition": "9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac",
       "page": 6,
       "pairOrdinal": 615,
@@ -698,7 +698,7 @@
           {
             "ordinal": 5,
             "sourceSHA": "e5d726e57a548539ff55ea60528afbbec2d842fc59b9e15315fcdbdecf7c6064",
-            "targetSHA": "9e6232ac8bdab9dc3a31cd8c0608c91a5b89ad93006e007e3bee0817730e5b06",
+            "targetSHA": "3d517d6f921a19a36e47d89d4733b123653b31c6f33d323de30f0962b21137db",
             "exactSourceRange": [
               0,
               147
@@ -707,7 +707,7 @@
           {
             "ordinal": 6,
             "sourceSHA": "2d3717d19385f1f29e7b5ec8bd0cb7b1720de47deb17a55a57e887d2f0dd65df",
-            "targetSHA": "30636205e4d45fe42349b2a6f34db4b16ba7ac6b84e1799b4546807c800bed13",
+            "targetSHA": "b0319b48f094b36c0b5e6b4b47e35875cf12975f87b097c4e3b56d16f4e0e4c2",
             "exactSourceRange": [
               148,
               191
@@ -719,7 +719,7 @@
       "paintAuthority": false,
       "saveAuthority": false,
       "automaticStore": false,
-      "evidenceSHA": "2115416782820a14aef42cb002c1969092d03a927a8e25fbee77bb48d87f0eb2"
+      "evidenceSHA": "60a729806206394f1dd179e317e9138e7ce5646af834ba826418c9064509e383"
     },
     {
       "group": "foamtec-32-role-v8-2-9",

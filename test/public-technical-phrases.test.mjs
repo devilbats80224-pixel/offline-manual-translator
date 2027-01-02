@@ -69,7 +69,7 @@ test('restored page whose exact group becomes stale reverts only its old native 
 test('role-v8 contextual technical groups preserve reviewed temperature glyphs, prose and excluded edition hold',async()=>{
  const groups=pack.filter(g=>g.group.includes('-role-v8-'));
  const {createHash}=await import('node:crypto');const H=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
- assert.equal(H(groups),'068128274a66f9639c19de9d0f9d35d4ae927c4d69df9ebbe98999ab22343d49'); // exact current Fo13 Step and two Fo20 approved native source targets
+ assert.equal(H(groups),'790a887acfb10bcdaf74e2e8a9b6c8a44546287b566edc2effb2c1430edb5578'); // exact current Fo13 Step and two Fo20 approved native source targets
  const historical=structuredClone(groups),corrected=historical.find(g=>g.group==='foamtec-13-role-v8-4-12').rows[0];
  assert.equal(corrected.target,'清潔出口時，重複步驟 5 與步驟 6 的相同操作。');corrected.target='清潔出口時，重複 Step 5 與 Step 6 的相同操作。';corrected.targetSHA='77a9b943aaf75d997c94fcf5c3a8924c2b86a33b0f6bd3c81fae98b62ed8a94d';
  const fo20=historical.find(g=>g.group==='foamtec-20-role-v8-6-7').rows;
@@ -77,6 +77,8 @@ test('role-v8 contextual technical groups preserve reviewed temperature glyphs, 
  assert.equal(fo20[1].target,'以最大化機台復機效益。');
  fo20[0].target='由於 QUANTUM–X™ 製程腔室對微粒非常敏感，務必';fo20[0].targetSHA=createHash('sha256').update(fo20[0].target).digest('hex');
  fo20[1].target='完整遵循 Foamtec International 最終擦拭程序，以最大化機台復機效益。';fo20[1].targetSHA=createHash('sha256').update(fo20[1].target).digest('hex');
+ const priorCanonicalGroups={"asml-cornell-stepper-training-role-v8-9-2":["ASML 步進式曝光機的對位系統與 GCA 設備有所不同。其中一項差異是使用者不必將晶圓標記納入圖案設計。ASML 可在使用者指定的位置印製 PM Marks。優點是設計時需要考慮的事項較少，且可獨立於任何圖案或晶圓版圖參數選擇標記位置。PM 標記的蝕刻深度很重要，應盡可能接近 120nm 深度（或","120 的奇數倍），因為系統採用相位對比偵測。注意，部分透明圖層標記可能產生問題，請諮詢微影工作人員。"],"foamtec-16-role-v8-6-6":["由於 QUANTUM® X 製程腔室對微粒非常敏感，務必","完整遵循 Foamtec International 最終擦拭程序，以最大化機台復機效益。"]};
+ for(const [id,targets] of Object.entries(priorCanonicalGroups)){const rows=historical.find(g=>g.group===id).rows;for(const [i,target] of targets.entries()){rows[i].target=target;rows[i].targetSHA=createHash('sha256').update(target).digest('hex');}}
  assert.equal(H(historical),'2485837cd3d4faaab5cfe727dbc05a5f5922a1a714802a5e918e753da81e1349'); // all other source/target groups byte-identical
  assert.equal(groups.some(g=>g.group==='foamtec-21-role-v8-8-10'),false);
  const approvedCaptions=[["foamtec-21-reviewed-caption-8-10-11","b6a892a22efd0892084f45f1182eb7c975498a184656891b88e607a846811783"],["foamtec-20-reviewed-caption-5-13-15","5f7c84a959891adec4cee0536badba5f2012d6395b6a8c169806a07a91acd0d9"]];

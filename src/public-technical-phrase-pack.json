@@ -26,20 +26,20 @@
       {
         "index": 11,
         "sourceSHA": "666a029e8ee37685df90ecdc165e226446d088b21503c1d5042d1e49c7fb9157",
-        "target": "將顯影模組恢復至正常運作狀態，並重複",
-        "targetSHA": "c3d566b94300e404bbe6566729a91721cad8cd22adf9b1fa41ce509f3b39bc60"
+        "target": "將顯影模組恢復至正常運作狀態， ",
+        "targetSHA": "d18cebbf0104fd7c84d766b26c54edfb3a5f02dbea5d65d8d25013daf0a243cf"
       },
       {
         "index": 12,
         "sourceSHA": "b7595e2a863957fc6c225ed540d335dd1e859dd3032451c2e11bceb0329defa6",
-        "target": "步驟",
-        "targetSHA": "10673d39f5dde877d0e2090e3cad4aea155a1c7ba25d8f2ded6f8907094f6dad"
+        "target": "並對其餘顯影模組",
+        "targetSHA": "c68409fcbf0eba98e2367fc3aed8e33f133d71087a7e2f56423dcdcb5c92353e"
       },
       {
         "index": 13,
         "sourceSHA": "0a662025fd1641a309e082afebc3932fca6ce6142d296f10c74795359812586c",
-        "target": "1 – 9，以處理其餘顯影模組。",
-        "targetSHA": "5048acdf5c8a20ae3ee2f8ab57739de411cade6d10dcd7aafae6a947c068c97f"
+        "target": "重複步驟 1–9。",
+        "targetSHA": "604160b46bdbfbd5389cd58b5edeb9aa9c3afaad3900578e4d4eb956975e8eff"
       }
     ]
   },
@@ -1019,8 +1019,8 @@
       {
         "index": 1,
         "sourceSHA": "5fd0cced9682fcfa599eeb89038e36b0ecba5d82ba8c0a04641470ec8bfc26ca",
-        "target": "ASML 步進式曝光機的對位系統與 GCA 設備有所不同。其中一項差異是使用者不必將晶圓標記納入圖案設計。ASML 可在使用者指定的位置印製 PM Marks。優點是設計時需要考慮的事項較少，且可獨立於任何圖案或晶圓版圖參數選擇標記位置。PM 標記的蝕刻深度很重要，應盡可能接近 120nm 深度（或",
-        "targetSHA": "153dd02d9f813778b58abec59f16378a547495620e139cdff8f55dc76bebf10f"
+        "target": "ASML 步進式曝光機的對位系統與 GCA 設備有所不同。其中一項差異是使用者不需要將晶圓標記納入圖案設計。ASML 可在使用者指定的位置印製 PM Marks。優點是設計時需要考慮的事項較少，且可獨立於任何圖案或晶圓版圖參數選擇標記位置。PM 標記的蝕刻深度很重要，應盡可能接近 120nm 深度（或",
+        "targetSHA": "72f2a1cec60692042b77e2f2b3cce3f45c00135e103df9066c660c7c30b648b3"
       },
       {
         "index": 2,
@@ -1457,14 +1457,14 @@
       {
         "index": 5,
         "sourceSHA": "e5d726e57a548539ff55ea60528afbbec2d842fc59b9e15315fcdbdecf7c6064",
-        "target": "由於 QUANTUM® X 製程腔室對微粒非常敏感，務必",
-        "targetSHA": "9e6232ac8bdab9dc3a31cd8c0608c91a5b89ad93006e007e3bee0817730e5b06"
+        "target": "QUANTUM® X 製程腔室對微粒極為敏感。務必完整遵循豐美國際的最終擦拭程序，",
+        "targetSHA": "3d517d6f921a19a36e47d89d4733b123653b31c6f33d323de30f0962b21137db"
       },
       {
         "index": 6,
         "sourceSHA": "2d3717d19385f1f29e7b5ec8bd0cb7b1720de47deb17a55a57e887d2f0dd65df",
-        "target": "完整遵循 Foamtec International 最終擦拭程序，以最大化機台復機效益。",
-        "targetSHA": "30636205e4d45fe42349b2a6f34db4b16ba7ac6b84e1799b4546807c800bed13"
+        "target": "以充分提升機台復機效益。",
+        "targetSHA": "b0319b48f094b36c0b5e6b4b47e35875cf12975f87b097c4e3b56d16f4e0e4c2"
       }
     ]
   },
@@ -1825,7 +1825,16 @@
             23
           ],
           "geometrySHA": "290369b7f93e1d286950c755e06a77dfb4361b03fd5b8b1fa84591c1aac47fa8",
-          "terms": [["cmp", "化學機械平坦化"], ["cmp pedestal", "CMP 承座"]]
+          "terms": [
+            [
+              "cmp",
+              "化學機械平坦化"
+            ],
+            [
+              "cmp pedestal",
+              "CMP 承座"
+            ]
+          ]
         }
       }
     ]

@@ -4,6 +4,7 @@ import {readNativeRunInCelsiusPhysicalRows} from './native-run-in-celsius-source
 import {isRetiredFo13FragmentAssociation,isSupersededFo13Page4Target} from './current-fo13-figure-source.mjs';
 import {currentRitExitRevision} from './current-rit-exit-semantic-revision.mjs';
 import {currentFo07Step27Revision} from './current-fo07-step27-semantic-revision.mjs';
+import {currentFo20BrandWholeRevision} from './current-fo20-brand-whole-semantic-revision.mjs';
 // Exact source-qualified lookup, derived from independently accepted page
 // snapshots. One bilingual pair, many source origins. No paint, save, or
 // automatic cross-document approval; an unseen context is not a match.
@@ -65,12 +66,16 @@ const semanticCorrectionRows=Object.freeze([Object.freeze({
  sourceSHA:'3dd432d31bc41886cde56bedf5acdc522b7691331ce5dd3955d01fa5664610a9',priorTargetSHA:'2ed191e4250ea5e6995f8649ae9db6029e67afe72782a02f4537bcf021730b61',priorEvidenceSHA:'ca6d1cfee3d40f59e3a8801ebaa4663d3aedf418d6ed69fcf1406407ff1cb08f',
  targetSHA:'10b8ee495be80f16460a3207640a45ab0ba37fcdbb1406f07a9ad00a60e9cf11',translation:'電源線\n訊號線\n歧管',
  role:'fo13-native-three-figure-labels',evidenceSHA:'a7267ea4e9a5bc4d53a49f78fb7f396b085e1824ee3eddd8d7bb58f761ac6235'
-}),currentRitExitRevision,currentFo07Step27Revision]);
+}),currentRitExitRevision,currentFo07Step27Revision,currentFo20BrandWholeRevision]);
 const semanticCorrections=new Map(semanticCorrectionRows.map(r=>[pairKey(r.sourceSHA,r.priorTargetSHA),r]));
 function effectivePair(p,o=null,source=null){
  if(isRetiredFo13FragmentAssociation(p))return null;
  const c=semanticCorrections.get(pairKey(p.sourceSHA,p.targetSHA));if(!c)return p;
  const origins=p.origins;
+ if(c===currentFo20BrandWholeRevision){
+  const term=pack.pairs[c.approvedTermOrdinal],members=c.memberPairOrdinals.map(i=>pack.pairs[i]);
+  if(term?.targetSHA!==c.approvedTermSHA||!targetCurrent(term)||term.origins.length!==61||members.some((m,i)=>!m||!targetCurrent(m)||m.targetSHA!==c.memberTargetSHA[i]||!m.origins.some(o=>o.edition===c.edition&&o.page===c.page&&o.kind==='body'))||members.map(m=>m.translation).join('')!==c.translation||!c.translation.includes(term.translation))return null;
+ }
  if(!targetCurrent(p)||origins.length!==1||!origins.some(r=>r.edition===c.edition&&r.page===c.page&&r.kind===c.kind&&r.evidenceSHA===c.priorEvidenceSHA)||
     o&&(o.edition!==c.edition||o.page!==c.page||o.kind!==c.kind||o.evidenceSHA!==c.priorEvidenceSHA)||
     boundedSourceSHA256(c.translation)!==c.targetSHA||boundedSourceSHA256(JSON.stringify(['accepted-native-source-semantic-correction-v1',c.edition,c.page,c.kind,c.sourceSHA,c.priorTargetSHA,c.targetSHA,c.priorEvidenceSHA,c.role]))!==c.evidenceSHA||
