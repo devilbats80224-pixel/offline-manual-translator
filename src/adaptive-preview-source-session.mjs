@@ -63,12 +63,12 @@ function captureOrdinaryChunkedOperatorScene(list,OPS){
   const fn=own(list,'fnArray'),args=own(list,'argsArray');if(!Array.isArray(fn)||!Array.isArray(args)||fn.length!==args.length||!fn.length)return null;
   const count=fn.length,chunks=[];const add=(start,end)=>{
    const view={fnArray:fn.slice(start,end),argsArray:args.slice(start,end)};
-   // A single large genuine SHOW operand cannot be divided into different
-   // source operators. Keep its exact actual data graph, rather than
-   // dropping it because a chunk-size budget is smaller than that SHOW.
-   // Other oversized operator kinds retain their existing strict route.
-   const ordinarySingleShow=end-start===1&&Number.isSafeInteger(OPS?.showText)&&fn[start]===OPS.showText;
-   const snap=adjacentOperatorSnapshot(view,{retainCurrent:true})??(ordinarySingleShow?adjacentOperatorSnapshot(view,{retainCurrent:true,genericOwned:true,completeCurrentGraph:true}):null),current=snap&&captureAdjacentOperatorCurrent(view,snap);
+   // A genuine single source operand cannot be divided into different PDF
+   // operators, whether it is text, vector path or raster data. Seal its
+   // actual complete own-data graph with the existing ordinary-only route;
+   // no paint/strict native authority follows from this source custody.
+   const ordinarySingleOperator=end-start===1&&Number.isSafeInteger(fn[start]);
+   const snap=adjacentOperatorSnapshot(view,{retainCurrent:true})??(ordinarySingleOperator?adjacentOperatorSnapshot(view,{retainCurrent:true,genericOwned:true,completeCurrentGraph:true}):null),current=snap&&captureAdjacentOperatorCurrent(view,snap);
    if(current){chunks.push({start,end,view,current});return true;}
    if(end-start<=1)return false;const mid=start+Math.floor((end-start)/2);return add(start,mid)&&add(mid,end);
   };
@@ -260,7 +260,7 @@ export async function acquireAdaptivePreviewSourcePage(token,{source,page,editio
     return artifact.current()?artifact:null;
    }
    const raw=await pg.getTextContent(),list=await pg.getOperatorList(),view=pg.getViewport({scale:1}),annotations=await pg.getAnnotations({intent:'any'});
-   const operator=adjacentOperatorSnapshot(list,{retainCurrent:true}),rawCurrent=operator&&captureAdjacentOperatorCurrent(list,operator);if(!rawCurrent||!Array.isArray(raw?.items)||!Array.isArray(annotations)||!same(view.viewBox,r.section.view.viewBox)||!r.current())return null;
+   const operator=adjacentOperatorSnapshot(list,{retainCurrent:true}),strictCurrent=operator&&captureAdjacentOperatorCurrent(list,operator),ordinaryScene=!strictCurrent&&r.ordinaryVisual?captureOrdinaryChunkedOperatorScene(list,r.OPS):null,rawCurrent=strictCurrent??ordinaryScene?.current;if(!rawCurrent||!Array.isArray(raw?.items)||!Array.isArray(annotations)||!same(view.viewBox,r.section.view.viewBox)||!r.current())return null;
    const items=raw.items,viewBox=view.viewBox,transform=view.transform,listFn=own(list,'fnArray'),listArgs=own(list,'argsArray'),viewportFields=['rotation','scale','userUnit','offsetX','offsetY','width','height'].map(k=>[k,own(view,k)]),metadata=ownSourceGraphCurrent([raw,viewBox,transform]),linkProof=capturePassivePreviewLinkScopes(annotations,viewBox)??(r.ordinaryVisual?captureOrdinarySourceLinkScopes(annotations,viewBox,items):null);
    if(!metadata||!linkProof?.current())return null;
    const exact=()=>own(raw,'items')===items&&own(view,'viewBox')===viewBox&&own(view,'transform')===transform&&viewportFields.every(([k,v])=>Object.is(own(view,k),v))&&metadata()&&linkProof.current()&&own(list,'fnArray')===listFn&&own(list,'argsArray')===listArgs&&rawCurrent();
@@ -271,7 +271,7 @@ export async function acquireAdaptivePreviewSourcePage(token,{source,page,editio
    const extractedCurrent=()=>own(independent,'p')===page&&own(independent,'view')===independentView&&own(independent,'units')===units&&sectionMetadata();
    const terminal=()=>{try{return r.valid=r.valid&&r.exact()&&exact()&&extractedCurrent();}catch{return r.valid=false;}};
    const boundary=r.ordinaryVisual?createOrdinaryVisualBoundaryCheck({cheap:r.current,exact:terminal}):null;
-   const artifact=Object.freeze({task,pdf,page:pg,raw,list,view,annotations,independent,proofRows,operatorSeal:operator.seal,leaseCurrent:r.current,current:boundary?.current??terminal,terminal});if(r.ordinaryVisual)ordinaryOperatorScenes.add(artifact);
+   const artifact=Object.freeze({task,pdf,page:pg,raw,list,view,annotations,independent,proofRows,operatorSeal:operator?.seal??null,ordinarySceneOnly:!!ordinaryScene,operatorChunkCount:ordinaryScene?.chunkCount??1,leaseCurrent:r.current,current:boundary?.current??terminal,terminal});if(r.ordinaryVisual)ordinaryOperatorScenes.add(artifact);
    return artifact.current()?artifact:null;
   })().catch(()=>null);
   const artifact=await r.pending;
