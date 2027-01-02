@@ -1,3 +1,4 @@
+import {exactSourceSHA256} from './bounded-source-sha.mjs';
 // Only local editable deltas and validated local records may be recycled.
 // Existing original-file/contextual approval bindings travel unchanged within
 // the same durable revision. An external backup is not a source of approval.
@@ -22,6 +23,7 @@ export async function correctionSlotDigest(record){
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(correctionSlot(row)));
  return Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
 }
+export const customGlossarySlotDigest=source=>exactSourceSHA256(JSON.stringify(['custom-glossary-source-v1',source.trim().toLowerCase()]));
 const slotHash=/^[a-f0-9]{64}$/u;
 export function validateCorrectionTombstones(raw){
  if(raw===undefined)return [];
@@ -103,7 +105,7 @@ const defaults={uuid:()=>crypto.randomUUID(),now:Date.now};
 /** Transform in one durable CAS; never mutate inputs or perform storage I/O. */
 export function changeLocalMemoryRecycle(state,action,{parse,baseline,preset='auto',uuid=defaults.uuid,now=defaults.now}={}){
  const data={...state.data},recycle=validateLocalMemoryRecycle(state.recycle),clock={uuid,now};
- let next=recycle,correctionTombstones=validateCorrectionTombstones(state.correctionTombstones),draftsCleared=state.draftsCleared===true;
+ let next=recycle,correctionTombstones=validateCorrectionTombstones(state.correctionTombstones),draftsCleared=state.draftsCleared===true,customTombstones=validateCorrectionTombstones(state.customTombstones);
  if(action.type==='move-custom'){
   const g=glossary(data,{parse,baseline,preset});
   const row=customGlossaryRows(g.terms,baseline(g.preset),parse).find(x=>x.source===action.source&&x.target===action.target);
@@ -137,6 +139,7 @@ export function changeLocalMemoryRecycle(state,action,{parse,baseline,preset='au
   const row=selected(recycle,action.id,action.deletedAt);
   if(action.type==='purge'){
    if(action.confirmed!==true)throw invalid('尚未確認永久刪除。');
+   if(row.kind==='custom')customTombstones=validateCorrectionTombstones([...new Set([...customTombstones,customGlossarySlotDigest(row.value.source)])]);
    if(row.kind==='correction'){
     // The digest was computed on the exact read-back recycle row before the
     // synchronous IndexedDB CAS. Recheck the selected full record here.
@@ -165,5 +168,5 @@ export function changeLocalMemoryRecycle(state,action,{parse,baseline,preset='au
   }
   next=recycle.filter(x=>x.id!==row.id);
  }else throw invalid('回收區操作不符。');
- return {data,recycle:next,correctionTombstones,...(draftsCleared?{draftsCleared:true}:{})};
+ return {data,recycle:next,correctionTombstones,...(customTombstones.length?{customTombstones}:{}),...(draftsCleared?{draftsCleared:true}:{})};
 }

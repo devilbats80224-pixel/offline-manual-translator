@@ -56,9 +56,9 @@ export function createDurableMemory({move,seed,validate}){
  const enqueue=f=>{const p=tail.then(f);tail=p.catch(()=>{});return p;};
  const checked=r=>{
   if(!r||r.version!==version||!Number.isSafeInteger(r.revision)||r.revision<1||typeof r.cleared!=='boolean'||r.draftsCleared!==undefined&&r.draftsCleared!==true)throw Error('Invalid memory record');
-  const recycle=validateLocalMemoryRecycle(r.recycle),recycleFences=checkedFences(r.recycleFences),correctionTombstones=validateCorrectionTombstones(r.correctionTombstones);
-  const {recycle:ignored,recycleFences:ignoredFences,correctionTombstones:ignoredTombstones,...base}=r;
-  return {...base,data:validate(r.data),...(recycle.length?{recycle}:{}),...(recycleFences.length?{recycleFences}:{}),...(correctionTombstones.length?{correctionTombstones}:{})};
+  const recycle=validateLocalMemoryRecycle(r.recycle),recycleFences=checkedFences(r.recycleFences),correctionTombstones=validateCorrectionTombstones(r.correctionTombstones),customTombstones=validateCorrectionTombstones(r.customTombstones);
+  const {recycle:ignored,recycleFences:ignoredFences,correctionTombstones:ignoredTombstones,customTombstones:ignoredCustomTombstones,...base}=r;
+  return {...base,data:validate(r.data),...(recycle.length?{recycle}:{}),...(recycleFences.length?{recycleFences}:{}),...(correctionTombstones.length?{correctionTombstones}:{}),...(customTombstones.length?{customTombstones}:{})};
  };
  const read=async candidate=>{
   const next=checked(await move());
@@ -100,11 +100,11 @@ export function createDurableMemory({move,seed,validate}){
     const committed=await move(old=>{
      if(!allowed())throw new DOMException('Local memory permission changed.','AbortError');
      const current=checked(old);if(current.revision!==state.revision)throw Error('Memory changed in another tab');
-     const next=transform(current),recycle=validateLocalMemoryRecycle(next?.recycle),data=validate(next?.data),correctionTombstones=validateCorrectionTombstones(next?.correctionTombstones??current.correctionTombstones);
+     const next=transform(current),recycle=validateLocalMemoryRecycle(next?.recycle),data=validate(next?.data),correctionTombstones=validateCorrectionTombstones(next?.correctionTombstones??current.correctionTombstones),customTombstones=validateCorrectionTombstones(next?.customTombstones??current.customTombstones);
      let recycleFences=current.recycleFences??[];
      if(backupFence){if(backupFence.floor!==current.revision)throw Error('Stale recycle backup fence');recycleFences=checkedFences([...recycleFences.filter(x=>x.folderId!==backupFence.folderId),backupFence]);}
-     const {recycle:ignored,recycleFences:ignoredFences,correctionTombstones:ignoredTombstones,...base}=current;
-     return {...base,revision:current.revision+1,cleared:false,data,...(recycle.length?{recycle}:{}),...(recycleFences.length?{recycleFences}:{}),...(correctionTombstones.length?{correctionTombstones}:{}),...(next.draftsCleared===true?{draftsCleared:true}:{})};
+     const {recycle:ignored,recycleFences:ignoredFences,correctionTombstones:ignoredTombstones,customTombstones:ignoredCustomTombstones,...base}=current;
+     return {...base,revision:current.revision+1,cleared:false,data,...(recycle.length?{recycle}:{}),...(recycleFences.length?{recycleFences}:{}),...(correctionTombstones.length?{correctionTombstones}:{}),...(customTombstones.length?{customTombstones}:{}),...(next.draftsCleared===true?{draftsCleared:true}:{})};
     });return await read(checked(committed));
    }catch(e){try{await recover();}catch{}throw e;}
   }),
@@ -117,12 +117,12 @@ export function createDurableMemory({move,seed,validate}){
    });const candidate=checked(committed);if(!readOnly||prior?.revision===revision)return await read(candidate);const next=checked(await move());if(next.revision<candidate.revision)throw Error('Invalid durable memory readback');return next;}catch(e){if(!readOnly)try{await recover();}catch{}throw e;}
   }),
   exportPortable:()=>enqueue(async()=>{const r=await move();return r===undefined?null:portableMemoryDTO(checked(r));}),
-  importPortable:(raw,{contextualApproval}={})=>enqueue(async()=>{
+  importPortable:(raw,{contextualApproval,restoreCleared=false}={})=>enqueue(async()=>{
    const approved=consumePortableMemory(raw,contextualApproval);if(!approved)throw new DOMException('尚未確認原文件位置譯文。','DataError');
    const incoming=dormantNativeActions(approved);
    // Async slot digest/merge preparation precedes the native synchronous CAS.
    const previous=await move(),current=previous===undefined?null:checked(previous);
-   const plan=await mergePortableMemory(current,incoming);
+   const plan=await mergePortableMemory(current,incoming,{restoreCleared});
    const committed=await move(old=>{
     const actual=old===undefined?null:checked(old);
     if(JSON.stringify(actual)!==JSON.stringify(current))throw Error('Memory changed in another tab');
@@ -137,12 +137,12 @@ export function createDurableMemory({move,seed,validate}){
    if(!consumeContextualFolderRestore(record,contextualApproval))return false;
    const candidate=checked(dormantNativeActions(record));
    // Recycle is a local recovery store, never an external approval channel.
-   if(candidate.cleared||candidate.draftsCleared||candidate.recycle?.length||candidate.recycleFences?.length||candidate.correctionTombstones?.length)return false;
+   if(candidate.cleared||candidate.draftsCleared||candidate.recycle?.length||candidate.recycleFences?.length||candidate.correctionTombstones?.length||candidate.customTombstones?.length)return false;
    let restored=false;
    const saved=await move(old=>{
     if(old!==undefined){
      const current=checked(old);
-     if(current.cleared||current.draftsCleared||current.recycle?.length||current.recycleFences?.length||current.correctionTombstones?.length||Object.values(current.data).some(Boolean))return undefined;
+     if(current.cleared||current.draftsCleared||current.recycle?.length||current.recycleFences?.length||current.correctionTombstones?.length||current.customTombstones?.length||Object.values(current.data).some(Boolean))return undefined;
      candidate.revision=Math.max(candidate.revision,current.revision+1);
     }
     if(!Number.isSafeInteger(candidate.revision))throw Error('Memory revision outside safe range');

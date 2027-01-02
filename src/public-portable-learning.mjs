@@ -21,9 +21,9 @@ export function exportPublicLearned(storage){
  return publicLearnedDTO({catalog:read(storage,publicCatalogKey,[]),chemicals:read(storage,publicChemicalKey,[]),manuals:read(storage,publicManualHistoryKey,[]),...state,technical:loadPublicTechnicalReferences(storage),cleared:read(storage,clearingKey,{})});
 }
 const combine=(existing,incoming,key,max)=>[...existing,...incoming.filter(x=>!existing.some(y=>key(y)===key(x)))].slice(0,max);
-export function importPublicLearned(storage,raw){
+export function importPublicLearned(storage,raw,{restoreCleared=false}={}){
  const incoming=publicLearnedDTO(raw),local=exportPublicLearned(storage);
- const {cleared}=local,addMemory=!cleared.memory,addCache=!cleared.cache;
+ const {cleared}=local,addMemory=restoreCleared||!cleared.memory,addCache=restoreCleared||!cleared.cache;
  const merged=publicLearnedDTO({
   catalog:combine(local.catalog,addMemory?incoming.catalog:[],x=>x.sku,100),
   chemicals:combine(local.chemicals,addMemory?incoming.chemicals:[],x=>x.cas,30),

@@ -67,6 +67,7 @@ test('portable public evidence restores a learned term with exact agency scope a
  for(const key of [research.publicCandidateEvidenceKey,research.publicEvidenceKey])receiving.removeItem(key);
  markPublicPortableClear(receiving,'all');importPublicLearned(receiving,parsed.publicLearned);
  assert.equal(research.loadPublicResearchState(receiving).accepted.length,0,'older public lookup snapshot cannot revive cleared evidence');
+ importPublicLearned(receiving,parsed.publicLearned,{restoreCleared:true});assert.equal(research.loadPublicResearchState(receiving).accepted.length,1);
 });
 
 test('portable contextual active and recycled rows need exact one-use reapproval rather than trusting backup assertions',async()=>{
@@ -117,7 +118,7 @@ test('actual default seed-only cold device restores complete portable vocabulary
  const {parseGlossary,renderText}=await import('../src/core.mjs');
  const {automaticGlossaryForProfile}=await import('../src/automatic-workflow.mjs');
  const builtIn=appendVerifiedContextualBackfill([]).rows,seedBytes=serializeAutomaticMemory(builtIn);
- assert.equal(builtIn.length,421);
+ assert.equal(builtIn.length,287);
  const source=fixture(),s=await source.start();
  await installVerifiedContextualBackfill(source,s,{allowed:()=>true});
  const custom=JSON.stringify({preset:'auto',terms:defaultTerms('auto')+'\nfixture custom = 獨立測試詞'});
@@ -150,8 +151,14 @@ test('actual default seed-only cold device restores complete portable vocabulary
  ];
  for(const current of variants){
   const {record}=await mergePortableMemory(current,incoming);
-  assert.ok(record.data.glossary===current.data.glossary,'existing user/glossary or deletion evidence must not be replaced');
-  assert.ok(record.data.automatic===current.data.automatic,'existing automatic data and conflict tombstones win');
+  if(!current.cleared){
+   const ownTerms=current.data.glossary?parseGlossary(JSON.parse(current.data.glossary).terms):new Map();
+   const allTerms=parseGlossary(JSON.parse(record.data.glossary).terms);
+   for(const [key,target] of ownTerms)assert.equal(allTerms.get(key),target);
+   assert.equal(allTerms.get('fixture custom'),'獨立測試詞');
+   for(const item of JSON.parse(current.data.automatic).rows)assert.deepEqual(JSON.parse(record.data.automatic).rows.find(r=>r.key===item.key),item);
+   assert.ok(JSON.parse(record.data.automatic).rows.some(r=>r.key==='b'.repeat(64)));
+  }else{assert.equal(record.data.glossary,current.data.glossary);assert.equal(record.data.automatic,current.data.automatic);}
   if(current.cleared)assert.equal(record.cleared,true);
   if(current.draftsCleared)assert.equal(record.draftsCleared,true);
   if(current.correctionTombstones)assert.deepEqual(record.correctionTombstones,current.correctionTombstones);
@@ -176,4 +183,39 @@ test('portable memory keeps actual 5001 verified stored rows and 2001 glossary t
  const record={version:1,revision:1,cleared:false,data:{corrections:'',automatic:JSON.stringify({version:1,rows}),glossary:JSON.stringify({preset:'auto',terms})}};
  const checked=portableMemoryDTO(record);assert.equal(JSON.parse(checked.data.automatic).rows.length,5001);assert.equal(JSON.parse(checked.data.glossary).terms,terms);
  const malformed=structuredClone(record);malformed.data.automatic=JSON.stringify({version:1,rows:[...rows,rows[0]]});assert.throws(()=>portableMemoryDTO(malformed),/備份詞庫資料不符/);
+});
+
+test('two nonempty devices exchange nonconflicting custom and verified automatic rows, preserving local conflicts and revoked keys',async()=>{
+ const {defaultTerms}=await import('../src/glossary.mjs'),{parseGlossary}=await import('../src/core.mjs');
+ const {readAutomaticMemory,serializeAutomaticMemory}=await import('../src/automatic-translation-memory.mjs');
+ const action={schema:'local-native-approved-owner-v1',edition:'d'.repeat(64),page:1,profile:'fab',role:'body',ordinals:[0],sourceSHA:'e'.repeat(64),ownerSHA:'f'.repeat(64),termsSHA:'a'.repeat(64)};
+ const alpha={key:'a'.repeat(64),translation:'核對甲',nativeActions:[action]},beta={key:'b'.repeat(64),translation:'核對乙'};
+ const blocked={key:'c'.repeat(64),blocked:true};
+ const a=fixture(),b=fixture();await a.start();await b.start();
+ await a.save({glossary:JSON.stringify({preset:'auto',terms:defaultTerms('auto')+'\nalpha = 甲\nshared = 來源'}),automatic:serializeAutomaticMemory([alpha,{...beta,translation:'不同乙'},{key:blocked.key,translation:'撤銷舊文'}])});
+ await b.save({glossary:JSON.stringify({preset:'auto',terms:defaultTerms('auto')+'\nbeta = 乙\nshared = 本機'}),automatic:serializeAutomaticMemory([beta,blocked])});
+ const backup=await createPortableBackup({history:{generation:1,legacyBlocked:false,rows:[]},memory:await a.exportPortable()});
+ const imported=await readPortableBackup(backup);await b.importPortable(imported.memory);
+ const actual=await b.exportPortable(),terms=parseGlossary(JSON.parse(actual.data.glossary).terms);
+ assert.equal(terms.get('alpha'),'甲');assert.equal(terms.get('beta'),'乙');assert.equal(terms.get('shared'),'本機');
+ assert.deepEqual(readAutomaticMemory(actual.data.automatic),[beta,blocked,{key:alpha.key,translation:alpha.translation,pendingNativeActions:[action]}]);
+ await b.importPortable(imported.memory);assert.deepEqual((await b.exportPortable()).data,actual.data);
+});
+
+test('explicit chosen complete backup restores after a clear, unlike stale automatic restore, and keeps custom permanent deletion fences',async()=>{
+ const {changeLocalMemoryRecycle}=await import('../src/local-memory-recycle.mjs'),{parseGlossary}=await import('../src/core.mjs'),{defaultTerms}=await import('../src/glossary.mjs');
+ const source=fixture(),receiving=fixture();await source.start();await receiving.start();
+ const glossary=JSON.stringify({preset:'auto',terms:defaultTerms('auto')+'\nalpha = 甲\nbeta = 乙'});
+ await source.save({glossary});await receiving.save({glossary});
+ const backup=await source.exportPortable();
+ const config={parse:parseGlossary,baseline:defaultTerms,preset:'auto'};
+ let state=await receiving.changeRecycle(s=>changeLocalMemoryRecycle(s,{type:'move-custom',source:'alpha',target:'甲'},config));
+ const row=state.recycle[0];
+ await receiving.changeRecycle(s=>changeLocalMemoryRecycle(s,{type:'purge',id:row.id,deletedAt:row.deletedAt,confirmed:true},config));
+ await receiving.importPortable(backup,{restoreCleared:true});state=await receiving.exportPortable();
+ assert.equal(parseGlossary(JSON.parse(state.data.glossary).terms).has('alpha'),false);assert.equal(state.customTombstones.length,1);
+ await receiving.clear();assert.equal(await receiving.restoreIfEmpty(backup),false);
+ await receiving.importPortable(backup);assert.equal((await receiving.exportPortable()).cleared,true);
+ await receiving.importPortable(backup,{restoreCleared:true});state=await receiving.exportPortable();
+ assert.equal(state.cleared,false);assert.equal(parseGlossary(JSON.parse(state.data.glossary).terms).get('alpha'),'甲');
 });

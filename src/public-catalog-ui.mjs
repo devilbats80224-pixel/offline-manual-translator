@@ -290,9 +290,9 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
   paint();return true;
  }catch{return false;}};
  const exportPortable=()=>allowStorage?exportPublicLearned(localStorage):null;
- const importPortable=raw=>{
+ const importPortable=(raw,options)=>{
   if(!allowStorage||busy)throw Error('公開資料目前無法匯入。');
-  const receipt=importPublicLearned(localStorage,raw);
+  const receipt=importPublicLearned(localStorage,raw,options);
   rows=receipt.data.catalog;chemicals=receipt.data.chemicals;manualHistory=receipt.data.manuals;publicState=loadPublicResearchState(localStorage);
   resetQueries();restoreTechnicalReferences();paint();return receipt;
  };

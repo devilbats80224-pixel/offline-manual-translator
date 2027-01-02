@@ -258,14 +258,14 @@ export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
    const pendingFolders={};for(const name of [folderOutbox,folderSoftOutbox,folderRestores])pendingFolders[name]=(await db.get('meta',name))??[];
    return portableHistoryDTO({...s,rows:await db.all('docs'),pendingFolders});
   }),
-  importPortable:(raw,{generation}={})=>{
+  importPortable:(raw,{generation,restoreCleared=false}={})=>{
    const incoming=portableHistoryDTO(raw);
    return using('readwrite',async(db,s)=>{
     check(s,generation);let restored=0,skipped=0;const accepted=new Set();
     for(const row of incoming.rows){
      // Existing local state wins even when its timestamp is older: no
      // imported clock can overrule a local edit, explicit restore or tombstone.
-     if(await db.get('docs',row.key)!==undefined||s.legacyBlocked&&row.state!=='deleted'){skipped++;continue;}
+     if(await db.get('docs',row.key)!==undefined||s.legacyBlocked&&!restoreCleared&&row.state!=='deleted'){skipped++;continue;}
      changeArchiveBytes(s,0,archiveSize(row));await db.put('docs',row.key,row);accepted.add(row.key);restored++;
     }
     for(const name of [folderOutbox,folderSoftOutbox,folderRestores])for(const row of incoming.pendingFolders[name]){

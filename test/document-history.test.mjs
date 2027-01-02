@@ -381,3 +381,13 @@ test('full source receipt SHA-256 above former short-input ceiling equals standa
  const {exactSourceSHA256,boundedSourceSHA256}=await import('../src/bounded-source-sha.mjs');
  const payload='完整原始來源'.repeat(20000);assert.ok(payload.length>65536);assert.equal(exactSourceSHA256(payload),sha(payload));assert.equal(boundedSourceSHA256(payload),null);
 });
+
+test('explicit chosen portable history restores after global clear while automatic stale imports remain blocked',async()=>{
+ const origin=store().open(),receiver=store().open();
+ await origin.save(doc(1),{generation:0});const raw=await origin.exportPortable();
+ let generation=(await receiver.snapshot()).generation;
+ await receiver.clear({generation});generation=(await receiver.snapshot()).generation;
+ assert.equal((await receiver.importPortable(raw,{generation})).restored,0);generation=(await receiver.snapshot()).generation;
+ assert.equal((await receiver.importPortable(raw,{generation,restoreCleared:true})).restored,1);
+ assert.ok(await receiver.read(doc(1).key));
+});

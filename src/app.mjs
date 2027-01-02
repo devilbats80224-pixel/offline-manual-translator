@@ -1650,9 +1650,9 @@ $('portable-backup-import').onchange=async e=>{
   if(decoded.memory&&!admitted){portableStatus('已取消匯入，原資料保留。');outcome('cancelled');return;}
   memoryPending=true;setButtons();
   phase('history-import');const generation=(await historyStore.snapshot()).generation;
-  historyResult=await historyStore.importPortable(decoded.history,{generation});
-  phase('memory-import');if(admitted)memoryResult=await vettedMemory.importPortable(admitted.record,{contextualApproval:admitted.capability});
-  phase('public-merge');if(decoded.publicLearned)publicCatalog.importPortable(decoded.publicLearned);
+  historyResult=await historyStore.importPortable(decoded.history,{generation,restoreCleared:true});
+  phase('memory-import');if(admitted)memoryResult=await vettedMemory.importPortable(admitted.record,{contextualApproval:admitted.capability,restoreCleared:true});
+  phase('public-merge');if(decoded.publicLearned)publicCatalog.importPortable(decoded.publicLearned,{restoreCleared:true});
   phase('receiver-refresh');memoryPending=false;await loadVettedMemory();await refreshHistory();void recycleUI?.refresh();relationUI?.render();
   portableStatus('已合併備份，既有資料不覆蓋。');outcome('merged');
  }catch{outcome(historyResult||memoryResult?'partially-merged':'failed');portableStatus(historyResult||memoryResult?'部分資料已合併，其餘無法確認；既有資料保留。':'無法確認備份，原資料保留。');}
