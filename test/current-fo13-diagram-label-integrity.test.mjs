@@ -50,3 +50,39 @@ test('actual Fo13 right native Inlet/Inside cannot gain searchable target from u
  for(const i of [16,21]){const [l,t,r,b]=rects.get(i);for(let y=t+4;y<b-3;y++)for(let x=l+3;x<r-4;x++){const k=(y*W+x)*4;after.set([255,255,255,255],k);}ink(after,l+9,t+10);placements.find(x=>x.rowId===i).boxes=[rects.get(i)];}
  assert.deepEqual(read().filter(q=>q.translation!==q.source).map(q=>q.rowId),[13,16,19,21]);
 });
+test('exact right Inlet current variant and grouped Internal/RPS claims cannot substitute left native occurrence',()=>{
+ const {source,target,box}=input(21);assert.ok(currentFo13RightDiagramLabel({...input(21),target:'進口'}));
+ assert.equal(currentFo13RightDiagramLabel({...input(21),target:'出口'}),null);
+ assert.equal(currentFo13RightDiagramLabel({...input(21),source:'Outlet'}),null);
+ assert.equal(currentFo13RightDiagramLabel({...input(21),box:{...box,x:144.72},target:'進口'}),null);
+});
+test('actual Fo13 final source interval uses current source view, not stale placement region or historical target spelling',async()=>{
+ const {collectVisualDraftSearchRows}=await import('../src/pdf-preview-scope.mjs');
+ const W=928,H=1200,original=new Uint8ClampedArray(W*H*4).fill(255),after=original.slice(),native=new Map([[16,[683,527,726,545]],[21,[648,480,679,499]]]);
+ const ink=(pixels,x,y)=>pixels.set([0,0,0,255],(y*W+x)*4);
+ for(const [l,t,r,b] of native.values())for(let y=t+4;y<b-3;y++)for(let x=l+3;x<r-4;x++)ink(original,x,y);
+ after.set(original);ink(after,260,550);ink(after,223,490);
+ // Actual group source and current target, but stale placed geometry is
+ // the left diagram. A different group member is an exact original literal.
+ const rows=[{rowId:16,source:'Internal',boxes:[[254,546,298,563]]},{rowId:17,source:'RPS',boxes:[[693,549,718,562]]},{rowId:21,source:'Inlet',boxes:[[219,483,250,503]]}];
+ const placements=[{rowId:16,memberOrdinals:[16,17],source:'Internal RPS',translation:'內部 RPS',boxes:[[254,546,298,563]]},{rowId:21,source:'Inlet',translation:'進口',boxes:[[219,483,250,503]]}];
+ const read=()=>collectVisualDraftSearchRows({region:{page:5,width:W,height:H,rows,placements},section:{...s,p:5},edition:p.rawSHA,beforePixels:original,afterPixels:after,width:W,height:H});
+ assert.equal(read().filter(q=>q.source!==q.translation).length,0);
+ // An actual replacement of both independent right source bands is not
+ // withheld just because the approved target may contain a literal.
+ for(const [l,t,r,b] of native.values())for(let y=t+4;y<b-3;y++)for(let x=l+3;x<r-4;x++)after.set([255,255,255,255],(y*W+x)*4);
+ assert.equal(read().filter(q=>q.source!==q.translation).length,2);
+});
+test('actual right diagram source removal receipt is revoked when a later operation restores original English',async()=>{
+ const {captureFo13RightDiagramSourceBand,currentFo13RightDiagramOrdinals}=await import('../src/current-fo13-diagram-label-integrity.mjs');
+ const W=928,H=1200,a=new Uint8ClampedArray(W*H*4).fill(255),b=a.slice(),[l,t,r,d]=[648,480,679,499];
+ for(let y=t+4;y<d-3;y++)for(let x=l+3;x<r-4;x++)a.set([0,0,0,255],(y*W+x)*4);b.set(a);
+ const canvas=p=>({width:W,height:H,getContext:()=>({getImageData:(x,y,w,h)=>{const q=new Uint8ClampedArray(w*h*4);for(let i=0;i<h;i++)q.set(p.subarray(((y+i)*W+x)*4,((y+i)*W+x+w)*4),i*w*4);return {data:q};}})}),before=canvas(a),after=canvas(b);
+ assert.deepEqual(currentFo13RightDiagramOrdinals(s,p.rawSHA),[16,21]);
+ const receipt=captureFo13RightDiagramSourceBand({edition:p.rawSHA,section:s,ordinal:21,before,after});assert.ok(receipt?.stillVisible());assert.equal(receipt.changed(),false);
+ // Unrelated top fringe changes cannot prove source removal.
+ b.set([0,0,0,255],(t*W+l)*4);assert.equal(receipt.changed(),false);
+ for(let y=t+4;y<d-3;y++)for(let x=l+3;x<r-4;x++)b.set([255,255,255,255],(y*W+x)*4);assert.equal(receipt.changed(),true);
+ b.set(a);assert.equal(receipt.changed(),false,'old source repaint revokes final guard');
+ const wrong=structuredClone(s);wrong.units[21].boxes[0].x=144.72;assert.equal(captureFo13RightDiagramSourceBand({edition:p.rawSHA,section:wrong,ordinal:21,before,after}),null);
+});

@@ -7,9 +7,44 @@ const labels=new Map([
  [21,Object.freeze({source:'Inlet',target:'入口',box:[428.16,465.12,19.871195999999998,9.96]})]
 ]);
 const diagram=[427.2499681,401.6949158,503.5999756,461.9949217],same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// Both exact reviewed native Inlet occurrences carry source-equivalent
+// Taiwan terms (進口 / 入口). They are not different physical owners.
+const rightInletVariant=Object.freeze({...labels.get(21),target:'進口'});
+function currentFo13RightDiagramSource({edition,page,source,box}={}){
+ if(edition!==fo13DiagramLabelEdition||page!==5||!box||box.noOverlay===true)return null;
+ const matching=[...labels.values()].filter(r=>r.source===source&&same([box.x,box.y,box.w,box.h],r.box));
+ return matching.length===1?matching[0]:null;
+}
 export function currentFo13RightDiagramLabel({edition,page,ordinal,source,target,box}={}){
- const r=labels.get(ordinal);
- return edition===fo13DiagramLabelEdition&&page===5&&r?.source===source&&r.target===target&&!!box&&box.noOverlay!==true&&same([box.x,box.y,box.w,box.h],r.box)?r:null;
+ if(!Number.isSafeInteger(ordinal)||ordinal<0)return null;
+ const r=currentFo13RightDiagramSource({edition,page,source,box});
+ return r?.target===target?r:r===labels.get(21)&&target===rightInletVariant.target?rightInletVariant:null;
+}
+export function currentFo13RightDiagramOrdinals(section,edition){
+ if(section?.p!==5||edition!==fo13DiagramLabelEdition||!Array.isArray(section.units))return [];
+ const hits=section.units.flatMap((u,ordinal)=>u?.boxes?.length===1&&currentFo13RightDiagramSource({edition,page:section.p,source:u.orig,box:u.boxes[0]})?[ordinal]:[]);
+ return hits.filter(i=>hits.filter(j=>section.units[j].orig===section.units[i].orig).length===1);
+}
+// Use exact original view and actual canvas dimensions. No fixed preview
+// DPI, no historical screenshot coordinates, no target placement geometry.
+function projectedFo13SourceBox(scope,view,width,height){
+ if(!scope||!same(view?.viewBox,[0,0,612,792])||view.rotation!==0||view.userUnit!==1||!Number.isSafeInteger(width)||!Number.isSafeInteger(height))return null;
+ const scale=Math.min(width/612,height/792);
+ if(!(scale>0)||Math.ceil(612*scale)!==width||Math.ceil(792*scale)!==height)return null;
+ const [x,y,w,h]=scope.box;
+ return [Math.floor(x*scale),Math.floor((792-y-h)*scale),Math.ceil((x+w)*scale),Math.ceil((792-y+h*.22)*scale)];
+}
+export function captureFo13RightDiagramSourceBand({edition,section,ordinal,before,after}={}){
+ try{
+  const unit=section?.units?.[ordinal],scope=currentFo13RightDiagramSource({edition,page:section?.p,source:unit?.orig,box:unit?.boxes?.[0]});
+  if(!scope||unit.boxes.length!==1||before===after||before.width!==after.width||before.height!==after.height)return null;
+  const q=projectedFo13SourceBox(scope,section.view,before.width,before.height);if(!q)return null;
+  const [l,t,r,b]=q,width=r-l,height=b-t,read=c=>c.getContext('2d').getImageData(l,t,width,height).data,original=read(before);
+  if(!unchangedFo13LabelSourceBand({before:original,after:original,width,height}))return null;
+  // Copy the crop once per recheck, not once per byte.
+  const live=()=>{try{const raw=read(before);return section.units[ordinal]===unit&&before.width===after.width&&before.height===after.height&&same(q,projectedFo13SourceBox(scope,section.view,before.width,before.height))&&raw.length===original.length&&original.every((v,i)=>v===raw[i]);}catch{return false;}};
+  return Object.freeze({current:live,stillVisible:()=>live()&&!!unchangedFo13LabelSourceBand({before:original,after:read(after),width,height}),changed:()=>live()&&!unchangedFo13LabelSourceBand({before:original,after:read(after),width,height})});
+ }catch{return null;}
 }
 // Inlet is immediately above its independently authenticated original diagram,
 // not a photo-owned word. The existing native SHOW/ink/host checks still run.
@@ -39,7 +74,7 @@ export function unchangedFo13LabelSourceBand({before,after,width,height}={}){
 // Remove only the contradicted singleton metadata and its own diagnostic
 // rows. Internal's equal left label is deliberately not identified by text.
 export function withdrawFo13LabelPlacementRecords({ordinal,scope,page,placements,falseRows,body,layout,overflow}={}){
- if(page!==5||labels.get(ordinal)!==scope||!Array.isArray(placements)||!Array.isArray(falseRows)||!Array.isArray(layout)||!Array.isArray(overflow)||body?.lines?.[ordinal]!==scope.source||body.result?.[ordinal]!==scope.target||falseRows.some(p=>p.rowId!==ordinal||p.source!==scope.source||p.translation!==scope.target||p.memberOrdinals&&(p.memberOrdinals.length!==1||p.memberOrdinals[0]!==ordinal)||!placements.includes(p)))return false;
+ if(page!==5||![...labels.values(),rightInletVariant].includes(scope)||!Array.isArray(placements)||!Array.isArray(falseRows)||!Array.isArray(layout)||!Array.isArray(overflow)||body?.lines?.[ordinal]!==scope.source||body.result?.[ordinal]!==scope.target||falseRows.some(p=>p.rowId!==ordinal||p.source!==scope.source||p.translation!==scope.target||p.memberOrdinals&&(p.memberOrdinals.length!==1||p.memberOrdinals[0]!==ordinal)||!placements.includes(p)))return false;
  for(const p of falseRows)placements.splice(placements.indexOf(p),1);
  const unique=body.lines.filter((s,i)=>s===scope.source&&body.result[i]===scope.target).length===1;
  const ownRecord=q=>q.page===page&&q.source===scope.source&&q.translation===scope.target&&(q.rowId===ordinal||unique&&q.rowId===undefined);
@@ -51,8 +86,9 @@ export function withdrawFo13LabelPlacementRecords({ordinal,scope,page,placements
 // record whose box contains a different owner's changed ink. Use the pinned
 // native source rectangle, never the claimed target rectangle, for this
 // source-negative witness. The caller has already captured the real pair.
-export function currentFo13SourceLabelStillVisible({edition,page,ordinal,unit,target,sourceBox,beforePixels,afterPixels,width,height}={}){
- const scope=currentFo13RightDiagramLabel({edition,page,ordinal,source:unit?.orig,target,box:unit?.boxes?.[0]});
+export function currentFo13SourceLabelStillVisible({edition,page,ordinal,unit,view,sourceBox,beforePixels,afterPixels,width,height}={}){
+ const scope=currentFo13RightDiagramSource({edition,page,source:unit?.orig,box:unit?.boxes?.[0]});
+ sourceBox=projectedFo13SourceBox(scope,view,width,height)??sourceBox;
  if(!scope||unit.boxes.length!==1||!Array.isArray(sourceBox)||sourceBox.length!==4||!sourceBox.every(Number.isSafeInteger)||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||beforePixels?.length!==width*height*4||afterPixels?.length!==beforePixels.length)return false;
  const [l,t,r,b]=sourceBox,w=r-l,h=b-t;
  if(l<0||t<0||r>width||b>height||w<=0||h<=0)return false;
