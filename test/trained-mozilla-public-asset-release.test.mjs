@@ -16,6 +16,10 @@ test('new current canonical index publishes independently while unchanged neural
  const base='https://github.com/devilbats80224-pixel/offline-manual-translator/releases/download/';
  for(const p of old){assert.equal(p.releaseTag,'trained-native-zh-hant-semiconductor-20270102-r3');assert.equal(trainedMozillaPublicAssetURL(manifest,p),base+p.releaseTag+'/'+p.file);}
  assert.equal(trainedMozillaPublicAssetURL(manifest,current),base+manifest.releaseTag+'/'+current.file);
+ assert.equal(manifest.weightSource.releaseTag,'trained-native-zh-hant-semiconductor-20270102-r3');
+ assert.equal(trainedMozillaPublicAssetURL(manifest,manifest.weightSource),base+manifest.weightSource.releaseTag+'/trained-mozilla-source-weights.npz');
+ assert.equal(manifest.weightSource.bytes,174186459);
+ assert.equal(refs.some(p=>p.file===manifest.weightSource.file),false);
  assert.equal(new Set(refs.map(p=>p.file)).size,refs.length);
  for(const patch of [{releaseTag:'../../foreign'},{releaseTag:'https://foreign.invalid'},{file:'../outside'},{file:'..'},{sha256:'bad'},{bytes:0}])assert.throws(()=>trainedMozillaPublicAssetURL(manifest,{...current,...patch}),/Invalid/);
  assert.throws(()=>trainedMozillaPublicAssetURL({...manifest,publicDistribution:false},current),/Invalid/);

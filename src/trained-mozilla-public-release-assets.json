@@ -52,7 +52,8 @@
   "weightSource": {
     "file": "trained-mozilla-source-weights.npz",
     "bytes": 174186459,
-    "sha256": "6b7342ff89809f7235dbf2bbc7fb2ab1b0c5a0070e96370741043b825f782168"
+    "sha256": "6b7342ff89809f7235dbf2bbc7fb2ab1b0c5a0070e96370741043b825f782168",
+    "releaseTag": "trained-native-zh-hant-semiconductor-20270102-r3"
   },
   "sourceManualOriginalsIncluded": false,
   "unapprovedDraftsIncluded": false
