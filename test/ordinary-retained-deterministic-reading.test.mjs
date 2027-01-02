@@ -11,7 +11,7 @@ const fixture=(id,page,ordinal)=>{const d=pack.find(p=>p.id===id),body=d.body[pa
 test('actual Fo09 and Fo19 source-template recovery retains source printed range separator and brand mark rather than invalid old target equivalence rejection',async()=>{
  for(const a of [fixture('foamtec-09',3,14),fixture('foamtec-19',2,13)]){
   let provider=0;const terms=parseGlossary(glossarySeed),r=await renderText(a.source,terms,()=>{provider++;throw Error('No inference intended');},a.context),target=projectRequiredTerminology(a.source,r.text,terms,{retainHeldReading:true});
-  assert.equal(provider,0);assert.ok(r.verifiedProcedure);assert.ok(printedNumericInvariant(a.source,target).exact);assert.ok(exactBrandOrder(a.source,target));assert.ok(conditionScreen(a.source,target));assert.deepEqual(translationIssues(a.source,target,true),[]);assert.ok(/腔室|緩衝區上蓋/u.test(target));
+  assert.equal(provider,0);const approved=readAcceptedPageAssociation({edition:a.d.rawSHA,page:a.page,kind:'body',source:a.source});assert.equal(r.text,approved?.translation);assert.equal(r.verifiedProcedure,false);assert.equal(r.sourceOnlyCandidate,true);assert.ok(printedNumericInvariant(a.source,target).exact);assert.ok(exactBrandOrder(a.source,target));assert.ok(conditionScreen(a.source,target));assert.deepEqual(translationIssues(a.source,target,true),[]);assert.ok(/腔室|緩衝區上蓋/u.test(target));
  }
 });
 test('actual Fo22 adjacent printed particle defects continuation is one closed note, including exact malformed Etch Chamer source',()=>{

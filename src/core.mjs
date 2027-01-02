@@ -1035,7 +1035,14 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   const exactModel=exactCatalogModelLabel(source);
   if(exactModel!==null)return {text:exactModel,caution:false,review:false};
   const reviewedDomain=readApprovedDomainRelation(source,nativePageLines,{documentDigest,sourcePage,nativeAdjacentPageLines,documentScope,activeSourceUserOverride:relevantUserOrConflict});
-  if(reviewedDomain!==null&&!(relevantUserOrConflict&&readCurrentProfilometerToolbarRecipe(source,nativePageLines,{edition:documentDigest,page:sourcePage})))return {text:reviewedDomain,caution:preserveInstruction(source),review:false,verifiedProcedure:true};
+  if(reviewedDomain!==null&&!(relevantUserOrConflict&&readCurrentProfilometerToolbarRecipe(source,nativePageLines,{edition:documentDigest,page:sourcePage}))){
+   // Exact canonical text belongs to its independently reviewed source
+   // occurrence. This local reading is not a newly verified procedure or
+   // native owner/Store permission; the existing native proof lane is separate.
+   const approved=!relevantUserOrConflict&&readPositiveApprovedSense(source,{edition:documentDigest,page:sourcePage,kind:'body'});
+   if(approved?.scope==='exact-source-origin'&&approved.translation===reviewedDomain)return {text:reviewedDomain,caution:preserveInstruction(source),review:false,verifiedProcedure:false,sourceOnlyCandidate:true,positiveApprovedSense:approved.scope};
+   return {text:reviewedDomain,caution:preserveInstruction(source),review:false,verifiedProcedure:true};
+  }
   const nativeOccurrence=readNativeTypedRole(source);
   if(nativeOccurrence?.occurrenceOnly===true&&!(terms.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&k&&source.toLowerCase().includes(k.toLowerCase())))&&
     printedNumericInvariant(source,nativeOccurrence.target).exact&&!translationIssues(source,nativeOccurrence.target,true).length&&admitsDomainSentence(source,nativeOccurrence.target)){
