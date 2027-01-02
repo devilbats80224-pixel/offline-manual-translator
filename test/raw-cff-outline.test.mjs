@@ -18,3 +18,8 @@ test('exact raw Type2 integer geometry, closed contours, no hinted device coordi
  await assert.rejects(()=>rawType2TestOutline([0]),/unknown operator/);
  assert.deepEqual(Object.getOwnPropertyDescriptor(globalThis,'pdfjsWorker'),prior);
 });
+test('exact CFF path recorder preserves all valid authored contour operations beyond old count ceilings',async()=>{
+ const code=[139,139,21,...Array.from({length:600},()=>[140,139,5]).flat(),14];
+ const path=await rawType2TestOutline(code);
+ assert.equal(path.split(' L ').length-1,600);assert.match(path,/ L 80 100 Z$/u);
+});

@@ -21,8 +21,8 @@ async function rawParser(){
  return parser;
 }
 function tables(font){
- assert.ok(Buffer.isBuffer(font)&&font.length<=32*1024*1024&&font.toString('ascii',0,4)==='OTTO');
- const count=font.readUInt16BE(4),out=new Map();assert.ok(count>=1&&count<=128);
+ assert.ok(Buffer.isBuffer(font)&&font.length>=12&&font.toString('ascii',0,4)==='OTTO');
+ const count=font.readUInt16BE(4),out=new Map();assert.ok(count>=1&&12+16*count<=font.length);
  for(let i=0;i<count;i++){const p=12+16*i,k=font.toString('ascii',p,p+4),o=font.readUInt32BE(p+8),n=font.readUInt32BE(p+12);assert.ok(!out.has(k)&&o+n<=font.length);out.set(k,{offset:o,length:n,bytes:font.subarray(o,o+n)});}
  for(const k of ['CFF ','head','cmap','maxp','hmtx','hhea'])assert.ok(out.has(k));return out;
 }
@@ -34,14 +34,14 @@ function decimal(n,d){
 const expectedArity=[2,2,6,4,0];
 function vectorRecorder(ops,basis,units){
  assert.ok(Number.isSafeInteger(units)&&units>0&&[basis.x,basis.y,basis.size].every(Number.isSafeInteger)&&basis.size>0);
- const out=[],stack=[];let tx=0,ty=0,started=false,drew=false,count=0;
- const coordinate=(v,axis)=>{const q=(v+(axis?ty:tx))*65536;assert.ok(Number.isSafeInteger(q)&&Math.abs(q)<1e12);const d=65536n*BigInt(units),n=BigInt(axis?basis.y:basis.x)*d+BigInt(q)*BigInt(axis?-basis.size:basis.size);return decimal(n,d);};
+ const out=[],stack=[];let tx=0,ty=0,started=false,drew=false;
+ const coordinate=(v,axis)=>{const q=(v+(axis?ty:tx))*65536;assert.ok(Number.isSafeInteger(q));const d=65536n*BigInt(units),n=BigInt(axis?basis.y:basis.x)*d+BigInt(q)*BigInt(axis?-basis.size:basis.size);return decimal(n,d);};
  const close=()=>{if(started){assert.ok(drew,'empty contour');out.push('Z');started=false;drew=false;}};
  return {add(op,args){
-  assert.ok(++count<=512&&[ops.moveTo,ops.lineTo,ops.curveTo].includes(op)&&Array.isArray(args)&&args.length===expectedArity[op]);
+  assert.ok([ops.moveTo,ops.lineTo,ops.curveTo].includes(op)&&Array.isArray(args)&&args.length===expectedArity[op]);
   if(op===ops.moveTo){close();started=true;}else {assert.ok(started);drew=true;}
   out.push(op===ops.moveTo?'M':op===ops.lineTo?'L':'C',...args.map((n,i)=>coordinate(n,i%2)));
- },save(){assert.ok(stack.length<8);stack.push([tx,ty]);},translate(x,y){assert.ok(stack.length&&Number.isFinite(x)&&Number.isFinite(y));tx+=x;ty+=y;},restore(){assert.ok(stack.length);[tx,ty]=stack.pop();},finish(){close();assert.equal(stack.length,0);assert.equal(tx,0);assert.equal(ty,0);const path=out.join(' ');assert.ok(path.length<=16384);return path;}};
+ },save(){stack.push([tx,ty]);},translate(x,y){assert.ok(stack.length&&Number.isFinite(x)&&Number.isFinite(y));tx+=x;ty+=y;},restore(){assert.ok(stack.length);[tx,ty]=stack.pop();},finish(){close();assert.equal(stack.length,0);assert.equal(tx,0);assert.equal(ty,0);return out.join(' ');}};
 }
 // Deterministic source contour primitive available for synthetic regression.
 export async function rawType2TestOutline(code,basis={x:20,y:100,size:100},units=1000){
