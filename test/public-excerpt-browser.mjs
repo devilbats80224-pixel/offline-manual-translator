@@ -1,3 +1,4 @@
+import {assertCurrentFixedUploadWorkflow} from './current-fixed-upload-workflow.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createReadStream,statSync} from 'node:fs';
@@ -129,7 +130,7 @@ try{
  assert.deepEqual(supplemental,expectedSupplement,'complete current source-native reading must reuse known terms without a public request; legacy only allows the exact non-sensitive fallback');
  assert.deepEqual(blocked,[]);
  await page.locator('button.remove').first().click();
- await page.evaluate(()=>{const opt=document.querySelector('#public-auto');opt.checked=false;opt.dispatchEvent(new Event('change'));});
+ await assertCurrentFixedUploadWorkflow(page,'ordinary');
  await choose(txzPublished);
  await page.locator('.doc-tab[data-stage=ready]').waitFor({timeout:65000});
  const txzRead=await page.locator('#results pre[data-side=translation]').allTextContents();

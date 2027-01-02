@@ -1,3 +1,4 @@
+import {assertCurrentFixedUploadWorkflow,startCurrentSopUpload} from './current-fixed-upload-workflow.mjs';
 import {localFullSopByteBridge,sendExactPackageBody,packagedNativeWorker} from './local-sop-byte-bridge.mjs';
 import {bindLocalReviewedProbe} from './local-reviewed-probe-blob.mjs';
 // Hosted actual packaged worker channel + independent host renderer.
@@ -233,14 +234,13 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
     await ui.route(/^https?:/u,r=>{const q=r.request(),u=new URL(q.url());if(q.method()==='GET'&&u.origin===base&&q.isNavigationRequest()&&[parentPath,'/offline-manual-translator/sop-full.html'].includes(u.pathname))return r.continue();outward++;return r.abort();});
     await ui.routeWebSocket('**/*',async socket=>{outward++;await socket.close();});
     const p=await ui.newPage();p.on('crash',()=>{pageCrashed=true;});p.on('close',()=>{pageClosed=true;});p.on('framedetached',frame=>{if(frame===view)frameDetached=true;});await p.goto(base+parentPath,{waitUntil:'commit',timeout:120000});view=p;
-    const disable=async v=>{for(const id of ['#public-auto','#public-sentence-enable','#page-step'])await v.locator(id).evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change'));});};
     if(mode==='ordinary'){
-     await loadProbe(view,installUiProbe);await disable(view);await view.locator('#file').setInputFiles({name:'public-reviewed-singleton.pdf',mimeType:'application/pdf',buffer:Buffer.from(source)});
+     stage='upload-worker-ready';await loadProbe(view,installUiProbe);stage='upload-fixed-workflow';await assertCurrentFixedUploadWorkflow(view,mode);stage='upload-file';await view.locator('#file').setInputFiles({name:'public-reviewed-singleton.pdf',mimeType:'application/pdf',buffer:Buffer.from(source)});
     }else{
-     await p.waitForFunction(()=>window.ready===true,null,{timeout:120000});
-     view=p.frames().find(f=>f.url()===base+'/offline-manual-translator/sop-full.html');assert.ok(view);await loadProbe(view,installUiProbe);
-     await p.evaluate(bytes=>{const f=document.querySelector('iframe'),c=new MessageChannel(),id='0123456789abcdef0123456789abcdef';window.qaTerminal=null;window.qaPort=c.port1;c.port1.onmessage=({data})=>{if(data?.id===id&&['sop:full-accepted:v1','sop:full-error:v1'].includes(data.type))window.qaTerminal=data.type;};c.port1.start();f.contentWindow.postMessage({type:'sop:full-open:v1',id,nonce:window.readyNonce,page:1,file:new File([Uint8Array.from(atob(bytes),c=>c.charCodeAt(0))],'public-reviewed-singleton.pdf',{type:'application/pdf'})},location.origin,[c.port2]);},Buffer.from(source.buffer,source.byteOffset,source.byteLength).toString('base64'));
-     await p.waitForFunction(()=>window.qaTerminal!==null,null,{timeout:120000});assert.equal(await p.evaluate(()=>window.qaTerminal),'sop:full-accepted:v1');await disable(view);await view.locator('#go').click({timeout:15000});
+     stage='upload-parent-ready';await p.waitForFunction(()=>window.ready===true,null,{timeout:120000});
+     view=p.frames().find(f=>f.url()===base+'/offline-manual-translator/sop-full.html');assert.ok(view);stage='upload-worker-ready';await loadProbe(view,installUiProbe);stage='upload-fixed-workflow';await assertCurrentFixedUploadWorkflow(view,mode);
+     stage='upload-handoff';await p.evaluate(bytes=>{const f=document.querySelector('iframe'),c=new MessageChannel(),id='0123456789abcdef0123456789abcdef';window.qaTerminal=null;window.qaPort=c.port1;c.port1.onmessage=({data})=>{if(data?.id===id&&['sop:full-accepted:v1','sop:full-error:v1'].includes(data.type))window.qaTerminal=data.type;};c.port1.start();f.contentWindow.postMessage({type:'sop:full-open:v1',id,nonce:window.readyNonce,page:1,file:new File([Uint8Array.from(atob(bytes),c=>c.charCodeAt(0))],'public-reviewed-singleton.pdf',{type:'application/pdf'})},location.origin,[c.port2]);},Buffer.from(source.buffer,source.byteOffset,source.byteLength).toString('base64'));
+     await p.waitForFunction(()=>window.qaTerminal!==null,null,{timeout:120000});assert.equal(await p.evaluate(()=>window.qaTerminal),'sop:full-accepted:v1');stage='upload-sop-start';await startCurrentSopUpload(view,pages);
     }
     stage='translation';await view.waitForFunction(n=>document.getElementById('status')?.dataset.bad==='true'||document.getElementById('save')?.disabled===false&&document.querySelectorAll('#results > section').length===n,pages,{timeout:240000});assert.equal(await view.locator('#status').evaluate(e=>e.dataset.bad==='true'),false);
     const sourceReading=view.locator('#results > section').nth(wire.pageNumber-1).locator('[data-reviewed-native-singleton-reading=true]');
