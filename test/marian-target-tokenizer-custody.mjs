@@ -38,7 +38,7 @@ for(const {source,ids:expected} of sources){
  const plain=Array.from(prepareMarianPrimaryInputs(tokenizer,source).inputs.input_ids.data,Number);
  assert.deepEqual(plain,expected,'native Python tokenizer exact ID sequence: '+source);
  const result=prepareMarianTraditionalInputs(tokenizer,source),ids=Array.from(result.inputs.input_ids.data,Number);
- assert.equal(ids[0],21);assert.deepEqual(ids.slice(1),plain);assert.ok(estimateMarianDecoderBudget(plain.length)<511);
+ assert.equal(ids[0],21);assert.deepEqual(ids.slice(1),plain);assert.equal(estimateMarianDecoderBudget(plain.length),config.max_position_embeddings-1);
  assert.deepEqual(Array.from(prepareMarianTraditionalInputs(tokenizer,'>>cmn_Hant<< '+source).inputs.input_ids.data,Number),ids);
  assert.ok(ids.every(i=>i>=0&&i<65001));
 }
