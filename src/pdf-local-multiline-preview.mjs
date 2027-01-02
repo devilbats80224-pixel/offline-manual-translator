@@ -156,13 +156,29 @@ export function mergeOrdinaryMixedLocalSkuBacking({mounted,localOriginal,clean,h
 // Ordinary prior text placements can overlap only in geometric whitespace.
 // Compare actual changed cells in the already-current local owner operation;
 // never reject a mere rectangle touching, nor overwrite prior translated ink.
-export function ordinaryRetainedOverlapConflict({original,host,next,width:w,height:h,x=0,y=0,priorText=[],protectedBoxes=[]}={}){
+export function ordinaryRetainedOverlapConflict({original,host,next,width:w,height:h,x=0,y=0,priorText=[],protectedBoxes=[],currentOrdinaryTargetBoxes=null}={}){
  try{
   if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||![original,host,next].every(a=>a instanceof Uint8ClampedArray&&a.length===w*h*4)||!Number.isSafeInteger(x)||!Number.isSafeInteger(y)||!Array.isArray(priorText)||!Array.isArray(protectedBoxes))return true;
   const contains=(q,X,Y)=>Array.isArray(q)&&q.length===4&&X>=q[0]&&X<q[2]&&Y>=q[1]&&Y<q[3];
+  // A previous source omission may have cleared real whitespace inside its
+  // geometric readback envelope. The current independently prepared target
+  // can use that vacancy; a source/strict/foreign scope still forbids any
+  // actual delta. No prior visible translated ink may lie inside the new
+  // target glyph envelope (including holes between target strokes).
+  const boxes=Array.isArray(currentOrdinaryTargetBoxes)&&currentOrdinaryTargetBoxes.length&&currentOrdinaryTargetBoxes.every(q=>Array.isArray(q)&&q.length===4&&q.every(Number.isSafeInteger)&&q[0]>=x&&q[1]>=y&&q[2]<=x+w&&q[3]<=y+h&&q[0]<q[2]&&q[1]<q[3])?currentOrdinaryTargetBoxes:null;
+  let clearedVacancy=false;
   for(let k=0;k<next.length;k+=4){if(localSkuSame(next,host,k))continue;const X=x+(k/4%w),Y=y+Math.floor(k/(w*4));
-   if(protectedBoxes.some(q=>contains(q,X,Y))||!localSkuSame(original,host,k)&&priorText.some(q=>contains(q,X,Y)))return true;
-  }return false;
+   if(protectedBoxes.some(q=>contains(q,X,Y)))return true;
+   if(!localSkuSame(original,host,k)&&priorText.some(q=>contains(q,X,Y))){
+    if(!boxes?.some(q=>contains(q,X,Y))||!white(host,k)||next[k+3]!==255||white(next,k))return true;
+    clearedVacancy=true;
+   }
+  }
+  if(clearedVacancy)for(const [l,t,r,b] of boxes)for(let Y=t;Y<b;Y++)for(let X=l;X<r;X++){
+   const k=((Y-y)*w+X-x)*4;
+   if(!white(host,k)&&!localSkuSame(original,host,k)&&priorText.some(q=>contains(q,X,Y)))return true;
+  }
+  return false;
  }catch{return true;}
 }
 // Current ordinary selected SHOW omission is already bound to the exact raw

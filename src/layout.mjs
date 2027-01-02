@@ -6130,7 +6130,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             if(tiles.some(a=>hard.some(b=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3]))){
               if(!ordinaryLocalVisual||lateLocalLedger){adaptiveNote('local-multiline-prior-overlap-held');return localOwnerHeld('prior-overlap');}
               const p=prepared.imageData,hostPixels=host.getImageData(prepared.x,prepared.y,p.width,p.height).data,originalPixels=before.getContext('2d').getImageData(prepared.x,prepared.y,p.width,p.height).data;
-              if(ordinaryRetainedOverlapConflict({original:originalPixels,host:hostPixels,next:p.data,width:p.width,height:p.height,x:prepared.x,y:prepared.y,priorText:hard,protectedBoxes:retainedPreviewHardBoxes(false)})){adaptiveNote('local-multiline-prior-overlap-held');return localOwnerHeld('prior-overlap');}
+              if(ordinaryRetainedOverlapConflict({original:originalPixels,host:hostPixels,next:p.data,width:p.width,height:p.height,x:prepared.x,y:prepared.y,priorText:hard,protectedBoxes:retainedPreviewHardBoxes(false),currentOrdinaryTargetBoxes:prepared.current()&&live()?prepared.boxes.slice(1):null})){adaptiveNote('local-multiline-prior-overlap-held');return localOwnerHeld('prior-overlap');}
             }
             if(lateLocalLedger){
               if(!commitProtectedLocalMultilinePreview({prepared,host,ledger:lateLocalLedger,current:live,verify:retainedPreviewProtectedCurrent})){adaptiveNote('local-multiline-host-protection-held');return localOwnerHeld('commit-transaction');}
