@@ -1,3 +1,4 @@
+import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createCanvas} from '@napi-rs/canvas';
@@ -82,15 +83,15 @@ try{
  const context=await browser.newContext({serviceWorkers:'block'});
  const outside=[];
  await context.route(/^https?:/u,r=>r.request().isNavigationRequest()&&r.request().url()===url?r.continue():(outside.push(r.request().method()),r.abort()));
+ await installFixtureTranslationReply(context);
  await context.addInitScript(()=>{
   window.syntheticWipeCalls=[];
   const Native=Worker;
   window.Worker=function(url,options){
    if(!options?.name?.startsWith('offline-translation'))return new Native(url,options);
    return {onmessage:null,onerror:null,terminate(){},postMessage(m){
-    if(m.type!=='prepare')window.syntheticWipeCalls.push(m.text);
-    const value=m.type==='prepare'?true:m.text==='Safety check'?'安全檢查':m.text;
-    queueMicrotask(()=>this.onmessage?.({data:{type:'result',id:m.id,value}}));
+    const reply=globalThis.fixtureTranslationReply(m,text=>{window.syntheticWipeCalls.push(text);return text==='Safety check'?'安全檢查':text;});
+    if(reply.handled)queueMicrotask(()=>this.onmessage?.({data:{type:'result',id:m.id,value:reply.value}}));
    }};
   };
   window.Worker.prototype=Object.create(Native.prototype);

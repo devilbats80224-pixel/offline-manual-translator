@@ -1,3 +1,4 @@
+import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
 import {openDocumentActions,setTestWorkflowState} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -39,7 +40,8 @@ try{
  browser=await (profile==='ios-webkit'?webkit:chromium).launch(profile==='ios-webkit'?{}:{executablePath:process.env.CHROME_PATH});
  for(const mode of ['valid','disabled','unavailable','reversed','unbranded']){
   const ctx=await browser.newContext({...profile==='ios-webkit'?devices['iPhone 13']:profile==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
-  await ctx.addInitScript(({mode,expected,staleSource,correctedTarget})=>{
+  await installFixtureTranslationReply(ctx);
+ await ctx.addInitScript(({mode,expected,staleSource,correctedTarget})=>{
    // CI ships Chromium, not Google Chrome. Simulate the supported desktop
    // Chrome brand alongside the native capability; keep an unbranded veto.
    Object.defineProperty(navigator,'userAgentData',{value:{mobile:false,brands:[{brand:mode==='unbranded'?'Chromium':'Google Chrome',version:'138'}]},configurable:true});
@@ -56,9 +58,8 @@ try{
     // This boundary scenario mocks deterministic model failure, not inference
     // health (covered by its own mandatory compiled worker suite). Mock the
     // matching prepare handshake to avoid decoding the full pack per context.
-    if(m?.type==='prepare'){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:true}})));return;}
-    if(m?.type==='translate'&&m.text===staleSource){window.storedRepairCalls++;queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:correctedTarget}})));return;}
-    if(m?.type==='translate'){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:m.text==='Safety check'?'安全檢查':'unverified word sequence'}})));return;}
+    const reply=globalThis.fixtureTranslationReply(m,text=>{if(text===staleSource){window.storedRepairCalls++;return correctedTarget;}return text==='Safety check'?'安全檢查':'unverified word sequence';});
+    if(reply.handled){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:reply.value}})));return;}
     return send.call(this,m,...a);
    };
   },{mode,expected,staleSource,correctedTarget});

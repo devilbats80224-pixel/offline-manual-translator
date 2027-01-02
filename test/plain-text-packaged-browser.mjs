@@ -1,3 +1,4 @@
+import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
@@ -23,6 +24,7 @@ try{
  context=await browser.newContext({...ios?devices['iPhone 13']:profile==='android-chromium'?devices['Pixel 7']:{},acceptDownloads:true,serviceWorkers:'block'});
  const requests=[],errors=[];
  await context.route(/^https?:/u,r=>r.request().isNavigationRequest()&&r.request().url()===origin?r.continue():(requests.push(r.request().url()),r.abort()));
+ await installFixtureTranslationReply(context);
  await context.addInitScript(()=>{
   // Isolated local model boot fixture, not an inference-quality assertion.
   // Actual parser, built-in terminology, auto workflow, preview, download,
@@ -30,11 +32,9 @@ try{
   Object.defineProperty(navigator,'onLine',{get:()=>false,configurable:true});
   window.__txtWorkerCalls=0;
   const send=Worker.prototype.postMessage;Worker.prototype.postMessage=function(m,...a){
-   if(m?.type==='prepare'||m?.type==='translate'){
-    if(m.type==='translate')window.__txtWorkerCalls++;
-    const value=m.type==='prepare'?true:m.text==='Safety check'?'安全檢查':m.text;
-    queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value}})));return;
-   }return send.call(this,m,...a);
+   const reply=globalThis.fixtureTranslationReply(m,text=>{window.__txtWorkerCalls++;return text==='Safety check'?'安全檢查':text;});
+   if(reply.handled){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:reply.value}})));return;}
+   return send.call(this,m,...a);
   };
  });
  const p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));

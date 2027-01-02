@@ -1,3 +1,4 @@
+import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
 import assert from 'node:assert/strict';
 import {chromium,expect} from '@playwright/test';
 import {PDFDocument,PDFName,PDFString,StandardFonts,rgb} from 'pdf-lib';
@@ -37,14 +38,14 @@ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
 try{
  const context=await browser.newContext({offline:true,acceptDownloads:true,serviceWorkers:'block'});
  const requests=[];await context.route(/^https?:/u,r=>{requests.push(r.request().method());return r.abort();});
+ await installFixtureTranslationReply(context);
  await context.addInitScript(()=>{
   const Native=Worker;window.fixtureModelCalls=[];
   window.Worker=function(url,options){
    if(!options?.name?.startsWith('offline-translation'))return new Native(url,options);
    return {onmessage:null,onerror:null,terminate(){},postMessage(m){
-    if(m.type==='translate')window.fixtureModelCalls.push(m.text);
-    const value=m.type==='prepare'?true:m.type==='translate'&&m.text==='Safety check'?'安全檢查':'unverified output';
-    queueMicrotask(()=>this.onmessage?.({data:{type:'result',id:m.id,value}}));
+    const reply=globalThis.fixtureTranslationReply(m,text=>{window.fixtureModelCalls.push(text);return text==='Safety check'?'安全檢查':'unverified output';});
+    if(reply.handled)queueMicrotask(()=>this.onmessage?.({data:{type:'result',id:m.id,value:reply.value}}));
    }};
   };
   window.Worker.prototype=Object.create(Native.prototype);

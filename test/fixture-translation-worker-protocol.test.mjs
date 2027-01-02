@@ -23,3 +23,20 @@ test('actual late-reference browser fixture accepts native safety and vector wir
  const sources=['Quartz holder inspection','Defect reduction'];stub.postMessage({type:'translate-batch',id:3,sources,nativeScopes:[null,null]});const vector=received.shift();assert.equal(vector.length,2);assert.deepEqual(vector.map((r,i)=>resolveTrainedMozillaResult(sources[i],r,null)),['檢查石英承座。','Defect reduction']);assert.ok(vector.every(r=>r.exactNativeAction===false&&r.provisional===true));
  stub.postMessage({type:'translate',id:4,text:'Safety check'});assert.equal(received.shift(),'安全檢查');assert.deepEqual(window.fixtureTranslationCalls,['Safety check',...sources,'Safety check']);
 });
+
+test('all existing deterministic browser fixture worker handlers honor actual native single and vector replies without minting authority',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const cases=[['controlled-wipe-packaged-browser.mjs','Synthetic source','Synthetic source'],['native-white-procedure-render-browser.mjs','Synthetic source','unverified output'],['procedure-dimension-browser.mjs','Hold the pump','將幫浦維持在 15 °C，共 40 分鐘。'],['scoped-shared-reuse-render-smoke.mjs','Synthetic source','unverified output'],['plain-text-packaged-browser.mjs','Synthetic source','Synthetic source'],['native-sentence-fallback-browser.mjs','Synthetic source','Synthetic corrected target']];
+ for(const [file,source,target] of cases){
+  const code=await readFile(new URL(file,import.meta.url),'utf8'),classStub=code.includes('postMessage(m){'),marker=classStub?'postMessage(m){':'Worker.prototype.postMessage=function(m,...a){';
+  const start=code.indexOf(marker)+marker.length,end=code.indexOf(classStub?'   }};':'  };',start);assert.ok(start>=marker.length&&end>start,file);
+  const window={syntheticWipeCalls:[],fixtureModelCalls:[],knownModelQueries:[],fixtureWorkerPhases:[],__txtWorkerCalls:0,storedRepairCalls:0};const replies=[];
+  const owner={onmessage:e=>replies.push(e.data.value),dispatchEvent:e=>replies.push(e.data.value)};
+  const handle=new Function('m','a','window','globalThis','queueMicrotask','send','MessageEvent','staleSource','correctedTarget',code.slice(start,end));
+  const send=m=>handle.call(owner,m,[],window,{fixtureTranslationReply},f=>f(),()=>{},class {constructor(_type,opts){Object.assign(this,opts);}},source,target);
+  send({type:'prepare',id:1});assert.equal(replies.shift(),true,file);
+  send({type:'translate',id:2,text:'Safety check',nativeScope:null});assert.equal(resolveTrainedMozillaResult('Safety check',replies.shift(),null),'安全檢查',file);
+  send({type:'translate-batch',id:3,sources:[source],nativeScopes:[null]});const vector=replies.shift();assert.equal(vector.length,1,file);assert.equal(resolveTrainedMozillaResult(source,vector[0],null),target,file);assert.equal(vector[0].exactNativeAction,false,file);
+  send({type:'translate',id:4,text:source});assert.equal(replies.shift(),target,file);
+ }
+});

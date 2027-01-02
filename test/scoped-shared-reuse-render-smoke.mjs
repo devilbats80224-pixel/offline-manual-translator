@@ -1,3 +1,4 @@
+import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {expectedFixtureContextualKey} from './expected-fixture-contextual-key.mjs';
@@ -65,18 +66,18 @@ try{
   }
   attempts.push({method:req.method(),origin:u.origin,path:u.pathname});return r.abort();
  });
+ await installFixtureTranslationReply(c);
  await c.addInitScript(()=>{
   const Native=Worker;window.knownModelQueries=[];window.fixtureWorkerPhases=[];
   window.Worker=function(url,options){
    if(!options?.name?.startsWith('offline-translation'))return new Native(url,options);
    return {onmessage:null,onerror:null,terminate(){},postMessage(m){
     window.fixtureWorkerPhases.push(m.type);
-    if(m.type==='translate')window.knownModelQueries.push(m.text);
     // Satisfy only the production engine's health probe; no document input
-    // can receive Chinese from this test double. Any target model request
-    // still gets recorded and fails the independent no-model assertion.
-    const value=m.type==='prepare'?true:m.type==='translate'&&m.text==='Safety check'?'安全檢查':'unverified output';
-    queueMicrotask(()=>this.onmessage?.({data:{type:'result',id:m.id,value}}));
+    // can receive Chinese from this test double. Every native vector member
+    // also remains counted for the independent no-model assertion.
+    const reply=globalThis.fixtureTranslationReply(m,text=>{window.knownModelQueries.push(text);return text==='Safety check'?'安全檢查':'unverified output';});
+    if(reply.handled)queueMicrotask(()=>this.onmessage?.({data:{type:'result',id:m.id,value:reply.value}}));
    }};
   };
   window.Worker.prototype=Object.create(Native.prototype);
