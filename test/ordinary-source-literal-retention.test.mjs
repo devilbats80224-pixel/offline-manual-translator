@@ -94,8 +94,9 @@ test('a retained exact no-op literal is reserved before a translated sibling can
  const proof=reservations[0],foreign=[4,3,5,6],block=proof.boxes.some(q=>q[0]<foreign[2]&&q[2]>foreign[0]&&q[1]<foreign[3]&&q[3]>foreign[1]);
  if(!block){host.fill(255);painted++;}
  assert.equal(painted,0);assert.ok(proof.current());assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);
- assert.deepEqual(retention.reserveCurrentPreservedLiteralPlacements({...args,retainedReadingCurrent:()=>false}),[]);
- host.fill(255);assert.equal(proof.current(),false);assert.deepEqual(retention.reserveCurrentPreservedLiteralPlacements(args),[]);
+ const refusals=[];const onRefusal=(i,reason)=>refusals.push([i,reason]);
+ assert.deepEqual(retention.reserveCurrentPreservedLiteralPlacements({...args,retainedReadingCurrent:()=>false,onRefusal}),[]);assert.deepEqual(refusals,[[0,'reading-current']]);
+ host.fill(255);assert.equal(proof.current(),false);assert.deepEqual(retention.reserveCurrentPreservedLiteralPlacements({...args,onRefusal}),[]);assert.deepEqual(refusals,[[0,'reading-current'],[0,'host-current']]);
 });
 
 test('one failed early native identifier reservation withdraws only its own placement, never sibling current results or same-shaped foreign protection',async()=>{

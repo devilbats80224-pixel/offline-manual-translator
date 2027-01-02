@@ -2648,7 +2648,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const current=()=>pendingCurrent()&&!artwork.stopped()&&target?.canvas===directCanvases[1]&&nativeRegion.page===s.p&&sections[s.p-1]===s&&originalPage.pageNumber===s.p&&sourcePlaneInputCurrent();
           const ownerCurrent=(i,unit,prior)=>{const now=nativeItemOwnershipForPage(s)?.rows[i];return current()&&s.units[i]===unit&&!!now&&!!prior&&now.sourceSHA===prior.sourceSHA&&now.geometrySHA===prior.geometrySHA&&now.role===prior.role&&JSON.stringify(now.indices)===JSON.stringify(prior.indices);};
           const retainedReadingCurrent=(i,unit,prior)=>ownerCurrent(i,unit,prior)&&artworkControl.nativeRetainedOrdinaryBody?.[s.p-1]===body&&artworkControl.nativeRetainedOrdinaryBlocked?.(s.p,i)===false;
-          for(const proof of reserveCurrentPreservedLiteralPlacements({units:s.units,rows:nativeRegion.rows,owners,body,before:directCanvases[0],target,current,ownerCurrent,retainedReadingCurrent})){
+          for(const proof of reserveCurrentPreservedLiteralPlacements({units:s.units,rows:nativeRegion.rows,owners,body,before:directCanvases[0],target,current,ownerCurrent,retainedReadingCurrent,onRefusal:(i,r)=>adaptiveNote('ordinary-literal-owner-'+i+'-reservation-'+r+'-held')})){
             adaptiveNote('ordinary-literal-owner-'+proof.rowId+'-reserved-current');
             const placement={rowId:proof.rowId,source:proof.source,translation:proof.translation,boxes:proof.boxes.map(q=>q.slice()),previewOnly:true,saveVerified:false},protectedScopes=[];
             nativeRegion.placements.push(placement);
