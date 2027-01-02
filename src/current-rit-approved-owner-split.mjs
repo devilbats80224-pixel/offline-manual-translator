@@ -1,3 +1,5 @@
+import {readExactAuthoredTailVariant} from './exact-authored-tail-variant.mjs';
+import {cloneCurrentOrdinaryArchiveProjectionWithApprovedGroupSplit} from './ordinary-archive-body.mjs';
 // Exact current source-owner reading correction. Existing whole approval
 // is authoritative; members are presentation boundaries, not new pairs.
 import packs from './public-draft-result-pack.json' with {type:'json'};
@@ -10,8 +12,8 @@ export function currentRitApprovedOwnerSplit({edition,page,lines,targets,terms}=
  try{
   const g=catalogue.groups.find(r=>r.id==='reticle-contiguous-numbered-step-9');
   if(!g||g.edition!==edition||g.page!==page||!(terms instanceof Map)||!Array.isArray(lines)||!Array.isArray(targets)||targets.length!==lines.length)return null;
-  const b=packs.find(p=>p.rawSHA===edition)?.body[page-1],ids=g.ordinals;
-  if(!b||!same(lines,b.lines)||!same(ids.map(n=>sha(lines[n])),g.sourceSHA)||!same(ids.map(n=>sha(b.result[n])),g.currentDraftMemberTargetSHA)||!same(g.priorTargets.map(sha),g.priorTargetSHA))return null;
+  const pack=packs.find(p=>p.rawSHA===edition),b=pack?.body[page-1],effective=pack&&readExactAuthoredTailVariant(pack,page)?.body,ids=g.ordinals;
+  if(!b||!(same(lines,b.lines)||effective&&same(lines,effective.lines))||!same(ids.map(n=>sha(lines[n])),g.sourceSHA)||!same(ids.map(n=>sha(b.result[n])),g.currentDraftMemberTargetSHA)||!same(g.priorTargets.map(sha),g.priorTargetSHA))return null;
   const source=ids.map(n=>lines[n]).join(' '),scope={edition,page,kind:'body-group'},a=readAcceptedPageAssociation({...scope,source}),positive=readPositiveApprovedSense(source,scope);
   if(!a||a.targetSHA!==g.currentApprovedWholeTargetSHA||sha(a.translation)!==a.targetSHA||positive?.scope!=='exact-source-origin'||positive.targetSHA!==a.targetSHA||[...(terms.userKeys??[]),...(terms.conflicts??[])].some(k=>typeof k!=='string'||!k.trim()||source.toLowerCase().includes(k.toLowerCase())))return null;
   const actual=ids.map(n=>targets[n]),prior=ids.map(n=>b.result[n]),project=v=>v.map((t,i)=>projectRequiredTerminology(lines[ids[i]],t,terms,{nativePageLines:lines,retainHeldReading:true}));
@@ -23,5 +25,21 @@ export function currentRitApprovedOwnerSplit({edition,page,lines,targets,terms}=
   const anchor='以 45 度角',at=a.translation.indexOf(anchor);
   if(at<=0||a.translation.lastIndexOf(anchor)!==at||!a.translation.slice(0,at).endsWith('，')||projectRequiredTerminology(source,a.translation,terms)!==a.translation)return null;
   return Object.freeze({ordinals:Object.freeze(ids.slice()),targets:Object.freeze([a.translation.slice(0,at),a.translation.slice(at)])});
+ }catch{return null;}
+}
+
+
+// The installed current source is already the independently approved whole
+// projection, not the historical fragment vector. Split only its private
+// exact group and preserve every other active group and singleton.
+export function splitCurrentRitInstalledWholeOwner(body,{edition,page}={}){
+ try{
+  const g=catalogue.groups.find(r=>r.id==='reticle-contiguous-numbered-step-9'),pack=packs.find(p=>p.rawSHA===edition),b=pack&&readExactAuthoredTailVariant(pack,page)?.body;
+  if(!g||g.edition!==edition||g.page!==page||!b||!same(body?.lines,b.lines)||!same(g.ordinals.map(n=>sha(body.lines[n])),g.sourceSHA))return null;
+  const source=g.ordinals.map(n=>body.lines[n]).join(' '),a=readAcceptedPageAssociation({edition,page,kind:'body-group',source});
+  if(a?.targetSHA!==g.currentApprovedWholeTargetSHA||sha(a.translation)!==a.targetSHA)return null;
+  const anchor='以 45 度角',at=a.translation.indexOf(anchor);
+  if(at<=0||a.translation.lastIndexOf(anchor)!==at||!a.translation.slice(0,at).endsWith('，'))return null;
+  return cloneCurrentOrdinaryArchiveProjectionWithApprovedGroupSplit(body,{edition,page,ordinals:g.ordinals,targets:[a.translation.slice(0,at),a.translation.slice(at)]});
  }catch{return null;}
 }

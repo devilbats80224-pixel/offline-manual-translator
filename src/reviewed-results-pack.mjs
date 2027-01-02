@@ -1,3 +1,4 @@
+import {splitCurrentRitInstalledWholeOwner} from './current-rit-approved-owner-split.mjs';
 import {currentAuthoredInlineFrameRevisions,currentAuthoredInlineSourceScope,retiredAuthoredInlineVisualFrame} from './current-authored-inline-frame-revision.mjs';
 import {isAuditOnlyIncompleteFo13FigureFrame,currentFo13Page4SourceOwnerMatches,currentFo13FigureBodyRepairs} from './current-fo13-figure-source.mjs';
 import {currentRitExitRevision,currentRitExitSourceOwnerMatches,retiredRitExitVisualFrame} from './current-rit-exit-semantic-revision.mjs';
@@ -320,8 +321,9 @@ function installedReadingResult(value,pack,packs,frames,currentSourceVariants=[]
    // semantic target and deny the old bitmap current preview/Save authority.
    const revision=currentRitExitRevision;
    if(currentRitExitSourceOwnerMatches(pack)){
-    const q=readRetainedSearchablePage(pack,revision.page),body=q?.proofSHA===revision.retainedProofSHA&&q.record.beforeSHA===revision.beforeSHA&&q.record.afterSHA===revision.afterSHA?cloneCurrentOrdinaryArchiveProjectionWithSingletonEdits(q.body,[{ordinal:revision.ordinal,source:revision.source,oldTarget:revision.oldTarget,target:revision.translation}]):null;
-    if(!body)throw Error('exact-rit-exit-source-correction-held');
+    const q=readRetainedSearchablePage(pack,revision.page),withoutExit=q?.proofSHA===revision.retainedProofSHA&&q.record.beforeSHA===revision.beforeSHA&&q.record.afterSHA===revision.afterSHA?cloneCurrentOrdinaryArchiveProjectionWithSingletonEdits(q.body,[{ordinal:revision.ordinal,source:revision.source,oldTarget:revision.oldTarget,target:revision.translation}]):null;
+    if(!withoutExit)throw Error('exact-rit-exit-source-correction-held');
+    const body=splitCurrentRitInstalledWholeOwner(withoutExit,{edition:pack.rawSHA,page:revision.page});if(!body)throw Error('exact-rit-current-motion-source-correction-held');
     value.body[revision.page-1]=body;value.images[revision.page-1]=structuredClone(q.images);
     const proof=retainedBodyEvidence.get(value);proof.targets[revision.page-1]=Object.freeze([...body.result]);proof.flags[revision.page-1]=Object.freeze(body.unresolved.slice());
    }

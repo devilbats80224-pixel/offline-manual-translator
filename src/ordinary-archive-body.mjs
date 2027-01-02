@@ -1,3 +1,4 @@
+import {readAcceptedPageAssociation,readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
 import {readCurrentApprovedNativeWholeGroups} from './approved-native-group-source.mjs';
 // Ordinary completed visual draft reading only. Raw native body, verified
 // SOP groups, model memory, paint authority and native Save are unchanged.
@@ -41,6 +42,24 @@ export function cloneCurrentOrdinaryArchiveProjectionWithSingletonEdits(body,edi
   }
   if(readOrdinaryArchiveProjectedGroups(body)!==groups)return null;
   const current=captureDerivedFigure(copy);projectedGroups.set(copy,{groups,current});return copy;
+ }catch{return null;}
+}
+// Replace only a genuinely private projected whole group with the same
+// exact independently approved target, distributed to its current distinct
+// original rows. Historical archive frames keep their old proof; unrelated
+// groups retain their private markers. This is reading, not paint authority.
+export function cloneCurrentOrdinaryArchiveProjectionWithApprovedGroupSplit(body,{edition,page,ordinals,targets}={}){
+ try{
+  const groups=readOrdinaryArchiveProjectedGroups(body);
+  if(!groups?.length||!Array.isArray(ordinals)||ordinals.length<2||!Array.isArray(targets)||targets.length!==ordinals.length||targets.some(t=>typeof t!=='string'||!t.trim()))return null;
+  const selected=groups.filter(g=>same(g.ordinals,ordinals));if(selected.length!==1)return null;
+  const group=selected[0],source=ordinals.map(i=>body.lines[i]).join(' '),scope={edition,page,kind:'body-group'},a=readAcceptedPageAssociation({...scope,source}),positive=readPositiveApprovedSense(source,scope);
+  if(!groupSourceMatches(group,source)||a?.targetSHA!==group.targetSHA||a.translation!==group.target||positive?.scope!=='exact-source-origin'||positive.targetSHA!==a.targetSHA||targets.join('')!==a.translation||ordinals.some((i,k)=>body.unresolved[i]!==false||body.result[i]!== (k?'':group.target)))return null;
+  const copy=structuredClone(body);ordinals.forEach((i,k)=>copy.result[i]=targets[k]);
+  if(readOrdinaryArchiveProjectedGroups(body)!==groups)return null;
+  const remaining=Object.freeze(groups.filter(g=>g!==group));
+  if(remaining.length)projectedGroups.set(copy,{groups:remaining,current:captureDerivedFigure(copy)});
+  return copy;
  }catch{return null;}
 }
 export function ordinaryArchiveFrameRowMatches(body,row){

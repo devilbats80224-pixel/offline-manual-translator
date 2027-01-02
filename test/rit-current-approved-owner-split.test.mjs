@@ -25,3 +25,23 @@ test('Prior exact observed draft and projected degree wording converge, not inde
  const v=get(old);assert.deepEqual(v.map(r=>r.ordinal),[9,10]);
  assert.equal(v.map(r=>r.target).join(''),readAcceptedPageAssociation({edition:pack.rawSHA,page:5,kind:'body-group',source}).translation);
 });
+
+import {readEarlyBundledDraft} from '../src/reviewed-results-pack.mjs';
+import {readOrdinaryArchiveProjectedGroups} from '../src/ordinary-archive-body.mjs';
+import {readRetainedSearchablePage} from '../src/retained-searchable-archive.mjs';
+test('actual retired RIT p5 installed source keeps other private groups but splits only exact current approved whole owner',()=>{
+ const prior=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe}),row=prior.body[4],old=readRetainedSearchablePage(pack,5).body,oldGroups=readOrdinaryArchiveProjectedGroups(old),target=readAcceptedPageAssociation({edition:pack.rawSHA,page:5,kind:'body-group',source}).translation;
+ assert.equal(old.result[9],target);assert.equal(old.result[10],'');assert.ok(oldGroups.some(g=>JSON.stringify(g.ordinals)==='[9,10]'));
+ assert.equal(row.result[9]+row.result[10],target);assert.ok(row.result[9].endsWith('，'));assert.ok(row.result[10].startsWith('以 45 度角'));assert.deepEqual(row.unresolved.slice(9,11),[false,false]);
+ assert.deepEqual(readOrdinaryArchiveProjectedGroups(row),oldGroups.filter(g=>JSON.stringify(g.ordinals)!=='[9,10]'));assert.ok(!prior.completedFramePages.includes(5));
+ assert.ok(row.result[18].includes('Exit'),'prior exact required Exit singleton remains current');assert.equal(old.result[10],'','historic custody unchanged');
+});
+
+test('projected group split cannot be minted by cloned, stale, changed-source or changed-target data',async()=>{
+ const {splitCurrentRitInstalledWholeOwner}=await import('../src/current-rit-approved-owner-split.mjs'),{cloneCurrentOrdinaryArchiveProjectionWithApprovedGroupSplit,cloneCurrentOrdinaryArchiveProjection}=await import('../src/ordinary-archive-body.mjs');
+ const old=readRetainedSearchablePage(pack,5).body,options={edition:pack.rawSHA,page:5},g=readOrdinaryArchiveProjectedGroups(old).find(g=>g.ordinals[0]===9),at=g.target.indexOf('以 45 度角'),targets=[g.target.slice(0,at),g.target.slice(at)];
+ assert.equal(splitCurrentRitInstalledWholeOwner(structuredClone(old),options),null);assert.equal(splitCurrentRitInstalledWholeOwner(old,{...options,page:6}),null);
+ assert.equal(cloneCurrentOrdinaryArchiveProjectionWithApprovedGroupSplit(old,{...options,ordinals:[9,10],targets:[targets[0],targets[1]+'錯']}),null);
+ const stale=cloneCurrentOrdinaryArchiveProjection(old);stale.lines[7]+=' foreign';assert.equal(splitCurrentRitInstalledWholeOwner(stale,options),null);
+ assert.ok(splitCurrentRitInstalledWholeOwner(old,options));
+});
