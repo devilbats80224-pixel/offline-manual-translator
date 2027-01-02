@@ -49,7 +49,7 @@ test('same terms in a changed or foreign source, user correction, and current so
 
 test('exact product role supersession data is part of the retained semantic recipe',async()=>{const build=await readFile(new URL('../build.mjs',import.meta.url),'utf8');assert.match(build,/const reviewedLegacyProductRolePack=await readFile\('src\/reviewed-legacy-product-role-supersessions\.json'/u);assert.match(build,/const recipe=createHash[\s\S]*?contextualBackfillPack,currentContextualSeedSHA,retiredContextualBundleSHA,nativeFilenameFooterPack,reviewedLegacyProductRolePack,/u);});
 
-test('exact authored warning pair is re-proved as a whole; no single fragment or peer override can promote it',async()=>{
+test('historical authored warning pair stays held until active whole proof; no single fragment or peer override can promote it',async()=>{
  const g=data.groups[0],{edition,page}=g,units=unitsFor(edition,page),r=await revalidateReviewedPdfPage(input(edition,page,units));
  const {readPositiveApprovedSense}=await import('../src/reviewed-accepted-page-associations.mjs');
  for(const m of g.members){const u=units[m.ordinal],a=readAcceptedPageAssociation({edition,page,kind:'body',source:u.text});assert.equal(a,null,'exact source fragments still lack independently agreed active native meaning');assert.equal(readPositiveApprovedSense(u.text,{edition,page,kind:'body'})?.status,'approved-scope-required');assert.equal(r.readings.has(u),false);assert.equal(r.actions.get(u)?.draft.untranslated,true);assert.equal(r.actions.get(u)?.draft.issue,'stale-reviewed-product-role');}
