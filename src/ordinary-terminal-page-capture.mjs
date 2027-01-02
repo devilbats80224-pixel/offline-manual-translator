@@ -18,7 +18,13 @@ export function recordOrdinaryBodyFailure(job,{stage,page,ordinal,error,expected
  try{
   const doc=job?.doc;if(!doc||doc!==expectedDoc||!Array.isArray(doc.sections)||!bodyStages.has(stage))return null;
   const old=bodyFailures.get(job);if(old?.doc===doc)return old.receipt;
-  const kind=errorKinds.get(error?.name)??'unknown-error',message=typeof error?.message==='string'?error.message:'',reason=error?.code==='MOZILLA_EMPTY_TARGET'?'model-empty-target':error?.code==='MOZILLA_VECTOR_ITEM_HELD'?'model-owner-held':
+  const kind=errorKinds.get(error?.name)??'unknown-error',message=typeof error?.message==='string'?error.message:'',reason=error?.code==='MOZILLA_EMPTY_TARGET'?'model-empty-target':error?.code==='MOZILLA_VECTOR_ITEM_HELD'?'model-owner-held':error?.code==='MOZILLA_NATIVE_SOURCE_HELD'?'model-native-source-held':
+    message==='trained native result unavailable'?'native-result-unavailable':
+    message==='trained native source reference mismatch'?'native-source-reference-mismatch':
+    message==='trained native scoped owner missing'?'native-source-owner-missing':
+    message==='trained native scoped owner mismatch'?'native-source-owner-mismatch':
+    message==='trained native recovered source owner mismatch'?'native-recovered-owner-mismatch':
+    message==='trained native canonical action mismatch'?'native-canonical-action-mismatch':
     message==='查證資料在翻譯中更新，請繼續以套用最新詞庫'?'relation-revision-changed':
     message==='譯文關聯來源或詞庫已變動，請重新處理此頁。'?'association-revision-changed':
     message==='原始頁面或詞庫已變更，請重新翻譯。'?'source-revision-changed':

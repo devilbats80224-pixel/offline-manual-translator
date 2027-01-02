@@ -32,7 +32,7 @@ test('full and independent no-model CI fixture source bundles contain only the e
  const worker=await build({...options,entryPoints:['src/pdf-native-worker.mjs'],plugins:[nativeWorkerHostGraphicFence()]});
  const wf=recipe.indexOf('const nativeWorkerFiles='),wl=recipe.indexOf('if(new Set(nativeWorkerFiles)',wf);
  assert.ok(wf>=0&&wl>wf);
- const exact=runInNewContext(recipe.slice(wf,wl)+'\n nativeWorkerFiles;');
+ const exact=runInNewContext(recipe.slice(wf,wl)+'\n nativeWorkerFiles;',{trainedPublic:false});
  assert.equal(new Set(exact).size,exact.length,'native worker fingerprint membership must be unique');
  for(const file of Object.keys(worker.metafile.inputs).filter(f=>f.startsWith('src/')))assert.ok(exact.includes(file),'actual native worker dependency not fingerprinted: '+file);
  assert.ok(Object.hasOwn(worker.metafile.inputs,'src/domain-source-sense.mjs'));

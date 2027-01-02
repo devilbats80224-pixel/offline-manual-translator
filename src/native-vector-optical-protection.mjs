@@ -440,6 +440,9 @@ export function bindNativeGraphicDisplayFrame(result,{before,after,owners}={}){
   graphicDisplayFrames.set(result,{before,after,records,fixed,claimed:false});return true;
  }catch{return false;}
 }
+// Scheduling-only: absence of a registered physical display owner is
+// enough to skip the optional retention proof. This grants no pixels.
+export function hasUnclaimedNativeGraphicDisplayFrame(result,before,after){const r=graphicDisplayFrames.get(result);return !!r&&!r.claimed&&r.before===before&&r.after===after;}
 export function claimNativeGraphicDisplayFrame(result,{before,after}={}){
  try{
   const r=graphicDisplayFrames.get(result);if(!r||r.claimed||r.before!==before||r.after!==after||!r.fixed()||r.records.some(x=>!x.active())||!r.fixed())return null;

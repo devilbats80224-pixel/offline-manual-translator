@@ -35,17 +35,35 @@ export function exactTransportProjection(engine,observation){
  return H(old)===previousEngineSHA?old:null;
 }
 const stamp=hashes=>H(JSON.stringify(hashes));
+// Parse only the build's explicit literal roster grammar, never execute its
+// source or freeze the number of members. Every declared current engine input
+// is hashed in order; future legitimate added sources change its stamp and
+// remain unapproved until independent model replay. Missing required roles,
+// duplicate files, traversal, or arbitrary expressions are still held.
+export function readAnchorEngineRoster(expression){
+ const literals=list=>list.map(x=>"'"+x+"'").join(',');
+ const bare='['+literals(files)+']',candidate='[...(mozilla?['+literals(candidateFiles)+']:[]),'+literals(files)+']';
+ if(expression===bare)return {primaryFiles:[...files],candidateScope:null};
+ if(expression===candidate)return {primaryFiles:[...files],candidateScope:[...candidateFiles,...files]};
+ const m=typeof expression==='string'&&expression.match(/^\[([^\[\]]+),\.\.\.\(trainedPublic\?\[([^\[\]]+)\]:\[\]\),\.\.\.\(trainedNative\?\[([^\[\]]+)\]:\[\]\),\.\.\.\(mozilla\?\[([^\[\]]+)\]:\[\]\),([^\[\]]+)\]$/u);
+ if(!m)throw Error('Anchor engine identity source changed');
+ const parse=(raw,required)=>{
+  const values=raw.split(',').map(v=>v.match(/^'((?:(?:src|scripts)\/[a-zA-Z0-9._/-]+|package-lock\.json|assets\.sha256\.json))'$/u)?.[1]);
+  if(values.some(v=>!v||v.split('/').some(c=>c==='.'||c==='..'||!c)))throw Error('Anchor engine identity literal held');
+  let i=0;for(const name of values)if(name===required[i])i++;
+  if(i!==required.length)throw Error('Anchor engine identity required role held');
+  return values;
+ };
+ const [shared,trainedPublic,trainedNative,mozilla,base]=[parse(m[1],sharedFiles),parse(m[2],trainedPublicFiles),parse(m[3],trainedNativeFiles),parse(m[4],candidateFiles),parse(m[5],files)];
+ const primaryFiles=[...shared,...trainedPublic,...trainedNative,...mozilla,...base];
+ if(new Set(primaryFiles).size!==primaryFiles.length)throw Error('Anchor engine identity duplicate source held');
+ return {primaryFiles,candidateScope:[...shared,...mozilla,...base]};
+}
 export async function anchorEngineCustody(root=new URL('../',import.meta.url)){
  const read=p=>readFile(new URL(p,root),'utf8');
  const build=await read('build.mjs'),identity=build.match(/^const anchorEngineFiles=(.+);$/mu);
- const literals=list=>list.map(x=>"'"+x+"'").join(',');
- const bare='['+literals(files)+']',candidate='[...(mozilla?['+literals(candidateFiles)+']:[]),'+literals(files)+']';
- const current='['+literals(sharedFiles)+',...(trainedPublic?['+literals(trainedPublicFiles)+']:[]),...(trainedNative?['+literals(trainedNativeFiles)+']:[]),...(mozilla?['+literals(candidateFiles)+']:[]),'+literals(files)+']';
- if(!identity||![bare,candidate,current].includes(identity[1]))throw Error('Anchor engine identity source changed');
- const isCurrent=identity[1]===current,hasCandidate=identity[1]===candidate||isCurrent;
- // Current full public producer uses trainedPublic, trainedNative and mozilla.
- // Keep the old diagnostic projection exact; a new model is not admitted by it.
- const primaryFiles=isCurrent?[...sharedFiles,...trainedPublicFiles,...trainedNativeFiles,...candidateFiles,...files]:files;
+ const roster=readAnchorEngineRoster(identity?.[1]);
+ const {primaryFiles,candidateScope}=roster;
  const proof=await read('src/anchor-retry-proof.mjs');
  const allowed=['provenEngine','reviewedChunkedEngine'].map(k=>proof.match(new RegExp("const "+k+"='([a-f0-9]{64})';","u"))?.[1]);
  if(allowed.some(x=>!x)||new Set(allowed).size!==2)throw Error('Anchor proof policy changed');
@@ -55,8 +73,7 @@ export async function anchorEngineCustody(root=new URL('../',import.meta.url)){
  const old=exactTransportProjection(await read('src/engine.mjs'),await read('src/local-model-request-observation.mjs'));
  const projectedStamp=old?stamp(hashes.map(([f,h])=>[f,f==='src/engine.mjs'?H(old):h])):null;
  const approved=allowed.includes(engineStamp);
- const candidateScope=isCurrent?[...sharedFiles,...candidateFiles,...files]:[...candidateFiles,...files];
- const candidateStamp=hasCandidate?stamp(await Promise.all(candidateScope.map(async f=>[f,H(await readFile(new URL(f,root)))]))):null;
+ const candidateStamp=candidateScope?stamp(await Promise.all(candidateScope.map(async f=>[f,H(await readFile(new URL(f,root)))]))):null;
  const candidateApproved=candidateStamp!==null&&allowed.includes(candidateStamp);
  return Object.freeze({engineStamp,approved,candidateStamp,candidateApproved,transportProjection:!!old&&allowed.includes(projectedStamp),projectedStamp,
   actualModelReplayRequired:!approved,requiredKnownRequests:25,requiredPositiveControls:1});

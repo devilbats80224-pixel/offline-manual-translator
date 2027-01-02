@@ -11,6 +11,10 @@ test('public fallback and consent deliberately unverified model replies use the 
   const actual=response(msg);assert.equal(resolveTrainedMozillaResult(msg.text,actual,null),text);assert.equal(actual.exactNativeAction,false);
   assert.equal(response({type:'translate',text:msg.text}),text);
   assert.equal(resolveTrainedMozillaResult('Safety check',response({type:'translate',text:'Safety check',nativeScope:null}),null),'安全檢查');
+  const start=source.indexOf("if(m?.type==='translate-batch'){"),end=source.indexOf('queueMicrotask',start);assert.ok(start>=0&&end>start);const batch=new Function('m',source.slice(start,end)+'return value;}');
+  const sources=[msg.text,'Safety check'],native=batch({type:'translate-batch',sources,nativeScopes:[null,null]});
+  assert.deepEqual(native.map((r,i)=>resolveTrainedMozillaResult(sources[i],r,null)),[text,'安全檢查']);assert.ok(native.every(r=>r.exactNativeAction===false&&r.provisional===true));
+  assert.deepEqual(batch({type:'translate-batch',sources}),[{ok:true,target:text},{ok:true,target:'安全檢查'}]);
  }
 });
 test('streaming fixture interrupts actual model data and leaves the later required model asset unreceived for both engines',async()=>{

@@ -11,7 +11,7 @@ function assertFontUnitGate(wf){
  const unitGate=wf.slice(wf.indexOf('  ubuntu-units:'),wf.indexOf('\n  current-guide-capture:'));
  assert.deepEqual(bundle.match(/^    needs:.*$/gmu),['    needs: release-scope']);assert.match(bundle,/needs.release-scope.outputs.lane != 'docs-candidate'/u);assert.doesNotMatch(bundle,/ubuntu-cjk-font-artifact\.py prepare|npm test/mu);
  assert.match(bundle,/npm ci --ignore-scripts[\s\S]*?scripts\/publisher-proof\.py|npm ci --ignore-scripts[\s\S]*?test_publisher_proof\.py/u);
- assert.match(bundle,/bash scripts\/fetch-model\.sh\s+npm run build\s+npm run build -- --lite\s+npm run build -- --ci-test-fixture/u);
+ assert.match(bundle,/bash scripts\/fetch-model\.sh\s+node scripts\/fetch-trained-mozilla-public\.mjs\s+npm run build -- --trained-mozilla-public --public-release-dist\s+npm run build -- --lite\s+npm run build -- --ci-test-fixture/u);
  assert.deepEqual(font.match(/^    needs:.*$/gmu),['    needs: release-scope']);assert.match(font,/needs.release-scope.outputs.lane != 'docs-candidate'/u);assert.doesNotMatch(font,/continue-on-error/mu);
  assert.match(font,/runs-on: ubuntu-24\.04\s+timeout-minutes: 12/u);
  assert.doesNotMatch(font,/npm test|Unit cases and regressions/u);

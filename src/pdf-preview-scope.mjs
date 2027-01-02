@@ -10,10 +10,10 @@ import {readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive,captu
 export {captureVisualDraftLayoutMetadata} from './reviewed-results-pack.mjs';
 import {renderUnitRevision} from './render-unit-revision.mjs';
 import {readGraphicDraftPreview} from './graphic-draft-preview.mjs';
-import {claimNativeGraphicDisplayFrame} from './native-vector-optical-protection.mjs';
+import {claimNativeGraphicDisplayFrame,hasUnclaimedNativeGraphicDisplayFrame} from './native-vector-optical-protection.mjs';
 import {nativeSourceGraph,isNativeDecorationOnlyInventory} from './source-graphic-inventory.mjs';
 import {currentImageNoPaintDisposition,captureImageNoPaintLedgerCurrent} from './upload-coverage.mjs';
-import {captureDocumentRenderGeneration,capturePageRenderGeneration,captureBodyOnlyPageRenderGeneration,captureDerivedFigure,requireCurrentRenderGeneration,currentReviewedFigure,effectiveFigureInput,StaleRenderGenerationError,committedRenderFrameGeneration,committedRenderFrameCurrent,mountedGenerationIncludesPhysical} from './current-render-generation.mjs';
+import {captureDocumentRenderGeneration,capturePageRenderGeneration,captureBodyOnlyPageRenderGeneration,captureDerivedFigure,requireCurrentRenderGeneration,currentReviewedFigure,effectiveFigureInput,StaleRenderGenerationError,committedRenderFrameGeneration,committedRenderFrameCurrent,committedRenderFramePairCurrent,mountedGenerationIncludesPhysical} from './current-render-generation.mjs';
 export function pdfPreviewSections(sections,page){
  if(page==null)return sections;
  if(!Number.isInteger(page)||page<1||sections[page-1]?.p!==page)throw new RangeError('預覽頁碼不在原文件內。');
@@ -266,15 +266,15 @@ const settledDisplayPages=new WeakMap(),directDisplayIds=new WeakMap();
 // An LRU marker must not itself keep the direct entry/promise/canvas alive
 // after the renderer cache independently retires it. Use weak identity keys.
 function directDisplayId(entry){let id=directDisplayIds.get(entry);if(!id)directDisplayIds.set(entry,id=Symbol());return id;}
-const fullDisplayCanvases=(canvases,generation)=>Array.isArray(canvases)&&canvases.length===2&&canvases.every(c=>c?.width>1&&c?.height>1&&committedRenderFrameCurrent(c,generation))&&canvases[0].width===canvases[1].width&&canvases[0].height===canvases[1].height;
+const fullDisplayCanvases=(canvases,generation)=>Array.isArray(canvases)&&canvases.length===2&&canvases.every(c=>c?.width>1&&c?.height>1)&&canvases[0].width===canvases[1].width&&canvases[0].height===canvases[1].height&&committedRenderFramePairCurrent(canvases[0],canvases[1],generation);
 export function noteSettledMountedPdfPreview(job,page,{frame=null,pdf,canvases,generation,imageCurrent,figureRevision,uiCurrent}={}){
  try{
-  if(uiCurrent?.()!==true||!generation?.current()||!fullDisplayCanvases(canvases,generation))return false;
+  if(uiCurrent?.()!==true||!fullDisplayCanvases(canvases,generation))return false;
   const direct=directFrames.get(job)?.cache.get(page),fallback=job.pagePreview?.get(page);
   let entry;
   if(frame){
    const meta=normalFrameMeta.get(frame);
-   if(!meta||meta.job!==job||meta.doc!==job.doc||meta.page!==page||meta.bodyOnly||direct?.scope.at(-1)!==false||direct?.pending!==false||frame.pdf!==pdf||frame.canvases!==canvases||frame.generation!==direct.generation||!frame.generation.current())return false;
+   if(!meta||meta.job!==job||meta.doc!==job.doc||meta.page!==page||meta.bodyOnly||direct?.scope.at(-1)!==false||direct?.pending!==false||frame.pdf!==pdf||frame.canvases!==canvases||frame.generation!==direct.generation||(!mountedGenerationIncludesPhysical(generation,frame.generation)&&!frame.generation.current()))return false;
    entry={directId:directDisplayId(direct)};
   }else{
    const figure=previewVisualFigureReader(job,page,figureRevision).figure(job,page);
@@ -282,7 +282,7 @@ export function noteSettledMountedPdfPreview(job,page,{frame=null,pdf,canvases,g
    if(!fallback||fallback.pending||fallback.result!==pdf||!fallback.generation.current()||!scope.every((x,i)=>x===fallback.scope[i]))return false;
    entry={fallback,pdf,canvases,generation,revision:job.doc.nativeNormalPreviewRevision?.(page)};
   }
-  if(uiCurrent()!==true||!generation.current())return false;
+  if(uiCurrent()!==true||!fullDisplayCanvases(canvases,generation))return false;
   const pages=settledDisplayPages.get(job)??new Map();settledDisplayPages.set(job,pages);
   pages.delete(page);pages.set(page,entry);
   while(pages.size>2){
@@ -328,10 +328,11 @@ function capturePlacedGraphicDraft(pdf,figure,page){
 // the old carrier cannot be used for new semantic, native or Save authority.
 export function noteMountedNativeGraphicFrame(job,page,frame,before,after,{epoch,surface,current}={}){
  try{
+  if(!hasUnclaimedNativeGraphicDisplayFrame(frame?.pdf,before,after))return false;
   const entry=graphicFrameInputs.get(frame),generation=committedRenderFrameGeneration(before);
-  if(!Number.isSafeInteger(epoch)||epoch<0||!['normal','mobile'].includes(surface)||typeof current!=='function'||current()!==true||!entry||entry.job!==job||entry.doc!==job.doc||entry.page!==page||frame.canvases[0]!==before||frame.canvases[1]!==after||!generation||!committedRenderFrameCurrent(before,generation)||!committedRenderFrameCurrent(after,generation)||entry.input.current()!==true)return false;
+  if(!Number.isSafeInteger(epoch)||epoch<0||!['normal','mobile'].includes(surface)||typeof current!=='function'||current()!==true||!entry||entry.job!==job||entry.doc!==job.doc||entry.page!==page||frame.canvases[0]!==before||frame.canvases[1]!==after||!generation||!committedRenderFramePairCurrent(before,after,generation)||entry.input.current()!==true)return false;
   const proof=claimNativeGraphicDisplayFrame(frame.pdf,{before,after});
-  if(!proof||!proof.currentPixels()||entry.input.current()!==true||!committedRenderFrameCurrent(before,generation)||!committedRenderFrameCurrent(after,generation)||current()!==true||entry.input.current()!==true||committedRenderFrameGeneration(before)!==generation||committedRenderFrameGeneration(after)!==generation||!proof.currentPixels())return false;
+  if(!proof||!proof.currentPixels()||entry.input.current()!==true||!committedRenderFramePairCurrent(before,after,generation)||current()!==true||entry.input.current()!==true||committedRenderFrameGeneration(before)!==generation||committedRenderFrameGeneration(after)!==generation||!proof.currentPixels())return false;
   mountedGraphicFrames.set(before,{...entry,frame,after,generation,proof,epoch,surface,retained:null});return true;
  }catch{return false;}
 }
@@ -451,8 +452,8 @@ function bodyFootprintsEqual(old,frame,before,after){
 export function noteNativeNormalPreviewFrame(job,page,frame,before,after){
  try{
   const held=normalFrameMeta.get(frame),generation=committedRenderFrameGeneration(before);
-  if(!held||held.job!==job||held.doc!==job.doc||held.page!==page||frame.canvases[0]!==before||frame.canvases[1]!==after||frame.generation.current()!==true||!generation||
-     !committedRenderFrameCurrent(before,generation)||!committedRenderFrameCurrent(after,generation))return false;
+  if(!held||held.job!==job||held.doc!==job.doc||held.page!==page||frame.canvases[0]!==before||frame.canvases[1]!==after||!generation||(!mountedGenerationIncludesPhysical(generation,frame.generation)&&frame.generation.current()!==true)||
+     !committedRenderFramePairCurrent(before,after,generation))return false;
   const rows=frame.pdf.nativeRegion?.placements??[];
   if(!Array.isArray(rows))return false;
   const placements=rows.map(r=>Object.freeze({rowId:r.rowId,source:r.source,translation:r.translation,members:JSON.stringify(r.memberOrdinals??null)}));
@@ -1519,6 +1520,21 @@ function validBackgroundCompletion(v,page,edition){
 
 // An explicit UI request can protect an already pending same-page cache
 // before its own asynchronous preparation reaches getPdf*Preview.
+// Only the exact still-current full selected task can be promoted in place.
+// A changed page/source/figure or a provisional body/base job must follow
+// its existing upgrade path; no arbitrary elapsed-time or size criterion.
+export function promotePendingFullNativeUiTask(pending,job,page,ticket,surface){
+ try{if(!pending||pending.job!==job||pending.doc!==job.doc||pending.page!==page||pending.ticket!==ticket||pending.superseded||pending.imagesReady!==true||pending.fullDirect!==true||pending.surface!==surface||typeof pending.current!=='function'||pending.current()!==true||!pending.done)return null;
+  promotePdfPreview(job,page);pending.background=false;return pending.done;
+ }catch{return null;}
+}
+// A source-authenticated required native page cannot publish its full
+// physical artifact until its already-running current figures are settled.
+// Automatic opening may wait for that real input; textual reading remains
+// available, and an explicit request or terminal figure hold still opens.
+export function deferAutomaticProtectedNativePreview(job,page,{automatic,background,imagesPending,explicitSop=false}={}){
+ try{return automatic===true&&background===true&&!explicitSop&&imagesPending===true&&job?.doc&&!(job.imagePipelineFailure&&job.imagePipelineFailure.doc===job.doc)&&job.doc.requiresCurrentNativePreview?.(page)===true;}catch{return false;}
+}
 export function promotePdfPreview(job,page){
  cancelBackgroundVerification();
  if(!job||!Number.isSafeInteger(page)||page<1)return;

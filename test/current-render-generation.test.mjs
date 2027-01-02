@@ -10,8 +10,8 @@ import {noteRenderUnitChange} from '../src/render-unit-revision.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {captureDocumentRenderGeneration,currentDocumentExport,StaleRenderGenerationError} from '../src/current-render-generation.mjs';
-import {readCompletedNativePreviewFile,currentMountedPreparedNativePreviewFile,getPdfPreviewOutput,getPdfDirectPreview,captureCurrentBodyOnlyPreview,retainNativeBodyOnlyFrameOnRefusal,noteMountedNativeGraphicFrame} from '../src/pdf-preview-scope.mjs';
+import {bindCommittedRenderFramePair,captureDocumentRenderGeneration,currentDocumentExport,StaleRenderGenerationError} from '../src/current-render-generation.mjs';
+import {promotePendingFullNativeUiTask,readCompletedNativePreviewFile,currentMountedPreparedNativePreviewFile,getPdfPreviewOutput,getPdfDirectPreview,captureCurrentBodyOnlyPreview,retainNativeBodyOnlyFrameOnRefusal,noteMountedNativeGraphicFrame} from '../src/pdf-preview-scope.mjs';
 import {uploadCoverage} from '../src/upload-coverage.mjs';
 import {combineMountedPageRenderGenerations} from '../src/current-render-generation.mjs';
 import {graphicDraftBindingObservation,graphicDraftPhysicalObservation} from '../src/graphic-draft-preview.mjs';
@@ -22,7 +22,7 @@ import {noteCurrentPreviewAttempt} from '../src/current-page-completion.mjs';
 const noReviewedCover=()=>null;
 // Keep the real current native-preparation gate in extracted Save handlers.
 const nativePreparationReadyFixture=app=>{const lo=app.indexOf('function strictNativePreparationReady('),hi=app.indexOf('function scheduleStrictNativePreviewPreparation(',lo);assert.ok(lo>=0&&hi>lo);return new Function(app.slice(lo,hi)+'return strictNativePreparationReady;')();};
-const currentPreviewHarness=()=>({currentMountedPreparedNativePreviewFile,ordinaryVisualCompletionStates:new WeakMap(),canMountCompletedArchiveBeforeNativeHydration,stopOrdinaryVisualCompletion:async()=>{},mountOrdinaryVisualCompletionFrame:async()=>false,scheduleOrdinaryVisualCompletion:()=>{},noteMountedBodyFigureUpgrade:()=>true,noteMountedNativeGraphicFrame,currentNativeCompletionNotes:new WeakMap(),activeNativeUiRenderTicket:null,pendingInitialNativePreview:null,coverageRevision:readRevision,matchMedia:()=>({matches:false}),prepareOrdinaryAdaptivePreviewCover:noReviewedCover,isCurrentOrdinarySinglePageCover:cover=>{assert.equal(cover,null);return false;},prepareReviewedDamagedExportCover:noReviewedCover,noteCurrentPreviewAttempt,appendAdaptivePreviewTrace:()=>false,combineMountedPageRenderGenerations,graphicDraftBindingObservation,graphicDraftPhysicalObservation,deferMountedNativeBodyCompletion:()=>false,publishCurrentNativePageCompletion:()=>null,currentNativeCompletionNoteFor:()=>'',scheduleNativePlacementVerification:()=>{}});
+const currentPreviewHarness=()=>({bindCommittedRenderFramePair,promotePendingFullNativeUiTask,currentMountedPreparedNativePreviewFile,ordinaryVisualCompletionStates:new WeakMap(),canMountCompletedArchiveBeforeNativeHydration,stopOrdinaryVisualCompletion:async()=>{},mountOrdinaryVisualCompletionFrame:async()=>false,scheduleOrdinaryVisualCompletion:()=>{},noteMountedBodyFigureUpgrade:()=>true,noteMountedNativeGraphicFrame,currentNativeCompletionNotes:new WeakMap(),activeNativeUiRenderTicket:null,pendingInitialNativePreview:null,coverageRevision:readRevision,matchMedia:()=>({matches:false}),prepareOrdinaryAdaptivePreviewCover:noReviewedCover,isCurrentOrdinarySinglePageCover:cover=>{assert.equal(cover,null);return false;},prepareReviewedDamagedExportCover:noReviewedCover,noteCurrentPreviewAttempt,appendAdaptivePreviewTrace:()=>false,combineMountedPageRenderGenerations,graphicDraftBindingObservation,graphicDraftPhysicalObservation,deferMountedNativeBodyCompletion:()=>false,publishCurrentNativePageCompletion:()=>null,currentNativeCompletionNoteFor:()=>'',scheduleNativePlacementVerification:()=>{}});
 
 function unseen(){
  const unit=(text,tr)=>({text,orig:text,tr,boxes:[{text,orig:text,x:25,y:45,w:180,h:12}]});
@@ -103,7 +103,7 @@ test('actual integration checks generation at output/download and tracks existin
  assert.match(app,/generation=doc\.renderComparison\?captureDocumentRenderGeneration\(job,coverageRevision\):null/u);
  assert.match(app,/requireDocumentExportIntent\(intent\);\s*observeOutput\('native-output-layout-entered'\);\s*if\(current===j\)showLayoutResult\(j\);\s*requireDocumentExportIntent\(intent\);\s*observeOutput\('native-download-entered'\);\s*save\(/u);
  assert.match(app,/valid=output&&\(output\.generation\?output\.generation\.current\(\):outputCoverageCurrent/u);
- assert.match(app,/requireCurrentRenderGeneration\(generation\);\s*if\(j\.doc\.hasEnglish===false&&!hasReviewedRaster&&!imageOnlyPreviewCurrent\(j,p\)\)throw new StaleRenderGenerationError\(\);\s*if\(frame&&typeof j\.doc\.nativeNormalPreviewRevision==='function'&&!admitNativeNormalPreviewFrame[\s\S]*?uiPhase\('ui-frame-mount-start'\);for\(const \[i,id\] of \['pdf-compare-before','pdf-compare-after'\]/u);
+ assert.match(app,/requireCurrentRenderGeneration\(generation\);\s*if\(j\.doc\.hasEnglish===false&&!hasReviewedRaster&&!imageOnlyPreviewCurrent\(j,p\)\)throw new StaleRenderGenerationError\(\);\s*if\(frame&&typeof j\.doc\.nativeNormalPreviewRevision==='function'&&!admitNativeNormalPreviewFrame[\s\S]*?uiPhase\('ui-frame-mount-start'\);bindCommittedRenderFramePair\(cs\[0\],cs\[1\],generation\);for\(const \[i,id\] of \['pdf-compare-before','pdf-compare-after'\]/u);
  const instrument=await compileLayoutUnitPutHook(layout);
  const {job,a}=unseen();a.put=function(v){this.tr=v;};
  instrument({section:{units:[a]},klaBoldRevisions:new WeakMap(),fo13Revisions:new WeakMap(),contextualStyleRevisions:new WeakMap()});

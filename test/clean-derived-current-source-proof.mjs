@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {printedLiteralPolicy} from '../src/printed-literal-policy.mjs';
 import {PDFDocument,PDFName,PDFDict,PDFRawStream,decodePDFRawStream} from 'pdf-lib';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
@@ -95,12 +96,39 @@ export async function readCleanDerivedSourceExpectation({sha,bytes,pages,input})
  const a=Object.freeze({sha,pages,body:prior.body,images:prior.images,native:Object.freeze(native),paintAuthority:false,saveAuthority:false});registered.set(a,{mounted:new Map(),inputSHA:sha});return a;
 }
 function annotationIdentity(anns){return anns.map(a=>JSON.stringify([a.subtype,a.url??a.unsafeUrl??null,a.dest??null,a.action??null,a.fieldName??null,a.annotationFlags??null])).sort();}
+// Diagnostics only. Equal normalized source streams allow comparison of
+// common source-owner intervals even when the browser segments them
+// differently. Never log source or target text or infer semantic equivalence
+// from hashes; exact whole-reading acceptance remains unchanged.
+export function cleanOwnerMismatchDiagnostics(expected,actual,{edition,page,kind}={}){
+ const lines=expected?.lines,targets=expected?.result,source=actual?.source,target=actual?.target;
+ if(![lines,targets,source,target].every(Array.isArray)||lines.length!==targets.length||source.length!==target.length)return {alignment:'pair-count',expectedOwners:lines?.length??null,actualOwners:source?.length??null};
+ const offsets=rows=>{const ends=[0];for(const row of rows)ends.push(ends.at(-1)+norm(row).length);return ends;};
+ if(norm(lines.join(' '))!==norm(source.join(' ')))return {alignment:'source-roster-mismatch',expectedOwners:lines.length,actualOwners:source.length};
+ const a=offsets(lines),b=offsets(source),mismatches=[],retainedSourceMatches=[];let ai=0,bi=0;
+ while(ai<lines.length&&bi<source.length){
+  let ae=ai+1,be=bi+1;
+  while(a[ae]!==b[be]){if(a[ae]<b[be]&&ae<lines.length)ae++;else if(b[be]<a[ae]&&be<source.length)be++;else return {alignment:'source-boundary-held',expectedOwners:lines.length,actualOwners:source.length,mismatches};}
+  const src=norm(lines.slice(ai,ae).join(' ')),wanted=norm(targets.slice(ai,ae).join(' ')),seen=norm(target.slice(bi,be).join(' '));
+  if(src&&wanted===src&&seen===src){
+   const literal=ae===ai+1?printedLiteralPolicy(lines[ai],{documentDigest:edition,sourcePage:page,sourceOrdinal:ai,nativePageLines:kind==='body'?lines:null}):null;
+   retainedSourceMatches.push({expectedOwnerRange:[ai,ae],actualOwnerRange:[bi,be],sourceSHA:H(src),classification:literal?.preserve===true&&literal.approved===true?'approved-no-translation':'expected-retained-source-unverified'});
+  }
+  if(wanted!==seen){
+   const classification=!seen?'missing-target':/[\uFFFD]|<unk>/iu.test(seen)?'unknown-target-token':seen===src&&wanted!==src?'untranslated-source':wanted===src?'expected-retained-source-changed':!/\p{Script=Han}/u.test(seen)&&/\p{Script=Han}/u.test(wanted)?'no-expected-han-target':'changed-target-unverified';
+   mismatches.push({expectedOwnerRange:[ai,ae],actualOwnerRange:[bi,be],sourceSHA:H(src),expectedTargetSHA:H(wanted),actualTargetSHA:H(seen),classification});
+  }
+  ai=ae;bi=be;
+ }
+ return {alignment:ai===lines.length&&bi===source.length?'exact-source-intervals':'source-boundary-held',expectedOwners:lines.length,actualOwners:source.length,mismatches,retainedSourceMatches};
+}
 export function verifyCleanDerivedPairs(a,actual,kind){
  const rows=kind==='body'?a?.body:kind==='image'?a?.images:null;
  need(registered.has(a)&&rows&&Object.keys(actual).length===a.pages,'clean current source reading page count',{kind,actual:Object.keys(actual).length});
  let count=0;for(const [i,r]of rows.entries()){const q=actual[i+1];need(q&&Array.isArray(q.source)&&Array.isArray(q.target),'clean current reading supplied',{kind,page:i+1});
   need(norm(q.source.join(' '))===norm(r.lines.join(' ')),'clean source reading roster',{kind,page:i+1,expectedSourceSHA:H(norm(r.lines.join(' '))),actualSourceSHA:H(norm(q.source.join(' ')))});
-  need(norm(q.target.join(' '))===norm(r.result.join(' ')),'clean exact approved whole reading',{kind,page:i+1,expectedTargetSHA:H(norm(r.result.join(' '))),actualTargetSHA:H(norm(q.target.join(' ')))});
+  const actualTarget=norm(q.target.join(' ')),expectedTarget=norm(r.result.join(' '));
+  if(actualTarget!==expectedTarget)need(false,'clean exact approved whole reading',{kind,page:i+1,expectedTargetSHA:H(expectedTarget),actualTargetSHA:H(actualTarget),...cleanOwnerMismatchDiagnostics(r,q,{edition:a.sha,page:i+1,kind})});
   count+=r.lines.length;
  }return count;
 }

@@ -103,6 +103,10 @@ export function currentReviewedFigure(job,page){
 // Frame custody lasts across asynchronous encoding and SOP warm observation.
 const committedFrames=new WeakMap();
 export function bindCommittedRenderFrame(canvas,generation){requireCurrentRenderGeneration(generation);committedFrames.set(canvas,generation);}
+// Both actual canvases are assigned the same already checked current frame
+// synchronously. Checking the same combined source/physical generation on
+// each member is not independent proof.
+export function bindCommittedRenderFramePair(before,after,generation){if(!before||!after||before===after)throw new StaleRenderGenerationError();requireCurrentRenderGeneration(generation);committedFrames.set(before,generation);committedFrames.set(after,generation);}
 export function committedRenderFrameGeneration(canvas){return committedFrames.get(canvas);}
 export function committedRenderFrameCurrent(canvas,generation=committedFrames.get(canvas)){return generation!==undefined&&committedFrames.get(canvas)===generation&&generation.current()===true;}
 // Binding identity alone is NOT proof of current content or pixels. This

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
-import {cleanDerivedPackageMode,readCleanDerivedSourceExpectation,verifyCleanDerivedPairs,verifyCleanDerivedTerminal} from './clean-derived-current-source-proof.mjs';
+import {cleanDerivedPackageMode,readCleanDerivedSourceExpectation,verifyCleanDerivedPairs,verifyCleanDerivedTerminal,cleanOwnerMismatchDiagnostics} from './clean-derived-current-source-proof.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
 test('clean derived proof requires actual public artifact marker and excludes raw source and page frame assets',()=>{
  const clean=Buffer.from('<meta name="paperflow-engine-candidate" content="trained-mozilla-native-approved-derived">'),receipt={wholeManualOriginalsIncluded:false,wholePageFramesIncluded:false};
@@ -39,4 +39,17 @@ test('actual original UIC all seven source pages provision independently when fo
  const pairs=rows=>Object.fromEntries(rows.map((r,i)=>[i+1,{source:r.lines,target:r.result}]));
  for(const kind of ['body','image']){const rows=kind==='body'?a.body:a.images,current=pairs(rows);assert.equal(verifyCleanDerivedPairs(a,current,kind),rows.reduce((n,r)=>n+r.lines.length,0));const wrong=structuredClone(current);wrong[2].target[0]='錯誤';assert.throws(()=>verifyCleanDerivedPairs(a,wrong,kind),/exact approved whole reading/);}
  await assert.rejects(readCleanDerivedSourceExpectation({sha:p.rawSHA,bytes:p.rawBytes,pages:p.pages,input:Buffer.from('foreign')}),/fixture identity/);
+});
+
+test('clean target mismatch logs only actual aligned source-owner hashes and no proprietary strings or benign exact literal',()=>{
+ const e={lines:['Open Valve','AB-12345','Close Pump','Read Mode','Set Recipe'],result:['開啟閥門','AB-12345','關閉幫浦','讀取模式','設定配方']};
+ const a={source:['Open','Valve','AB-12345','Close Pump','Read Mode','Set Recipe'],target:['Open','Valve','AB-12345','<unk>','','設定']};
+ const x=cleanOwnerMismatchDiagnostics(e,a);
+ assert.equal(x.alignment,'exact-source-intervals');assert.deepEqual(x.mismatches.map(x=>x.classification),['untranslated-source','unknown-target-token','missing-target','changed-target-unverified']);
+ assert.equal(x.retainedSourceMatches.length,1);assert.equal(x.retainedSourceMatches[0].classification,'approved-no-translation');
+ assert.deepEqual(x.mismatches[0].expectedOwnerRange,[0,1]);assert.deepEqual(x.mismatches[0].actualOwnerRange,[0,2]);
+ assert.equal(x.mismatches[0].sourceSHA,H('OpenValve'));assert.equal(x.mismatches[0].actualTargetSHA,H('OpenValve'));
+ assert.ok(!JSON.stringify(x).includes('Open')&&!JSON.stringify(x).includes('AB-12345')&&!JSON.stringify(x).includes('關閉'));
+ assert.equal(cleanOwnerMismatchDiagnostics(e,{...a,source:['foreign']}).alignment,'pair-count');
+ assert.equal(cleanOwnerMismatchDiagnostics(e,{...a,source:a.source.map((x,i)=>i===0?'foreign':x)}).alignment,'source-roster-mismatch');
 });

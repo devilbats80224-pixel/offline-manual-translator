@@ -16,7 +16,7 @@ test('first actual image source/translation/commit diagnostic survives outer wra
 });
 
 test('actual browser failure projection only reads a closed receipt, including real typed OCR and current model result errors',async()=>{
- const script=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8'),a=script.indexOf('const imageFailure=(()=>'),b=script.indexOf('return {reviewedPackCheck,bundledDraftCheck,errorCode,imageFailure,',a);assert.ok(a>=0&&b>a);
+ const script=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8'),a=script.indexOf('const imageFailure=(()=>'),b=script.indexOf('const bodyFailure=(()=>',a);assert.ok(a>=0&&b>a);
  const read=new Function('queue',script.slice(a,b)+'return imageFailure;');
  assert.deepEqual(read({imagePipelineFailure:JSON.stringify({stage:'figure-translation',kind:'error',page:5,reason:'native-result-unavailable',raw:'private source'})}),{stage:'figure-translation',kind:'error',page:5,reason:'native-result-unavailable'});
  assert.deepEqual(read({figureFailure:JSON.stringify({stage:'worker-initialize',kind:'error',page:2})}),{stage:'worker-initialize',kind:'error',page:2});
@@ -29,4 +29,14 @@ test('opening job without document or error receipt does not evaluate absent fai
  const project=new Function('j','b',statement);const doc={},other={},receipt={stage:'figure-translation',kind:'error',page:2};
  for(const job of [{},{doc},{imagePipelineFailure:{doc:undefined,receipt}},{doc,imagePipelineFailure:{doc:other,receipt}}]){const button={dataset:{}};project(job,button);assert.equal(button.dataset.imagePipelineFailure,undefined);}
  const button={dataset:{}};project({doc,imagePipelineFailure:{doc,receipt}},button);assert.equal(button.dataset.imagePipelineFailure,JSON.stringify(receipt));
+});
+
+test('actual ordinary/SOP body failure reports its existing exact owner stage and closed native error type',async()=>{
+ const {recordOrdinaryBodyFailure}=await import('../src/ordinary-terminal-page-capture.mjs');
+ const doc={sections:[{p:1},{p:2}]},job={doc},error=Error('trained native result unavailable'),body=recordOrdinaryBodyFailure(job,{stage:'owner-resolve',page:2,ordinal:4,error});
+ assert.deepEqual(body,{stage:'owner-resolve',page:2,ordinal:4,kind:'error',reason:'native-result-unavailable'});
+ const script=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8'),a=script.indexOf('const bodyFailure=(()=>'),b=script.indexOf('return {reviewedPackCheck,bundledDraftCheck,errorCode,imageFailure,bodyFailure,',a);assert.ok(a>=0&&b>a);
+ const read=new Function('queue',script.slice(a,b)+'return bodyFailure;');assert.deepEqual(read({bodyFailure:JSON.stringify({...body,field:'privateVariable',raw:'secret'})}),body);
+ assert.deepEqual(read({bodyFailure:JSON.stringify({stage:'relation-preflight',kind:'error',reason:'relation-revision-changed',revisionFields:['glossary','private secret']})}),{stage:'relation-preflight',kind:'error',reason:'relation-revision-changed',revisionFields:['glossary']});
+ assert.equal(read({bodyFailure:JSON.stringify({stage:'private original',kind:'error'})}),null);
 });

@@ -385,3 +385,23 @@ test('ordinary lazy retained UIC1–3 hydration reissues exact current UI source
   active=false;assert.equal(fresh.readFreshReviewedUISourceCells(await route(retained,i),{doc:x.doc,page}),null);
  }
 });
+
+test('exact UIC p1/p2 original owner leases cooperate with current physical completion, but never replace it',async()=>{
+ const {readFile}=await import('node:fs/promises'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const a=app.indexOf('function currentFreshReviewedUIVisualFrame('),b=app.indexOf('function currentOrdinaryCapturedMountInput(',a);assert.ok(a>=0&&b>a);
+ for(const page of [1,2]){
+  const x=fixture('uic-kla-p7',page),revision=['stable'],source=fresh.readFreshReviewedGraphicSource({...x.req,revision});
+  assert.ok(source.current());const image=source.section,sourceProof=fresh.readFreshReviewedGraphicSourceCoverage(image,{doc:x.doc,page,revision}),uiProof=fresh.readFreshReviewedUISourceCells(image,{doc:x.doc,page});
+  assert.equal(sourceProof.complete,true);assert.ok(uiProof.current());assert.equal(uiProof.saveAuthority,false);
+  const frame={page,sourceSHA:x.doc.fileDigest,sourceOnly:true,saveVerified:false,partial:false,pngSHA:'a'.repeat(64),originalPNGSHA:'b'.repeat(64),current:()=>true};
+  const evidence={page,rendered:true,partial:false,pngSHA:frame.pngSHA,originalPNGSHA:frame.originalPNGSHA,imageReviewHeld:false,holds:[]},proof={complete:true,evidence,current:()=>true};
+  const body={},j={doc:x.doc,sections:x.doc.sections.map(()=>body),imageSections:x.doc.sections.map(()=>image),publicTechnicalImagePending:new Set([3,4])};
+  const q={doc:x.doc,generation:{current:()=>true},complete:new Set([1,2]),frames:new Map([[page,frame]]),pageEvidence:new Map([[page,evidence]]),currentFreshUIFrameProofs:new Map([[page,{frame,proof,sourceProof,uiProof,rawBody:body,image,section:x.doc.sections[page-1]}]])};
+  const read=new Function('ordinaryVisualCompletionStates','isCapturedVisualDraftFrame','fullSopOffline','syntheticPublic','__LITE__','hasSourceReviewedRaster',app.slice(a,b)+'return currentFreshReviewedUIVisualFrame;')(new WeakMap([[j,q]]),f=>f===frame,false,false,false,()=>false);
+  assert.equal(read(j,q,page),frame);
+  // Current source proof is not paint proof, including a source-only copied lease.
+  q.currentFreshUIFrameProofs.get(page).proof={...proof,complete:false};assert.equal(read(j,q,page),null);
+  q.currentFreshUIFrameProofs.get(page).proof=proof;q.complete.delete(page);assert.equal(read(j,q,page),null);q.complete.add(page);
+  x.stop();assert.equal(read(j,q,page),null);
+ }
+});

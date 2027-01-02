@@ -17,10 +17,11 @@ test('unbound and bounded oversize observations remain unknown, and default runt
  assert.equal(o.read().untrackedRequests,1);assert.equal(o.read().unknownProvenance,1);assert.equal(o.read().differentCapturedContextOnly,0);
  recordLocalModelRequest('unobserved',null);assert.equal(globalThis.__readLocalModelRequests,undefined);
 });
-test('actual app and engine carry passive request provenance through existing dispatch; no worker payload change',()=>{
+test('actual app and engine carry passive request provenance separately from source-qualified native worker scope',()=>{
  const engine=readFileSync(new URL('../src/engine.mjs',import.meta.url),'utf8'),core=readFileSync(new URL('../src/core.mjs',import.meta.url),'utf8'),app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
  assert.match(engine,/owner\.postMessage\(\{type,id,\.\.\.rest\}\);if\(type==='translate'\)recordLocalModelRequest\(rest\.text,provenance\)/u);
- assert.match(engine,/call\('translate',\{text:t\},opts\?\.provenance\)/u);
+ assert.match(engine,/call\('translate',\{text:t,\.\.\.\(trainedNative\?\{nativeScope\}:\{\}\)\},opts\?\.provenance\)/u);
+ assert.match(engine,/const nativeScope=trainedNative\?trainedMozillaNativeScope\(t,opts\?\.provenance\):undefined/u);
  for(const reason of ['primary','compact-retry','case-retry','anchor-retry','sentence-retry','instruction-retry'])assert.ok(core.includes("'"+reason+"'"));
  for(const area of ['body','body-conflict','figure','figure-conflict','region','restore','late-retry','health'])assert.ok(app.includes("requestMeta('"+area+"'")||app.includes("'"+area+"'"));
 });

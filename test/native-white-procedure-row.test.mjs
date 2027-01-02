@@ -1,3 +1,4 @@
+import {currentFo13NativeSaveOwners} from '../src/fo13-native-preview-custody.mjs';
 import {ordinarySourceStage} from '../src/ordinary-source-stage-diagnostic.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -64,17 +65,17 @@ test('all-intent annotation rectangles are retained even when hidden or print-on
 
 test('actual export attempt dispatch never falls back or exposes a stale procedure result',async()=>{
  const layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
- const start=layout.lastIndexOf('\n    if(pending){')+1;
+ const start=layout.lastIndexOf('\n    const fo13NativeSaveCurrent=')+1;
  const end=layout.indexOf('\n  }};',start);
  assert.ok(start>=0&&end>start,'actual dispatch boundary');
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
  const dispatch=new AsyncFunction('pending','attempt','staleProcedure','rejected','discardAdopted','adoptedHostCanvas',
-   'artwork','nativeOnce','explicitSave','retryTarget','scopedDiagnostic','pendingCurrent','observeGeneric','singletonCompositionTrace',layout.slice(start,end));
+   'artwork','nativeOnce','explicitSave','retryTarget','scopedDiagnostic','pendingCurrent','observeGeneric','singletonCompositionTrace','fo13Start','fo13Page4Start','currentFo13NativeSaveOwners',layout.slice(start,end));
  const stale=Symbol('stale'),rejected=Symbol('review rejection'),good={blob:'fixture'};
- const run=async(pending,responses,retry=false)=>{
+ const run=async(pending,responses,retry=false,fo13Start=null)=>{
   let calls=0,discarded=0;const stages=[],details=[],trace=pending?createReviewedSingletonCompositionTrace():null;const composition=trace?.begin();
   const result=await dispatch(pending,async()=>{if(calls===0&&responses[0]===null){composition?.plan('generic-plan-ready');composition?.stage('generic-stamp-fit-held');composition?.stage('composition-output');}return responses[calls++];},stale,rejected,()=>discarded++,null,
-    {stopped:()=>false},null,retry,retry?{}:null,{},()=>true,(stage,detail)=>{if(stage==='native-export-fallback-composition-held')details.push(detail);else stages.push(stage);},trace);
+    {stopped:()=>false},null,retry||fo13Start!==null,retry?{}:null,{},()=>true,(stage,detail)=>{if(stage==='native-export-fallback-composition-held')details.push(detail);else stages.push(stage);},trace,fo13Start,null,currentFo13NativeSaveOwners);
   if(trace){assert.equal(trace.begin(),null);const first=responses[0]===null?{plan:'generic-plan-ready',stage:'generic-stamp-fit-held'}:{plan:null,stage:'composition-entered'};assert.deepEqual(trace.read('composition-held'),first);assert.deepEqual(details,stages.includes('native-export-fallback-entered')?[first]:[]);}else assert.deepEqual(details,[]);
   return {result,calls,discarded,stages};
  };
@@ -84,6 +85,9 @@ test('actual export attempt dispatch never falls back or exposes a stale procedu
  assert.deepEqual(await run({scoped:true},[null,good]),{result:good,calls:2,discarded:1,stages:['native-export-fallback-entered']});
  assert.deepEqual(await run({scoped:true},[good]),{result:good,calls:1,discarded:0,stages:[]});
  assert.deepEqual(await run(null,[null]),{result:null,calls:1,discarded:0,stages:['native-export-null-fallback-empty']});
+ const requiredFo13={section:{p:4},current:()=>true};
+ assert.deepEqual(await run({scoped:true},[good],false,requiredFo13),{result:null,calls:1,discarded:0,stages:['native-export-null-fo13-owner-held']});
+ assert.deepEqual(await run(null,[good],false,requiredFo13),{result:null,calls:0,discarded:0,stages:['native-export-null-fo13-owner-held']});
 });
 
 test('mixed stale plus competing native rejection or cleanup failure always keeps stale priority',async()=>{
@@ -102,7 +106,7 @@ test('mixed stale plus competing native rejection or cleanup failure always keep
  // is routed through the previously exercised actual dispatch.
  const layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
  const start=layout.indexOf('    const settled=await settleNativeWhiteProcedureAttempt(async()=>{');
- const end=layout.indexOf('    if(pending){',start);
+ const end=layout.indexOf('\n    }\n    const fo13NativeSaveCurrent=',start);
  assert.ok(start>=0&&end>start,'actual settlement and final lease boundary must be present');
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
  const phaseStart=layout.indexOf('const uiLayoutPhase='),phaseEnd=layout.indexOf('if(uiCheckpoint)await uiCheckpoint();',phaseStart);assert.ok(phaseStart>=0&&phaseEnd>phaseStart);const phaseLine=layout.slice(phaseStart,phaseEnd);

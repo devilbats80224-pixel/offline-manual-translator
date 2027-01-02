@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {runInNewContext} from 'node:vm';
-import {exactTransportProjection,anchorEngineCustody} from './anchor-engine-custody.mjs';
+import {exactTransportProjection,anchorEngineCustody,readAnchorEngineRoster} from './anchor-engine-custody.mjs';
 import {decodePackedResource,packedResources} from '../src/packed-resource.mjs';
 import {createRawFigureJob,closeRawFigureJob,beginRawFigureCandidate,finishRawFigureCandidate,prepareRawFigureWorkerCandidate,invalidateRawFigureGeneration} from '../src/raw-figure-model-candidate.mjs';
 import {renderText,parseGlossary} from '../src/core.mjs';
@@ -282,7 +282,7 @@ test('exact telemetry transport projection preserves old worker wire, results, f
 
 test('exact Marian input/output holds survive worker transport without retry or untrusted error codes',async()=>{
  const c=context(),opening=c.load(),w=c.workers[0],prep=w.sent.shift().m;w.emit({type:'result',id:prep.id,value:true});const engine=await opening;
- for(const code of ['MARIAN_INPUT_TOKEN_LIMIT','MARIAN_OUTPUT_TOKEN_LIMIT','MARIAN_TARGET_TOKEN_CONFLICT','MARIAN_MODEL_CONTRACT','MOZILLA_EMPTY_TARGET','UNTRUSTED']){
+ for(const code of ['MARIAN_INPUT_TOKEN_LIMIT','MARIAN_OUTPUT_TOKEN_LIMIT','MARIAN_TARGET_TOKEN_CONFLICT','MARIAN_MODEL_CONTRACT','MOZILLA_EMPTY_TARGET','MOZILLA_NATIVE_SOURCE_HELD','UNTRUSTED']){
   const result=engine.translate('invented sentence');await Promise.resolve();const req=w.sent.shift().m;
   w.emit({type:'result',id:req.id,error:'typed held',errorCode:code});
   await assert.rejects(result,e=>e.message==='typed held'&&e.code===(code==='UNTRUSTED'?undefined:code));
@@ -342,4 +342,25 @@ test('trained native worker transports the current exact source scope, never arb
  w.emit({type:'result',id:bad.id,value:{exactNativeAction:true,text:'錯誤證據',targetRef:{sourceSHA:'0'.repeat(64)}}});
  await assert.rejects(rejected,/source reference mismatch/u);
  const report=c.readObservation();assert.equal(report.workerRequests,3);assert.doesNotMatch(JSON.stringify(report),/Synthetic source|Different source/u);
+});
+
+test('current anchor identity accepts exact declared additional source roles but never arbitrary or missing sources',async()=>{
+ const build=readFileSync(new URL('../build.mjs',import.meta.url),'utf8'),expression=build.match(/^const anchorEngineFiles=(.+);$/mu)?.[1];
+ const roster=readAnchorEngineRoster(expression);
+ assert.ok(roster.primaryFiles.includes('src/trained-mozilla-native-equipment-state.mjs'));
+ assert.ok(roster.primaryFiles.includes('src/trained-mozilla-public-term-actions.mjs'));
+ assert(!roster.candidateScope.includes('src/trained-mozilla-public-term-actions.mjs'));
+ const extra=expression.replace("'src/trained-mozilla-native-equipment-state.mjs'","'src/trained-mozilla-native-equipment-state.mjs','src/new-reviewed-role.mjs'");
+ assert.equal(readAnchorEngineRoster(extra).primaryFiles.length,roster.primaryFiles.length+1);
+ for(const bad of [
+   expression.replace("'src/engine.mjs',",''),
+   expression.replace("'src/trained-mozilla-native-equipment-state.mjs'","'src/../engine.mjs'"),
+   expression.replace("'src/trained-mozilla-native-equipment-state.mjs'","'src/trained-mozilla-native-session.mjs'"),
+   expression.replace("'src/trained-mozilla-native-equipment-state.mjs'","readCandidate()"),
+   expression.replace('trainedNative?','arbitraryFlag?')
+ ])assert.throws(()=>readAnchorEngineRoster(bad),/identity/u);
+ const proof=await anchorEngineCustody(),policy=readFileSync(new URL('../src/anchor-retry-proof.mjs',import.meta.url),'utf8');
+ const approved=['provenEngine','reviewedChunkedEngine'].map(k=>policy.match(new RegExp("const "+k+"='([a-f0-9]{64})';","u"))?.[1]);
+ assert.equal(proof.approved,approved.includes(proof.engineStamp));
+ assert.equal(proof.actualModelReplayRequired,!proof.approved);
 });
