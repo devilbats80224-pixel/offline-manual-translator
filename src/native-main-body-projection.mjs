@@ -165,6 +165,14 @@ export async function prepareReconstructedFullRawDrafts({doc,section,terms,profi
   return structural()&&[...new Set(selected.values())].every(r=>r.current())&&[...selected.keys()].every(rawNativeOwnerUnresolved)?selected:new Map();
  }catch{return new Map();}
 }
+// Compare an already prepared, genuine current approved whole owner at
+// resolution time, not each raw continuation and not the later Save frame.
+// This reads the existing private token and never creates learning/paint.
+export function readPendingExactApprovedWholeComparison(token,{doc,section,unit}={}){
+ try{const s=fullRawDraftTokens.get(token);if(!s||s.doc!==doc||s.section!==section||!s.approvedCurrentGroup||s.canonical||!s.pending()||s.members[0]!==unit||s.live()!==true)return null;
+  return Object.freeze({source:s.source,target:s.target,ordinals:s.ordinals,sourceOnly:true,paintAuthority:false,automaticStore:false,current:s.live});
+ }catch{return null;}
+}
 function canonicalGroupMetadata(states){
  return Object.freeze(states.map(s=>Object.freeze({role:s.role,ordinals:s.ordinals,memberSourceSHAs:Object.freeze(s.members.map(u=>sha(u.orig))),rawSourceSHA:s.rawSourceSHA,logicalSourceSHA:sha(s.source),targetSHA:sha(s.target),sourceOnly:true,paintAuthority:false,automaticStore:false})));
 }
