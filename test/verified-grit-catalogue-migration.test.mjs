@@ -1,3 +1,4 @@
+import exactSourceCatalogue from '../src/public-draft-result-pack.json' with {type:'json'};
 import test from 'node:test';import assert from 'node:assert/strict';
 import {renderablePublicRows,mergeVerifiedCatalog,applyCatalogFacts,verifiedCatalogReadingRecords} from '../src/public-catalog.mjs';
 import {readTypedCatalogueProduct,typedCatalogueProductCurrent} from '../src/public-catalog-product-types.mjs';
@@ -39,11 +40,25 @@ test('exact current edition lexical occurrence admits only approved Grit spellin
  assert.equal(verifiedReviewedCorpusLexicalOccurrence(sections,edition,1,'ht4536d-10','400 Grit 開槽式碳化矽研磨墊'),null);
 });
 
-test('active reviewed corpus relation list contains only Grit for all exact graded HT SKU descriptors, not alternate historical 號 entries',()=>{const rows=reviewedCorpusRelationRows(),grades=rows.filter(r=>/^ht\d[a-z0-9]*(?:-[a-z0-9]+)*$/u.test(r.source)&&/^(?:\d{2,4}) Grit /u.test(r.target));assert.ok(grades.length>=30);assert.equal(rows.filter(r=>/^ht\d[a-z0-9]*(?:-[a-z0-9]+)*$/u.test(r.source)&&/^\d{2,4} 號/u.test(r.target)).length,0);assert.ok(grades.some(r=>r.source==='ht4528d'&&r.target==='280 Grit 鑽石研磨墊'));});
+test('active reviewed corpus relation list contains only Grit for all exact graded HT SKU descriptors, not alternate historical 號 entries',()=>{const rows=reviewedCorpusRelationRows(),grades=rows.filter(r=>/^ht\d[a-z0-9]*(?:-[a-z0-9]+)*$/u.test(r.source)&&/^(?:\d{2,4}) Grit /u.test(r.target));assert.equal(grades.length,26);assert.equal(rows.filter(r=>/^ht\d[a-z0-9]*(?:-[a-z0-9]+)*$/u.test(r.source)&&/^\d{2,4} 號/u.test(r.target)).length,0);assert.ok(grades.some(r=>r.source==='ht4528d'&&r.target==='280 Grit 鑽石研磨墊'));});
 test('all active reviewed corpus rows have one reading per actual equipment scope; unresolved Export Graph alternatives do not enter lookup or relation list',()=>{
  const rows=reviewedCorpusRelationRows(),scopes=new Map();
  for(const row of rows){const k=row.context+':'+row.source.toLowerCase(),choices=scopes.get(k)??new Set();choices.add(row.target);scopes.set(k,choices);}
  assert.deepEqual([...scopes].filter(([,choices])=>choices.size>1).map(([k])=>k),[]);
  assert.equal(rows.some(r=>r.context==='kla p7'&&r.source==='export graph'),false);
  const sections=[{units:[{text:'KLA TENCOR P-7'}]}];assert.equal(reviewedCorpusTerms(sections).has('export graph'),false);assert.equal(reviewedCorpusTerms(sections).get('stylus'),'觸針');
+});
+test('only independently supported cross-equipment variants remain in active corpus relations; source-bound Etchers correction replaces generic cloth alias',()=>{
+ const rows=reviewedCorpusRelationRows(),absent=[['lam 4520','ftpen-1'],['amat hdp','ht5790s-25'],['lam 9600','ht5790s-25'],['lam 9600 ptx','ht5790s-25'],['amat hdp','ht5790s'],['lam 4520','ht5790s'],['tel unity drm','ht4790-5'],['amat etchers','ht4580d-10'],['amat etchers','ht4536d-10'],['amat 5500 txz','ultrasolv sponge'],['lam 4520','ht4580d'],['lam 9600 ptx','ht4580d']];
+ for(const [context,source] of absent)assert.ok(!rows.some(r=>r.context===context&&r.source===source),context+':'+source);
+ assert.deepEqual(rows.filter(r=>r.context==='amat etchers'&&r.source==='ht4790-5').map(r=>r.target),['UltraSOLV® 無塵泡棉擦拭片']);
+ assert.ok(rows.some(r=>r.context==='amat cmp tungsten oxide'&&r.source==='ultrasolv sponge'&&r.target==='UltraSOLV® 海綿'));
+ assert.ok(rows.some(r=>r.context==='lam 9600 ptx'&&r.source==='ht5790s'&&r.target==='MiraWIPE® 高纖無塵布'));
+ const eta=[{p:1,view:{rotation:0},units:[{text:'AMAT ETCHERS'}]}];assert.equal(reviewedCorpusTerms(eta).has('ht4790-5'),false);
+});
+
+test('exact AMAT Etchers Wipers owner proves the new foam-pad role and cannot admit the removed generic cloth alias',()=>{
+ const d=exactSourceCatalogue.find(x=>x.rawSHA==='2c5cfee880bb2c691e77d03e55d062bce1391722c6c12be2965cd72047dc94d8'),sections=d.nativeSkeleton,current='UltraSOLV® 無塵泡棉擦拭片',key='ht4790-5';assert.equal(reviewedCorpusTerms(sections,d.rawSHA).get(key),current);
+ assert.equal(verifiedReviewedCorpusLexicalOccurrence(sections,d.rawSHA,1,key,current),'amat-etchers');assert.equal(verifiedReviewedCorpusLexicalOccurrence(sections,d.rawSHA,1,key,'UltraSOLV® 無塵布'),null);assert.equal(reviewedCorpusTerms(sections,'a'.repeat(64)).has(key),false);
+ const changed=structuredClone(sections);changed[0].units[22].boxes[0].x++;assert.equal(reviewedCorpusTerms(changed,d.rawSHA).has(key),false);
 });

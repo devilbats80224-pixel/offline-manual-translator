@@ -316,8 +316,6 @@ const groups=[
    "ht4536d-10-1": "360 Grit 鑽石研磨墊",
    "ht4536d": "360 Grit 鑽石研磨墊",
    "ht4513pd-10-1": "1350 Grit 鑽石研磨墊",
-   "ht5790s-25": "MiraWIPES® 無塵擦拭布",
-   "ht5790s": "MiraWIPES® 無塵擦拭布"
   },
   {"sha256":"0aa5585ccffa3e70552d4dbcc369b586236a35f64cf7c2db72a8575f43b1ff5a","pages":{"ipa":[1],"final wipe":[1],"hazmat bag":[2]}}
  ],
@@ -337,11 +335,8 @@ const groups=[
    "ht4580a-10": "800 Grit UltraSOLV® 研磨墊",
    "ht4520pa-10": "2000 Grit UltraSOLV® 研磨墊",
    "ht4754": "UltraSOLV® 海綿墊",
-   "ht4790-5": "UltraSOLV® 無塵布",
-   "ht4580d-10": "800 Grit UltraSOLV® 鑽石研磨墊",
    "ht174813pd": "研磨頭（ScrubTIP®）",
    "ht179060": "研磨頭（ScrubTIP®）",
-   "ht4536d-10": "360 Grit UltraSOLV® 鑽石研磨墊"
   }
  ],
  [
@@ -361,7 +356,6 @@ const groups=[
    "heater chuck": "加熱器承載盤",
    "o-ring groove": "O 型環溝槽",
    "ultrasolv swab": "UltraSOLV 泡棉拭子",
-   "ultrasolv sponge": "UltraSOLV 海綿墊",
    "scrubpad": "研磨墊"
   }
  ],
@@ -381,13 +375,10 @@ const groups=[
    "chamber wall": "腔壁",
    "final wipe": "最後一道擦拭",
    "tool recovery": "機台恢復運轉",
-   "ht4580d": "800 Grit 鑽石研磨墊（ScrubPAD）",
    "ht4790": "UltraSOLV® 擦拭布",
    "ht4754": "UltraSOLV® 海綿墊",
-   "ftpen-1": "ScrubWRIGHT™ 研磨筆",
    "ht4580dw-5": "800 Grit 鑽石研磨帶（ScrubBelt®）",
    "ht5790s-5": "MiraWIPES® 無塵擦拭布",
-   "ht5790s": "MiraWIPES® 無塵擦拭布"
   },
   {"sha256":"f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677","pages":{"ipa":[1],"tool recovery":[1]}}
  ],
@@ -408,7 +399,6 @@ const groups=[
    "sealing surface": "密封面",
    "ht4754": "UltraSOLV® 海綿墊",
    "ht4528d-10-1": "280 Grit 鑽石研磨墊",
-   "ht5790s-25": "MiraWIPES® 無塵擦拭布"
   }
  ],
  [
@@ -431,10 +421,8 @@ const groups=[
    "ht4528d-10": "280 Grit 鑽石研磨墊",
    "ht4528d": "280 Grit 鑽石研磨墊",
    "ht4580d-10": "800 Grit 鑽石研磨墊",
-   "ht4580d": "800 Grit 鑽石研磨墊",
    "ht179028d": "280 Grit ScrubTIP® 研磨棒",
    "ht1000": "CleanWIPE® 清潔拭子",
-   "ht5790s-25": "MiraWIPE® 無塵擦拭布",
    "ht5790s": "MiraWIPE® 高纖無塵布"
   }
  ],
@@ -492,7 +480,6 @@ const groups=[
    "ceramic focus ring": "陶瓷聚焦環",
    "di water": "去離子水",
    "ht4754": "UltraSOLV® 海綿墊",
-   "ht4790-5": "UltraSOLV® 無塵擦拭布"
   },
   {sha256:"5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630",pages:{baffle:[3]}}
  ],
@@ -957,10 +944,11 @@ const displayProcessByCorpus={
 // hashes are intentionally omitted; applicability remains in runtime proofs.
 export function reviewedCorpusRelationRows(){
  const rows=groups.flatMap(([id,_heading,url,terms,evidence])=>Object.entries(terms).map(([source,target])=>({source,target,kind:'equipment',context:id.replaceAll('-',' '),url,pages:evidence?.pages?.[source]??[],processes:[...(displayProcessByCorpus[id]??['未分類'])]})));
+ rows.push({source:'ht4790-5',target:'UltraSOLV® 無塵泡棉擦拭片',kind:'equipment',context:'amat etchers',url:'https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-etch.pdf',pages:[1],processes:['蝕刻']});
  for(const [source,[target,pages]] of Object.entries(amatTxzDeepCleanTerms))rows.push({source,target,kind:'equipment',context:'AMAT 5500 TxZ 深度清潔',pages,processes:['清洗']});
  return rows;
 }
-export const verifiedCorpusTermCount=groups.reduce((n,row)=>n+Object.keys(row[3]).length,0)+Object.keys(amatTxzDeepCleanTerms).length+1;
+export const verifiedCorpusTermCount=groups.reduce((n,row)=>n+Object.keys(row[3]).length,0)+Object.keys(amatTxzDeepCleanTerms).length+2;
 function reviewedCorpusHeadings(sections){return (sections??[]).slice(0,3).flatMap(s=>(s.units??[]).slice(0,28)).map(x=>String(x.text??'').replace(/[®™*]/gu,'').normalize('NFKC').replace(/\s+/gu,' ').trim());}
 export function reviewedCorpusScopeId(sections){
  const headings=reviewedCorpusHeadings(sections);
@@ -1000,6 +988,7 @@ export function verifiedReviewedCorpusLexicalOccurrence(sections,edition,page,ke
   if(!/^[a-f0-9]{64}$/u.test(edition??'')||!Number.isSafeInteger(page)||page<1||
      typeof key!=='string'||!key.length||typeof value!=='string'||!value.length)return null;
   const id=reviewedCorpusScopeId(sections);if(!id)return null;
+  if(id==='amat-etchers'&&page===1&&key==='ht4790-5'&&value==='UltraSOLV® 無塵泡棉擦拭片'&&exactAmatEtchersWiper(sections,edition))return id;
   const found=groups.filter(row=>row[0]===id&&row[4]?.sha256===edition&&row[4].pages?.[key]?.includes(page)&&Object.hasOwn(row[3],key)&&row[3][key]===value);
   return found.length===1?id:null;
  }catch{return null;}
@@ -1014,7 +1003,7 @@ export function reviewedCorpusTerms(sections,documentDigest){
   }
  }
  for(const k of conflicts)seen.delete(k);
- if(id==='amat-etchers'&&seen.get('ht4790-5')==='UltraSOLV® 無塵布'&&exactAmatEtchersWiper(sections,documentDigest))
+ if(id==='amat-etchers'&&exactAmatEtchersWiper(sections,documentDigest))
   seen.set('ht4790-5','UltraSOLV® 無塵泡棉擦拭片');
  if(id==='amat-5500-txz'&&sections?.length===5&&documentDigest===amatTxzDeepCleanEdition)
   for(const [en,[zh]] of Object.entries(amatTxzDeepCleanTerms))if(!seen.has(en)&&!conflicts.has(en))seen.set(en,zh);
