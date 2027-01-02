@@ -192,7 +192,7 @@ test('actual app durable auto-learning fences source/result/terms/corrections an
 });
 
 test('actual approved-domain renderer reuses an independently verified durable axis relation without admitting page-only Wiper meaning',async()=>{
- const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('const domainReading=readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext);',app.indexOf('async function resolveDraft(')),end=app.indexOf('const foreignHome=',start);
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('const domainReading=readApprovedDomainRelation(u.text,renderContext.nativePageLines,{...renderContext,sourceOrdinal:s.units.indexOf(u),activeSourceUserOverride:batchOverridden(u)});',app.indexOf('async function resolveDraft(')),end=app.indexOf('const foreignHome=',start);
  assert.ok(start>0&&end>start);
  const helperStart=app.indexOf('async function currentAutomaticHit(');
  const helperEnd=app.indexOf('// Select only exact current native paragraph runs',helperStart);assert.ok(helperStart>=0&&helperEnd>helperStart);
