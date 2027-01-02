@@ -111,7 +111,7 @@ import {p15CursorReading} from './verified-p15-cursor.mjs';
 import {documentDisallowsEgress} from './document-egress-scope.mjs';
 import {readOnlineDraftMemory,serializeOnlineDraftMemory,captureOnlineDraftContext,reusableOnlineDraft,makeOnlineDraft,mergeOnlineDrafts,captureLocalObservedDraftContext,makeLocalObservedDraft,localObservedDraftProposalCurrent,localObservedDraftCandidates,changeLocalObservedDraft} from './online-draft-memory.mjs';
 import {createPortableBackup,readPortableBackup,authorizePortableMemory} from './local-portable-backup.mjs';
-import {createCoreWorkflowState,normalizeAutomaticGlossary,automaticGlossaryForProfile,createAutomaticStorageProtection} from './automatic-workflow.mjs';
+import {createCoreWorkflowState,retireObsoleteCoreWorkflowPreferences,normalizeAutomaticGlossary,automaticGlossaryForProfile,createAutomaticStorageProtection} from './automatic-workflow.mjs';
 import {normalizeApprovedOfficeDraft,staleOfficeAliasDraft,officePublicDraftSense} from './office-draft-recovery.mjs';
 import {createOrdinaryEquipmentLookup,ordinaryEquipmentPlan,ordinaryProvider,ordinarySearchLink,supportsOrdinaryBatch} from './ordinary-equipment-lookup.mjs';
 import {publicDiscoveryKey} from './public-research-discovery.mjs';
@@ -313,6 +313,7 @@ const syntheticPublicChild=publicSyntheticEnabled()&&fullSopReceiver&&window.par
 const syntheticPublic=syntheticPublicParent||syntheticPublicChild;
 const fullSopOffline=fullSopReceiver||inlineContextualReceiver||syntheticPublic;
 workflowState=createCoreWorkflowState({offlineOnly:fullSopOffline});
+retireObsoleteCoreWorkflowPreferences({offlineOnly:fullSopOffline});
 // Read-only diagnostic status; no event handler or mutable preference uses it.
 $('workflow-state').dataset.scope='auto';
 $('workflow-state').dataset.defaults=JSON.stringify(Object.fromEntries(Object.entries(workflowState).map(([id,state])=>[id,state.checked])));
@@ -8948,7 +8949,7 @@ if(!fullSopOffline){
   groups:{
    cache:()=>[...new Set([repeatKey,repeatStoragePayloadKey(localStorage),learningKey,publicManualHistoryKey,publicEvidenceKey,publicCandidateEvidenceKey,publicTechnicalReferenceKey,publicDiscoveryKey].filter(k=>typeof k==='string'))],
    memory:[memoryKey,automaticMemoryKey,publicCatalogKey,publicChemicalKey,publicAcceptedEvidenceKey],
-   settings:[repeatKey+'.enabled',learningKey+'.enabled',memoryKey+'.enabled','paperflow.document-history.v1.enabled','paperflow.public-sentence-translation.v1.enabled',publicCatalogKey+'.auto.enabled','paperflow.folder-backup-drafts.enabled','paperflow.private-repeat-cleared.v1','paperflow.public-sentence-budget.v1',engineDiagnosticKey]
+   settings:['paperflow.folder-backup-drafts.enabled','paperflow.private-repeat-cleared.v1','paperflow.public-sentence-budget.v1',engineDiagnosticKey]
   },
   actions:{
    cache:{warning:'清除暫存快取（含可重新下載的公共程式）、待確認片段和可重新查詢的公開來源線索？已存譯文、核准詞庫及原始檔不受影響。',run:async()=>{

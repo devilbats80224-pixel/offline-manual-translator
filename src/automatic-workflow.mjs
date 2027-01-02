@@ -14,6 +14,17 @@ export function fixedWorkflowPreference(id){return Object.hasOwn(coreWorkflowDef
 export function createCoreWorkflowState({offlineOnly=false}={}){
  return Object.freeze(Object.fromEntries(Object.entries(coreWorkflowDefaults).map(([id,enabled])=>[id,Object.freeze({checked:offlineOnly?false:enabled})])));
 }
+// Only obsolete preference keys are retired. The actual memories, drafts,
+// corrections, history, backup preferences and revocation fences are untouched.
+export const obsoleteCoreWorkflowKeys=Object.freeze([
+ 'paperflow.private-repeat.v1.enabled','paperflow.private-learning.v1.enabled','paperflow.private-corrections.v1.enabled',
+ 'paperflow.document-history.v1.enabled','paperflow.public-sentence-translation.v1.enabled','paperflow.verified-public-catalog.v1.auto.enabled'
+]);
+export function retireObsoleteCoreWorkflowPreferences({offlineOnly=false,getStorage=()=>globalThis.localStorage}={}){
+ if(offlineOnly)return false;
+ try{const storage=getStorage();for(const key of obsoleteCoreWorkflowKeys)storage.removeItem(key);return true;}catch{return false;}
+}
+
 function withCustomDelta(target,prior,raw){
  const base=parseGlossary(defaultTerms(prior)),incoming=parseGlossary(raw);
  const delta=[...incoming].filter(([k,v])=>base.get(k)!==v);

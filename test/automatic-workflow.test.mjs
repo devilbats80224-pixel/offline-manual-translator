@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {coreWorkflowDefaults,createCoreWorkflowState,normalizeAutomaticGlossary,automaticGlossaryForProfile,createAutomaticStorageProtection} from '../src/automatic-workflow.mjs';
+import {coreWorkflowDefaults,createCoreWorkflowState,retireObsoleteCoreWorkflowPreferences,obsoleteCoreWorkflowKeys,normalizeAutomaticGlossary,automaticGlossaryForProfile,createAutomaticStorageProtection} from '../src/automatic-workflow.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import {parseGlossary} from '../src/core.mjs';
 test('normal workflow is fixed and the actual data management view no longer contains choice controls',()=>{
@@ -45,4 +45,15 @@ test('actual ordinary policy ignores obsolete stored false and removed event han
  assert.doesNotMatch(app,/memoryOption\.checkbox\.onchange|historyOption\.checkbox\.onchange|repeatOption\.checkbox\.onchange|onlineMirror\.onchange|savedResults\.onchange/u);
  assert.match(app,/\$\('memory-clear'\)\.onclick=/u);assert.match(app,/clearHistoryRecords/u);
  assert.match(app,/mountLocalMemoryInventory/u);assert.match(app,/const scopeFor=j=>j\?\.profile\?\?'fab';/u);assert.doesNotMatch(app,/\$\('profile'\)\.addEventListener|recordLearning\(|pendingTermHints\(/u);
+});
+
+test('normal migration removes only legacy false preferences; same-origin current approval reader sees enabled memory while SOP isolate never touches storage',()=>{
+ const rows=new Map(obsoleteCoreWorkflowKeys.map(k=>[k,'off']));
+ rows.set('paperflow.private-corrections.v1','exact local corrections');rows.set('paperflow.folder-backup-drafts.enabled','off');rows.set('paperflow.private-repeat-cleared.v1','fence');
+ const storage={getItem:k=>rows.get(k)??null,removeItem:k=>rows.delete(k)};
+ assert.equal(retireObsoleteCoreWorkflowPreferences({offlineOnly:true,getStorage:()=>{throw Error('must not access');}}),false);
+ assert.equal(storage.getItem('paperflow.private-corrections.v1.enabled'),'off');
+ assert.equal(retireObsoleteCoreWorkflowPreferences({getStorage:()=>storage}),true);
+ assert.equal(storage.getItem('paperflow.private-corrections.v1.enabled'),null);assert.equal(storage.getItem('paperflow.private-corrections.v1'),'exact local corrections');
+ assert.deepEqual([...rows.keys()].sort(),['paperflow.folder-backup-drafts.enabled','paperflow.private-corrections.v1','paperflow.private-repeat-cleared.v1']);
 });
