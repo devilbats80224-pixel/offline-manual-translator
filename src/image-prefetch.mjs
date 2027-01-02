@@ -1,5 +1,5 @@
 import {tagOCRFailure,readOCRFailure} from './ocr-first-failure.mjs';
-import {createAdaptivePageWorkController,chooseNativePagePreparationWidth,nativePageWorkCost} from './bounded-page-work.mjs';
+import {createAdaptivePageWorkController,chooseNativePagePreparationWidth,nativePageWorkCost,readBrowserPagePressure} from './bounded-page-work.mjs';
 // Stash only plain recognized rows, not PDF pages, bitmaps, or model sessions.
 // Keep the OCR workers bounded upstream and the translation engine downstream.
 // One existing bounded prefetch session may be assigned to the actual image
@@ -10,7 +10,7 @@ export function chooseBatchImagePrefetchOwner(jobs,selected,{enabled,onePage,fin
  const candidates=jobs.filter(j=>j?.doc&&typeof j.doc.scanIllustrations==='function'&&j.doc.hasEnglish!==false&&!finished(j)&&awaitingImages(j)&&Array.isArray(j.imageSections)&&Array.isArray(j.doc.sections)&&j.imageSections.length<j.doc.sections.length);
  return candidates.includes(selected)?selected:candidates[0]??null;
 }
-export function prefetchImagePages(produce,{maxBytes=1_500_000,owner=null}={}){
+export function prefetchImagePages(produce,{maxBytes,owner=null,readPressure=readBrowserPagePressure}={}){
  const controller=new AbortController(),ready=new Map(),waiters=new Set();
  let bytes=0,done=false,revoked=false,ownerValid=true,firstFailure=null;
  const sourceDocument=owner?.doc??null,sourceSections=sourceDocument?.sections;
@@ -22,10 +22,28 @@ export function prefetchImagePages(produce,{maxBytes=1_500_000,owner=null}={}){
    if(signal.aborted||!sourceCurrent())return false;
    const size=JSON.stringify(data).length*2;
    if(!sourceCurrent()||signal.aborted)return false;
-   if(bytes+size>maxBytes){controller.abort();return false;}
+   if(ready.has(page))return false;
    bytes+=size;
    ready.set(page,{data,size});wake();return true;
  };
+ // Capacity is an admission hint for the NEXT page, never a reason to
+ // abandon a completed recognition result. In-flight pages may finish while
+ // pressure is high; their records stay current until a real consumer drain.
+ const canAcceptNext=()=>{
+  if(!sourceCurrent()||signal.aborted)return false;
+  if(!ready.size)return true;
+  try{
+   if(readPressure()===true)return false;
+   if(Number.isFinite(maxBytes)&&maxBytes>0)return bytes<maxBytes;
+   const m=globalThis.performance?.memory,available=m?.jsHeapSizeLimit-m?.usedJSHeapSize;
+   if(Number.isFinite(available)&&available>0)return bytes<available;
+   const device=globalThis.navigator?.deviceMemory;
+   return Number.isFinite(device)&&device>0?bytes<device*1024**3*.01:ready.size===0;
+  }catch{return false;}
+ };
+ emit.canAcceptNext=canAcceptNext;
+ emit.pendingBytes=()=>bytes;
+ emit.waitForCapacity=async()=>{while(sourceCurrent()&&!signal.aborted&&!canAcceptNext())await new Promise(resolve=>waiters.add(resolve));return sourceCurrent()&&!signal.aborted;};
  const settled=Promise.resolve().then(()=>{if(sourceCurrent()&&!signal.aborted)return produce(emit,signal);})
    .catch(error=>{if(!firstFailure&&readOCRFailure(error))firstFailure=error;}).finally(()=>{done=true;wake();});
  return {
@@ -40,7 +58,7 @@ export function prefetchImagePages(produce,{maxBytes=1_500_000,owner=null}={}){
     if(!sourceCurrent()||!Number.isSafeInteger(page)||typeof eligible!=='function')return null;
     const item=ready.get(page);if(!item)return null;
     try{if(eligible(page,item.data)!==true||!sourceCurrent()||ready.get(page)!==item)return null;}catch{return null;}
-    bytes-=item.size;ready.delete(page);return {page,data:item.data};
+    bytes-=item.size;ready.delete(page);wake();return {page,data:item.data};
    },
    async take(page){
      while(sourceCurrent()&&!ready.has(page)&&!done&&!signal.aborted)
@@ -48,19 +66,19 @@ export function prefetchImagePages(produce,{maxBytes=1_500_000,owner=null}={}){
      if(!sourceCurrent())return null;
      const item=ready.get(page);
      if(!item)return null;
-     bytes-=item.size;ready.delete(page);return item.data;
+     bytes-=item.size;ready.delete(page);wake();return item.data;
    },
    async takeReady(page,eligible=()=>false){
    while(true){
     if(!sourceCurrent())return null;
     let chosen=ready.has(page)?page:null;
     if(chosen===null)for(const [p,item] of ready)if(p>page&&eligible(p,item.data)){chosen=p;break;}
-    if(chosen!==null){if(!sourceCurrent())return null;const item=ready.get(chosen);bytes-=item.size;ready.delete(chosen);return {page:chosen,data:item.data};}
+    if(chosen!==null){if(!sourceCurrent())return null;const item=ready.get(chosen);bytes-=item.size;ready.delete(chosen);wake();return {page:chosen,data:item.data};}
     if(done||signal.aborted)return null;
     await new Promise(resolve=>waiters.add(resolve));
    }
   },
-  // A normal producer EOF or buffer-cap stop preserves already buffered
+  // A normal producer EOF preserves already buffered
    // pages. Explicit queue cancellation/closure revokes their custody.
    current(){return sourceCurrent();},
    cancel(){revoked=true;controller.abort();wake();},
@@ -100,14 +118,14 @@ export function createReadyDocumentImageWork({controller,ready,costAt,work,curre
 // Source census is a workload hint only: it grants no authority about
 // recognized text, crop completeness, or physical ownership.
 export function sourceImageWorkload(doc,first,last){
- if(!Number.isSafeInteger(first)||!Number.isSafeInteger(last)||first<1||last<first||last-first+1>9||
+ if(!Number.isSafeInteger(first)||!Number.isSafeInteger(last)||first<1||last<first||
     !Array.isArray(doc?.sections)||last>doc.sections.length||typeof doc.graphicInventoryAt!=='function')return null;
  try{
   const rows=[];
   for(let p=first;p<=last;p++){
    const census=doc.graphicInventoryAt(p);
    if(doc.sections[p-1]?.p!==p||!census||typeof census.needsQuickScan!=='boolean'||
-      !Number.isSafeInteger(census.rasterCount)||census.rasterCount<0||census.rasterCount>500000||
+      !Number.isSafeInteger(census.rasterCount)||census.rasterCount<0||
       !census.needsQuickScan&&census.rasterCount!==0)return null;
    rows.push(census.rasterCount);
   }
@@ -129,25 +147,24 @@ const MiB=1024*1024,OCR_WORKER_RESERVE=48*MiB;
 // device. The fixed four-lane ceiling is the existing tested OCR engine
 // capacity, not a phone/desktop classifier. Real runtime feedback below
 // selects the actual live worker count, never this advisory maximum alone.
-function imageLaneCeiling({pages,cores,workload,recognitionWorkload,maxParallel=2}={}){
- if(!Number.isSafeInteger(pages)||pages<1||!Number.isSafeInteger(cores)||cores<4)return 1;
- const cap=Math.min(4,Number.isSafeInteger(maxParallel)&&maxParallel>=1?maxParallel:2,cores>=12?4:cores>=8?3:2,pages);
+function imageLaneCeiling({pages,cores,workload,recognitionWorkload,maxParallel}={}){
+ if(!Number.isSafeInteger(pages)||pages<1)return 1;
+ const cpu=Number.isFinite(cores)?Math.max(1,Math.floor(cores/2)):1;
+ const cap=Math.min(cpu,pages,Number.isSafeInteger(maxParallel)&&maxParallel>=1?maxParallel:pages);
  const real=Array.isArray(recognitionWorkload)&&recognitionWorkload.length===pages&&recognitionWorkload.every(x=>typeof x==='boolean')?recognitionWorkload.filter(Boolean).length:null;
  if(real!==null)return Math.max(1,Math.min(cap,real));
- // Unknown graphic census cannot claim four heavy recognition tasks.
- if(pages>=10)return Math.min(cap,2);
- if(pages<4||!Array.isArray(workload)||workload.length!==pages)return 1;
+ if(!Array.isArray(workload)||workload.length!==pages)return cap;
  const values=Array.from({length:pages},(_,i)=>Object.getOwnPropertyDescriptor(workload,String(i)));
- if(values.some(d=>!d||!Object.hasOwn(d,'value')||!Number.isSafeInteger(d.value)||d.value<0||d.value>500000))return 1;
- const counts=values.map(d=>d.value);return counts.filter(n=>n>0).length>=4&&counts.reduce((a,b)=>a+b,0)>=24?Math.min(cap,2):1;
+ if(values.some(d=>!d||!Object.hasOwn(d,'value')||!Number.isSafeInteger(d.value)||d.value<0))return cap;
+ return Math.max(1,Math.min(cap,values.filter(d=>d.value>0).length||cap));
 }
 export function chooseImageLanes(options={}){
  const cap=imageLaneCeiling(options),bytes=Number.isFinite(options.bytes)&&options.bytes>0?options.bytes:16*MiB;
- return chooseNativePagePreparationWidth({...options,bytes,maxWidth:cap,pageCost:{bytes:64*MiB+OCR_WORKER_RESERVE,work:1,known:false}});
+ return chooseNativePagePreparationWidth({...options,bytes,capacityKind:'document',maxWidth:cap,pageCost:{bytes:64*MiB+OCR_WORKER_RESERVE,work:1,known:false}});
 }
 export function createImageWorkController(options={}){
  const cap=imageLaneCeiling(options);
- return createAdaptivePageWorkController({...options,maxWidth:cap,pageCost:{bytes:64*MiB+OCR_WORKER_RESERVE,work:1,known:false}});
+ return createAdaptivePageWorkController({...options,capacityKind:'document',maxWidth:cap,pageCost:{bytes:64*MiB+OCR_WORKER_RESERVE,work:1,known:false}});
 }
 // Current source raster dimensions are a potential decode reservation,
 // not actual worker heap availability. True allocated pixel surfaces are
@@ -159,7 +176,7 @@ export function imagePageWorkCost(doc,page,photoOnly=false){
   if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0||!inv)return base;
   if(inv.needsQuickScan===false)return Object.freeze({bytes:MiB,work:1,known:true,decodedBytes:0,needsWorker:false});
   const zoom=Math.min(2.5,2200/Math.max(w,h)),pixels=Math.ceil(w*zoom)*Math.ceil(h*zoom),canvasBytes=pixels*4;
-  if(!Number.isSafeInteger(canvasBytes)||canvasBytes<=0||canvasBytes>64*MiB)return base;
+  if(!Number.isSafeInteger(canvasBytes)||canvasBytes<=0)return base;
   const known=base.known||inv.rasterCount===0&&inv.unboundRaster!==true&&inv.annotationUnknown!==true;
   return Object.freeze({bytes:base.bytes+canvasBytes*2,work:base.work+pixels/1e6,known,decodedBytes:base.decodedBytes,canvasBytes,needsWorker:true});
  }catch{return base;}
@@ -179,14 +196,15 @@ export function createImageRecognitionCounter(){
   snapshot(){return {...counts};}
  });
 }
-export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit,emitReady=false,readyPhotoPages=[],controller=null,costAt,resources,releaseResources,onLanes,alreadyReady}){
+export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit,emitReady=false,readyPhotoPages=[],controller=null,costAt,resources,releaseResources,onLanes,alreadyReady,buffer=emit}){
  const pages=last-first+1,known=new Set(Array.isArray(readyPhotoPages)?readyPhotoPages.filter(p=>Number.isSafeInteger(p)&&p>=first&&p<=last):[]);
  // Known pure-photo pages emit their tiny existing proof records without
  // running OCR. Do not strand the other recognition lane behind a band
  // barrier when the next genuinely unclassified page is farther ahead.
- if(!Number.isSafeInteger(lanes)||lanes<1||lanes>4)throw new RangeError('OCR lane limit');
- const sparse=emitReady&&lanes>=2&&pages<=24&&known.size>0&&pages-known.size<=lanes*2;
- const width=sparse?pages:lanes>=2?Math.min(16,lanes*4):4,maxBuffered=1_500_000;
+ if(!Number.isSafeInteger(lanes)||lanes<1)throw new RangeError('OCR lane count');
+ const width=pages;
+ const canAcceptNext=()=>typeof buffer?.canAcceptNext!=='function'||buffer.canAcceptNext();
+ const waitForCapacity=()=>typeof buffer?.waitForCapacity==='function'?buffer.waitForCapacity():Promise.resolve(true);
  for(let start=first;start<=last&&!shouldStop();start+=width){
   const end=Math.min(start+width-1,last);
   let cursor=start,bytes=0,error=null;
@@ -196,7 +214,6 @@ export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit,emi
    if(emitReady){seen.add(page);emit(page,data);while(seen.has(cursor))cursor++;return;}
    if(page<cursor)return;
    const size=JSON.stringify(data).length*2;
-   if(bytes+size>maxBuffered){error=new Error('OCR pending page buffer full');return;}
    bytes+=size;held.set(page,[data,size]);
    while(held.has(cursor)&&!shouldStop()){
     const [value,cost]=held.get(cursor);
@@ -211,6 +228,7 @@ export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit,emi
   let unclaimed=start;
   async function laneWork(lane){
    while(!stopped()){
+    if(!canAcceptNext()&&!await waitForCapacity())return;
     const page=unclaimed++;if(page>end)return;
     let delivered=false,value;
     try{
@@ -234,7 +252,7 @@ export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit,emi
    const cost=page=>{try{return costAt?.(page)??{bytes:64*MiB,work:1,known:false,decodedBytes:0};}catch{return {bytes:64*MiB,work:1,known:false,decodedBytes:0};}};
    const report=()=>{try{onLanes?.(active.size);}catch{/* Passive only. */}};
    const reservation=(snap)=>{
-    const workers=new Set(snap.workerLanes),pixels=new Map(snap.rasters.map(r=>[r.lane,r.bytes]));let bytes=workers.size*OCR_WORKER_RESERVE;
+    const workers=new Set(snap.workerLanes),pixels=new Map(snap.rasters.map(r=>[r.lane,r.bytes]));let bytes=workers.size*OCR_WORKER_RESERVE+(buffer?.pendingBytes?.()??0);
     for(const [lane,r]of active)bytes+=Math.max(r.cost.bytes,pixels.get(lane)??0)+(workers.has(lane)||r.cost.needsWorker===false?0:OCR_WORKER_RESERVE);return bytes;
    };
    const launch=(lane,page)=>{const entered=controller.now(),pageCost=cost(page);let delivered=false,value;
@@ -243,7 +261,7 @@ export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit,emi
    };
    try{
     while((unclaimed<=end||active.size)&&!stopped()&&controller.current()){
-     while(unclaimed<=end&&!stopped()){
+     while(unclaimed<=end&&!stopped()&&canAcceptNext()){
       // The manual fallback may inherit a genuinely staged ahead page
       // from the same current prefetch. It must still pass the downstream
       // ordered current commit; doing its OCR twice cannot strengthen it.
@@ -255,7 +273,7 @@ export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit,emi
       if(controller.available({first:page,last:page,activeCount:active.size,activeBytes:baseBytes,costAt:()=>reserved})<1)break;
       launch(lane,unclaimed++);
      }
-     if(!active.size)break;
+     if(!active.size){if(unclaimed<=end&&!stopped()&&!canAcceptNext()&&await waitForCapacity())continue;break;}
      const done=await Promise.race([...active.values()].map(r=>r.promise)),slot=active.get(done.lane);active.delete(done.lane);report();
      let observed=null;try{observed=releaseResources?.(done.lane,done.page)??null;}catch{/* Observation cannot supply an authority. */}
      if(done.failure){error??=done.failure;break;}if(stopped()||!controller.current())break;
@@ -270,8 +288,7 @@ export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit,emi
     }
    }finally{const pending=[...active.entries()];result=await Promise.allSettled(pending.map(([,r])=>r.promise));for(const [lane,r]of pending)try{releaseResources?.(lane,r.page);}catch{}active.clear();report();}
   }else{
-   const work=lanes>=2?Array.from({length:lanes},(_,lane)=>Promise.resolve().then(()=>laneWork(lane))):
-    [Promise.resolve().then(()=>scan(start,end,accept,stopped,0))];
+   const work=Array.from({length:Math.min(lanes,pages)},(_,lane)=>Promise.resolve().then(()=>laneWork(lane)));
    result=await Promise.allSettled(work);
   }
   if(shouldStop())return;
@@ -286,7 +303,7 @@ export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit,emi
 // page is still recognizing. Publication remains original order, with an
 // exact source/context recheck at the final commit. A missing/stale page
 // cannot be skipped, and expensive held data is bounded to the current band.
-export function createOrderedImageCommitBuffer({next,commit,limit=8}={}){
+export function createOrderedImageCommitBuffer({next,commit,readPressure=readBrowserPagePressure}={}){
  const staged=new Map();
  const drain=()=>{for(;;){const page=next(),r=staged.get(page);if(!r)break;
   if(r.current()!==true)throw Error('原始圖字來源已變動，請重新辨識。');
@@ -294,13 +311,12 @@ export function createOrderedImageCommitBuffer({next,commit,limit=8}={}){
   if(next()!==page+1)throw Error('圖字頁面順序不一致，請重新辨識。');
  }};
  return Object.freeze({
-  canStage(page){return Number.isSafeInteger(page)&&page>next()&&!staged.has(page)&&staged.size<limit;},
+  canStage(page){return Number.isSafeInteger(page)&&page>next()&&!staged.has(page)&&(!staged.size||!readPressure());},
   has(page){return staged.has(page);},
   store(page,section,scan,current){
    const expected=next();
    if(!Number.isSafeInteger(page)||page<expected||staged.has(page)||typeof current!=='function'||current()!==true)throw Error('圖字頁面來源已變動，請重新辨識。');
    if(page===expected){commit(page,section,scan);if(next()!==page+1)throw Error('圖字頁面順序不一致，請重新辨識。');drain();return;}
-   if(staged.size>=limit)throw Error('圖字待整理頁面已滿，請重新辨識。');
    staged.set(page,{section,scan,current});
   },
   clear(){staged.clear();}
@@ -427,9 +443,9 @@ export function createDocumentOCRSession(open,upstream,priority){
  // lane only when its source task has settled. Worker count includes lazy
  // boots so the caller can reserve reused/idle engine memory separately.
  function noteRaster(lane,stage,page,pixels=0){
-  if(signal.aborted||!Number.isSafeInteger(lane)||lane<0||lane>3||!Number.isSafeInteger(page)||page<1)return false;
+  if(signal.aborted||!Number.isSafeInteger(lane)||lane<0||!Number.isSafeInteger(page)||page<1)return false;
   let r=rasterResources.get(lane);if(!r||r.page!==page){r={lane,page,base:0,crop:0,peakBytes:0,observed:false};rasterResources.set(lane,r);}
-  if(!Number.isSafeInteger(pixels)||pixels<1||pixels>64e6)return false;const bytes=pixels*4;
+  if(!Number.isSafeInteger(pixels)||pixels<1||!Number.isSafeInteger(pixels*4))return false;const bytes=pixels*4;
   if(stage==='render'||stage==='whole-image'){r.base=bytes;r.crop=0;}
   else if(stage==='crop-render'||stage==='suspect-crop'||stage==='image-crop'){r.crop=bytes;}
   else if(stage==='direct-embedded-image'){r.base=0;r.crop=bytes;}
@@ -443,11 +459,11 @@ export function createDocumentOCRSession(open,upstream,priority){
  // render; no recognition, worker reuse across documents, or readiness
  // credit is performed here.
  prepare(lane,onBoot){
-  if(signal.aborted||(!Number.isSafeInteger(lane)||lane<0||lane>3))return false;
+  if(signal.aborted||(!Number.isSafeInteger(lane)||lane<0))return false;
   return !!ensureLane(lane,onBoot);
  },async recognize(lane,canvas,mode,ordinaryExactCrop=false,page=null,onStart){
   if(signal.aborted)throw stopped();
-  if(!Number.isSafeInteger(lane)||lane<0||lane>3)throw new Error('不支援的圖片辨識工作編號');
+  if(!Number.isSafeInteger(lane)||lane<0)throw new Error('不支援的圖片辨識工作編號');
   const frame=ordinaryExactCrop===true?memo.snapshot(canvas,mode):null;
   if(frame){const hit=memo.hit(frame);if(hit&&!signal.aborted)return hit;}
   const release=gate?await gate.acquire(lane,page):null;
@@ -498,7 +514,7 @@ export function createDocumentIllustrationSession(open, readRange, upstream, isC
  }
  return {close,async scan(lane,first,last,consume,shouldStop,recognize,observe,confirmLabel,graphicReadingRevision){
   if(stopped()){await close();throw interrupted();}
-  if(!Number.isSafeInteger(lane)||lane<0||lane>3)throw new Error('不支援的 PDF 圖片讀取工作編號');
+  if(!Number.isSafeInteger(lane)||lane<0)throw new Error('不支援的 PDF 圖片讀取工作編號');
   let slot=slots.get(lane);
   if(!slot){slot={task:sharedSource?(sharedTask??=open(lane)):open(lane),busy:false,range:null};slots.set(lane,slot);}
   if(slot.busy)throw new Error('同一 PDF 圖片讀取工作不能同時處理兩段');

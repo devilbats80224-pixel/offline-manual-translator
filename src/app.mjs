@@ -6162,7 +6162,7 @@ function createMultiReadyFigureCoordinator(batch,eligible,signal){
   return cursor<=job.sections.length&&cursor<=job.doc.sections.length?cursor:null;
  };
  const options=documentResourceOptions(sourceJobs),recognition=sourceJobs.map(job=>sourceImageRecognitionWorkload(job.doc,1,job.doc.sections.length)),pages=sourceJobs.reduce((n,j)=>n+j.doc.sections.length,0);
- const controller=createImageWorkController({...options,bytes:Math.max(1,options.bytes),pages,maxParallel:4,recognitionWorkload:recognition.every(Boolean)?recognition.flat():null,signal});
+ const controller=createImageWorkController({...options,bytes:Math.max(1,options.bytes),pages,recognitionWorkload:recognition.every(Boolean)?recognition.flat():null,signal});
  const batchCurrent=()=>activeBatch===batch&&halt?.signal===signal&&!signal.aborted&&!cancelled;
  const run=async(job,first)=>{
   const doc=job.doc;earlyImageWorkOwners.add(job);
@@ -6240,13 +6240,13 @@ async function runBatch(eligible){
     if(!prefetch.ownedBy(j))return;
     const last=j.doc.sections.length;
     const readyPhotoPages=[...(j.reviewedPhotoOnly?.keys()??[])].filter(p=>!reviewedNativeOcrPage(j,p)&&!isPublicTechnicalImagePage(j,p)&&!bulkClaimAt(j,p).length),photo=new Set(readyPhotoPages),recognition=sourceImageRecognitionWorkload(j.doc,first,last);
-    const scheduler=createImageWorkController({maxParallel:4,pages:last-first+1,bytes:j.file.size,workload:sourceImageWorkload(j.doc,first,last),recognitionWorkload:recognition?.map((v,i)=>v&&!photo.has(first+i)),memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,signal:ocr.signal}),lanes=scheduler.snapshot().ceiling;
+    const scheduler=createImageWorkController({pages:last-first+1,bytes:j.file.size,workload:sourceImageWorkload(j.doc,first,last),recognitionWorkload:recognition?.map((v,i)=>v&&!photo.has(first+i)),memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,signal:ocr.signal}),lanes=scheduler.snapshot().ceiling;
     const costAt=page=>imagePageWorkCost(j.doc,page,photo.has(page)),onLanes=n=>{if(current===j&&n>0)$('progress').dataset.ocrLanes=String(n);};
     if(current===j){$('progress').dataset.ocrLanes=String(scheduler.snapshot().width);
-     for(let lane=0;lane<4;lane++)delete $('progress').dataset['ocrPhase'+lane];}
+     for(const key of Object.keys($('progress').dataset))if(/^ocrPhase\d+$/u.test(key))delete $('progress').dataset[key];}
     await scanImageGroups((from,to,deliver,stopped,lane)=>scanImageRange(j,from,to,deliver,stopped,ocr,lane),{
       first,last,lanes,controller:lanes>1?scheduler:null,costAt,resources:ocr.resources,releaseResources:ocr.releaseRaster,onLanes,shouldStop:()=>ocr.signal.aborted||!prefetch.ownedBy(j),emitReady:true,
-      readyPhotoPages,
+      readyPhotoPages,buffer:emit,
       emit(index,data){
         if(!prefetch.ownedBy(j)||emit(index,data)!==true||!prefetch.ownedBy(j))return;
         j.imageScanned++;
@@ -8663,7 +8663,7 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
     // shared PDF source, one worker per lane, ordered publication, and no
     // waiting for an earlier page's OCR before recognizing another.
     const readyPhotoPages=[...(j.reviewedPhotoOnly?.keys()??[])].filter(p=>!reviewedNativeOcrPage(j,p)&&!isPublicTechnicalImagePage(j,p)&&!bulkClaimAt(j,p).length),photo=new Set(readyPhotoPages),recognition=sourceImageRecognitionWorkload(j.doc,next,last);
-    const manualScheduler=!focus&&next<last?createImageWorkController({maxParallel:4,pages:last-next+1,bytes:j.file.size,workload:sourceImageWorkload(j.doc,next,last),recognitionWorkload:recognition?.map((v,i)=>v&&!photo.has(next+i)),memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,signal:ocr.signal}):null,manualLanes=manualScheduler?.snapshot().ceiling??1;
+    const manualScheduler=!focus&&next<last?createImageWorkController({pages:last-next+1,bytes:j.file.size,workload:sourceImageWorkload(j.doc,next,last),recognitionWorkload:recognition?.map((v,i)=>v&&!photo.has(next+i)),memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,signal:ocr.signal}):null,manualLanes=manualScheduler?.snapshot().ceiling??1;
     if(manualLanes>1&&!stopped()){
      const startManual=next,manualDoc=j.doc,costAt=page=>imagePageWorkCost(j.doc,page,photo.has(page)),alreadyReady=page=>j.doc===manualDoc&&(j.imageSections.length>=page||staged.has(page)),onLanes=n=>{if(current===j&&n>0)$('progress').dataset.ocrLanes=String(n);};
      const ahead=(page,data)=>staged.canStage(page)&&ordinaryReadyFigureForAhead(j,page,data);
