@@ -88,7 +88,7 @@ test('tiny marker byte staging refuses oversized or malformed shapes without inv
  const write=async a=>{calls++;return reopenNativeProbeBytes(a);};
  const badScope=region.slice();Object.defineProperty(badScope,0,{get(){gets++;return region[0];}});
  const badSpan=spans.map(x=>({...x}));Object.defineProperty(badSpan[0],'from',{get(){gets++;return spans[0].from;}});
- for(const bad of [{source:new Uint8Array(65537)},{rawText:'x'.repeat(4097)},{scope:badScope},{spans:badSpan},{spans:[{from:String(spans[0].from)}]},{scope:[10,'65',120,100]},{pageNumber:25}]){
+ for(const bad of [{source:new Uint8Array(65537)},{rawText:'x'.repeat(4097)},{scope:badScope},{spans:badSpan},{spans:[{from:String(spans[0].from)}]},{scope:[10,'65',120,100]},{pageNumber:0}]){
   assert.equal(prepareTinyNativeMarkerProbe({...req,...bad,write}),null);
  }
  await Promise.resolve();assert.equal(gets,0);assert.equal(calls,0);
