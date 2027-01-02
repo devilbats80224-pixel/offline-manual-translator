@@ -325,7 +325,12 @@ function presentation(buffer){
    },
  });
 }
-export const pipePDF=()=>({isEvalSupported:false,useWasm:true,useWorkerFetch:false,BinaryDataFactory:EmbeddedPdfBinaryData,useSystemFonts:true,stopAtErrors:true});
+// PDF.js memoizes JPEG ImageDecoder capability across document sessions. Use
+// one deterministic software decoder on every shared host PDF reader, so a
+// preceding unrelated document cannot select hardware color conversion for
+// independently reviewed original source bytes. Actual source/crop hashes
+// and all protection checks remain unchanged.
+export const pipePDF=()=>({isImageDecoderSupported:false,isEvalSupported:false,useWasm:true,useWorkerFetch:false,BinaryDataFactory:EmbeddedPdfBinaryData,useSystemFonts:true,stopAtErrors:true});
 // Read the actual candidate PDF's selectable content, not in-memory
 // intended translations, preview pixels, OCR or an authority to retain a
 // native page. The caller decides coverage and still needs existing Save
@@ -1003,7 +1008,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
   const sharedPreviewSourcePlanes=createPreviewSourcePlaneCache(),sharedPreviewGraphicOwners=createNativeGraphicOwnerReuse();
   const visualDraftLaneTokens=new WeakMap(),visualDraftLanes=new Set(),acquireVisualDraftAdmission=createVisualDraftAdmissionGate();let visualDraftActivePaints=0;
   const directSource=uploadDirect??pdfDirectSourceSession({open:()=>typeof hostRenderer==='function'?hostRenderer(new Uint8Array(documentBuffer.slice(0))):
-   pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))}),...(typeof hostRenderer==='function'?{}:{sourceBytes:new Uint8Array(documentBuffer),readEdition:()=>inventoryEdition,openSource:data=>pdfjs.getDocument({...pipePDF(),data,disableFontFace:false,fontExtraProperties:true})})});
+   pdfjs.getDocument({...pipePDF(),...reviewedUIDecoder,data:new Uint8Array(documentBuffer.slice(0))}),...(typeof hostRenderer==='function'?{}:{sourceBytes:new Uint8Array(documentBuffer),readEdition:()=>inventoryEdition,openSource:data=>pdfjs.getDocument({...pipePDF(),...reviewedUIDecoder,data,disableFontFace:false,fontExtraProperties:true})})});
   // Distinct host-only parser source. No upload identity or generic direct
   // source authority is synthesized for the custom SOP host.
   let atomicHostOriginalSession=null;
@@ -6738,7 +6743,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           finally{visualDraftActivePaints--;try{artworkControl.nativeVisualDraftObserve?.(Object.freeze({phase:'compose-end',page:previewPage,active:visualDraftActivePaints,ordinary:visualLane.parallel}));}catch{}}
         }finally{await alternate?.destroy();}
       }
-      const renderTask=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
+      const renderTask=pdfjs.getDocument({...pipePDF(),...reviewedUIDecoder,data:new Uint8Array(documentBuffer.slice(0))});
       try{return await compose(await renderTask.promise);}finally{await renderTask.destroy();}
     },procedureGuards,staleProcedure);
     uiLayoutPhase('ui-layout-compose-end');
