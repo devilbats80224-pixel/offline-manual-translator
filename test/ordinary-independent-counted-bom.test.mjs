@@ -133,3 +133,14 @@ test('owner-local counted diagnostics retain only a closed actual source or fit 
  for(const stage of values)assert.ok(stages.some(x=>x.stage===stage));
  assert.notEqual(ordinaryVisualStageEvidence({stage:'ordinary-owner-25-bom-private-text-held'},1)?.stage,'ordinary-owner-25-bom-private-text-held');
 });
+test('actual Fo17 partial native swab cohort cannot send remaining same-role members through unrelated compact row fallback',async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{contiguousUniformBomGroups}=await import('../src/layout-report.mjs'),p=packs.find(x=>x.id==='foamtec-17'),units=structuredClone(p.nativeSkeleton[0].units);units.forEach((u,i)=>u.tr=p.body[0].result[i]);
+ const group=contiguousUniformBomGroups(units).find(g=>g.some(r=>r.unit===units[25])),committed=new Set([units[27],units[28]]),route=bom.currentCountedBomSiblingNaturalRoute??(()=>false);
+ const args=i=>({group,unit:units[i],committed,reading:{unit:units[i],source:units[i].orig,target:units[i].tr,current:()=>true},rawOwnerCurrent:()=>true});
+ assert.equal(route(args(25)),true);assert.equal(route(args(26)),true);
+ assert.equal(route(args(24)),false,'different source product role is not a failed swab sibling');
+ assert.equal(route(args(27)),false,'already committed current source is never redrawn');
+ assert.equal(route({...args(25),reading:{...args(25).reading,target:'錯誤'}}),false);
+ assert.equal(route({...args(26),rawOwnerCurrent:()=>false}),false);
+ assert.equal(route({...args(26),committed:new Set()}),false);
+});

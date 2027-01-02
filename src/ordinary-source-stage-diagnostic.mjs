@@ -48,7 +48,7 @@ function isOrdinaryAuthoredOwnerRefusal(stage){
  const m=typeof stage==='string'&&/^local-authored-owner-(0|[1-9][0-9]*)-([a-z-]+)-held$/u.exec(stage);
  return !!m&&ordinaryAuthoredOwnerRefusalStage(Number(m[1]),m[2])===stage;
 }
-const countedOwnerStage=/^ordinary-owner-(0|[1-9][0-9]*)-bom-(?:committed|(?:source|native-owner|link|geometry|separator|anchor|blocker|right|dimensions|white|fit|target|stamp|exception)-held)$/u;
+const countedOwnerStage=/^ordinary-owner-(0|[1-9][0-9]*)-bom-(?:committed|natural-(?:reserved|committed|held)|(?:source|native-owner|link|geometry|separator|anchor|blocker|right|dimensions|white|fit|target|stamp|exception|neighbor)-held)$/u;
 export const isRetainedPhysicalStage=stage=>retainedPhysicalStages.has(stage)||typeof stage==='string'&&Number.isSafeInteger(Number(countedOwnerStage.exec(stage)?.[1]))||isOrdinaryAuthoredOwnerRefusal(stage)||typeof stage==='string'&&Number.isSafeInteger(Number((retainedOwnerRefusal.exec(stage)??retainedOwnerFringe.exec(stage))?.[1]));
 // Exact onHold reasons emitted by reflowOrdinaryLocalTarget and prefixed
 // by the actual local multiline caller. No arbitrary error/detail strings.

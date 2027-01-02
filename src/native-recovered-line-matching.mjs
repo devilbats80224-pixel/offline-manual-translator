@@ -308,3 +308,19 @@ export function retainIndependentCountedBomOwners(plans,group,scopeFor,targetSco
  }
  return [];
 }
+
+// A partially committed native typography list is not permission to shrink
+// the remaining equivalent printed items in the legacy box-fit renderer.
+// Keep the same actual source product role and exact current reading for
+// the independent natural painter. This is routing, not placement authority.
+export function currentCountedBomSiblingNaturalRoute({group,unit,committed,reading,rawOwnerCurrent}={}){
+ try{
+  if(!Array.isArray(group)||!(committed instanceof Set)||committed.has(unit)||typeof rawOwnerCurrent!=='function'||rawOwnerCurrent()!==true||reading?.unit!==unit||reading.source!==unit.orig||reading.target!==unit.tr||reading.current?.()!==true)return false;
+  const row=group.find(r=>r.unit===unit),pair=row&&countedBomReadingPair(unit.orig,unit.tr,row.box);
+  if(!pair)return false;const role=normal(unit.orig.slice(pair.sourcePrefix.length));
+  return !!role&&group.some(r=>{
+   if(!committed.has(r.unit))return false;const p=countedBomReadingPair(r.unit.orig,r.unit.tr,r.box);
+   return !!p&&normal(r.unit.orig.slice(p.sourcePrefix.length))===role;
+  })&&reading.current()===true&&rawOwnerCurrent()===true;
+ }catch{return false;}
+}
