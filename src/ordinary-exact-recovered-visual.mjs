@@ -138,15 +138,15 @@ export function retainedSourceInkBlend(p,b,ink){if(!p||!b||!ink||p.length!==4||b
 // A measured selected-clean fringe can extend that support only along the
 // actual connected source component, within its current authored scope.
 // No size/pixel threshold, foreign owner erasure, or guessed clean color.
-export function collectRetainedSelectedSourceFringe({width:W,height:H,scope:s,supports,other,old,clean,host,backing,ink,selected,protectedAt}={}){
+export function collectRetainedSelectedSourceFringe({width:W,height:H,scope:s,supports,other,old,clean,host,backing,localBacking=false,ink,selected,protectedAt}={}){
  try{
-  if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||![old,clean,host].every(a=>a instanceof Uint8ClampedArray&&a.length===W*H*4)||!rect(s)||!s.every(Number.isSafeInteger)||!Array.isArray(supports)||!supports.length||!supports.every(rect)||!Array.isArray(other)||!other.every(rect)||backing?.length!==4||backing[3]!==255||!Array.isArray(selected)||!selected.length||typeof protectedAt!=='function')return null;
-  const seed=new Set(),isSource=(k,x,y)=>!protectedAt(x,y)&&!other.some(q=>contains(q,x,y))&&eq(clean.subarray(k,k+4),backing)&&retainedSourceInkBlend(old.subarray(k,k+4),backing,ink)&&!eq(old.subarray(k,k+4),backing)&&(eq(host.subarray(k,k+4),old.subarray(k,k+4))||eq(host.subarray(k,k+4),backing));
+  if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||![old,clean,host].every(a=>a instanceof Uint8ClampedArray&&a.length===W*H*4)||!rect(s)||!s.every(Number.isSafeInteger)||!Array.isArray(supports)||!supports.length||!supports.every(rect)||!Array.isArray(other)||!other.every(rect)||(!localBacking&&(backing?.length!==4||backing[3]!==255))||!Array.isArray(selected)||!selected.length||typeof protectedAt!=='function')return null;
+  const seed=new Set(),atBacking=k=>localBacking?clean.subarray(k,k+4):backing,isSource=(k,x,y)=>{const b=atBacking(k),p=old.subarray(k,k+4),h=host.subarray(k,k+4);return !protectedAt(x,y)&&!other.some(q=>contains(q,x,y))&&eq(clean.subarray(k,k+4),b)&&retainedSourceInkBlend(p,b,ink)&&!eq(p,b)&&(eq(h,p)||eq(h,b));};
   for(const pair of selected){const k=pair?.[0],x=k/4%W,y=Math.floor(k/4/W);if(k!==pair?.[1]||!Number.isSafeInteger(k)||k%4||k<0||k>=old.length||!supports.some(q=>contains(q,x,y))||!isSource(k,x,y))return null;seed.add(k/4);}
   const fringe=new Set();
   for(let y=Math.max(0,s[1]);y<Math.min(H,s[3]);y++)for(let x=Math.max(0,s[0]);x<Math.min(W,s[2]);x++){
    if(supports.some(q=>contains(q,x,y))||other.some(q=>contains(q,x,y))||protectedAt(x,y))continue;
-   const k=(y*W+x)*4;if(eq(old.subarray(k,k+4),backing))continue;
+   const k=(y*W+x)*4;if(eq(old.subarray(k,k+4),atBacking(k)))continue;
    if(!isSource(k,x,y))return null;fringe.add(k/4);
   }
   // Visit fringe components that touch an independently selected genuine
@@ -158,6 +158,32 @@ export function collectRetainedSelectedSourceFringe({width:W,height:H,scope:s,su
   const ordered=[...fringe].sort((a,b)=>a-b),extra=[];for(const n of ordered){const x=n%W,y=Math.floor(n/W),last=extra.at(-1);if(last&&last[1]===y&&last[2]===x)last[2]++;else extra.push([x,y,x+1,y+1]);}
   return {deltas:ordered.map(n=>[n*4,n*4]),supports:extra};
  }catch{return null;}
+}
+// The selected native SHOW and its clean counterfactual jointly own the
+// actual changed pixels, not a rectangular flat background. Unchanged
+// source pixels are never transferred; mixed/foreign/host differences and
+// unconnected fringe stay refused. Caller retains the current scene lease.
+export function collectRetainedSelectedSourceDelta({width:W,height:H,scope,supports,other,old,clean,host,ink,protectedAt,sourceProtectedAt,sourceProtectionReason=()=> 'protected-source-foreign'}={}){
+ const refuse=reason=>({reason,deltas:[],fringeSupports:[]});
+ try{
+  if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||![old,clean,host].every(a=>a instanceof Uint8ClampedArray&&a.length===W*H*4)||!rect(scope)||!scope.every(Number.isSafeInteger)||!Array.isArray(supports)||!supports.length||!supports.every(rect)||!Array.isArray(other)||!other.every(rect)||typeof protectedAt!=='function'||typeof sourceProtectedAt!=='function')return refuse('protected-source-geometry');
+  if(other.some(s=>supports.some(q=>overlap(s,q))))return refuse('protected-source-shared-owner');
+  const q=union(supports),selected=[];
+  for(let y=Math.max(0,q[1]);y<Math.min(H,q[3]);y++)for(let x=Math.max(0,q[0]);x<Math.min(W,q[2]);x++){
+   if(!supports.some(s=>contains(s,x,y)))continue;
+   const k=(y*W+x)*4,p=old.subarray(k,k+4),b=clean.subarray(k,k+4),h=host.subarray(k,k+4);
+   if(eq(p,b))continue;
+   if(b[3]!==255)return refuse('protected-source-opacity');
+   if(sourceProtectedAt(x,y))return refuse(sourceProtectionReason(x,y));
+   if(!retainedSourceInkBlend(p,b,ink))return refuse('protected-source-ink');
+   if(!eq(h,p)&&!eq(h,b))return refuse('protected-source-host');
+   selected.push([k,k]);
+  }
+  if(!selected.length)return refuse('protected-source-no-delta');
+  const fringe=collectRetainedSelectedSourceFringe({width:W,height:H,scope,supports,other,old,clean,host,localBacking:true,ink,selected,protectedAt:(x,y)=>supports.some(s=>contains(s,x,y))?sourceProtectedAt(x,y):protectedAt(x,y)});
+  if(!fringe)return refuse('protected-source-fringe');
+  return {reason:null,deltas:[...selected,...fringe.deltas],fringeSupports:fringe.supports};
+ }catch{return refuse('protected-source-geometry');}
 }
 const white=(d,k)=>d[k]===255&&d[k+1]===255&&d[k+2]===255&&d[k+3]===255;
 // Capture only the actual union of source glyph supports and authored target
@@ -487,17 +513,15 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
    // different browser/OS. Never consume its unrelated differences.
    // For ordinary current owners only, rebuild the source delta directly
    // from the exact retained pixels inside individually authenticated
-   // SHOW supports, against the independently selected clean flat backing.
+   // SHOW supports, against each independently selected clean backing pixel.
    // Foreign geometry remains hard, and every actual changed source pixel
    // must be an opaque grayscale-antialiased blend of source ink/backing.
-   const blend=retainedSourceInkBlend;
-   refusals.reset();for(const [i,r]of rows.entries()){deltas[i].length=0;const q=union(r.supports),others=rows.filter(x=>x!==r).flatMap(x=>x.supports),inkHex=r.lines[0].style.ink;if(r.targetInk?.spans.length||r.lines.some(l=>l.style.ink!==inkHex)){refusals.refuse(i,'protected-source-mixed-ink');continue;}if(others.some(s=>r.supports.some(x=>overlap(s,x)))){refusals.refuse(i,'protected-source-shared-owner');continue;}const ink=inkHex.slice(1).match(/../g).map(x=>parseInt(x,16));let backing=null,bad=false,count=0;
-    for(let y=Math.max(0,q[1]);y<Math.min(H,q[3])&&!bad;y++)for(let x=Math.max(0,q[0]);x<Math.min(W,q[2]);x++){if(!r.supports.some(s=>contains(s,x,y)))continue;const k=(y*W+x)*4,p=old.data.subarray(k,k+4),b=cleaned.subarray(k,k+4),h=prior.data.subarray(k,k+4);if(b[3]!==255){refusals.refuse(i,'protected-source-opacity');bad=true;break;}if(backing&&!eq(backing,b)){refusals.refuse(i,'protected-source-backing');bad=true;break;}if(!backing)backing=Array.from(b);if(eq(p,b))continue;if(sourceProtectedAt(i,x,y)){refusals.refuse(i,protectionReason(x,y));bad=true;break;}if(!blend(p,b,ink)){refusals.refuse(i,'protected-source-ink');bad=true;break;}if(!eq(h,p)&&!eq(h,b)){refusals.refuse(i,'protected-source-host');bad=true;break;}deltas[i].push([k,k]);count++;}
-    // All actual old ink in the source scope must belong to this exact
-    // selected support, or to an independently protected foreign item.
-    if(!bad&&backing&&count){const fringe=collectRetainedSelectedSourceFringe({width:W,height:H,scope:r.scope,supports:r.supports,other:others,old:old.data,clean:cleaned,host:prior.data,backing,ink,selected:deltas[i],protectedAt});
-     if(!fringe){refusals.refuse(i,'protected-source-fringe');bad=true;}else if(fringe.deltas.length){for(const delta of fringe.deltas)deltas[i].push(delta);for(const support of fringe.supports)r.supports.push(support);note('retained-physical-owner-'+r.ordinal+'-source-fringe-current');}}
-    if(bad||!count){refusals.refuse(i,'protected-source-no-delta');deltas[i].length=0;}
+   refusals.reset();for(const [i,r]of rows.entries()){
+    deltas[i].length=0;const others=rows.filter(x=>x!==r).flatMap(x=>x.supports),inkHex=r.lines[0].style.ink;
+    if(r.targetInk?.spans.length||r.lines.some(l=>l.style.ink!==inkHex)){refusals.refuse(i,'protected-source-mixed-ink');continue;}
+    const ink=inkHex.slice(1).match(/../g).map(x=>parseInt(x,16)),selected=collectRetainedSelectedSourceDelta({width:W,height:H,scope:r.scope,supports:r.supports,other:others,old:old.data,clean:cleaned,host:prior.data,ink,protectedAt,sourceProtectedAt:(x,y)=>sourceProtectedAt(i,x,y),sourceProtectionReason:protectionReason});
+    if(selected.reason){refusals.refuse(i,selected.reason);continue;}
+    for(const delta of selected.deltas)deltas[i].push(delta);if(selected.fringeSupports.length){for(const support of selected.fringeSupports)r.supports.push(support);note('retained-physical-owner-'+r.ordinal+'-source-fringe-current');}
    }
    if(invalid.size===rows.length){for(const i of invalid)ownerDeltaHeld(i);note('source-exterior-samples-'+JSON.stringify(samples));return hold('source-exterior-pixel-'+outside);}note('retained-cross-renderer-owned-source-current');
   }else note('selected-clean-current');
