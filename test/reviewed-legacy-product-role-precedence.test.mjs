@@ -51,7 +51,8 @@ test('exact product role supersession data is part of the retained semantic reci
 
 test('exact authored warning pair is re-proved as a whole; no single fragment or peer override can promote it',async()=>{
  const g=data.groups[0],{edition,page}=g,units=unitsFor(edition,page),r=await revalidateReviewedPdfPage(input(edition,page,units));
- for(const m of g.members){const u=units[m.ordinal],a=readAcceptedPageAssociation({edition,page,kind:'body',source:u.text});assert.equal(r.readings.get(u),a.translation);assert.equal(r.actions.get(u)?.draft.sourceOnlyCandidate,true);}
+ const {readPositiveApprovedSense}=await import('../src/reviewed-accepted-page-associations.mjs');
+ for(const m of g.members){const u=units[m.ordinal],a=readAcceptedPageAssociation({edition,page,kind:'body',source:u.text});assert.equal(a,null,'exact source fragments still lack independently agreed active native meaning');assert.equal(readPositiveApprovedSense(u.text,{edition,page,kind:'body'})?.status,'approved-scope-required');assert.equal(r.readings.has(u),false);assert.equal(r.actions.get(u)?.draft.untranslated,true);assert.equal(r.actions.get(u)?.draft.issue,'stale-reviewed-product-role');}
  const changed=unitsFor(edition,page);changed[8].orig=changed[8].text='DPS® COMPONENT';const no=await revalidateReviewedPdfPage(input(edition,page,changed));assert.equal(no.actions.has(changed[7]),false);assert.equal(no.readings.has(changed[7]),false);
  const held=await revalidateReviewedPdfPage(input(edition,page,units,{overridden:x=>x===units[8]}));for(const m of g.members){assert.equal(held.actions.get(units[m.ordinal])?.draft.untranslated,true);assert.equal(held.readings.has(units[m.ordinal]),false);}
 });
