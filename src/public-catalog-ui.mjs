@@ -15,7 +15,15 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
  const discovery=createPublicResearchDiscovery({fetcher:(...args)=>globalThis.fetch(...args),storage:discoveryStorage});
  const discoveryQuery=$('public-discovery-query'),discoverySubmit=$('public-discovery-submit'),discoveryStatus=$('public-discovery-status'),discoveryResults=$('public-discovery-results'),discoveryWeb=$('public-discovery-web');
  const showDiscovery=()=>{if(discoveryResults)discoveryResults.replaceChildren(...[...new Map(discovery.records().map(x=>[x.url,x])).values()].map(x=>{const li=document.createElement('li');li.append(link(x.url,x.title),'（'+x.provider+' 公開來源線索，非核准譯法）');return li;}));};
- const runDiscovery=async claim=>{if(!allowNetwork||!claim)return null; if(discoveryStatus)discoveryStatus.textContent='背景查詢公開資料，翻譯照常。';const result=await discovery.lookup(claim);if(!result)return null;showDiscovery();if(discoveryStatus)discoveryStatus.textContent=result.sources.length?'已找到公開來源線索；須核對原廠或權威來源，未自動採用譯法。':result.unavailable.length?'部分公開資料來源暫不可用；未找到可核對資料。':'未找到可核對的公開資料。';return result;};
+ let discoveryStatusTicket=null;
+ const runDiscovery=async claim=>{
+  if(!allowNetwork||!claim)return null;
+  const ticket={};discoveryStatusTicket=ticket;const statusCurrent=()=>discoveryStatus&&discoveryStatusTicket===ticket;
+  if(statusCurrent())discoveryStatus.textContent='背景查詢公開資料，翻譯照常。';
+  const result=await discovery.lookup(claim,partial=>{showDiscovery();if(statusCurrent()&&partial.sources.length)discoveryStatus.textContent='已找到公開來源線索；其他來源仍在背景查詢，未自動採用譯法。';});
+  if(!result){if(statusCurrent())discoveryStatus.textContent='來源或查詢已變更，未採用回傳資料。';return null;}
+  showDiscovery();if(statusCurrent())discoveryStatus.textContent=result.sources.length?'已找到公開來源線索；須核對原廠或權威來源，未自動採用譯法。':result.unavailable.length?'部分公開資料來源暫不可用；未找到可核對資料。':'未找到可核對的公開資料。';return result;
+ };
  const restoreTechnicalReferences=()=>{technicalReferences.clear();if(allowStorage)try{for(const r of publicTechnicalReferenceDisplay(localStorage))technicalReferences.set(r.query+'|'+r.role,r);}catch{}};
  restoreTechnicalReferences();
  const triedExcerpts=new Set(),excerptBudget=new Map(),pendingExcerpts=new Map();
@@ -301,7 +309,7 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
   for(const [key,value] of applyVerifiedChemicalTerms(sections,chemicals))if(!out.has(key)&&!out.conflicts.has(key))out.set(key,value);
   for(const [key,value] of applyCorroboratedPublicTerms(digest,sections,publicState.history,publicState.accepted))if(!out.has(key)&&!out.conflicts.has(key))out.set(key,value);
   return out;
-  },updateDocument,startFor,searchExcerpt,researchReading:input=>{const receipt=allowNetwork&&auto.checked?prepareCurrentPublicResearch({...input,current:()=>auto.checked&&input.current()===true}):null;return resolvePublicResearchReading({...input,receipt,discovery:{lookupReading:claim=>{const reading=discovery.lookupReading(claim);void discovery.lookup(claim).then(()=>showDiscovery());return reading;}}});},researchCurrent:input=>{if(!allowNetwork||!auto.checked)return null;return runDiscovery(prepareCurrentPublicResearch({...input,current:()=>auto.checked&&input.current()===true}));},forget:sections=>{
+  },updateDocument,startFor,searchExcerpt,researchReading:input=>{const receipt=allowNetwork&&auto.checked?prepareCurrentPublicResearch({...input,current:()=>auto.checked&&input.current()===true}):null;return resolvePublicResearchReading({...input,receipt,discovery:{lookupReading:claim=>{const reading=discovery.lookupReading(claim);void discovery.lookup(claim,()=>showDiscovery()).then(()=>showDiscovery());return reading;}}});},researchCurrent:input=>{if(!allowNetwork||!auto.checked)return null;return runDiscovery(prepareCurrentPublicResearch({...input,current:()=>auto.checked&&input.current()===true}));},forget:sections=>{
   queuedDocuments.delete(sections);
   discardExcerpts(input=>input.sections===sections);
   if(activeExcerpt?.input.sections===sections)excerptEpoch++;

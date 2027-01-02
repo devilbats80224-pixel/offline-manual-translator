@@ -1,6 +1,7 @@
 import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
 import {setTestWorkflowProfile,setTestWorkflowState,readTestWorkflowState,clearTestLocalHistory,setFixtureGlossary} from './open-advanced.mjs';
 import {localNativeActionIdentity,localNativeActionKey} from '../src/local-native-action-format.mjs';
+import {assertApprovedNativeOccurrenceReuse} from './approved-native-occurrence-reuse-proof.mjs';
 import {namedCorrectionHeading} from '../src/translation-memory.mjs';
 import {expectedFixtureContextualKey} from './expected-fixture-contextual-key.mjs';
 import {contextualSeedCount,verifyContextualBackfillBoot} from './contextual-backfill-browser-proof.mjs';
@@ -269,7 +270,7 @@ try{
   // with its exact printed neighbor and scope. Require both real keys, never
   // merely permit an increased count or a generic heading promotion.
   await countRows(page,prior.rows.length+2);
-  const done=await waitTerminal(page,edition),stored=await page.evaluate(readAssociationStorage,edition);
+  const done=await waitTerminal(page,edition),stored=await page.evaluate(readAssociationStorage,edition),storedRaw=await page.evaluate(readVetted,key);
   const glossary=await page.locator('#terms').inputValue();
   const contextualKey=expectedFixtureContextualKey([[title,phrase]],1,0,scope,glossary);
   const genericKey=sha(JSON.stringify(['verified-automatic-phrase-v1',scope,phrase]));
@@ -292,9 +293,17 @@ try{
   const visible=await page.locator('#results pre[data-side=translation]').textContent();
   assert.ok(visible.includes(headingTarget)&&visible.includes(zh),'both exact printed owners must show their correct current target');
   assert.ok(reopenedTerminal.historySaved&&reopenedStorage.records===1&&reopenedTerminal.state!=='readback-confirmed'&&!(reopenedTerminal.batch?.newPairs>0),'distinct reopened edition must save without claiming fresh authority');
-  assert.equal(reopenedStorage.revision,stored.revision,'existing source/context hits must not rewrite approved memory');
-  assert.deepEqual(reopenedStorage.rows,stored.rows,'repeat exact scoped context and phrase cannot create new durable rows');
-  console.log(JSON.stringify({stage:'actual-family-context-and-generic-reopen',family:title,hits:2,contextualKey,genericKey,historySaved:true,freshCredit:false}));
+  assert.deepEqual(reopenedStorage.rows,stored.rows,'repeat exact scoped context and phrase cannot create/change semantic rows');
+  const reopenedRaw=await page.evaluate(readVetted,key),nativeDelta=assertApprovedNativeOccurrenceReuse({before:storedRaw,after:reopenedRaw,priorEdition:edition,edition:reopenedEdition,expected:[{key:contextualKey,sourceSHA:sha(title),page:1,profile:scope.split(':')[0],role:'body',ordinals:[0]},{key:genericKey,sourceSHA:sha(phrase),page:1,profile:scope.split(':')[0],role:'body',ordinals:[1]}]});
+  assert.equal(reopenedStorage.revision!==stored.revision,nativeDelta.length>0,'ledger may change only for genuine new-edition owner metadata');
+  assert.ok(reopenedStorage.revision>=stored.revision);
+  // Exact same original after its first owner admission cannot rewrite even
+  // metadata, irrespective of a new extraction session or history state.
+  await translate(reopened,zh);
+  const sameEditionTerminal=await waitTerminal(page,reopenedEdition),sameEditionStorage=await page.evaluate(readAssociationStorage,reopenedEdition);
+  assert.ok(!(sameEditionTerminal.batch?.newPairs>0));assert.equal(sameEditionStorage.revision,reopenedStorage.revision,'same original/context must not create another ledger revision');
+  assert.equal(await page.evaluate(readVetted,key),reopenedRaw,'same original native owner is an exact no-op');
+  console.log(JSON.stringify({stage:'actual-family-context-and-generic-reopen',family:title,hits:2,contextualKey,genericKey,historySaved:true,freshCredit:false,newNativeOwners:nativeDelta.length,sameEditionNoWrite:true}));
  }
  // Reopen the exact 5,000 synthetic records together with every pinned
  // historical source row. 5,000 is a fixture quantity, not a product cap.

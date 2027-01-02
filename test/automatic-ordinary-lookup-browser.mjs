@@ -28,10 +28,19 @@ try{
  });
  const p=await ctx.newPage();await p.goto(origin,{timeout:60000});
  await p.locator('#file').setInputFiles({name:restricted?'confidential.docx':'ordinary.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:docx(source)});
- await p.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'&&document.querySelector('#stop').disabled,{},{timeout:30000});
- if(!restricted){await p.waitForFunction(()=>document.querySelector('#public-discovery-results').textContent.includes('Vacuum chamber calibration'),null,{timeout:10000});}
- else await p.waitForTimeout(400);
- console.log(JSON.stringify({restricted,requests}));
+ await p.waitForFunction(()=>{const stage=document.querySelector('.doc-tab')?.dataset.stage;return document.querySelector('#stop').disabled&&['ready','error','held'].includes(stage);},null,{timeout:0});
+ const snapshot=()=>p.evaluate(()=>({stage:document.querySelector('.doc-tab')?.dataset.stage,status:document.querySelector('#public-discovery-status')?.textContent??'',result:document.querySelector('#public-discovery-results')?.textContent??'',translation:document.querySelector('#results pre[data-side=translation]')?.textContent??''}));
+ const ready=await snapshot();assert.equal(ready.stage,'ready','actual document did not settle ready');
+ const admitted=/背景查詢公開資料|已找到公開來源線索|未找到可核對|部分公開資料來源暫不可用/u;
+ if(!restricted){
+  assert.ok(admitted.test(ready.status)||requests.some(u=>u.includes('query.bibliographic=vacuum+chamber+calibration'))||ready.result.includes('Vacuum chamber calibration'),'actual failed named source never dispatched: '+JSON.stringify({ready,requests}));
+  // The real provider now publishes independent lead(s) immediately; a
+  // terminal unavailable/no-results state is a deterministic failure, not
+  // a retry or an arbitrary wait bound. This fixture controls all requests.
+  await p.waitForFunction(()=>{const q=document.querySelector('#public-discovery-status')?.textContent??'',r=document.querySelector('#public-discovery-results')?.textContent??'';return r.includes('Vacuum chamber calibration')||/須核對原廠或權威來源|未找到可核對資料|未找到可核對的公開資料|來源或查詢已變更/u.test(q);},null,{timeout:0});
+  const observed=await snapshot();assert.ok(observed.result.includes('Vacuum chamber calibration'),'named source discovery completed without required independent citation: '+JSON.stringify({observed,requests}));
+ }else assert.ok(!admitted.test(ready.status),'restricted document entered automatic discovery');
+ console.log(JSON.stringify({restricted,requests,observed:await snapshot()}));
  if(restricted)assert.deepEqual(requests,[]);
  else{
   assert.equal(requests.filter(u=>u.includes('query.bibliographic=vacuum+chamber+calibration')).length,1);

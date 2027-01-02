@@ -211,3 +211,31 @@ test('automatic explicit named field permits the failed public term only, not pr
  a.unit.text=a.unit.orig=old;a.job.file.name='confidential.docx';assert.equal(prepareCurrentPublicResearch(a),null);
  assert.equal(await discovery.lookup(named),null);
 });
+
+test('ordinary failed named source publishes actual Crossref result immediately while optional unrelated provider remains pending',async()=>{
+ const {renderText,parseGlossary}=await import('../src/core.mjs'),{defaultTerms}=await import('../src/glossary.mjs');
+ const q='vacuum chamber calibration',a=input();a.job.file.name='ordinary.docx';a.job.doc.fileDigest='b'.repeat(64);a.unit.text=a.unit.orig='Technical term: '+q;a.originCurrent=()=>false;
+ a.section.units.push({text:'Password: fiction',orig:'Password: fiction'},{text:'Serial number: ZX-7781',orig:'Serial number: ZX-7781'});
+ const terms=parseGlossary(defaultTerms('fab'));a.known=terms;
+ a.failed=await renderText(a.unit.text,terms,async()=> 'unverified word sequence',{bodyPrintedRole:true,nativePageLines:a.section.units.map(u=>u.text)});assert.equal(a.failed.untranslated,true);
+ const claim=prepareCurrentPublicResearch(a);assert.ok(claim);assert.equal(claim.query,q);
+ let release;const optional=new Promise(r=>{release=r;}),sent=[],progress=[];let done=false;
+ const response=x=>new Response(JSON.stringify(x),{headers:{'content-type':'application/json'}});
+ const discovery=createPublicResearchDiscovery({fetcher:async(url,opts)=>{
+  sent.push({url,body:opts.body});const host=new URL(url).hostname;
+  if(host==='api.tavily.com'){await optional;return new Response('{}',{status:429,headers:{'content-type':'application/json'}});}
+  if(host==='api.crossref.org')return response({message:{items:[{DOI:'10.1234/design.1',title:['Vacuum chamber calibration testing']}]}});
+  return response({});
+ }});
+ const pending=discovery.lookup(claim,r=>progress.push(r)).then(r=>{done=true;return r;});
+ // Yield only to currently runnable mock provider completions, not an
+ // arbitrary duration or a real network wait.
+ try{
+  await new Promise(r=>setImmediate(r));
+  assert.equal(done,false);assert.ok(progress.some(r=>r.sources.some(x=>x.title==='Vacuum chamber calibration testing')));
+  assert.equal(discovery.records().filter(x=>x.title==='Vacuum chamber calibration testing').length,1);
+  assert.equal(sent.filter(x=>new URL(x.url).hostname==='api.crossref.org').length,1);
+  assert.ok(sent.every(x=>!JSON.stringify(x).includes('fiction')&&!JSON.stringify(x).includes('ZX-7781')&&!JSON.stringify(x).includes('ordinary.docx')));
+ }finally{release();}
+ const final=await pending;assert.equal(final.sources.length,1);assert.deepEqual(final.unavailable,['tavily']);assert.equal(done,true);
+});

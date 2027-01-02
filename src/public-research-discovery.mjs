@@ -130,15 +130,25 @@ export function createPublicResearchDiscovery({fetcher=globalThis.fetch,storage,
   const key=queryKey(source.query);
   let item=pending.get(key);
   if(!item){
-   item={query:source.query,generation,live:[source.live],controller:new AbortController()};pending.set(key,item);
-   const requests=sources.map(p=>dispatch(p,item));
+   item={query:source.query,generation,live:[source.live],listeners:[],controller:new AbortController()};pending.set(key,item);
+   const current=()=>item.generation===generation&&item.live.some(f=>f())&&!item.controller.signal.aborted;
+   const requests=sources.map(p=>dispatch(p,item).then(rows=>{
+    if(current()&&rows.length){
+     const prior=known.get(key)?.sources??[],merged=[...new Map([...prior,...rows].map(r=>[r.url,Object.freeze(r)])).values()];
+     if(merged.length!==prior.length){
+      const result=Object.freeze({sources:Object.freeze(merged),unavailable:Object.freeze([])});
+      // Independent public citation leads are durable and visible now;
+      // an unrelated optional provider must not delay this result.
+      retain(key,result);
+      for(const listener of item.listeners)try{if(listener.live())listener.callback(result);}catch{}
+     }
+    }
+    return rows;
+   }));
    item.reading=requests[1].then(rows=>{
     if(item.generation!==generation||!item.live.some(f=>f())||item.controller.signal.aborted)return [];
     const result=rows.flatMap(row=>publicReadings.has(row)?[publicReadings.get(row)]:[]);
     readingMemo.set(key,result);
-    // The current bilingual evidence must survive even if direct page work
-    // completes before the independent bibliographic provider settles.
-    if(rows.length)retain(key,Object.freeze({sources:Object.freeze([...new Map([...(known.get(key)?.sources??[]),...rows].map(r=>[r.url,Object.freeze(r)])).values()]),unavailable:Object.freeze([])}));
     return result;
    },()=>[]);
    item.done=Promise.allSettled(requests).then(results=>{
@@ -153,10 +163,14 @@ export function createPublicResearchDiscovery({fetcher=globalThis.fetch,storage,
   }else item.live.push(source.live);
   return item;
  };
- const lookup=async receipt=>{
+ const lookup=async(receipt,onProgress)=>{
   const source=claims.get(receipt);if(!source||!source.live())return null;
-  const key=queryKey(source.query);if(known.has(key)&&!pending.has(key))return known.get(key);
-  const result=await start(source).done;return source.live()?result:null;
+  const key=queryKey(source.query),prior=known.get(key);
+  if(prior&&typeof onProgress==='function')try{onProgress(prior);}catch{}
+  if(prior&&!pending.has(key))return prior;
+  const item=start(source);
+  if(typeof onProgress==='function')item.listeners.push({live:source.live,callback:onProgress});
+  const result=await item.done;return source.live()?result:null;
  };
  const lookupReading=async receipt=>{
   const source=claims.get(receipt);if(!source||!source.live()||!source.context)return [];
