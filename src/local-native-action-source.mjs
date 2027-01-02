@@ -17,7 +17,13 @@ export function captureLocalNativeActionOwner({doc,page,ordinals,source,profile,
   const owners=ordinals.map(i=>readNativeOwnedMultilineLineIndicesAndOwner(memberships.get(i),{doc,page,ordinal:i})?.owner);
   if(owners.some((r,i)=>!r||!same(r,census.rows[ordinals[i]])||r.sourceSHA!==sha(units[ordinals[i]].orig)))return null;
   const raw=owners.flatMap(o=>o.indices);if(!raw.length||new Set(raw).size!==raw.length||raw.some((i,k)=>k&&i<=raw[k-1])||census.rows.some((o,i)=>!ordinals.includes(i)&&o?.indices?.some(n=>raw.includes(n))))return null;
-  const owner=localNativeActionIdentity({schema:'local-native-approved-owner-v1',edition:doc.fileDigest,page,profile,role,ordinals,sourceSHA:sha(source),ownerSHA:sha(JSON.stringify(owners)),termsSHA});
+  // A live membership proves the exact full raw font alias, but PDF.js
+  // prefixes that alias with a new extraction/document session identifier
+  // each time the identical PDF is opened. Persist only the independently
+  // verified source anchor (includes ordered raw member indices, exact
+  // line contents and geometry, never the ephemeral font alias).
+  const anchors=ordinals.map(i=>memberships.get(i).anchorSHA);
+  const owner=localNativeActionIdentity({schema:'local-native-approved-owner-v1',edition:doc.fileDigest,page,profile,role,ordinals,sourceSHA:sha(source),ownerSHA:sha(JSON.stringify(['native-local-stable-source-owner-v1',anchors])),termsSHA});
   return owner&&memberships.size===ordinals.length&&[...memberships.values()].every(m=>m.current())?owner:null;
  }catch{return null;}
 }
