@@ -13,6 +13,8 @@ import {exactReviewedRoleReading,exactReviewedNamedHeader,exactReviewedClosedLab
 import {exactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 import {readReviewedContextualLabel,exactReviewedContextualLabel} from './reviewed-contextual-labels.mjs';
 import {bundledReviewedPairRoleProof} from './reviewed-pair-bundled.mjs';
+import {isSupersededCurrentNativeBodyTarget} from './reviewed-accepted-page-associations.mjs';
+import {boundedSourceSHA256 as sourceHash} from './bounded-source-sha.mjs';
 
 // Reproduce the deterministic reading from current live vocabulary; SHA-only
 // bundled rows never disclose or manufacture a translation. A contextual
@@ -114,12 +116,12 @@ export async function prepareContextBatchPage(index,{doc,units,current,terms,con
  if(!candidates.length)return empty;
  // One lookup per page, not one database/network request per text fragment.
  const receipts=await lookupReviewedPairs(index,token,candidates,{terms,verifyRelation:(source,targetSHA,unit,record)=>
-  reproveContextBatchRelation(source,targetSHA,terms,context,record,current),
+  isSupersededCurrentNativeBodyTarget({edition:record.edition,page:record.page,source,targetSHA})?null:reproveContextBatchRelation(source,targetSHA,terms,context,record,current),
   verifyFallbackPolicy:source=>captureReviewedFallbackGlossary(source,terms,token.profile),...(observing?{observeContext:context}:{})});
  if(!receipts||!current())throw Error('已核對句庫的來源或詞庫已更新，請重新翻譯此頁。');
  const result=new Map(),note=(receipt,kind)=>{try{if(observing)recordReviewedPairEligibility(context,receipt.unit,kind);}catch{}};
  for(const receipt of receipts){
-  if(!receipt.current()||overridden(receipt.unit)){note(receipt,'held-current-policy');continue;}
+  if(!receipt.current()||overridden(receipt.unit)||isSupersededCurrentNativeBodyTarget({edition:doc.fileDigest,page:context.sourcePage,source:receipt.unit.orig,targetSHA:sourceHash(receipt.text)})){note(receipt,'held-current-policy');continue;}
   if(receipt.state==='approved-complete'){
    // Current deterministic conflict or different authoritatively verified
    // reading still wins. A reviewed complete target never invokes inference.

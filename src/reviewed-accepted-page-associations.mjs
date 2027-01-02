@@ -82,6 +82,14 @@ export function readAcceptedPageAssociation({edition,page,kind,source}={}){
  if(list?.length!==1||!targetCurrent(list[0].p))return null;
  const {p:prior,o}=list[0],p=effectivePair(prior,o,source);if(!p)return null;return Object.freeze({sourceSHA:p.sourceSHA,targetSHA:p.targetSHA,translation:p.translation,evidenceSHA:p.semanticCorrection?.evidenceSHA??o.evidenceSHA,...(p.semanticCorrection?{semanticCorrection:true,priorTargetSHA:prior.targetSHA,priorEvidenceSHA:o.evidenceSHA}:{}),edition,page,kind,paintAuthority:false,saveAuthority:false,automaticStore:false});
 }
+// Source-bound supersession of one older independently reviewed reading.
+// Retain the historical record for audit, never offer its superseded target
+// alongside the current positive authority in this exact original scope.
+export function isSupersededCurrentNativeBodyTarget({edition,page,source,targetSHA}={}){
+ if(edition!=='817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc'||page!==3||boundedSourceSHA256(source)!=='05a88cacecc6a24e15d0127b0f9d14c6dabfe8b3373b397026e18e4eeaa127f3'||targetSHA!=='63bccceac3ce049fcf8fdb4e1f524519b1272d06e1427503f9c1c7d2a1a4e258')return false;
+ const a=readAcceptedPageAssociation({edition,page,kind:'body',source}),p=readPositiveApprovedSense(source,{edition,page,kind:'body'});
+ return a?.targetSHA==='468ff5e111c9d7ecfa663155d13be53b3881f0cc7823fdf6ac0a76f6359346bd'&&p?.scope==='exact-source-origin'&&p.targetSHA===a.targetSHA;
+}
 // Page-scoped approved whole target candidates for exact retained native
 // owner-vector reconstruction. These are only candidate target prefixes;
 // callers still rebind the complete current source SHA and approved origin.

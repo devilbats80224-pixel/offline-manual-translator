@@ -2,8 +2,8 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 import {readRetainedSearchablePage} from '../src/retained-searchable-archive.mjs';
 import {bindNativeItemOwnershipDocument,recordNativeItemOwnership} from '../src/native-item-ownership.mjs';
-import {prepareApprovedWholeNativeCorrectionMembers} from '../src/ordinary-reviewed-retained-group.mjs';
-import {readAcceptedPageAssociation} from '../src/reviewed-accepted-page-associations.mjs';
+import {compactApprovedSeparateWholeMembers,prepareApprovedWholeNativeCorrectionMembers} from '../src/ordinary-reviewed-retained-group.mjs';
+import {readAcceptedPageAssociation,isSupersededCurrentNativeBodyTarget} from '../src/reviewed-accepted-page-associations.mjs';
 import {parseGlossary,glossarySeed} from '../src/core.mjs';
 test('current exact archived whole UI/caption and damaged procedure source reuses its independently verified member vector before inference',()=>{
  for(const [id,page,groups] of [['amat-p5000-rit-teos',5,[[12,13],[18,19]]],['foamtec-18',5,[[14,15,16]]],['foamtec-20',5,[[12,13]]],['yale-kla-p7',4,[[16,17]]]]){
@@ -37,4 +37,18 @@ test('actual Stepper p5–p6 approved cross-page source keeps before any reticle
  assert.equal(prepareApprovedWholeNativeCorrectionMembers({...args,blocked:u=>u===members[0]}).has(members[1]),false);
  assert.equal(prepareApprovedWholeNativeCorrectionMembers({...args,archiveBlocked:u=>u===members[1]}).has(members[1]),false);
  members[0].orig=members[0].text='Changed preceding source';assert.equal(got.current(),false);
+});
+
+test('compact PECVD exact reviewed source member boundaries need real original ownership, not a complete prior page archive',()=>{
+ const p=packs.find(x=>x.id==='amat-p5000-arizona-pecvd'),page=3,s=structuredClone(p.nativeSkeleton[page-1]),sections=p.nativeSkeleton.map((x,i)=>i===page-1?s:structuredClone(x)),doc={fileDigest:p.rawSHA,sections,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,p.rawSHA)},lines=s.units.map(u=>u.orig),terms=parseGlossary(glossarySeed),args={doc,section:s,terms,current:()=>true},ids=[4,5];
+ const compact=compactApprovedSeparateWholeMembers(p.rawSHA,page,lines);assert.equal(compact.length,1);assert.deepEqual(compact[0].rows.map(r=>r.ordinal),ids);assert.equal(compact[0].rows.map(r=>r.target).join(''),readAcceptedPageAssociation({edition:p.rawSHA,page,kind:'body-group',source:ids.map(i=>lines[i]).join(' ')}).translation);
+ assert.deepEqual(compactApprovedSeparateWholeMembers(p.rawSHA,page,lines.map((s,i)=>i===4?s+' changed':s)),[]);assert.deepEqual(compactApprovedSeparateWholeMembers(p.rawSHA,page,[...lines,...lines]),[]);assert.deepEqual(compactApprovedSeparateWholeMembers('0'.repeat(64),page,lines),[]);
+ assert.equal(prepareApprovedWholeNativeCorrectionMembers(args).size,0);
+ const items=[],bindings=new Map();for(const i of ids)for(const b of s.units[i].boxes){bindings.set(b,[items.length]);items.push({str:b.text,dir:'ltr',transform:[b.h,0,0,b.h,b.x,b.y],width:b.w,height:b.h,hasEOL:true,fontName:b.styleRuns[0].fontName});}recordNativeItemOwnership({items},s,bindings);
+ const out=prepareApprovedWholeNativeCorrectionMembers(args);assert.equal(out.size,2);for(const i of ids){const r=out.get(s.units[i]);assert.ok(r.current());assert.equal(r.text,compact[0].rows.find(r=>r.ordinal===i).target);assert.equal(r.paintAuthority,false);assert.equal(r.saveAuthority,false);assert.equal(r.automaticStore,false);}
+ assert.equal(prepareApprovedWholeNativeCorrectionMembers({...args,archiveBlocked:u=>u===s.units[4]}).size,0);s.units[5].orig=s.units[5].text='changed';assert.equal(out.get(s.units[4]).current(),false);
+});
+test('current original PECVD owner supersedes exact prior target without globally excluding other context',()=>{
+ const p=packs.find(x=>x.id==='amat-p5000-arizona-pecvd'),source=p.nativeSkeleton[2].units[7].orig,args={edition:p.rawSHA,page:3,source,targetSHA:'63bccceac3ce049fcf8fdb4e1f524519b1272d06e1427503f9c1c7d2a1a4e258'},a=readAcceptedPageAssociation({...args,kind:'body'});
+ assert.equal(isSupersededCurrentNativeBodyTarget(args),true);for(const v of [{...args,targetSHA:a.targetSHA},{...args,edition:'0'.repeat(64)},{...args,page:2},{...args,source:source+' changed'}])assert.equal(isSupersededCurrentNativeBodyTarget(v),false);
 });

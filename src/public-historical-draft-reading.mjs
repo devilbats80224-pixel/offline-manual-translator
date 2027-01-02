@@ -4,6 +4,7 @@ import {readRetainedSourceAlignment} from './retained-reading-alignment.mjs';
 // independently reproduce the source and occurrence before model reuse.
 import catalog from './public-historical-draft-catalog.json' with {type:'json'};
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
+import {isSupersededCurrentNativeBodyTarget} from './reviewed-accepted-page-associations.mjs';
 import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
 import {readNativeSeedLegacyOwnerMap} from './native-page-text.mjs';
 import {nativeSemanticGroupCurrent} from './source-semantic-group.mjs';
@@ -47,7 +48,7 @@ export function prepareBundledHistoricalDraftPage({doc,section,terms,current,blo
    }
   }
   let valid=true;const live=()=>{try{return valid=valid&&current()===true&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units===units&&units.length===refs.length&&units.every((u,i)=>u===refs[i]&&u.orig===sources[i]&&u.text===sources[i]);}catch{return valid=false;}};
-  const quality=(source,r)=>{if(!onlyChinese(r.target)||sha(r.target)!==r.targetSHA)return null;const text=projectRequiredTerminology(source,r.target,terms,{retainHeldReading:r.sourceOnly===true});
+  const quality=(source,r)=>{if(!onlyChinese(r.target)||sha(r.target)!==r.targetSHA||isSupersededCurrentNativeBodyTarget({edition,page,source,targetSHA:r.targetSHA}))return null;const text=projectRequiredTerminology(source,r.target,terms,{retainHeldReading:r.sourceOnly===true});
    const narrow=onlyChinese(text)&&text!==source&&printedNumericInvariant(source,text).exact&&!translationIssues(source,text,maintenance).length&&admitsDomainSentence(source,text)&&acceptsApprovedEtchText(source,text)&&acceptsApprovedBrandText(source,text);
    // Individually checked, immutable exact-edition draft records may
    // remain readable despite a conservative lexical classifier; they
