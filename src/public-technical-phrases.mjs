@@ -290,6 +290,20 @@ export function bindPublicSplitClipPrimaryReadings(token,{doc,section,byUnit,blo
 export function publicTechnicalPhraseReading(token,unit){
  try{const t=tokens.get(token);if(t?.ownerPins.has(unit)&&!t.ownerPins.get(unit)())return null;return t&&live(t.state)&&t.groupsByUnit.has(unit)&&(!t.primaryUnits.has(unit)||t.primaryCurrent())&&!t.groupsByUnit.get(unit).some(t.overridden)&&(!t.ownerPins.has(unit)||t.ownerPins.get(unit)())&&live(t.state)?t.readings.get(unit)??null:null;}catch{return null;}
 }
+// A live public technical/primary source token with the SAME current
+// independently approved per-owner reading is not a competing authority.
+// Its placement/primary group remains separate; this check only permits
+// the exact current semantic roster receipt to supply the reading.
+export function sameCurrentPublicTechnicalApprovedOwner(token,unit,approved){
+ try{
+  const t=tokens.get(token),r=publicTechnicalPhraseReading(token,unit),state=t?.state;
+  if(!r||!state||r.sourceOnly!==true||r.paintAuthority!==false||r.ownerApproved!==false||!approved||
+     approved.edition!==state.edition||approved.page!==state.p||approved.kind!=='body'||approved.sourceSHA!==r.sourceSHA||approved.targetSHA!==r.targetSHA||approved.translation!==r.text||
+     state.doc.sections?.[state.p-1]!==state.section||!state.units.includes(unit)||unit.orig!==unit.text)return false;
+  const scope={edition:state.edition,page:state.p,kind:'body'},a=readAcceptedPageAssociation({...scope,source:unit.text}),positive=readPositiveApprovedSense(unit.text,scope);
+  return a?.sourceSHA===r.sourceSHA&&a.targetSHA===r.targetSHA&&a.translation===r.text&&a.evidenceSHA===approved.evidenceSHA&&positive?.scope==='exact-source-origin'&&positive.targetSHA===r.targetSHA&&publicTechnicalPhraseReading(token,unit)===r;
+ }catch{return false;}
+}
 // Current source-bound language selection, not physical placement/save
 // permission. A complete source row reaches exactly the native model action
 // even when its renderer has not yet established independent ownership.

@@ -54,3 +54,28 @@ test('current exact source-bound damaged owner is excluded from unrelated generi
   count++;
  }assert.equal(count,6);
 });
+
+test('five actual retained exact public technical source rows formerly blocked even identical approved semantics now admit the same current semantic owner; reconstructed primary sixth shares exact source/target',async()=>{
+ const {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,sameCurrentPublicTechnicalApprovedOwner}=await import('../src/public-technical-phrases.mjs');
+ const {readAcceptedPageAssociation}=await import('../src/reviewed-accepted-page-associations.mjs');
+ const {parseGlossary}=await import('../src/core.mjs'),{defaultTerms}=await import('../src/glossary.mjs');
+ const cases=[['6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7',6,7],['6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7',7,8],['74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03',4,4],['74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03',5,3],['74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03',5,4]];
+ for(const [edition,page,i] of cases){
+  const pin=pins.entries.find(x=>x.edition===edition&&x.page===page),f=fixture(pin),u=f.section.units[i];f.doc.renderComparison=()=>{};f.doc.scannedPages=[];f.terms=parseGlossary(defaultTerms('fab'));
+  const token=await preparePublicTechnicalPhrasePage(f.doc,f.section,{terms:f.terms,overridden:()=>false}),reading=publicTechnicalPhraseReading(token,u),approved=readAcceptedPageAssociation({source:u.text,edition,page,kind:'body'});assert.ok(reading&&approved);assert.equal(reading.targetSHA,approved.targetSHA);assert.equal(reading.sourceSHA,approved.sourceSHA);
+  assert.equal(prepareApprovedNativeRosterBodyReadings({...f,blocked:u=>Boolean(publicTechnicalPhraseReading(token,u))}).has(u),false,'former unconditional technical blocker');
+  const rows=prepareApprovedNativeRosterBodyReadings({...f,blocked:(v,a)=>Boolean(publicTechnicalPhraseReading(token,v))&&!sameCurrentPublicTechnicalApprovedOwner(token,v,a)});assert.equal(rows.get(u)?.targetSHA,approved.targetSHA);
+  assert.equal(sameCurrentPublicTechnicalApprovedOwner(token,u,{...approved,targetSHA:'a'.repeat(64)}),false);assert.equal(sameCurrentPublicTechnicalApprovedOwner(token,u,{...approved,edition:'b'.repeat(64)}),false);assert.equal(sameCurrentPublicTechnicalApprovedOwner(token,{...u},approved),false);
+  assert.equal(readAcceptedNativeBodyOccurrence(rows.get(u),f),null);assert.equal(rows.get(u).paintAuthority,false);assert.equal(rows.get(u).saveAuthority,false);
+ }
+ // The sixth R21 actual original owner has a currently present native
+ // reconstruction proof (live receipt in private QA), not an ordinary
+ // public-technical source row. Its retained exact primary source/target
+ // reference is the same independently current approved owner, so the
+ // shared token predicate does not exclude genuine primaryOnly readings.
+ const {default:reconstructed}=await import('../src/public-reconstructed-body-catalog.json',{with:{type:'json'}}),edition='6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7',pin=pins.entries.find(x=>x.edition===edition&&x.page===8),f=fixture(pin),u=f.section.units[18],a=readAcceptedPageAssociation({source:u.text,edition,page:8,kind:'body'}),r=reconstructed.find(x=>x.edition===edition&&x.page===8).primaryGroups.flatMap(g=>g.rows).find(r=>r.index===18);
+ assert.ok(a&&r);assert.equal(r.sourceSHA,a.sourceSHA);assert.equal(r.targetSHA,a.targetSHA);assert.equal(r.target,a.translation);
+ const code=fs.readFileSync(new URL('../src/public-technical-phrases.mjs',import.meta.url),'utf8'),app=fs.readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
+ assert.match(code,/sourceSHA:r\.sourceSHA,targetSHA:r\.targetSHA,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,primaryOnly:true/u);
+ assert.match(app,/Boolean\(publicTechnicalPhraseReading\(publicTechnical,u\)\)&&!sameCurrentPublicTechnicalApprovedOwner\(publicTechnical,u,approved\)/u);
+});

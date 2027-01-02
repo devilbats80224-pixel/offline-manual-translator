@@ -137,7 +137,7 @@ import {lateVerifiedTermPlan,retryLateVerifiedTerms} from './late-verified-term-
 import {lateVerifiedKitDraftPlan,kitCatalogueCurrentForHistory} from './late-catalogue-kit-draft.mjs';
 import {revalidateReviewedPdfPage,captureReviewedMemorySource,reviewedMemoryOverridePresent,reviewedMemoryShouldRefresh} from './reviewed-memory-revalidation.mjs';
 import {readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton,readReviewedCrossPageCurrent,publicReviewedCrossPageSourcePages,publicReviewedNativeGroupPages,publicReconstructedBodyPages,hasCurrentClosedNativeWholeRecipe} from './public-reconstructed-body-reading.mjs';
-import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,dispatchCurrentPublicTechnicalNativeAction,bindPublicSplitClipPrimaryReadings,commitPublicPrimaryBodyReadings,readPublicPrimaryBodyReading} from './public-technical-phrases.mjs';
+import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,sameCurrentPublicTechnicalApprovedOwner,dispatchCurrentPublicTechnicalNativeAction,bindPublicSplitClipPrimaryReadings,commitPublicPrimaryBodyReadings,readPublicPrimaryBodyReading} from './public-technical-phrases.mjs';
 import {hasPublicTechnicalImagePage,exactPublicTechnicalImageClaim,recoverPublicTechnicalImageLabel,publicTechnicalImageTarget,revalidatePublicTechnicalImageSection,reconcilePublicTechnicalImageAfterFresh,holdPublicTechnicalImageSection} from './public-technical-image.mjs';
 import {applyReviewedResult,applyPartialReviewedResult,readBundledDraftResult,readEarlyBundledDraft,readInstalledFragmentSourceSection,preloadCanonicalInstalledDraftFrames,retainedInstalledImageReading,retainedInstalledBodySource,readBundledFigureReadingDisposition,readVerifiedInstalledVisualArchive,hasCurrentVerifiedAdjacentArchiveImageReadings,readCurrentSourceDerivedArchiveRestorePage,readCurrentArchiveCoveredReadings,readCurrentSourceDerivedArchiveUnchangedRows,readCurrentSourceDerivedArchiveWorkspace,readCompleteCurrentArchiveWorkspaceEarly,readCurrentPartialSourceDerivedArchiveWorkspace,sameCurrentInstalledArchivePageOrigin} from './reviewed-results-pack.mjs';
 import {reviewedGraphicScope} from './source-graphic-inventory.mjs';
@@ -6980,7 +6980,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         // Existing exact native roster reading may survive a held glyph-item
         // producer. Keep physical source/placement admission independent.
         const exactRosterReadings=!syntheticPublic&&alternatePageContext?prepareApprovedNativeRosterBodyReadings({doc:coverageDoc,section:s,bytes:j.file.size,terms,context:renderContext,current:batchCurrent,
-         blocked:(u)=>batchOverridden(u)||sourceConflictFor(u.text,catalog,terms)||reviewedMemory.actions.has(u)||privateRows?.get(u)!=null||Boolean(publicTechnicalPhraseReading(publicTechnical,u))}):new Map();
+         blocked:(u,approved)=>batchOverridden(u)||sourceConflictFor(u.text,catalog,terms)||reviewedMemory.actions.has(u)||privateRows?.get(u)!=null||Boolean(publicTechnicalPhraseReading(publicTechnical,u))&&!sameCurrentPublicTechnicalApprovedOwner(publicTechnical,u,approved)}):new Map();
         for(const [unit,reading] of exactRosterReadings)if(!acceptedBodyReadings.has(unit))acceptedBodyReadings.set(unit,reading);
         // A reviewed whole correction supersedes stale individual legacy
         // fragments before they reach a provider, without granting fragment
