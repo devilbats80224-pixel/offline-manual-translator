@@ -177,7 +177,7 @@ test('actual Fo16 retained heading and completed duration source roles map curre
  }finally{await task.destroy();}
 });
 
-test('actual source-only cohort retains two exact disjoint authored rows without rendering shifted owner',{skip:!retained},async()=>{
+test('actual source-only cohort includes independently proved shifted SHOW owner with disjoint authored rows without rendering',{skip:!retained},async()=>{
  const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),{getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{extractNativePdfPageText}=await import('../src/native-page-text.mjs'),{bindNativeItemOwnershipDocument}=await import('../src/native-item-ownership.mjs'),{captureOrdinarySingleLineDraftNativeOwner}=await import('../src/ordinary-native-draft-owner.mjs'),{createAdaptivePreviewSourceSession,closeAdaptivePreviewSourceSession}=await import('../src/adaptive-preview-source-session.mjs'),{readOrdinaryCompatibleSourceRows}=await import('../src/ordinary-rendered-page-preview.mjs');
  const source=new Uint8Array(await readFile(retained)),edition=createHash('sha256').update(source).digest('hex');assert.equal(edition,'9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac');
  const open=(data,extra={})=>getDocument({data:new Uint8Array(data),disableFontFace:false,fontExtraProperties:true,verbosity:VerbosityLevel.ERRORS,...extra}),task=open(source);let session;
@@ -185,8 +185,8 @@ test('actual source-only cohort retains two exact disjoint authored rows without
  for(const ordinal of [13,16,19]){const u=section.units[ordinal],target=body.result[ordinal],context=Object.freeze({nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units,nativePageView:view,nativePageRotation:0,sourcePage:1,sourceOrdinal:ordinal,nativePageLines:section.units.map(u=>u.text),maintenanceContext:true,documentDigest:edition});u.tr=target;const owner=captureOrdinarySingleLineDraftNativeOwner({doc,section,body,ordinal,terms,context,current:()=>true});assert.ok(owner);rows.push({unit:u,ordinal,target,context,ordinaryDraftOwner:owner});}
  session=createAdaptivePreviewSourceSession({doc,source,page:1,edition,open,OPS});assert.ok(session);
  const input={doc,section,rows,terms,sourceSession:session,viewport:pg.getViewport({scale:50/33}),protectedBoxes:[],OPS,current:()=>true};
- const picked=await readOrdinaryCompatibleSourceRows(input);assert.deepEqual(picked.map(r=>r.ordinal),[16,19]);
- const residual=await readOrdinaryCompatibleSourceRows({...input,rows:[rows[0],rows[2]]});assert.deepEqual(residual.map(r=>r.ordinal),[19],'actual runtime remaining rows when duration already placed');
+ const picked=await readOrdinaryCompatibleSourceRows(input);assert.deepEqual(picked.map(r=>r.ordinal),[13,16,19],'the independently verified raised SHOW resolver admits ordinal13');
+ const residual=await readOrdinaryCompatibleSourceRows({...input,rows:[rows[0],rows[2]]});assert.deepEqual(residual.map(r=>r.ordinal),[13,19],'all disjoint exact remaining owners when duration already placed');
  const renderer=await readFile(new URL('../src/ordinary-rendered-page-preview.mjs',import.meta.url),'utf8'),gate=renderer.match(/if\(([^\n]+)\)return hold\('source-compatible-cohort'\);/u);assert.ok(gate);const held=new Function('compatible','return '+gate[1]);assert.equal(held(residual),false,'actual compatible singleton must not proceed to the strict native slot fallback');assert.equal(held([]),true);
 
  assert.deepEqual(await readOrdinaryCompatibleSourceRows({...input,rows:[{...rows[0],ordinaryDraftOwner:{}},...rows.slice(1)]}),[]);

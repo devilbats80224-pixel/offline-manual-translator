@@ -40,7 +40,12 @@ function raisedCelsiusWitness(g,section,owners){
 // historical reconstruction of the *same* source group, not another owner.
 // Require the exact document/page body-group association and the private
 // raised glyph proof below; the old target is never a fallback.
+function matchingCurrentApprovedTypedOwner(g,x){
+ try{return x.approvedCurrentGroup===true&&x.current?.()===true&&same(x.ordinals,g.ordinals)&&x.source===g.source.join(' ')&&x.sourceSHA===sha(x.source)&&x.expectedTarget===g.targetLines.join('')&&readAcceptedPageAssociation({edition:g.edition,page:g.page,kind:'body-group',source:x.source})?.targetSHA===sha(x.expectedTarget);}catch{return false;}
+}
+const currentApprovedHasLocalTypedOwner=(x,edition,page)=>localCatalogue.groups.some(g=>g.edition===edition&&g.page===page&&!g.sourceVisualCorrection&&matchingCurrentApprovedTypedOwner(g,x));
 function matchingTypedInstalledOwner(g,x){
+ if(matchingCurrentApprovedTypedOwner(g,x))return true;
  if(!g.raisedCelsius||x.exactSupplementalWhole===true||x.current?.()!==true||!same(x.ordinals,g.ordinals)||x.source!==g.source.join(' '))return false;
  const target=g.targetLines.join('');
  if(x.prior?.target===target)return true;
@@ -117,14 +122,14 @@ export function currentOrdinaryCompleteSupplementGroups({doc,section,body,terms,
   const status=captureCompactBodyUnresolved(body);if(!status)return [];
   const installed=doc.publicReconstructedBodyReadingAt?.(section.p),allInstalled=readPublicReconstructedFullRawGroups(installed,{doc,page:section.p}),out=[];
   for(const g of allInstalled){
-   if(!g.exactSupplementalWhole||!g.current())continue;
+   if(!g.exactSupplementalWhole||!g.current()||currentApprovedHasLocalTypedOwner(g,doc.fileDigest,section.p))continue;
    const ordinals=g.ordinals,units=ordinals.map(n=>section.units[n]),sources=units.map(u=>u.orig),values=ordinals.map(n=>[body.result[n],status.at(n),section.units[n].tr]);
    if(units.some(blocked)||sources.join(' ')!==g.source||!ordinals.every((n,i)=>body.lines[n]===sources[i]&&units[i].text===sources[i]&&(values[i][1]===true?typeof values[i][0]==='string'&&values[i][2]===null:values[i][0]===values[i][2])))continue;
    const prior=readCommittedExactSupplementalWhole({doc,body,ordinals}),target=projectRequiredTerminology(g.source,prior?.target??g.expectedTarget??installed.readings.find(r=>r.source===g.source&&r.sourceSHA===g.sourceSHA)?.target,terms);
    if(typeof target!=='string'||!target||!/\p{Script=Han}/u.test(target))continue;
    let valid=true;const live=()=>{try{return valid=valid&&current()===true&&status.current(ordinals)&&g.current()&&(!prior||prior.current())&&doc.sections[section.p-1]===section&&ordinals.every((n,i)=>section.units[n]===units[i]&&!blocked(units[i])&&body.lines[n]===sources[i]&&same([body.result[n],status.at(n),units[i].tr],values[i]));}catch{return valid=false;}};
    if(live())out.push(Object.freeze({ordinals,source:g.source,target,current:live}));
-  }const groups=Object.freeze([...out,...currentLocalCompleteSupplementGroups({doc,section,body,terms,current,blocked,blockedGroup,installedGroups:allInstalled})]);issuedCompleteGroupSets.set(groups,{doc,section,body});return groups;
+  }const local=currentLocalCompleteSupplementGroups({doc,section,body,terms,current,blocked,blockedGroup,installedGroups:allInstalled});const groups=Object.freeze([...out.filter(g=>!local.some(l=>same(g.ordinals,l.ordinals)&&g.source===l.source&&g.target===l.target)),...local]);issuedCompleteGroupSets.set(groups,{doc,section,body});return groups;
  }catch{return [];}
 }
 // The actual numbered assembly title is bold, step number and prose are
@@ -296,16 +301,17 @@ export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,
   // authenticated local reading can only enter when no installed source group
   // claims those same members; it never inherits an installed role or Save.
   let reading=[],committed=null,local=null,localProof=null,expected,exactTarget;
-  if(group.length===1&&group[0].approvedCurrentGroup===true){
+  const typedApproved=group.length===1&&group[0].approvedCurrentGroup===true&&(currentApprovedHasLocalTypedOwner(group[0],edition,section.p)||matchingCurrentApprovedTypedOwner(localAuthority.get(preparedReading)?.candidate??{},group[0]));
+  if(group.length===1&&group[0].approvedCurrentGroup===true&&!typedApproved){
    expected=()=>group[0].expectedTarget;committed=readCommittedExactSupplementalWhole({doc,body,ordinals:members});
    exactTarget=()=>group[0].current()&&target===expected()&&projectRequiredTerminology(whole,target,terms)===target&&(!committed||committed.target===target);
-  }else if(group.length===1&&installed&&members.length>=2){
+  }else if(group.length===1&&installed&&members.length>=2&&!typedApproved){
    reading=installed.readings.filter(r=>r.source===whole&&r.sourceSHA===sourceSHA&&r.sourceOnly===true&&r.paintAuthority===false&&r.review===true&&sha(r.target)===r.targetSHA);
    if(reading.length!==1||!members.every((n,i)=>installed.affectedRows.some(r=>r.index===n&&r.sourceSHA===sha(sources[i]))))return null;
    committed=readCommittedExactSupplementalWhole({doc,body,ordinals:members});expected=()=>committed?committed.target:group[0].expectedTarget??reading[0].target;
    exactTarget=()=>target===projectRequiredTerminology(whole,expected(),terms);
   }else{
-   if(group.length!==0)return null;
+   if(group.length!==0&&!typedApproved)return null;
    // Reuse the very same private current source/owner receipt selected by
    // the cover. A second catalogue walk must not substitute another group
    // or reconstruct the exact source from individually held fragments.
