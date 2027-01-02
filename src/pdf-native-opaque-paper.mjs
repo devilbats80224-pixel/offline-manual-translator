@@ -11,7 +11,7 @@ const geom=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isFinite)&&r[0]<r[2
 const encloses=(a,b)=>a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3];
 const hits=(a,b)=>Math.max(a[0],b[0])<Math.min(a[2],b[2])&&Math.max(a[1],b[1])<Math.min(a[3],b[3]);
 const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
-const pdf=b=>b instanceof Uint8Array&&b.length>=14&&b.length<=32*1024*1024&&[37,80,68,70,45].every((v,i)=>b[i]===v);
+const pdf=b=>b instanceof Uint8Array&&b.length>=14&&[37,80,68,70,45].every((v,i)=>b[i]===v);
 
 // Tight to the actual new painted pixels, never the broader source row.
 // White matte is provisional until every projected target pixel is independently
@@ -106,7 +106,7 @@ export async function proveOpaqueNativePatch({source,omission,profile,foreground
  if(!patch)return null;
  try{
   const intent=structuredClone(profile),key=structuredClone(omission.binding),pageNumber=key.pageNumber;
-  if(omission.status!=='isolated-review-only'||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||
+  if(omission.status!=='isolated-review-only'||!Number.isSafeInteger(pageNumber)||pageNumber<1||
      intent.pageNumber!==pageNumber||!geom(intent.receipt?.sourceRect)||!encloses(intent.receipt.sourceRect,patch.rect)||
      !Array.isArray(intent.nearby)||intent.nearby.some(b=>!geom(b.bounds)||hits(b.bounds,patch.rect))||
      await sha(original)!==key.sourceSha||await sha(omitted)!==key.draftSha)return null;

@@ -56,7 +56,7 @@ function actualCarrierUnicode(text,last){
 }
 export async function verifyMixedCarrierOccurrenceReadback(bytes,pageNumber,lines){
  try{
-  if(!(bytes instanceof Uint8Array)||bytes.length<14||bytes.length>32*1024*1024||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||!Array.isArray(lines)||lines.length<1||lines.length>12||lines.some(r=>!mixedCarrierLineReceipt(r)))return false;
+  if(!(bytes instanceof Uint8Array)||bytes.length<14||!Number.isSafeInteger(pageNumber)||pageNumber<1||!Array.isArray(lines)||lines.length<1||lines.length>12||lines.some(r=>!mixedCarrierLineReceipt(r)))return false;
   const doc=await PDFDocument.load(new Uint8Array(bytes),{updateMetadata:false,throwOnInvalidObject:true});if(pageNumber>doc.getPageCount())return false;
   const page=doc.getPage(pageNumber-1),resources=page.node.Resources(),fonts=resources.lookup(N('Font')),states=resources.lookup(N('ExtGState')),contents=page.node.get(N('Contents')),refs=contents instanceof PDFArray?contents.asArray():[contents];
   if(!(fonts instanceof PDFDict)||!(states instanceof PDFDict)||!refs.length||refs.length>32||refs.some(r=>!(r instanceof PDFRef)))return false;
@@ -165,12 +165,12 @@ export async function paintAtomicPrimaryMixedCandidate({plan,createCanvas,signal
   // direct empty /Annots array. Restore the original absent representation
   // only for that exact generated empty array; no annotation may be removed.
   if(!current()||!restoreGeneratedEmptyAtomicAnnots(page))return null;
-  const visible=await doc.save({useObjectStreams:false});if(!current()||visible.length>32*1024*1024)return null;
+  const visible=await doc.save({useObjectStreams:false});if(!current())return null;
   note('mixed-search-carrier');const carrierDoc=await PDFDocument.load(visible,{updateMetadata:false,throwOnInvalidObject:true}),carrierPage=carrierDoc.getPage(pageNumber-1),contents=carrierPage.node.get(N('Contents'));
   const refs=contents instanceof PDFArray?contents.asArray():[contents];if(!refs.length||refs.length>16||refs.some(r=>!(r instanceof PDFRef))||new Set(refs.map(String)).size!==refs.length)return null;
   const codes=[];for(const [i,line] of lines.entries()){const code=attachMixedOccurrenceCarrier(carrierDoc,carrierPage,line,i);if(!code||!current())return null;codes.push(code);}
   carrierPage.node.set(N('Contents'),carrierDoc.context.obj([...refs,carrierDoc.context.register(carrierDoc.context.flateStream(encode(codes.join(''))))]));
-  const final=await carrierDoc.save({useObjectStreams:false});if(!current()||final.length>32*1024*1024)return null;
+  const final=await carrierDoc.save({useObjectStreams:false});if(!current())return null;
   return {visible,final,lines,sourceOnly:true,paintAuthority:false,visualAccepted:false};
  }catch{return null;}
 }

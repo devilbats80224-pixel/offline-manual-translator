@@ -30,11 +30,11 @@ function rawImageLocations(tokens,images){
 }
 export async function proveDisjointNativeIccRasterSource({source,sourceSha,pageNumber,list,OPS,view,scopes,current=()=>false}={}){
  try{
-  if(!fixed(source)||source.length<1||source.length>8*1024*1024||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||!OPS||!box(view)||!Array.isArray(scopes)||!scopes.length||scopes.length>24||!scopes.every(box)||typeof current!=='function')return null;
+  if(!fixed(source)||source.length<1||!Number.isSafeInteger(pageNumber)||pageNumber<1||!OPS||!box(view)||!Array.isArray(scopes)||!scopes.length||scopes.length>24||!scopes.every(box)||typeof current!=='function')return null;
   const original=source.slice(),snap=adjacentOperatorSnapshot(list),selected=scopes.map(q=>q.slice()),pageView=view.slice();if(!snap||snap.list.fnArray.length>6000)return null;
   let valid=true;const live=()=>{try{return valid=valid&&current()===true&&ownEqual(source,original)&&same(scopes,selected)&&same(view,pageView)&&adjacentOperatorSnapshot(list)?.seal===snap.seal;}catch{return valid=false;}};
   if(!live()||await hash(original)!==sourceSha||!live())return null;
-  const d=await PDFDocument.load(original,{updateMetadata:false,throwOnInvalidObject:true});if(d.getPageCount()>24||pageNumber>d.getPageCount()||!live())return null;
+  const d=await PDFDocument.load(original,{updateMetadata:false,throwOnInvalidObject:true});if(pageNumber>d.getPageCount()||!live())return null;
   const page=d.getPage(pageNumber-1),node=page.node,resources=node.Resources(),m=page.getMediaBox(),c=page.getCropBox();
   const actualView=[Math.max(m.x,c.x),Math.max(m.y,c.y),Math.min(m.x+m.width,c.x+c.width),Math.min(m.y+m.height,c.y+c.height)];
   if(page.getRotation().angle!==0||!same(actualView,pageView)||selected.some(q=>q[0]<view[0]||q[1]<view[1]||q[2]>view[2]||q[3]>view[3]))return null;if(!(resources instanceof PDFDict)||(node.get(N('Resources'))!==resources&&(!(node.get(N('Resources')) instanceof PDFRef)||d.context.lookup(node.get(N('Resources')))!==resources))||node.has(N('Annots'))||node.has(N('Group'))||!same(keys(resources),['/ColorSpace','/ExtGState','/Font','/ProcSet','/XObject']))return null;

@@ -26,7 +26,7 @@ function classifiedGraphics(list,ops,page){
  return saves===0?{complete:true,regions}:null;
 }
 export async function attestPdfJsSplitRow({source,sourceSha,pageNumber,expectedHeading,expectedRow,open,OPS,signal}={}){
- if(signal?.aborted||!(source instanceof Uint8Array)||source.length<10||source.length>8*1024*1024||
+ if(signal?.aborted||!(source instanceof Uint8Array)||source.length<10||
     typeof sourceSha!=='string'||!/^[a-f0-9]{64}$/u.test(sourceSha)||!Number.isSafeInteger(pageNumber)||
     pageNumber<1||pageNumber>400||typeof expectedHeading!=='string'||typeof expectedRow!=='string'||
     typeof open!=='function'||!OPS||!Number.isSafeInteger(OPS.constructPath)||!Number.isSafeInteger(OPS.fill))return null;

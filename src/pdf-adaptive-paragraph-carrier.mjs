@@ -360,7 +360,6 @@ export async function prepareAdaptiveParagraphPreviewCandidate({source,sourceTok
      typeof sourceProof.target!=='string'||boundedSourceSHA256(sourceProof.target)!==sourceProof.targetSha||
      !sourceProof.baseStyle||sourceProof.baseStyle.ink!=='#000000'&&!readRecoveredAuthoredInkPolicy(sourceProof.authoredInkPolicy,sourceProof.target)||!Number.isSafeInteger(sourceProof.page)||sourceProof.page<1)return null;
   if(!sourceLease.current())return null;
-  if(lengthGet.call(originalBytes)+lengthGet.call(sourceProof.cleanPdf)>16*1024*1024)return null;
   const cleanBytes=copyReviewedFixedBytes(sourceProof.cleanPdf);
   const current=bindAdaptiveCarrierSourceCurrent({source,sourceLease,sourceProof,originalBytes,cleanBytes,signal});if(!current?.())return null;guard=current;
   // Values absent from the source proof become null in its immutable

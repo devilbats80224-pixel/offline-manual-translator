@@ -8,11 +8,11 @@ const validView=v=>Array.isArray(v)&&v.length===4&&v.every(point)&&v[0]<v[2]&&v[
 
 export function planScopedSavePages(sections,diagnostic,{allPages=false}={}){
  const reject=stage=>{if(diagnostic)diagnostic.planFailure=stage;return [];};
- if(!Array.isArray(sections)||!sections.length||sections.length>24)return reject('section-count');
+ if(!Array.isArray(sections)||!sections.length)return reject('section-count');
  const plan=[];
  for(const s of sections){
   if(![0,90,180,270].includes(s.view?.rotation)||!validView(s.view.viewBox)||!Number.isSafeInteger(s.p)||s.p<1||s.p>sections.length||
-     !Array.isArray(s.units)||s.units.length>250)return reject('section-domain');
+     !Array.isArray(s.units))return reject('section-domain');
   if(s.view.rotation!==0){if(allPages)continue;return reject('section-domain');}
   const rows=[];
   for(const [rowIndex,u] of s.units.entries()){

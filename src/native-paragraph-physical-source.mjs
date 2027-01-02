@@ -75,7 +75,7 @@ export function nativeParagraphPhysicalSourceCurrent(plan){
 export async function prepareNativeParagraphPhysicalSource({source,sourceSha,doc,group,open,OPS,signal}={}){
  let task;
  try{
-  if(signal?.aborted||!bytes(source)||source.length<1||source.length>8*1024*1024||sourceSha!==doc?.fileDigest||!(/^[a-f0-9]{64}$/u.test(sourceSha))||typeof open!=='function'||!OPS)return null;
+  if(signal?.aborted||!bytes(source)||source.length<1||sourceSha!==doc?.fileDigest||!(/^[a-f0-9]{64}$/u.test(sourceSha))||typeof open!=='function'||!OPS)return null;
   const complete=group?.role==='native-reviewed-complete-reading';
   const prior=complete?reviewedNativeCompleteGroupTarget(group,doc):null;
   const shape=paragraphShape(doc,group);if(!shape||complete&&!prior?.current())return null;
@@ -179,7 +179,7 @@ export function captureReviewedCompleteGroupTransportSource(source){
   const shape=()=>{
    if(!bytes(source)||Object.hasOwn(source,Symbol.iterator)||!resizableOf)return null;
    const buffer=bufferOf.call(source),offset=byteOffsetOf.call(source),length=byteLengthOf.call(source);
-   return Object.getPrototypeOf(buffer)===ArrayBuffer.prototype&&resizableOf.call(buffer)===false&&Number.isSafeInteger(offset)&&Number.isSafeInteger(length)&&length>=14&&length<=8*1024*1024?{buffer,offset,length}:null;
+   return Object.getPrototypeOf(buffer)===ArrayBuffer.prototype&&resizableOf.call(buffer)===false&&Number.isSafeInteger(offset)&&Number.isSafeInteger(length)&&length>=14?{buffer,offset,length}:null;
   },original=shape();if(!original)return null;
   const sealed=new Uint8Array(original.length);Uint8Array.prototype.set.call(sealed,source);
   if(![37,80,68,70,45].every((v,i)=>sealed[i]===v))return null;

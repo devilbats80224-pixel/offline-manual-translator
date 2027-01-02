@@ -10,11 +10,11 @@ import {readMixedTrailingUrlPixelFailure} from './pdf-native-mixed-url-contract.
 import {exactPublicTrailingUrlWireRows} from './public-trailing-url-host-intent.mjs';
 import {exactFo17CompactRequest,exactFo17CompactReply,fo17CompactRequestRows} from './public-fo17-compact-descriptor.mjs';
 import {dualBomScopedRequestShape,exactDualBomScopes} from './public-dual-bom-descriptor.mjs';
-import {exactTelCompositeRequest,telCompositeBytes,telCompositeProtectedNeighbor,telCompositeScopes,telCompositeWireCandidate,exactTelCompositeFit} from './public-tel-composite.mjs';
+import {exactTelCompositeRequest,telCompositeProtectedNeighbor,telCompositeScopes,telCompositeWireCandidate,exactTelCompositeFit} from './public-tel-composite.mjs';
 import {contextualSlotBinding} from './private-contextual-reviewed-batch.mjs';
 import {liveNativeReviewDeadline,matchesNativeReviewDeadline,claimNativeReviewProgress,reviewedNativeProgressStage} from './pdf-native-review-budget.mjs';
 import {readScopedNativePlan} from './pdf-native-scoped-literals.mjs';
-import {boundedNativeWorkerRequest,maxSource,hash,finite,integer,txt,box,pdf} from './pdf-native-ordinary-worker-request.mjs';
+import {boundedNativeWorkerRequest,hash,finite,integer,txt,box,pdf} from './pdf-native-ordinary-worker-request.mjs';
 export {boundedNativeWorkerRequest};
 
 const scopedNoOpStages=new Set(['disjoint-fit-source','disjoint-fit-omission-raster','disjoint-fit-measured-fence-floor','disjoint-fit-measured-fence-not-vacant','disjoint-fit-visible','disjoint-fit-carrier','disjoint-fit-pixel-proof','fo17-compact-worker','worker-request','source-page','source-layout-bind','typed-reading','source-omission','omission-source-seal','omission-source-resource','omission-source-resource-scope','omission-raw-slot-budget','omission-bounded-bom-atom-selection','omission-native-transcript','omission-native-transcript-unavailable','omission-preexisting-render-mode','omission-scope-outside-page','omission-raw-native-slot-count','omission-source-glyph-group','omission-source-neighbor-in-scope','omission-search-source-offset','omission-raw-slot-probe','omission-raw-slot-probe-unbound','omission-numeric-omission','omission-native-readback-drift','omission-native-omission-proved','omission-raster','visible-paint','visible-source-font-probe','visible-fit-floor','visible-tel-fit-scope','visible-tel-resource-closure','search-tel-resource-closure','visible-tel-member-admission','visible-tel-output-size','visible-tel-painter-exception','visible-ink-boundary','visible-ink-density','visible-encoding','search-layer','independent-reopen','native-readback','pixel-proof']);
@@ -51,11 +51,9 @@ export function readReviewedCompleteGroupTransportReply(value,{wire,nonce,versio
 }
 export const nativeWorkerProofOrigin=receipt=>workerProofOrigins.get(receipt)??null;
 export const isNativeWorkerReceipt=value=>verifiedWorkerReplies.has(value);
-const maxOutput=32*1024*1024;
 const scales=[1,1.8,2.7,4,5];
 const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),a=>a.toString(16).padStart(2,'0')).join('');
-const nativeTypedLength=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype),'length').get;
-const urlPdf=b=>b instanceof Uint8Array&&ArrayBuffer.isView(b)&&nativeTypedLength.call(b)>=14&&nativeTypedLength.call(b)<=maxSource&&[37,80,68,70,45].every((v,i)=>b[i]===v);
+const urlPdf=pdf;
 const urlDataKeys=(o,keys)=>o&&Object.getPrototypeOf(o)===Object.prototype&&Reflect.ownKeys(o).length===keys.length&&keys.every(k=>{const d=Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value');});
 const urlDense=(a,n)=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&a.length===n&&Reflect.ownKeys(a).length===n+1&&Array.from({length:n},(_,i)=>Object.getOwnPropertyDescriptor(a,String(i))).every(d=>d&&Object.hasOwn(d,'value'));
 export function boundedScopedSaveWorkerRequest({source,sourceSha,contextualOriginal,contextualEdition,trailingUrlOriginal,priorFo13Page,scopedPage,renderMode='standard',fractionalPreview=false}={},version){
@@ -122,14 +120,14 @@ export function boundedScopedSaveWorkerRequest({source,sourceSha,contextualOrigi
  }
  const composite=exactTelCompositeRequest({source,sourceSha,scopedPage,contextualOriginal,contextualEdition});
  if(composite){
-  if(renderMode!=='standard'||fractionalPreview!==false||!hash(version)||!pdf(source,telCompositeBytes)||!box(scopedPage.view))return null;
+  if(renderMode!=='standard'||fractionalPreview!==false||!hash(version)||!pdf(source)||!box(scopedPage.view))return null;
   const row=telCompositeWireCandidate(scopedPage.rows[0]);if(!row)return null;
   return {source:source.slice(),sourceSha,version,renderMode,fractionalPreview,scopedPage:{pageNumber:1,view:scopedPage.view.slice(),displayRotation:0,rows:[row]}};
  }
  if(Array.isArray(scopedPage?.rows)&&scopedPage.rows.some(r=>r?.kind==='tel-composite'||r?.kind==='fo13-two-line'||r?.kind==='fo13-page4'))return null;
- if(renderMode!=='standard'||fractionalPreview!==false||!hash(version)||!hash(sourceSha)||!pdf(source,maxSource)||
-    !integer(scopedPage?.pageNumber,1,24)||!box(scopedPage?.view)||!Array.isArray(scopedPage?.rows)||
-    !scopedPage.rows.length||scopedPage.rows.length>(scopedPage.displayRotation===undefined?4:192))return null;
+ if(renderMode!=='standard'||fractionalPreview!==false||!hash(version)||!hash(sourceSha)||!pdf(source)||
+    !integer(scopedPage?.pageNumber,1)||!box(scopedPage?.view)||!Array.isArray(scopedPage?.rows)||
+    !scopedPage.rows.length||scopedPage.displayRotation===undefined&&scopedPage.rows.length>4)return null;
  // The exact mixed-operator Fo17 pair is never a generic whole row.
  if(scopedPage.rows.some(r=>r?.kind==='fo17-compact')){
   if(contextualOriginal!==undefined||contextualEdition!==undefined||!exactFo17CompactRequest(sourceSha,scopedPage))return null;
@@ -146,12 +144,12 @@ export function boundedScopedSaveWorkerRequest({source,sourceSha,contextualOrigi
  if(display&&![0,90,180,270].includes(scopedPage.displayRotation))return null;
  if(display&&scopedPage.displayRotation!==0&&scopedPage.rows.some(r=>r.kind!=='display'))return null;
  const contextual=scopedPage.rows.some(r=>r.kind==='contextual');
- if(contextual&&(!display||scopedPage.displayRotation!==0||!hash(contextualEdition)||sourceSha!==contextualEdition&&!pdf(contextualOriginal,maxSource)||sourceSha===contextualEdition&&contextualOriginal!==undefined)||!contextual&&(contextualOriginal!==undefined||contextualEdition!==undefined))return null;
+ if(contextual&&(!display||scopedPage.displayRotation!==0||!hash(contextualEdition)||sourceSha!==contextualEdition&&!pdf(contextualOriginal)||sourceSha===contextualEdition&&contextualOriginal!==undefined)||!contextual&&(contextualOriginal!==undefined||contextualEdition!==undefined))return null;
  const rows=[];
  for(const t of scopedPage.rows){
   const contextualRow=t?.kind==='contextual',entry=contextualRow?t.contextualEntry:null,association=contextualRow?contextualSlotBinding(entry?.association,entry?.scope):null;
   if(contextualRow&&(!association||association.edition!==contextualEdition||association.page!==scopedPage.pageNumber||entry.source!==t.original||entry.translation!==t.localized||Object.keys(entry).sort().join()!=='association,scope,source,translation'))return null;
-  if(!integer(t?.rowIndex,0,249)||rows.some(r=>r.rowIndex===t.rowIndex)||
+  if(!integer(t?.rowIndex,0)||rows.some(r=>r.rowIndex===t.rowIndex)||
     (display&&['display','contextual'].includes(t.kind)? !txt(t.original,240)||!txt(t.localized,96)||t.current!==t.localized||!/[\p{Script=Han}]/u.test(t.localized):
     !readScopedNativePlan({kind:t.kind,source:t.original,localized:t.localized})||
     !readScopedNativePlan({kind:t.kind,source:t.original,localized:t.current}))||
@@ -224,7 +222,7 @@ function exactUrlWorkerReply(data,request,nonce){
  if(!urlDataKeys(data,['kind','version','nonce','bytes','sourceSha','finalSha','pageNumber','displayRotation','scopes','proofs','urlProof']))return false;
  const r=data.urlProof;
  if(!urlDataKeys(r,['edition','layoutSHA','revision','transactionCount','carrierCount','sourceOnly','hostAdmitted','paintAuthority','rows'])||data.kind!=='scoped-reviewed'||data.nonce!==nonce||data.version!==request.version||data.sourceSha!==request.sourceSha||data.pageNumber!==2||data.displayRotation!==0||
-  !hash(data.finalSha)||data.finalSha===request.sourceSha||!pdf(data.bytes,maxOutput)||r.edition!==m.edition||r.layoutSHA!==m.layoutSHA||r.revision!==m.revision||
+  !hash(data.finalSha)||data.finalSha===request.sourceSha||!pdf(data.bytes)||r.edition!==m.edition||r.layoutSHA!==m.layoutSHA||r.revision!==m.revision||
   r.transactionCount!==1||r.carrierCount!==p.rows.length||r.sourceOnly!==true||r.hostAdmitted!==false||r.paintAuthority!==false||
   data.composite!==undefined||data.fo17Compact!==undefined||data.protectedScope!==undefined||data.canonicalRows!==undefined||
   !urlDense(r.rows,p.rows.length)||!urlDense(data.scopes,p.rows.length))return false;
@@ -244,7 +242,7 @@ function fo13CleanReply(data,request){
   const c=Object.getOwnPropertyDescriptor(data,'fo13Clean');
   if(!c)return true; // existing verified page receipt is still valid; no join custody
   if(request.sourceSha!==fo13NativeEdition||request.priorFo13Page||request.scopedPage?.pageNumber!==4||request.scopedPage.rows?.length!==1||request.scopedPage.rows[0].kind!=='fo13-page4'||!Object.hasOwn(c,'value'))return false;
-  return urlDataKeys(c.value,['bytes','sha'])&&pdf(c.value.bytes,maxOutput)&&hash(c.value.sha)&&c.value.sha!==request.sourceSha&&c.value.sha!==data.finalSha;
+  return urlDataKeys(c.value,['bytes','sha'])&&pdf(c.value.bytes)&&hash(c.value.sha)&&c.value.sha!==request.sourceSha&&c.value.sha!==data.finalSha;
  }catch{return false;}
 }
 function matchReply(data,request,nonce){
@@ -252,17 +250,17 @@ function matchReply(data,request,nonce){
  if(!fo13PriorProof(data,request)||!fo13CleanReply(data,request))return false;
  if(request.scopedPage?.nativeFit){
   const p=request.scopedPage;
-  return urlDataKeys(data,['kind','version','nonce','bytes','sourceSha','finalSha','pageNumber','displayRotation','scopes','proofs','nativeFitProof'])&&data.kind==='scoped-reviewed'&&data.nonce===nonce&&data.version===request.version&&data.sourceSha===request.sourceSha&&data.pageNumber===p.pageNumber&&data.displayRotation===0&&hash(data.finalSha)&&data.finalSha!==data.sourceSha&&pdf(data.bytes,maxOutput)&&!!disjointFitWireProof(p,request.sourceSha,data.scopes,data.proofs,data.nativeFitProof);
+  return urlDataKeys(data,['kind','version','nonce','bytes','sourceSha','finalSha','pageNumber','displayRotation','scopes','proofs','nativeFitProof'])&&data.kind==='scoped-reviewed'&&data.nonce===nonce&&data.version===request.version&&data.sourceSha===request.sourceSha&&data.pageNumber===p.pageNumber&&data.displayRotation===0&&hash(data.finalSha)&&data.finalSha!==data.sourceSha&&pdf(data.bytes)&&!!disjointFitWireProof(p,request.sourceSha,data.scopes,data.proofs,data.nativeFitProof);
  }
  if(data?.nativeFitProof!==undefined)return false;
  if(request.scopedPage?.atomicPrimary){
   const p=request.scopedPage;
-  return urlDataKeys(data,['kind','version','nonce','bytes','sourceSha','finalSha','pageNumber','displayRotation','scopes','proofs','atomicPrimaryProof'])&&data.kind==='scoped-reviewed'&&data.nonce===nonce&&data.version===request.version&&data.sourceSha===request.sourceSha&&data.pageNumber===p.pageNumber&&data.displayRotation===0&&hash(data.finalSha)&&data.finalSha!==data.sourceSha&&pdf(data.bytes,maxOutput)&&!!atomicPrimaryWireProof(p,request.sourceSha,data.scopes,data.proofs,data.atomicPrimaryProof);
+  return urlDataKeys(data,['kind','version','nonce','bytes','sourceSha','finalSha','pageNumber','displayRotation','scopes','proofs','atomicPrimaryProof'])&&data.kind==='scoped-reviewed'&&data.nonce===nonce&&data.version===request.version&&data.sourceSha===request.sourceSha&&data.pageNumber===p.pageNumber&&data.displayRotation===0&&hash(data.finalSha)&&data.finalSha!==data.sourceSha&&pdf(data.bytes)&&!!atomicPrimaryWireProof(p,request.sourceSha,data.scopes,data.proofs,data.atomicPrimaryProof);
  }
  if(data?.atomicPrimaryProof!==undefined)return false;
  if(request.scopedPage?.rows?.[0]?.kind==='legacy-primary-multiline'){
   const p=request.scopedPage,r=p.rows[0],proof=legacyPrimaryMultiProof(p,request.sourceSha,data?.legacyPrimaryMultiProof);
-  return !!proof&&urlDataKeys(data,['kind','version','nonce','bytes','sourceSha','finalSha','pageNumber','displayRotation','scopes','proofs','legacyPrimaryMultiProof'])&&data.kind==='scoped-reviewed'&&data.nonce===nonce&&data.version===request.version&&data.sourceSha===request.sourceSha&&data.pageNumber===p.pageNumber&&data.displayRotation===0&&hash(data.finalSha)&&data.finalSha!==data.sourceSha&&pdf(data.bytes,maxOutput)&&JSON.stringify(data.scopes)===JSON.stringify(r.boxes.map(b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88]))&&JSON.stringify(data.proofs)===JSON.stringify(proof.scales.map(q=>({scale:q.scale,removed:q.counts.map(c=>c.removed),written:q.counts.map(c=>c.written),finalDelta:q.counts.map(c=>c.changed)})));
+  return !!proof&&urlDataKeys(data,['kind','version','nonce','bytes','sourceSha','finalSha','pageNumber','displayRotation','scopes','proofs','legacyPrimaryMultiProof'])&&data.kind==='scoped-reviewed'&&data.nonce===nonce&&data.version===request.version&&data.sourceSha===request.sourceSha&&data.pageNumber===p.pageNumber&&data.displayRotation===0&&hash(data.finalSha)&&data.finalSha!==data.sourceSha&&pdf(data.bytes)&&JSON.stringify(data.scopes)===JSON.stringify(r.boxes.map(b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88]))&&JSON.stringify(data.proofs)===JSON.stringify(proof.scales.map(q=>({scale:q.scale,removed:q.counts.map(c=>c.removed),written:q.counts.map(c=>c.written),finalDelta:q.counts.map(c=>c.changed)})));
  }
  if(data?.legacyPrimaryMultiProof!==undefined)return false;
  const primarySingle=request.scopedPage?.rows?.[0]?.kind==='legacy-primary-single';
@@ -281,14 +279,14 @@ function matchReply(data,request,nonce){
   if(composite&&(!dense(data?.scopes,6)||!dense(data?.protectedScope,4)||!dense(data?.proofs,2)||data.proofs.some(q=>!['removed','written','finalDelta'].every(k=>dense(q?.[k],6)))))return false;
   return data?.kind==='scoped-reviewed'&&data.nonce===nonce&&data.version===request.version&&
    data.sourceSha===request.sourceSha&&data.pageNumber===p.pageNumber&&data.displayRotation===p.displayRotation&&hash(data.finalSha)&&
-   data.finalSha!==data.sourceSha&&pdf(data.bytes,maxOutput)&&Array.isArray(data.scopes)&&data.scopes.length===scopeCount&&data.composite=== (composite?true:undefined)&&
+   data.finalSha!==data.sourceSha&&pdf(data.bytes)&&Array.isArray(data.scopes)&&data.scopes.length===scopeCount&&data.composite=== (composite?true:undefined)&&
    (composite?box(data.protectedScope)&&data.protectedScope.every((v,i)=>v===telCompositeProtectedNeighbor[i]):data.protectedScope===undefined)&&
    data.scopes.every((s,i)=>box(s)&&s[0]>=x&&s[1]>=y&&s[2]<=X&&s[3]<=Y&&(!composite||s.every((n,j)=>n===telCompositeScopes[i][j])))&&(!p.rows.some(r=>r.kind==='public-bom')||exactDualBomScopes(data.scopes))&&Array.isArray(data.proofs)&&
    data.proofs.length===2&&data.proofs.every((q,i)=>q?.scale===[1,1.5][i]&&
      ['removed','written','finalDelta'].every(key=>Array.isArray(q[key])&&q[key].length===scopeCount&&q[key].every(n=>integer(n,20,2_000_000))));
  }
  return data?.kind==='reviewed'&&data.nonce===nonce&&data.version===request.version&&data.sourceSha===request.sourceSha&&
-  data.pageNumber===request.plan.pageNumber&&data.renderMode===request.renderMode&&hash(data.finalSha)&&data.finalSha!==data.sourceSha&&pdf(data.bytes,maxOutput)&&
+  data.pageNumber===request.plan.pageNumber&&data.renderMode===request.renderMode&&hash(data.finalSha)&&data.finalSha!==data.sourceSha&&pdf(data.bytes)&&
   Array.isArray(data.proofs)&&data.proofs.length===scales.length&&
   data.proofs.every((p,i)=>p?.scale===scales[i]&&integer(p.changed,1,13_000_000));
 }

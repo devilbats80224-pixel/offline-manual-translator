@@ -4,7 +4,7 @@ import {captureNativeTransitiveScale,bindExactTransitiveLayer,exactTransitivePro
 // normal PDF renderer, not byte claims or producer-provided pixel buffers.
 import {ownershipScales as scales,ownerOwnershipScales,childOwnershipScales} from './pdf-native-ownership-parallel.mjs';
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
-const isPdf=b=>b instanceof Uint8Array&&b.length>=14&&b.length<=32*1024*1024&&[37,80,68,70,45].every((v,i)=>b[i]===v);
+const isPdf=b=>b instanceof Uint8Array&&b.length>=14&&[37,80,68,70,45].every((v,i)=>b[i]===v);
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const box=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isFinite)&&r[0]<r[2]&&r[1]<r[3];
 const encloses=(a,b)=>a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3];

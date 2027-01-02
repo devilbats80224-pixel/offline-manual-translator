@@ -29,7 +29,7 @@ export function trailingUrlNativeReadback(plan,before,after){
 // point allocates a sealed copy, not after handing off to its helper.
 const typedLength=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype),'length').get;
 const admitted=({source,sourceSha,pageNumber,original,target,open,OPS,signal})=>
- source instanceof Uint8Array&&ArrayBuffer.isView(source)&&typedLength.call(source)<=8*1024*1024&&typeof sourceSha==='string'&&/^[a-f0-9]{64}$/u.test(sourceSha)&&
+ source instanceof Uint8Array&&ArrayBuffer.isView(source)&&typeof sourceSha==='string'&&/^[a-f0-9]{64}$/u.test(sourceSha)&&
  Number.isSafeInteger(pageNumber)&&pageNumber>=1&&pageNumber<=24&&typeof original==='string'&&typeof target==='string'&&typeof open==='function'&&!!OPS&&!signal?.aborted;
 function sealInput(args){
  if(!admitted(args))return null;
@@ -48,7 +48,7 @@ export async function readTrailingUrlNativeSourcePlan({source,sourceSha,pageNumb
  if(await hash(sealed)!==sourceSha||!live())return null;
  let task,plan,before,view,pageCount;
  try{
-  task=open(sealed.slice());const doc=await task.promise;if(!live()||doc.numPages>24)return null;pageCount=doc.numPages;
+  task=open(sealed.slice());const doc=await task.promise;if(!live())return null;pageCount=doc.numPages;
   const page=await doc.getPage(pageNumber);if(!live()||page.rotate!==0)return null;view=Array.from(page.view);
   const items=(await page.getTextContent()).items;if(!live())return null;
   const list=await page.getOperatorList();if(!live())return null;

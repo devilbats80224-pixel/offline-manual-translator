@@ -6,7 +6,7 @@ const N=PDFName.of;
 const isHash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
 const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),a=>a.toString(16).padStart(2,'0')).join('');
 const contents=node=>{const v=node.get(N('Contents'));return v instanceof PDFArray?v.asArray():[v];};
-const isPdf=b=>b instanceof Uint8Array&&b.length>=14&&b.length<=32*1024*1024&&
+const isPdf=b=>b instanceof Uint8Array&&b.length>=14&&
  [37,80,68,70,45].every((v,i)=>b[i]===v);
 const open=b=>PDFDocument.load(b,{updateMetadata:false,throwOnInvalidObject:true});
 

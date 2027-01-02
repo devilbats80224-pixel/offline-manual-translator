@@ -33,7 +33,7 @@ function opaqueNormalState(v){
 }
 async function closure(document,pageNumber,projected){
  try{
-  if(!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||document.getPageCount()>24)return null;
+  if(!Number.isSafeInteger(pageNumber)||pageNumber<1)return null;
   const r=projected??document.getPage(pageNumber-1).node.Resources();
   if(!(r instanceof PDFDict)||!equal(keys(r),['/ExtGState','/Font','/ProcSet','/XObject']))return null;
   const objects=r.lookup(N('XObject')),states=r.lookup(N('ExtGState')),fonts=r.lookup(N('Font'));

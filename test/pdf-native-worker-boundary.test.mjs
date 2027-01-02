@@ -14,7 +14,7 @@ const input={source:bytes,sourceSha:sha(bytes),plan:{pageNumber:1,pageCount:2,so
  placement:{x:20,y:50,size:10},segments:[{text:before,role:'body'},{text:'HT1234',role:'markedSku'},{text:after,role:'body'}]},allPageUnits:[{text,boxes:[box,{...box,text:'UltraSOLV sponge',y:39}]}]};
 const out=new TextEncoder().encode('%PDF-1.7\nordinary staged fixture');
 const fakeChannel=()=>({port1:{close(){this.closed=true;},start(){}},port2:{close(){this.closed=true;}}});
-test('snapshot strips nonprotocol fields and rejects oversized, wrong candidate or other coordinates',()=>{
+test('snapshot strips nonprotocol fields and rejects malformed PDF, wrong candidate or other coordinates',()=>{
  const proposed={...input,plan:{...input.plan,userSecret:'never transfer'},userSecret:'no'};
  const first=boundedNativeWorkerRequest(proposed,version);
  assert.ok(first);
@@ -332,7 +332,7 @@ test('display-worker request admits all exact row slots through existing native 
  const make=(n,rotation=0)=>({source:bytes,sourceSha:sha(bytes),scopedPage:{pageNumber:1,displayRotation:rotation,view:[0,0,440,720],rows:rows.slice(0,n)}});
  assert.equal(boundedScopedSaveWorkerRequest(make(33),version).scopedPage.rows.length,33);
  assert.equal(boundedScopedSaveWorkerRequest(make(192,90),version).scopedPage.rows.length,192);
- assert.equal(boundedScopedSaveWorkerRequest(make(193),version),null);
+ assert.equal(boundedScopedSaveWorkerRequest(make(193),version).scopedPage.rows.length,193);
  const typed={kind:'caption',rowIndex:194,original:'Fig 6: Dampened 280 grit diamond ScrubPAD',localized:rows[5].localized,current:rows[5].localized,boxes:[{x:20,y:80,w:250,h:10}]};
  const mixed=make(1);mixed.scopedPage.rows.push(typed);
  assert.ok(boundedScopedSaveWorkerRequest(mixed,version));
@@ -547,4 +547,22 @@ test('a valid version-bound native worker is dispatched at the actual expanded b
   const missing=useNativePdfWorker({version,available:()=>true,deadline:1000,readBundle:()=>wrong,spawn(){throw Error('missing/non-string must never spawn');}});
   assert.equal(await missing(input),null);
  }
+});
+
+test('same exact worker recipe admits real large multipage source, not an arbitrary byte/page/row ceiling',async()=>{
+ const {PDFDocument}=await import('pdf-lib');
+ const {boundedScopedSaveWorkerRequest}=await import('../src/pdf-native-worker-boundary.mjs');
+ const d=await PDFDocument.create();for(let i=0;i<25;i++)d.addPage([440,720]);
+ const pdf=await d.save();const source=new Uint8Array(pdf.length+8*1024*1024);
+ source.set(pdf);source.fill(32,pdf.length);
+ // Whitespace trailing the actual PDF is valid source bytes; parse the exact same allocation.
+ assert.equal((await PDFDocument.load(source)).getPageCount(),25);
+ const request=boundedNativeWorkerRequest({...input,source,sourceSha:sha(source),plan:{...input.plan,pageNumber:25,pageCount:25}},version);
+ assert.ok(request);assert.equal(request.source.length,source.length);assert.equal(request.plan.pageNumber,25);
+ assert.equal(boundedNativeWorkerRequest({...input,source,plan:{...input.plan,pageNumber:26,pageCount:25}},version),null);
+ const rows=Array.from({length:260},(_,i)=>({kind:'display',rowIndex:i,original:'Source '+i,localized:'來源 '+i,current:'來源 '+i,boxes:[{x:20,y:50+i,w:300,h:11}]}));
+ const r={source,sourceSha:sha(source),scopedPage:{pageNumber:25,view:[0,0,440,720],displayRotation:0,rows}};
+ assert.equal(boundedScopedSaveWorkerRequest(r,version)?.scopedPage.rows.length,260);
+ const duplicate={...r,scopedPage:{...r.scopedPage,rows:[...rows,rows[0]]}};
+ assert.equal(boundedScopedSaveWorkerRequest(duplicate,version),null);
 });

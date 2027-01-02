@@ -8,7 +8,7 @@ async function read(open,source,pageNumber,createCanvas,scales,signal){
  let loading;
  try{
   loading=open(new Uint8Array(source));const doc=await loading.promise,page=await doc.getPage(pageNumber);
-  if(signal?.aborted||doc.numPages>24||page.rotate)return null;
+  if(signal?.aborted||page.rotate)return null;
   const items=(await page.getTextContent()).items.filter(r=>typeof r.str==='string'&&flat(r.str)).map(r=>[r.str,r.transform,r.width,r.height]);
   const renders=[];
   for(const scale of scales){

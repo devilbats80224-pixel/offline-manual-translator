@@ -9,7 +9,7 @@ const branded=new WeakMap();
 const scales=[1,1.8,2.7,4,5];
 const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
 const isHash=v=>/^[a-f0-9]{64}$/u.test(v??'');
-const isPdf=v=>v instanceof Uint8Array&&v.length>=14&&v.length<=32*1024*1024&&[37,80,68,70,45].every((x,i)=>v[i]===x);
+const isPdf=v=>v instanceof Uint8Array&&v.length>=14&&[37,80,68,70,45].every((x,i)=>v[i]===x);
 const same=(wanted,out)=>out&&Object.keys(wanted).every(k=>wanted[k]===out[k]);
 const box=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[0]<b[2]&&b[1]<b[3];
 const encloses=(a,b)=>box(b)&&a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3];

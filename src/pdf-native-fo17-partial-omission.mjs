@@ -158,7 +158,7 @@ function notAborted(signal){
 export async function prepareFo17PartialNativeOmission({source,sourceSha,pageNumber=1,open,OPS,signal,spans=contracts.map(c=>({show:c.show,ordinal:c.ordinal,offset:c.offset,length:c.length,keep:c.keep}))}={}){
  try{
   const admitted=snapshotSpans(spans);
-  if(!admitted||!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||!source.length||source.length>8*1024*1024||sourceSha!==edition||pageNumber!==1||typeof open!=='function'||!OPS||!notAborted(signal))return null;
+  if(!admitted||!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||!source.length||sourceSha!==edition||pageNumber!==1||typeof open!=='function'||!OPS||!notAborted(signal))return null;
   const sealed=source.slice();
   const current=()=>{if(!spansCurrent(spans,admitted)||!notAborted(signal)||source.length!==sealed.length)return false;for(let i=0;i<sealed.length;i++)if(source[i]!==sealed[i])return false;return true;};
   const checked=async thunk=>{if(!current())throw Error('source fence');const v=await thunk();if(!current())throw Error('source fence');return v;};

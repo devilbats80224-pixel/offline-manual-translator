@@ -60,7 +60,7 @@ export function legacyPrimarySingleHostIntent({edition,section,groups,readGroups
 const targets=new WeakMap();
 export async function verifyLegacyPrimarySingleWorker({source,sourceSha,request,open,OPS,signal}={}){
  const wire=legacyPrimarySingleWire(sourceSha,request);
- if(!wire||!(source instanceof Uint8Array)||source.length>8*1024*1024||typeof open!=='function'||!OPS||signal?.aborted)return null;
+ if(!wire||!(source instanceof Uint8Array)||typeof open!=='function'||!OPS||signal?.aborted)return null;
  let task;
  try{
   const bytes=source.slice(),digest=await crypto.subtle.digest('SHA-256',bytes);

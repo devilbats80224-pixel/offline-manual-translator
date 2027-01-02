@@ -25,11 +25,11 @@ export async function prepareReviewedSingletonWorkerSource({source,sourceSha,sco
  try{
   stage('wire');
   const wire=reviewedSingletonWireRequest(sourceSha,scopedPage);
-  if(!wire||!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||source.length<14||source.length>8*1024*1024||typeof open!=='function'||!OPS||signal?.aborted||await hash(source)!==sourceSha)return null;
+  if(!wire||!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||source.length<14||typeof open!=='function'||!OPS||signal?.aborted||await hash(source)!==sourceSha)return null;
   const sealed=source.slice();let valid=true;const live=()=>{try{return valid=valid&&!signal?.aborted&&source.length===sealed.length&&(fastExactPhysicalSourceBytesEqual(source,sealed)??Uint8Array.prototype.every.call(sealed,(v,i)=>source[i]===v));}catch{return valid=false;}};
   if(!live())return null;
   task=open(sealed.slice());const pdf=await task.promise;
-  if(pdf.numPages>24||pdf.numPages<wire.pageNumber||!live())return null;
+  if(pdf.numPages<wire.pageNumber||!live())return null;
   stage('native');const sections=[],scannedPages=[],p=wire.pageNumber;let selectedRaw;
   for(let i=1;i<=pdf.numPages;i++){
    const page=await pdf.getPage(i),raw=await page.getTextContent(),{section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p:i,OPS});if(!live())return null;if(!raw.items.some(x=>x.str?.trim()))scannedPages.push(i);
@@ -76,7 +76,7 @@ function fixedReviewedGroupSourceShape(value){
  try{
   if(!(value instanceof Uint8Array)||Object.getPrototypeOf(value)!==Uint8Array.prototype||!ArrayBuffer.isView(value)||['length','byteLength','byteOffset','buffer','slice','constructor'].some(k=>Object.hasOwn(value,k)))return null;
   const length=groupLength.call(value),byteLength=groupByteLength.call(value),buffer=groupBuffer.call(value),offset=groupOffset.call(value);
-  if(!(buffer instanceof ArrayBuffer)||Object.getPrototypeOf(buffer)!==ArrayBuffer.prototype||groupResizable?.call(buffer)!==false||length!==byteLength||length<14||length>8*1024*1024||!Number.isSafeInteger(offset))return null;
+  if(!(buffer instanceof ArrayBuffer)||Object.getPrototypeOf(buffer)!==ArrayBuffer.prototype||groupResizable?.call(buffer)!==false||length!==byteLength||length<14||!Number.isSafeInteger(offset))return null;
   return {length,buffer,offset};
  }catch{return null;}
 }
@@ -98,7 +98,7 @@ export async function prepareReviewedCompleteGroupWorkerSource({source,wire:requ
   }catch{return valid=false;}};
   stage('wire');if(!live()||await hash(sealed)!==wire.edition||!live())return null;
   task=open(sealed.slice());const pdf=await task.promise,p=wire.page;
-  if(pdf.numPages>24||pdf.numPages<p||!live())return null;
+  if(pdf.numPages<p||!live())return null;
   stage('native');const sections=[],scannedPages=[];let selectedRaw;
   for(let i=1;i<=pdf.numPages;i++){
    const page=await pdf.getPage(i),raw=await page.getTextContent(),{section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p:i,OPS});if(!live())return null;

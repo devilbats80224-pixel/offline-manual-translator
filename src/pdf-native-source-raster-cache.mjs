@@ -10,7 +10,7 @@ const same=(a,b)=>a?.length===b?.length&&a.every((v,i)=>v===b[i]);
 // PDF.js/canvas adapters. Cache original baseline pixels only. The independently
 // reopened outputs are never cached or substituted by a matching signature.
 export function createNativeSourceRasterCache({sourceSha,pageNumber,open,createCanvas,signal,limit}={}){
- if(!validHash(sourceSha)||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||
+ if(!validHash(sourceSha)||!Number.isSafeInteger(pageNumber)||pageNumber<1||
     typeof open!=='function'||typeof createCanvas!=='function'||signal?.aborted)return null;
  const backing=createNativeStripeBudget(limit);
  if(!backing)return null;

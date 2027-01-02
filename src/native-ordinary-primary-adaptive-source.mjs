@@ -89,7 +89,7 @@ export async function prepareOrdinaryPrimaryAdaptiveSource({doc,section,ordinal,
  let task,validLease=true,stageCurrent=()=>true;const stage=s=>{try{if(!stageCurrent())return validLease=false;try{onStage?.(s);}catch{}return validLease=stageCurrent()===true;}catch{return validLease=false;}};
  const hold=s=>{stage(s);return null;};
  try{
-  const byteLease=captureOrdinaryAdaptiveSourceBytes(source),sealed=byteLease?.read();if(!sealed||sealed.length<14||sealed.length>8*1024*1024)return null;stageCurrent=()=>byteLease.current();
+  const byteLease=captureOrdinaryAdaptiveSourceBytes(source),sealed=byteLease?.read();if(!sealed||sealed.length<14)return null;stageCurrent=()=>byteLease.current();
   if(typeof current!=='function'||current()!==true||!byteLease.current()||typeof open!=='function'||!OPS||!Number.isSafeInteger(ordinal)||doc?.sections?.[section?.p-1]!==section||section.view.rotation!==0||!byteLease.current())return null;
   const edition=doc.fileDigest,page=section.p,u=section.units[ordinal];if(!byteLease.current())return null;
   const mark=readPublicPrimaryBodyReading(u);if(!byteLease.current())return null;
@@ -136,7 +136,7 @@ export async function prepareReviewedCompletePairAdaptiveSource({doc,section,ord
  let validLease=true,stageCurrent=()=>true;
  const stage=s=>{try{if(!stageCurrent())return validLease=false;try{onStage?.(s);}catch{}return validLease=stageCurrent()===true;}catch{return validLease=false;}},hold=s=>{stage(s);return null;};
  try{
-  const bytes=captureOrdinaryAdaptiveSourceBytes(source),sealed=bytes?.read();if(!sealed||sealed.length<14||sealed.length>8*1024*1024)return null;stageCurrent=()=>bytes.current();
+  const bytes=captureOrdinaryAdaptiveSourceBytes(source),sealed=bytes?.read();if(!sealed||sealed.length<14)return null;stageCurrent=()=>bytes.current();
   if(typeof current!=='function'||current()!==true||!bytes.current()||typeof open!=='function'||!OPS||!Number.isSafeInteger(ordinal)||doc?.sections?.[section?.p-1]!==section||section.view.rotation!==0)return null;
   const edition=doc.fileDigest,page=section.p,u=section.units[ordinal],target=u?.tr;
   if(!u||typeof target!=='string'||target!==committedTarget||u.orig!==u.text||u.boxes.length<2||u.boxes.length>20||u.boxes.some(b=>b.noOverlay)||!matchesBundledApprovedCompleteNativeProse({edition,page,ordinal,source:u.orig,target})||readPublicPrimaryBodyReading(u))return null;
@@ -165,7 +165,7 @@ export async function prepareOrdinaryDraftNativeParagraphAdaptiveSource({doc,sec
  const stage=s=>{try{if(!stageCurrent())return validLease=false;try{onStage?.(s);}catch{}return validLease=stageCurrent()===true;}catch{return validLease=false;}},hold=s=>{stage(s);return null;};
  try{
   const bytes=captureOrdinaryAdaptiveSourceBytes(source),sealed=bytes?.read(),page=section?.p,edition=doc?.fileDigest,u=section?.units?.[ordinal];
-  if(!sealed||sealed.length<14||sealed.length>8*1024*1024||!u||doc?.sections?.[page-1]!==section||section.view.rotation!==0||typeof open!=='function'||typeof current!=='function'||!OPS)return null;
+  if(!sealed||sealed.length<14||!u||doc?.sections?.[page-1]!==section||section.view.rotation!==0||typeof open!=='function'||typeof current!=='function'||!OPS)return null;
   const args={doc,section,ordinal,target:committedTarget,terms,context},policy=readOrdinaryDraftNativeOwner(ordinaryDraftOwner,args);
   if(!policy||policy.unit!==u||policy.page!==page||policy.target!==u.tr||policy.source!==u.orig||u.text!==u.orig||policy.previewOnly!==true||policy.paintAuthority!==false||policy.semanticApproved!==false||policy.saveVerified!==false||readPublicPrimaryBodyReading(u))return null;
   const membership=policy.membership,checked=readNativeOwnedMultilineLineIndicesAndOwner(membership,{doc,page,ordinal}),owner=checked?.owner,sourceBoxes=u.boxes.slice(),sourceScopes=sourceBoxes.map(box),view=section.view,nativeLines=section.units.map(q=>q.text),sourceText=policy.source,target=policy.target;
@@ -188,7 +188,7 @@ export async function prepareRecoveredRunInAdaptiveSource({doc,section,ordinal,s
  let leaseValid=true,stageCurrent=()=>true;const stage=s=>{try{if(!stageCurrent())return leaseValid=false;try{onStage?.(s);}catch{}return leaseValid=stageCurrent()===true;}catch{return leaseValid=false;}},hold=s=>{stage(s);return null;};
  try{
   const byteLease=captureOrdinaryAdaptiveSourceBytes(source),sealed=byteLease?.read(),page=section?.p,edition=doc?.fileDigest,u=section?.units?.[ordinal];
-  if(!sealed||sealed.length<14||sealed.length>8*1024*1024||!u||doc.sections?.[page-1]!==section||section.view.rotation!==0||typeof open!=='function'||typeof current!=='function'||Object.getPrototypeOf(terms)!==Map.prototype||!OPS)return null;
+  if(!sealed||sealed.length<14||!u||doc.sections?.[page-1]!==section||section.view.rotation!==0||typeof open!=='function'||typeof current!=='function'||Object.getPrototypeOf(terms)!==Map.prototype||!OPS)return null;
   const physical=readNativeRunInCelsiusPhysicalGroup(section,ordinal);
   if(!physical?.current()||physical.ordinal!==ordinal)return null;
   const members=physical.members,units=members.map(i=>section.units[i]),targets=units.map(q=>q.tr),sourceText=physical.source,target=targets.join(' ');
@@ -405,7 +405,7 @@ export async function prepareReviewedNativeParagraphAdaptiveSource({token,doc,se
  let valid=true;let stageCurrent=()=>false;
  const stage=s=>{try{if(!stageCurrent())return valid=false;try{onStage?.(s);}catch{}return valid=stageCurrent()===true;}catch{return valid=false;}},hold=s=>{stage(s);return null;};
  try{
-  const bytes=captureOrdinaryAdaptiveSourceBytes(source),sealed=bytes?.read();if(!sealed||sealed.length<14||sealed.length>8*1024*1024||typeof current!=='function'||typeof open!=='function'||!OPS)return null;
+  const bytes=captureOrdinaryAdaptiveSourceBytes(source),sealed=bytes?.read();if(!sealed||sealed.length<14||typeof current!=='function'||typeof open!=='function'||!OPS)return null;
   stageCurrent=()=>bytes.current();if(!bytes.current()||current()!==true||!bytes.current())return null;
   const ownerPlan=readReviewedNativeParagraphAdaptiveOwner(token,doc);if(!ownerPlan||!bytes.current()||ownerPlan.page!==section?.p||doc.sections[section.p-1]!==section||section.view.rotation!==0)return hold('adaptive-group-source-owner-held');
   const edition=doc.fileDigest,page=section.p,units=section.units,unitRefs=units.slice(),view=section.view,selectedRows=[];
@@ -418,7 +418,7 @@ export async function prepareReviewedNativeParagraphAdaptiveSource({token,doc,se
    selectedRows.push({ordinal,u,owner,membership,sourceBoxes,stamp:JSON.stringify(owner),source:u.orig});
   }
   const sourceScopes=selectedRows.flatMap(r=>r.sourceBoxes.map(box)),sourceIndices=selectedRows.flatMap(r=>r.owner.indices);
-  if(sourceScopes.length<2||sourceScopes.length>24||!sourceScopes.every(q=>validBoxInPage(q,view.viewBox))||sourceScopes.some((q,i)=>sourceScopes.some((v,j)=>j!==i&&overlap(q,v)))||sourceIndices.some((n,i)=>!Number.isSafeInteger(n)||n<0||i&&n<=sourceIndices[i-1])||selectedRows.map(r=>r.source).join(' ')!==ownerPlan.source)return hold('adaptive-group-source-union-held');
+  if(sourceScopes.length<2||!sourceScopes.every(q=>validBoxInPage(q,view.viewBox))||sourceScopes.some((q,i)=>sourceScopes.some((v,j)=>j!==i&&overlap(q,v)))||sourceIndices.some((n,i)=>!Number.isSafeInteger(n)||n<0||i&&n<=sourceIndices[i-1])||selectedRows.map(r=>r.source).join(' ')!==ownerPlan.source)return hold('adaptive-group-source-union-held');
   const stamp=JSON.stringify([view.viewBox,sourceScopes,ownerPlan.role,ownerPlan.ordinals,ownerPlan.sourceSHA,ownerPlan.targetSHA]);
   const structural=()=>{try{
    const rows=nativeItemOwnershipForDocument(doc,page)?.rows;

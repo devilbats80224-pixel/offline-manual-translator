@@ -146,7 +146,7 @@ test('explicit Save reports the first bounded native admission reason even at ze
  assert.deepEqual(rejected,{approved:0,matched:0,planFailure:'section-domain'});
  const layoutSource=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
  assert.match(layoutSource,/legacy\?'legacy-selected':'layout-admission'/u);
- assert.match(layoutSource,/typeof nativeReplacementProducer!=='function'\?'no-producer':documentBuffer\.byteLength>8\*1024\*1024\?'source-size'/u);
+ assert.match(layoutSource,/typeof nativeReplacementProducer!=='function'\?'no-producer':null/u);
  const oldWindow=globalThis.window,oldDocument=globalThis.document;
  globalThis.window={requestAnimationFrame:f=>setTimeout(f,0),cancelAnimationFrame:id=>clearTimeout(id),
   document:{createElement(tag){assert.equal(tag,'canvas');return createCanvas(1,1);}}};

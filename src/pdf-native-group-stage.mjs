@@ -6,7 +6,7 @@ import {reopenPdfInkPlanes,provePdfInkScalePartition,releasePreparedNativeRefere
 
 import {ownershipScales as scales,isNativeOwnershipChild,canPartitionOwnership,mergeNativeOwnershipProofs} from './pdf-native-ownership-parallel.mjs';
 const sig=x=>/^[a-f0-9]{64}$/u.test(x??'');
-const bytes=x=>x instanceof Uint8Array&&x.length>=14&&x.length<=32*1024*1024;
+const bytes=x=>x instanceof Uint8Array&&x.length>=14;
 const pdf=x=>bytes(x)&&[37,80,68,70,45].every((v,i)=>x[i]===v);
 const digest=async data=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),v=>v.toString(16).padStart(2,'0')).join('');
 const retainedReferences=new WeakMap(),referenceDisposals=new WeakMap();

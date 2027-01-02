@@ -66,7 +66,7 @@ async function observe({bytes,pageNumber,open,createCanvas,OPS,fonts,raw,marked,
  try{
   task=open(bytes.slice(),{fontExtraProperties:true});
   const doc=await task.promise;
-  if(doc.numPages<pageNumber||doc.numPages>24)return null;
+  if(doc.numPages<pageNumber)return null;
   page=await doc.getPage(pageNumber);
   if(page.rotate)return null;
   const viewport=page.getViewport({scale:1}),w=Math.ceil(viewport.width),h=Math.ceil(viewport.height);
@@ -114,7 +114,7 @@ const tinyBytes=b=>b instanceof Uint8Array&&ArrayBuffer.isView(b)&&Object.getPro
 const hashString=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
 export function prepareTinyNativeMarkerProbe({source,sourceSha,pageNumber,streamRef,decodedSha,rawText,spans,scope,signal,write=reopenNativeProbeBytes}={}){
  try{
-  if(signal?.aborted||!tinyBytes(source)||!hashString(sourceSha)||!hashString(decodedSha)||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||
+  if(signal?.aborted||!tinyBytes(source)||!hashString(sourceSha)||!hashString(decodedSha)||!Number.isSafeInteger(pageNumber)||pageNumber<1||
      typeof streamRef!=='string'||!/^\d{1,8} \d{1,5} R$/u.test(streamRef)||typeof rawText!=='string'||rawText.length<1||rawText.length>4096||
      !Array.isArray(spans)||spans.length<1||spans.length>96||!Array.isArray(scope)||scope.length!==4||typeof write!=='function')return null;
   const box=Array.from({length:4},(_,i)=>ownData(scope,String(i)));

@@ -371,7 +371,7 @@ async function read(open,OPS,buffer,pageNumber,displayRotation,allowHelveticaDef
   // style proof already requests it. Bind both original/probe reads to that
   // same metadata contract; ordinary/native default renderer unchanged.
   task=open(new Uint8Array(buffer),...(styleProof||sealRaw?[{fontExtraProperties:true}]:[]));const doc=await task.promise,page=await doc.getPage(pageNumber);
-  if((displayRotation===undefined?Boolean(page.rotate):page.rotate!==displayRotation)||!genericOwned&&doc.numPages>24)return null;
+  if((displayRotation===undefined?Boolean(page.rotate):page.rotate!==displayRotation))return null;
   const list=await page.getOperatorList();
   const rawSnapshot=sealRaw?adjacentOperatorSnapshot(list,{genericOwned}):null;if(sealRaw&&!rawSnapshot)return null;
   const readingList=sealRaw?rawSnapshot.list:list;if(!genericOwned&&readingList.fnArray.length>6000)return null;
@@ -550,7 +550,7 @@ const adaptiveMicroUnitMode=Symbol("adaptive exact numeric micro unit identity")
 const adaptiveChunkedOmissions=new WeakMap(),adaptiveChunkedHostCurrents=new WeakMap();
 export async function prepareAdaptiveChunkedDisplayBoundPageOmission({source,sourceSha,pageNumber,displayRotation,targets,open,OPS,current,onStage}={}){
  try{
-  if(displayRotation!==0||typeof current!=="function"||!reviewedFixedBytes(source)||source.length<1||source.length>8*1024*1024||!Array.isArray(targets)||targets.length<1||targets.length>192)return null;
+  if(displayRotation!==0||typeof current!=="function"||!reviewedFixedBytes(source)||source.length<1||!Array.isArray(targets)||targets.length<1)return null;
   const sealed=copyReviewedFixedBytes(source),fence=exactTargetFence(targets,targets.length);if(!fence)return null;
   let valid=true;const stable=()=>equalReviewedFixedBytes(source,sealed)&&fence.current();
   const live=()=>{try{return valid=valid&&stable()&&current()===true&&stable();}catch{return valid=false;}};
@@ -564,7 +564,7 @@ export async function prepareAdaptiveChunkedDisplayBoundPageOmission({source,sou
 // selected text-show membership; original graphics and fonts are preserved.
 export async function prepareAdaptiveUnderlinedDisplayBoundPageOmission({source,sourceSha,pageNumber,displayRotation,targets,marks,open,OPS,current,onStage,authoredOriginal,[adaptiveOrdinaryAdvanceMode]:ordinaryAdvance=false}={}){
  try{
-  if(displayRotation!==0||typeof current!=='function'||!reviewedFixedBytes(source)||source.length<1||source.length>8*1024*1024||!Array.isArray(targets)||!targets.length||targets.length>24||!Array.isArray(marks)||marks.length>24||ordinaryAdvance&&(marks.length!==0||authoredOriginal===undefined))return null;
+  if(displayRotation!==0||typeof current!=='function'||!reviewedFixedBytes(source)||source.length<1||!Array.isArray(targets)||!targets.length||targets.length>24||!Array.isArray(marks)||marks.length>24||ordinaryAdvance&&(marks.length!==0||authoredOriginal===undefined))return null;
   const sealed=copyReviewedFixedBytes(source),fence=exactTargetFence(targets,targets.length),snapshot=structuredClone(marks);if(!fence||!Array.isArray(snapshot))return null;
   const stamp=JSON.stringify(snapshot);let valid=true;const stable=()=>equalReviewedFixedBytes(source,sealed)&&fence.current()&&JSON.stringify(marks)===stamp;
   const live=()=>{try{return valid=valid&&stable()&&current()===true&&stable();}catch{return valid=false;}};
@@ -584,7 +584,7 @@ export async function prepareAdaptiveOrdinaryDisjointRasterExactAdvanceOmission(
 // exact source byte/target fence and ordinary graph limits.
 export async function prepareAdaptiveMicroUnitSourceOmission({source,sourceSha,pageNumber,displayRotation,targets,open,OPS,current,onStage,authoredOriginal}={}){
  try{
-  if(displayRotation!==0||typeof current!=='function'||!reviewedFixedBytes(source)||source.length<14||source.length>8*1024*1024||!Array.isArray(targets)||!targets.length||targets.length>24)return null;
+  if(displayRotation!==0||typeof current!=='function'||!reviewedFixedBytes(source)||source.length<14||!Array.isArray(targets)||!targets.length||targets.length>24)return null;
   const sealed=copyReviewedFixedBytes(source),fence=exactTargetFence(targets,targets.length);if(!fence||!fence.snapshot.some(t=>compileNativeMicroUnitIdentity(t.original)?.unitCount>0))return null;
   let valid=true;const stable=()=>equalReviewedFixedBytes(source,sealed)&&fence.current(),live=()=>{try{return valid=valid&&stable()&&current()===true&&stable();}catch{return valid=false;}};
   if(!live())return null;
@@ -660,7 +660,7 @@ export async function prepareLegacyPrimaryMultilineOmission({current,displayRota
 // the direct/Save entry point and all terminal exact comparisons stay intact.
 export async function prepareAdaptiveOrdinaryExactAdvanceOmission({source,sourceSha,current,displayRotation,targets,...args}={}){
  try{
-  if(typeof current!=='function'||current()!==true||displayRotation!==0||!reviewedFixedBytes(source)||!Array.isArray(targets)||targets.length<1||targets.length>192)return null;
+  if(typeof current!=='function'||current()!==true||displayRotation!==0||!reviewedFixedBytes(source)||!Array.isArray(targets)||targets.length<1)return null;
   const sealed=copyReviewedFixedBytes(source),fence=exactTargetFence(targets,targets.length);if(!fence)return null;
   let valid=true;const stable=()=>equalReviewedFixedBytes(source,sealed)&&fence.current();
   const live=()=>{try{return valid=valid&&stable()&&current()===true&&stable();}catch{return valid=false;}};
@@ -680,7 +680,7 @@ export async function preparePreservedRasterSourceOmission(args={}){
   const snapshot=Object.fromEntries(allowed.map(k=>[k,data(k)])),{source,sourceSha,targets,displayRotation}=snapshot;
   if(displayRotation!==0||typeof sourceSha!=='string'||!/^[a-f0-9]{64}$/u.test(sourceSha)||
     Object.getPrototypeOf(source)!==Uint8Array.prototype||!ArrayBuffer.isView(source)||
-    ['length','buffer','byteLength','byteOffset','slice','constructor'].some(k=>Object.hasOwn(source,k))||source.length<1||source.length>8*1024*1024||
+    ['length','buffer','byteLength','byteOffset','slice','constructor'].some(k=>Object.hasOwn(source,k))||source.length<1||
     !Array.isArray(targets)||targets.length!==1)return null;
   const fence=exactTargetFence(targets,1);if(!fence)return null;
   const current=()=>Reflect.ownKeys(args).every(k=>allowed.includes(k))&&allowed.every(k=>data(k)===snapshot[k])&&fence.current();
@@ -783,7 +783,7 @@ export async function prepareReviewedCompleteGroupSourceOmission({source,sourceS
 // or one exact original line for the independent removal pixel witness.
 export async function prepareAdaptiveReviewedCompleteGroupSourceOmission({source,sourceSha,doc,group,reading,marks,open,OPS,pageNumber,targets,displayRotation,isolatedIndex,current:hostCurrent,onStage,authoredOriginal}={}){
  try{
-  if(!reviewedFixedBytes(source)||source.length<14||source.length>8*1024*1024||typeof hostCurrent!=='function'||displayRotation!==0||!Array.isArray(targets)||!targets.length||targets.length>24)return null;
+  if(!reviewedFixedBytes(source)||source.length<14||typeof hostCurrent!=='function'||displayRotation!==0||!Array.isArray(targets)||!targets.length||targets.length>24)return null;
   const sealed=copyReviewedFixedBytes(source),fence=exactTargetFence(targets,targets.length);if(!fence)return null;
   let valid=true;const bytesCurrent=()=>equalReviewedFixedBytes(source,sealed)&&fence.current();
   if(!bytesCurrent())return null;
@@ -809,7 +809,7 @@ export async function prepareAdaptiveReviewedCompleteGroupSourceOmission({source
 // committed exact ordinary reviewed pair, never a partial source/model row.
 export async function prepareAdaptiveReviewedCompletePairSourceOmission({source,sourceSha,doc,unit,receipt,terms,open,OPS,pageNumber,targets,displayRotation,isolatedIndex,current:hostCurrent,onStage,marks,authoredOriginal}={}){
  try{
-  if(!reviewedFixedBytes(source)||source.length<14||source.length>8*1024*1024||typeof hostCurrent!=='function'||displayRotation!==0||!Array.isArray(targets)||!targets.length||targets.length>20||!Array.isArray(marks)||marks.length!==0)return null;
+  if(!reviewedFixedBytes(source)||source.length<14||typeof hostCurrent!=='function'||displayRotation!==0||!Array.isArray(targets)||!targets.length||targets.length>20||!Array.isArray(marks)||marks.length!==0)return null;
   const sealed=copyReviewedFixedBytes(source),fence=exactTargetFence(targets,targets.length);if(!fence)return null;
   const section=doc?.sections?.[pageNumber-1],ordinal=section?.units?.indexOf(unit),original=unit?.orig,target=unit?.tr,owner=nativeItemOwnershipForDocument(doc,pageNumber)?.rows?.[ordinal];
   if(section?.p!==pageNumber||doc.fileDigest!==sourceSha||!Number.isSafeInteger(ordinal)||ordinal<0||typeof target!=='string'||unit.text!==original||owner?.role!=='native-extraction-source-items-only'||owner.sourceSHA!==boundedSourceSHA256(original)||unit.boxes.length<2||unit.boxes.length>20||owner.lineItemSHAs.length!==unit.boxes.length)return null;
@@ -830,7 +830,7 @@ export async function prepareAdaptiveReviewedCompletePairSourceOmission({source,
 const shiftedOrdinaryDraftMode=Symbol('exact shifted ordinary draft numeric advance');
 export async function prepareAdaptiveOrdinaryDraftSourceOmission({source,sourceSha,doc,section,ordinal,ordinaryDraftOwner,committedTarget,terms,context,sourceSession,open,OPS,pageNumber,targets,displayRotation,isolatedIndex,current:hostCurrent,onStage,marks=[],authoredOriginal,authoredSoleOverprint,preserveDisjointRaster=false}={}){
  try{
-  if(!reviewedFixedBytes(source)||source.length<14||source.length>8*1024*1024||typeof hostCurrent!=='function'||displayRotation!==0||!Array.isArray(targets)||!targets.length||!Array.isArray(marks)||marks.length>24||typeof preserveDisjointRaster!=='boolean')return null;
+  if(!reviewedFixedBytes(source)||source.length<14||typeof hostCurrent!=='function'||displayRotation!==0||!Array.isArray(targets)||!targets.length||!Array.isArray(marks)||marks.length>24||typeof preserveDisjointRaster!=='boolean')return null;
   const sealed=copyReviewedFixedBytes(source),fence=exactTargetFence(targets,targets.length),markSnapshot=structuredClone(marks);if(!fence||!Array.isArray(markSnapshot))return null;
   const input={doc,section,ordinal,target:committedTarget,terms,context},owner=readOrdinaryDraftNativeOwner(ordinaryDraftOwner,input);
   if(!owner||owner.page!==pageNumber||doc.fileDigest!==sourceSha||owner.semanticApproved!==false||owner.paintAuthority!==false||owner.saveVerified!==false)return null;
@@ -980,9 +980,9 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
  const fence=exactOversize?exactTargetFence(targets,seventh?7:6):exactFo13?exactTargetFence(targets,pageNumber===4?1:2):null;
  if((exactOversize||exactFo13)&&!fence)return null;
  if(fence)targets=fence.snapshot;
- if(!(source instanceof Uint8Array)||source.length>8*1024*1024&&!exactOversize&&!generic||!Array.isArray(targets)||!targets.length||!generic&&targets.length>(displayRotation===undefined?4:192)||
+ if(!(source instanceof Uint8Array)||!Array.isArray(targets)||!targets.length||!generic&&displayRotation===undefined&&targets.length>4||
    targets.some(t=>!box(t?.scope)||typeof t.original!=='string'||!generic&&t.original.length>300||normal(t.original).length<2)||
-   typeof open!=='function'||!OPS||!Number.isSafeInteger(pageNumber)||pageNumber<1||!generic&&pageNumber>24||
+   typeof open!=='function'||!OPS||!Number.isSafeInteger(pageNumber)||pageNumber<1||
    displayRotation!==undefined&&![0,90,180,270].includes(displayRotation)||typeof contextualFontDefaults!=='boolean'||contextualFontDefaults&&displayRotation!==0)return null;
  if(exactLegacy&&(displayRotation!==0||exactOversize||exactFo13||seventh||preserved||atomicPrimary||singleton||generic||completeGroup||contextualFontDefaults))return null;
  if(exactOrdinaryAdvance&&(decorated&&(decoration.marks.length!==0||authoredOriginal===undefined)||displayRotation!==0||exactOversize||exactFo13||seventh||preserved||atomicPrimary||singleton||generic||completeGroup||contextualFontDefaults||exactLegacy||adaptiveChunked||microUnit))return null;

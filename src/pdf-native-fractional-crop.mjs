@@ -9,12 +9,12 @@ import {proveIndependentNativeInkGroup} from './pdf-native-owned-group.mjs';
 
 const hash=x=>typeof x==='string'&&/^[\da-f]{64}$/u.test(x);
 const digest=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
-const pdf=b=>b instanceof Uint8Array&&b.length>=14&&b.length<=32*1024*1024&&[37,80,68,70,45].every((v,i)=>b[i]===v);
+const pdf=b=>b instanceof Uint8Array&&b.length>=14&&[37,80,68,70,45].every((v,i)=>b[i]===v);
 const equal=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 const cropBudget=240_000;
 const bounds=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[0]<b[2]&&b[1]<b[3];
 const owns=({scope,pageNumber,pageCount,open,createCanvas,signal}={})=>bounds(scope)&&
- Number.isSafeInteger(pageNumber)&&Number.isSafeInteger(pageCount)&&pageCount>0&&pageCount<=24&&pageNumber>0&&pageNumber<=pageCount&&
+ Number.isSafeInteger(pageNumber)&&Number.isSafeInteger(pageCount)&&pageCount>0&&pageNumber>0&&pageNumber<=pageCount&&
  typeof open==='function'&&typeof createCanvas==='function'&&!signal?.aborted;
 
 function describe(page,scope){

@@ -221,13 +221,13 @@ export function proveLegacyPrimaryMultiScale({original,isolatedClean,clean,isola
  }catch{return null;}
 }
 export async function prepareLegacyPrimaryMultiCandidate({source,sourceSha,request,open,OPS,createCanvas,signal,onStage}={}){
- const wire=legacyPrimaryMultiWire(sourceSha,request);if(!wire||!(source instanceof Uint8Array)||source.length<14||source.length>8*1024*1024||typeof open!=='function'||!OPS||typeof createCanvas!=='function'||signal?.aborted)return null;
+ const wire=legacyPrimaryMultiWire(sourceSha,request);if(!wire||!(source instanceof Uint8Array)||source.length<14||typeof open!=='function'||!OPS||typeof createCanvas!=='function'||signal?.aborted)return null;
  const sealed=source.slice(),stamp=JSON.stringify(wire);let task,valid=true;
  const live=()=>{if(!valid)return false;try{return valid=!signal?.aborted&&same(legacyPrimaryMultiWire(sourceSha,request),wire)&&exactBytes(source,sealed);}catch{return valid=false;}};
  const stage=s=>{try{onStage?.(s);}catch{}};
  try{
   stage('legacy-multi-source');if(await digest(sealed)!==sourceSha||!live())return null;
-  task=open(sealed.slice());const pdf=await task.promise;if(pdf.numPages>24||wire.pageNumber>pdf.numPages)return null;
+  task=open(sealed.slice());const pdf=await task.promise;if(wire.pageNumber>pdf.numPages)return null;
   const sections=[],raws=[];let pg;
   for(let p=1;p<=pdf.numPages;p++){if(!live())return null;const q=await pdf.getPage(p),raw=await q.getTextContent();raws.push(raw);sections.push((await extractNativePdfPageText({pg:q,raw,view:q.getViewport({scale:1}),p,OPS})).section);if(p===wire.pageNumber)pg=q;}
   stage('legacy-multi-owner');const doc={fileDigest:sourceSha,sections,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,sourceSha)},section=sections[wire.pageNumber-1],r=wire.rows[0],owner=eligible(doc,section,r.rowIndex,sha(r.original)),u=owner?.u,raw=raws[wire.pageNumber-1];

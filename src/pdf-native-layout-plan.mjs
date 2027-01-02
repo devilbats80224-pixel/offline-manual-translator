@@ -12,13 +12,13 @@ export function pickNormalNativeCandidate(sections,previewPage=null){
 // Loading can only speculate on bundle evaluation, never mint a Save plan.
 export const canPrepareNormalNativeWorker=sections=>Boolean(pickCandidate(sections,null,true));
 function pickCandidate(sections,previewPage,sourceOnly){
- if(!Array.isArray(sections)||sections.length<1||sections.length>24)return null;
+ if(!Array.isArray(sections)||sections.length<1)return null;
  const exact=[];
  for(const section of sections){
   if(previewPage!==null&&section.p!==previewPage)continue;
   const view=section.view?.viewBox;
   if(!Array.isArray(view)||view.length!==4||!view.every(Number.isFinite)||
-     section.view?.rotation!==0||!Array.isArray(section.units)||section.units.length>1024)continue;
+     section.view?.rotation!==0||!Array.isArray(section.units))continue;
   const all=section.units;
   for(const u of all){
    const source=norm(u.orig);

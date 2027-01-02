@@ -1197,7 +1197,7 @@ function measuredDisjointFitMetrics(plan,target,createCanvas){
 // measured geometry and dual-scale source/clean/visible/final
 // proof. Source-only geometry is never enough to return a worker receipt.
 export async function prepareNativeFitDisjointReplacement({source,sourceSha,pageNumber,rowIndex,original,target,expectedBox,open,OPS,createCanvas,signal,onStage}={}){
- if(typeof createCanvas!=='function'||signal?.aborted||!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||['length','buffer','byteLength','byteOffset','slice','constructor'].some(k=>Object.hasOwn(source,k))||source.length>8*1024*1024)return null;
+ if(typeof createCanvas!=='function'||signal?.aborted||!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||['length','buffer','byteLength','byteOffset','slice','constructor'].some(k=>Object.hasOwn(source,k)))return null;
  const sealed=source.slice();
  const note=stage=>{try{onStage?.(stage);}catch{}};
  try{
@@ -1252,7 +1252,7 @@ export async function prepareNativeFitDisjointReplacement({source,sourceSha,page
 export async function verifyDisjointFitUrlSuccessor({source,sourceSha,candidate,finalSha,fitPage,urlPage,open,createCanvas,signal,current}={}){
  const live=()=>!signal?.aborted&&current?.()===true;
  try{
-  if(!live()||!Number.isSafeInteger(fitPage)||fitPage<1||fitPage>24||urlPage!==2||fitPage===urlPage||!(source instanceof Uint8Array)||!(candidate instanceof Uint8Array)||sourceSha===finalSha||await hash(source)!==sourceSha||!live()||await hash(candidate)!==finalSha||!live())return false;
+  if(!live()||!Number.isSafeInteger(fitPage)||fitPage<1||urlPage!==2||fitPage===urlPage||!(source instanceof Uint8Array)||!(candidate instanceof Uint8Array)||sourceSha===finalSha||await hash(source)!==sourceSha||!live()||await hash(candidate)!==finalSha||!live())return false;
   const a=await PDFDocument.load(source,{updateMetadata:false,throwOnInvalidObject:true}),b=await PDFDocument.load(candidate,{updateMetadata:false,throwOnInvalidObject:true});
   if(!await sameAtomicPrimaryNonselectedPages(a,b,urlPage)||!live())return false;
   const before=await readPage(open,source,fitPage,createCanvas,signal),after=await readPage(open,candidate,fitPage,createCanvas,signal);
@@ -1342,9 +1342,9 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
  const liveComposite=()=>{try{const d=Object.getOwnPropertyDescriptor(targets,'0');return targets.length===1&&d&&Object.hasOwn(d,'value')&&d.value===compositeTarget;}catch{return false;}};
  let preservedHeadingCurrent=null;
  const check=()=>{if(composite&&!liveComposite()||preservedHeadingCurrent&&!preservedHeadingCurrent())throw Error('stale-native-target');};
- if(!(source instanceof Uint8Array)||source.length<14||source.length>8*1024*1024&&!composite||
-    !/^[a-f0-9]{64}$/u.test(sourceSha??'')||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||
-    ![0,90,180,270].includes(displayRotation)||!Array.isArray(targets)||!targets.length||targets.length>192||
+ if(!(source instanceof Uint8Array)||source.length<14||
+    !/^[a-f0-9]{64}$/u.test(sourceSha??'')||!Number.isSafeInteger(pageNumber)||pageNumber<1||
+    ![0,90,180,270].includes(displayRotation)||!Array.isArray(targets)||!targets.length||
     typeof open!=='function'||!OPS||typeof createCanvas!=='function'||signal?.aborted)return null;
  const note=stage=>{check();try{onStage?.(stage);}catch{}check();};
  try{
@@ -1353,7 +1353,7 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
   let task,rows=[];
   try{
    task=open(sealed.slice());const doc=await task.promise;check();const page=await doc.getPage(pageNumber);check();
-   if(doc.numPages>24||page.rotate!==displayRotation)return null;
+   if(page.rotate!==displayRotation)return null;
    const viewport=page.getViewport({scale:2}),list=await page.getOperatorList();check();const raw=await page.getTextContent(),items=raw.items;check();
    if(list.fnArray.length>6000||items.length>1500)return null;
    const lines=items.filter(i=>typeof i.str==='string').map(i=>i.str);
@@ -1457,7 +1457,7 @@ export async function prepareDisplayNativePageReplacement({source,sourceSha,page
   if(visibleRows.length){
    if(signal?.aborted)return null;
    final=await appendDisplayScopedPageCarriers({visiblePdf:final,visibleSha:finalSha,pageNumber,displayRotation,rows:visibleRows,signal});check();
-   if(!final||final.length>32*1024*1024)return null;
+   if(!final)return null;
    finalSha=await hash(final);check();
    if(heading&&!await samePreservedRasterOriginalSubset(preservedOriginal,await PDFDocument.load(final,{updateMetadata:false,throwOnInvalidObject:true}),pageNumber,'carrier'))return null;check();
    if(composite&&!await sameTelOriginalResourceSubset(await PDFDocument.load(final,{updateMetadata:false,throwOnInvalidObject:true}),pageNumber,'carrier')){note('search-tel-resource-closure');return null;}check();
@@ -1568,7 +1568,7 @@ export function trailingUrlPrefixPixels(original,clean,visible,final,plan){
 // physical proof. Host adoption still requires a separate protected-range
 // reproof and real ordinary/SOP Preview+Save+reopen acceptance.
 export async function prepareTrailingUrlNativeReplacement({source,sourceSha,pageNumber,original,target,open,OPS,createCanvas,signal,onStage}={}){
- if(!(source instanceof Uint8Array)||source.length>8*1024*1024||!/^[a-f0-9]{64}$/u.test(sourceSha??'')||typeof createCanvas!=='function'||signal?.aborted)return null;
+ if(!(source instanceof Uint8Array)||!/^[a-f0-9]{64}$/u.test(sourceSha??'')||typeof createCanvas!=='function'||signal?.aborted)return null;
  const sealed=source.slice(),live=()=>!signal?.aborted&&source.length===sealed.length&&source.every((v,i)=>v===sealed[i]);
  const note=s=>{if(!live())throw Error('trailing-url-stale');try{onStage?.(s);}catch{}if(!live())throw Error('trailing-url-stale');};
  try{
@@ -1651,8 +1651,8 @@ export async function prepareMixedTrailingUrlNativeReplacement({source,sourceSha
    typeof t.original==='string'&&t.original.length>=2&&t.original.length<=240&&typeof t.target==='string'&&t.target.length<=96&&/[\p{Script=Han}]/u.test(t.target)&&
    data(t.box,geometry)&&geometry.every(k=>number(t.box[k]))&&t.box.w>0&&t.box.h>0;
  const dense=a=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&Reflect.ownKeys(a).length===a.length+1&&Array.from({length:a.length},(_,i)=>Object.getOwnPropertyDescriptor(a,String(i))).every(d=>d&&Object.hasOwn(d,'value'));
- if(!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||source.length>8*1024*1024||!/^[a-f0-9]{64}$/u.test(sourceSha??'')||
-   !Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||!dense(targets)||targets.length<2||targets.length>192||
+ if(!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||!/^[a-f0-9]{64}$/u.test(sourceSha??'')||
+   !Number.isSafeInteger(pageNumber)||pageNumber<1||!dense(targets)||targets.length<2||
    !targets.every(targetShape)||targets.filter(t=>t.kind==='trailing-url-prefix').length!==1||new Set(targets.map(t=>t.rowIndex)).size!==targets.length||
    typeof createCanvas!=='function'||typeof open!=='function'||!OPS||signal?.aborted)return null;
  const sealed=source.slice(),refs=targets.slice(),boxRefs=targets.map(t=>t.box),snapshot=JSON.stringify(targets),rows=targets.map(t=>Object.freeze({...t,box:Object.freeze({...t.box})}));

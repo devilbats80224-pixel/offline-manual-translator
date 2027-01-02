@@ -63,7 +63,7 @@ async function sharedAuthoredPageContext(token,{source,sealed,sourceSha,pageNumb
  }
  const fixed=()=>r.artifact===artifact&&r.sourceSha===sourceSha&&r.pageNumber===pageNumber&&equalReviewedFixedBytes(source,r.bytes)&&artifact.current();
  if(!fixed())return null;
- const doc=await r.pending;if(!fixed()||doc.getPageCount()>24||pageNumber>doc.getPageCount())return null;
+ const doc=await r.pending;if(!fixed()||pageNumber>doc.getPageCount())return null;
  async function mode(adaptiveDecorationResources){
   if(typeof adaptiveDecorationResources!=='boolean'||!fixed())return null;
   if(!r.modes.has(adaptiveDecorationResources))r.modes.set(adaptiveDecorationResources,(async()=>{
@@ -134,7 +134,7 @@ export function readAdaptiveExactAuthoredColorRoles(proof){
 // The two exact edition-specific omission routes retain their independent
 // original parser and historical selected-resource closure unchanged.
 export function adaptiveAuthoredOriginalWitnessEligible(sourceSha,pageNumber){
- return typeof sourceSha==='string'&&/^[a-f0-9]{64}$/u.test(sourceSha)&&Number.isSafeInteger(pageNumber)&&pageNumber>=1&&pageNumber<=24&&!(sourceSha===fo13NativeEdition&&[4,5].includes(pageNumber));
+ return typeof sourceSha==='string'&&/^[a-f0-9]{64}$/u.test(sourceSha)&&Number.isSafeInteger(pageNumber)&&pageNumber>=1&&!(sourceSha===fo13NativeEdition&&[4,5].includes(pageNumber));
 }
 function authoredOriginalTargetsStamp(targets){
  try{
@@ -614,7 +614,7 @@ export function readOrdinaryFlexibleAuthoredSpans({source,target,roleProof,nativ
 // Returned roles are source facts, not proof of Chinese visible placement.
 export async function proveAdaptiveAuthoredShowFonts({source,sourceSha,pageNumber,page,list,OPS,indices,adaptiveDecorationResources=false,retainOriginalMode,retainOriginalTargets,recoveredOwner=null,sourceSession=null,current=()=>false,onStage}={}){
  try{
-  if(!reviewedFixedBytes(source)||source.length<14||source.length>8*1024*1024||typeof sourceSha!=='string'||!/^[0-9a-f]{64}$/u.test(sourceSha)||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||
+  if(!reviewedFixedBytes(source)||source.length<14||typeof sourceSha!=='string'||!/^[0-9a-f]{64}$/u.test(sourceSha)||!Number.isSafeInteger(pageNumber)||pageNumber<1||
      !page||page.pageNumber!==pageNumber||page.rotate!==0||!OPS||typeof current!=='function')return null;
   const recoveredCurrent=()=>!recoveredOwner||recoveredOwner.doc?.fileDigest===sourceSha&&recoveredOwner.doc.sections?.[pageNumber-1]===recoveredOwner.section&&recoveredOwner.physical?.role==='native-run-in-celsius-complete-source'&&recoveredOwner.physical.current()===true&&readNativeRunInCelsiusPhysicalGroup(recoveredOwner.section,recoveredOwner.physical.ordinal)===recoveredOwner.physical;
   if(!recoveredCurrent()||!Array.isArray(indices)||!indices.length||indices.length>(recoveredOwner?332:192))return null;
@@ -630,7 +630,7 @@ export async function proveAdaptiveAuthoredShowFonts({source,sourceSha,pageNumbe
   if(!transcript||!states||transcript.modes.length||!live())return hold("authored-font-selected-show-state-held");
   const shared=sourceSession?await sharedAuthoredPageContext(sourceSession,{source,sealed,sourceSha,pageNumber,page,list}):null;
   if(sourceSession&&!shared)return hold("authored-font-resource-witness-held");
-  const doc=shared?shared.doc:await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true});if(!live()||doc.getPageCount()>24||pageNumber>doc.getPageCount())return null;
+  const doc=shared?shared.doc:await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true});if(!live()||pageNumber>doc.getPageCount())return null;
   const sharedMode=shared?await shared.mode(adaptiveDecorationResources):null;
   const witness=shared?sharedMode?.witness:await readAuthoredResourceMode({document:doc,pageNumber,scopedOriginalSha:sourceSha,adaptiveDecorationResources},live);if(!witness||!live())return hold("authored-font-resource-witness-held");
   if(witness.soleOverprintModeResourceClosure&&!note('authored-font-sole-overprint-source-current'))return null;

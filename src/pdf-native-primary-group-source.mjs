@@ -64,7 +64,7 @@ export function atomicPrimaryNativeSourceCurrent(plan){
 export async function prepareAtomicPrimaryNativeSource({source,sourceSha,request,open,OPS,signal}={}){
  let task;
  try{
-  if(signal?.aborted||!hash(sourceSha)||!plainSourceBytes(source)||typedLength.call(source)<1||typedLength.call(source)>8*1024*1024||typeof open!=='function'||!OPS)return null;
+  if(signal?.aborted||!hash(sourceSha)||!plainSourceBytes(source)||typedLength.call(source)<1||typeof open!=='function'||!OPS)return null;
   const selected=requestSnapshot(request);if(!selected)return null;
   const refs=()=>[request.view,request.rows,...request.rows.flatMap(r=>[r,r.boxes,...r.boxes])];
   const originalRefs=refs(),sealed=new Uint8Array(source),current=()=>!signal?.aborted&&same(requestSnapshot(request),selected)&&refs().every((v,i)=>v===originalRefs[i])&&exactSourceBytes(source,sealed);

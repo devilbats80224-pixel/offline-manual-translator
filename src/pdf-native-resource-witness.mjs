@@ -564,7 +564,7 @@ export async function sameAtomicPrimaryResourceSubset(original,candidate,pageNum
 const sameResourceReceipt=(a,b)=>!!a&&!!b&&a.digest===b.digest&&a.refs===b.refs&&a.bytes===b.bytes;
 export async function sameAtomicPrimaryNonselectedPages(original,candidate,selected){
  try{
-  if(original.getPageCount()!==candidate.getPageCount()||original.getPageCount()>24)return false;
+  if(original.getPageCount()!==candidate.getPageCount())return false;
   const get=async(doc,i)=>{const p=doc.getPage(i).node,copy=p.clone(doc.context);copy.delete(N('Parent'));
    for(const name of ['Resources','MediaBox','CropBox','Rotate']){const k=N(name),v=p.getInheritableAttribute(k);if(v!==undefined)copy.set(k,v);}
    // pdf-lib serializes an indirect stream Length as its identical direct

@@ -32,7 +32,7 @@ export function reviewedSingletonWireRawSHA(plan){
 const pdfBytes=v=>{
  try{
   if(!(v instanceof Uint8Array)||Object.getPrototypeOf(v)!==Uint8Array.prototype||['length','buffer','byteLength','byteOffset','slice','constructor',Symbol.iterator].some(k=>Object.hasOwn(v,k)))return false;
-  return v.length>=14&&v.length<=32*1024*1024&&v.buffer instanceof ArrayBuffer&&Object.getPrototypeOf(v.buffer)===ArrayBuffer.prototype&&Object.getOwnPropertyDescriptor(ArrayBuffer.prototype,'resizable').get.call(v.buffer)===false&&[37,80,68,70,45].every((n,i)=>v[i]===n);
+  return v.length>=14&&v.buffer instanceof ArrayBuffer&&Object.getPrototypeOf(v.buffer)===ArrayBuffer.prototype&&Object.getOwnPropertyDescriptor(ArrayBuffer.prototype,'resizable').get.call(v.buffer)===false&&[37,80,68,70,45].every((n,i)=>v[i]===n);
  }catch{return false;}
 };
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -40,7 +40,7 @@ export function reviewedSingletonWorkerReply(data,request,nonce,version){
  try{
   const p=reviewedSingletonWireRequest(request.sourceSha,request.scopedPage),v=p?.nativeSingleton;
   if(!p||!keys(data,['kind','version','nonce','sourceSha','pageNumber','bytes','clean','visible','binding'])||data.kind!=='singleton-scoped-reviewed'||data.version!==version||data.nonce!==nonce||data.sourceSha!==v.edition||data.pageNumber!==p.pageNumber||
-   ![data.bytes,data.clean,data.visible].every(pdfBytes)||new Set([data.bytes.buffer,data.clean.buffer,data.visible.buffer]).size!==3||data.bytes.length+data.clean.length+data.visible.length>32*1024*1024)return null;
+   ![data.bytes,data.clean,data.visible].every(pdfBytes)||new Set([data.bytes.buffer,data.clean.buffer,data.visible.buffer]).size!==3)return null;
   const b=data.binding,one=v.rows.length===1,fields=['sourceSha','cleanSha','visibleSHA','finalSha','pageNumber','scopes','used','proofs','sourceOnly','paintAuthority','physicalAcceptance',...(one?['ordinal','targetSHA']:['ordinals','targetSHAs'])];
   if(!keys(b,fields)||b.sourceSha!==v.edition||b.cleanSha!==v.cleanSHA||!hash(b.visibleSHA)||!hash(b.finalSha)||new Set([b.sourceSha,b.cleanSha,b.visibleSHA,b.finalSha]).size!==4||b.pageNumber!==p.pageNumber||
    b.sourceOnly!==true||b.paintAuthority!==false||b.physicalAcceptance!=='held-until-host-default')return null;

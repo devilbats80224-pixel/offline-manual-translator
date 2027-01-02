@@ -40,7 +40,7 @@ function uniqueWholeRunGroup(runs,unit){
 // original and a no-paint text-mode marker copy; callers must implement those
 // readers, not synthesize metadata from request claims. No UI imports this.
 export async function produceNativeRowProvenance({source,pageNumber,unit,region,adapters}={}){
- if(!(source instanceof Uint8Array)||source.length<14||source.length>32*1024*1024||
+ if(!(source instanceof Uint8Array)||source.length<14||
     [37,80,68,70,45].some((v,i)=>source[i]!==v)||!globalThis.crypto?.subtle||
     !Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>2048||
     typeof adapters?.read!=='function'||typeof adapters?.probe!=='function'||!box(region)||!unit)return null;

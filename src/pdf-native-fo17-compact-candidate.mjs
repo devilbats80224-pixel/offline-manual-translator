@@ -95,7 +95,7 @@ function exactSearchAdditions(clean,final,rows){
 export async function prepareFo17CompactNativeCandidate({source,sourceSha,pageNumber,targets,open,OPS,createCanvas,signal}={}){
  try{
   const admitted=readRows(targets);
-  if(!admitted||!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||!source.length||source.length>8*1024*1024||sourceSha!==edition||pageNumber!==1||typeof open!=='function'||typeof createCanvas!=='function'||!OPS||!notAborted(signal))return null;
+  if(!admitted||!(source instanceof Uint8Array)||Object.getPrototypeOf(source)!==Uint8Array.prototype||!source.length||sourceSha!==edition||pageNumber!==1||typeof open!=='function'||typeof createCanvas!=='function'||!OPS||!notAborted(signal))return null;
   const sealed=source.slice(),current=()=>{const now=readRows(targets);if(!now||!now.refs.every((x,i)=>x===admitted.refs[i])||!notAborted(signal)||source.length!==sealed.length)return false;for(let i=0;i<sealed.length;i++)if(source[i]!==sealed[i])return false;return true;};
   const check=async f=>{if(!current())throw Error('source scope changed');const v=await f();if(!current())throw Error('source scope changed');return v;};
   if(await check(()=>h(sealed))!==edition)return null;
