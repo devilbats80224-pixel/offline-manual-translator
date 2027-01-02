@@ -43,6 +43,26 @@ export function matchApprovedGroupExtents(sources,rows){
  const found=[];for(let i=0;i<sources.length;i++)for(const [characters,refs]of byLength){const end=ends.get(start[i]+characters+1);if(end===undefined||end<=i+1)continue;const source=sources.slice(i,end).join(' '),h=sha(source),ref=refs.get(h);if(ref)found.push({source,ref,ordinals:Array.from({length:end-i},(_,k)=>i+k)});}
  return found.filter((r,i)=>!found.some((q,j)=>i!==j&&(q.ref.sourceSHA===r.ref.sourceSHA||q.ordinals.some(n=>r.ordinals.includes(n)))));
 }
+// Candidate source reading only, used before a rotated document's native
+// extraction/SHOW graph can be bound to the final live document. This is
+// not a physical or Save grant; current positive origin and exact raw
+// roster are required, and the caller must separately bind actual SHOWs.
+const approvedRotatedCandidates=new WeakSet();
+export const hasApprovedRotatedSourceRecipe=(edition,page)=>compactByPage.has(edition+':'+page);
+export function readApprovedRotatedSourceCandidates({edition,page,sources}={}){
+ const refRows=compactByPage.get(edition+':'+page)??[],out=[];
+ if(!Array.isArray(sources)||!refRows.length)return out;
+ for(const m of matchApprovedCompactGroupExtents(sources,refRows)){
+  const {source,ref}=m,indices=Object.freeze(m.ordinals.slice()),sourceStamp=sha(JSON.stringify(sources));
+  const read=()=>{const a=readAcceptedPageAssociation({edition,page,kind:'body-group',source}),p=readPositiveApprovedSense(source,{edition,page,kind:'body-group'});return a&&p?.scope==='exact-source-origin'&&a.sourceSHA===ref.sourceSHA&&a.targetSHA===ref.targetSHA&&a.evidenceSHA===ref.evidenceSHA&&p.targetSHA===ref.targetSHA?a:null;};
+  const a=read();if(!a)continue;let valid=true;
+  const current=()=>{try{return valid=valid&&sha(JSON.stringify(sources))===sourceStamp&&sourceStamp===ref.rosterSHA&&read()?.targetSHA===a.targetSHA;}catch{return valid=false;}};
+  if(!current())continue;
+  const g=Object.freeze({edition,page,indices,source,target:a.translation,sourceSHA:ref.sourceSHA,targetSHA:ref.targetSHA,kind:'approved-current-rotated-reconstructed-group',needsReview:false,sourceOnly:true,semanticApproved:false,automaticStore:false,paintAuthority:false,saveAuthority:false,current});approvedRotatedCandidates.add(g);out.push(g);
+ }
+ return Object.freeze(out);
+}
+export function isCurrentApprovedRotatedSourceCandidate(g){return approvedRotatedCandidates.has(g)&&g.current()===true;}
 // The semantic source remains the exact approved raw spelling (including
 // a separately extracted raised o). Only an actual native typography role
 // can project that physical unit to Celsius for numeric/reading validation.

@@ -6930,7 +6930,12 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         // same raw operator transcript, not by concatenating extractor noise.
         const freshRotatedGroups=!syntheticPublic&&alternatePageContext?readFreshRotatedRetainedSource(coverageDoc,s):[];
         const freshRotatedOwners=new Map();
-        const freshRotatedBlocked=g=>g.indices.some(k=>{const u=s.units[k];return !u||batchOverridden(u)||batchReadings.has(u)||publicSeedReadings.has(u)||bundledBackfillReadings.has(u)||builtIn.has(u)||reviewedMemory.actions.has(u)||publicTechnicalPhraseReading(publicTechnical,u)||privateRows?.get(u)!=null;})||
+        // A current exact approved whole with a sealed rotated source graph
+        // owns its raw constituents before generic single-fragment seeds.
+        // Local/private edits, conflicts and current required terms still
+        // take precedence; the older historical-only route keeps its prior
+        // per-member guards.
+        const freshRotatedBlocked=g=>g.indices.some(k=>{const u=s.units[k];return !u||batchOverridden(u)||privateRows?.get(u)!=null||!g.approvedSourceCandidate?.current()&&(batchReadings.has(u)||publicSeedReadings.has(u)||bundledBackfillReadings.has(u)||builtIn.has(u)||reviewedMemory.actions.has(u)||publicTechnicalPhraseReading(publicTechnical,u));})||
          Boolean(sourceConflictFor(g.source,catalog,terms))||reviewedMemoryOverridePresent(correctionSnapshot,scope,exactScope,g.source)||reviewedMemoryOverridePresent(privateEntriesFor(j),scope,exactScope,g.source)||findScopedCorrection(correctionSnapshot,scope,g.source)!==null||findScopedCorrection(correctionSnapshot,exactScope,g.source)!==null||
          [...(terms.userKeys??[]),...(terms.conflicts??[])].some(k=>typeof k!=='string'||!k.trim()||g.source.toLowerCase().includes(k.toLowerCase()))||projectRequiredTerminology(g.source,g.target,terms)!==g.target;
         for(const g of freshRotatedGroups)if(g.current()&&!freshRotatedBlocked(g))for(const n of g.indices)freshRotatedOwners.set(s.units[n],g);
@@ -7185,7 +7190,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           if(freshRotatedGroup){
            const current=()=>batchCurrent()&&freshRotatedGroup.current()&&!freshRotatedBlocked(freshRotatedGroup);
            if(!current())throw Error('完整旋轉頁原始文字或用語已變更。');
-           return {u,a:{text:u.text,caution:true,review:true,untranslated:true,sourceOnlyCandidate:true,historicalSourceOnly:true},remembered:null,builtinText:null,autoHit:null,fallbackCurrent:current,freshRotatedGroup};
+           return {u,a:{text:u.text,caution:true,review:true,untranslated:true,sourceOnlyCandidate:true,historicalSourceOnly:!freshRotatedGroup.approvedSourceCandidate},remembered:null,builtinText:null,autoHit:null,fallbackCurrent:current,freshRotatedGroup};
           }
           if(currentFilenameFooter(j,u,renderContext,s.units.indexOf(u),terms,correctionSnapshot)){
             const ordinal=s.units.indexOf(u),sourceFooterCurrent=captureFilenameFooterCurrent(j,u,renderContext,ordinal,terms,correctionSnapshot);

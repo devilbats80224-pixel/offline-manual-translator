@@ -1,3 +1,5 @@
+import {isCurrentBoundRotatedSourceGroup} from './ordinary-rotated-preview-source.mjs';
+import {isCurrentApprovedRotatedSourceCandidate} from './approved-native-group-source.mjs';
 import {matchesExactTailUnchangedReadingPage} from './exact-authored-tail-variant.mjs';
 import {projectCurrentExactRetainedOperationalCorrection} from './current-exact-retained-operational-correction.mjs';
 // Exact source-only projection of existing translated contiguous source rows
@@ -14,7 +16,7 @@ import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
 import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
 const norm=x=>typeof x==='string'?x.replace(/\s+/gu,' ').trim():'';
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
-const byEditionPage=new Map(),existingByPage=new Map(),directByPage=new Map(),clearanceByPage=new Map(),correctionByPage=new Map(),currentRetainedMarkers=new WeakSet(),currentRetainedGroupProofs=new WeakMap();
+const byEditionPage=new Map(),existingByPage=new Map(),directByPage=new Map(),clearanceByPage=new Map(),correctionByPage=new Map(),currentRetainedMarkers=new WeakSet(),currentRetainedGroupProofs=new WeakMap(),currentRotatedApprovedGroups=new WeakMap();
 export function isCurrentRetainedOrdinaryGroup(proof,body){try{return currentRetainedGroupProofs.get(proof)?.row===body&&proof.current()===true;}catch{return false;}}
 const push=(map,r)=>{const k=r.edition+':'+r.page,a=map.get(k)??[];a.push(r);map.set(k,a);};
 const needsReview=(source,target,prior=false,conditionEvidence=null)=>{
@@ -90,7 +92,7 @@ function readDirectRetainedAlignment({edition,page,sources,result}){
 }
 function groupsForRow(edition,page,row){
  if(typeof __LITE__!=='undefined'&&__LITE__||!hex(edition)||!Array.isArray(row?.lines)||!Array.isArray(row?.result)||!Array.isArray(row?.unresolved)||row.lines.length!==row.result.length||row.lines.length!==row.unresolved.length)return [];
- const sources=row.lines,groups=[...readRetainedSourceAlignment({edition,page,sources}),...readExistingRecoveredAlignment({edition,page,sources}),...readDirectRetainedAlignment({edition,page,sources,result:row.result})],counts=new Map();
+ const sources=row.lines,approved=(currentRotatedApprovedGroups.get(row.retainedReadingAlignment)??[]).filter(g=>g.edition===edition&&g.page===page&&isCurrentBoundRotatedSourceGroup(g)&&isCurrentApprovedRotatedSourceCandidate(g.approvedSourceCandidate)),historical=[...readRetainedSourceAlignment({edition,page,sources}),...readExistingRecoveredAlignment({edition,page,sources}),...readDirectRetainedAlignment({edition,page,sources,result:row.result})],groups=[...approved,...historical.filter(g=>!approved.some(a=>a.indices.some(i=>g.indices.includes(i))))],counts=new Map();
  for(const g of groups)for(const k of g.indices)counts.set(k,(counts.get(k)??0)+1);
  return groups.filter(g=>g.indices.every(k=>counts.get(k)===1&&row.unresolved[k]===true));
 }
@@ -117,6 +119,25 @@ export function projectRetainedDraftAlignmentPage({edition,page,row,blocked=()=>
  currentRetainedMarkers.add(retainedReadingAlignment);
  return {...row,result,unresolved,review:true,retainedReadingAlignment};
 }
+// Called after the rotated raw/SHOW path has independently sealed the actual
+// native source graph. The approved source candidate is a live branded
+// exact origin, not a reconstructed old target and not caller-supplied data.
+export function projectApprovedRotatedDraftAlignmentPage({edition,page,row,groups,current,blocked=()=>false}={}){
+ try{
+  if(typeof current!=='function'||!current()||!Array.isArray(groups)||!Array.isArray(row?.lines)||!Array.isArray(row.result)||!Array.isArray(row.unresolved))return row;
+  const allowed=groups.filter(g=>{
+   const a=g.approvedSourceCandidate;return isCurrentApprovedRotatedSourceCandidate(a)&&isCurrentBoundRotatedSourceGroup(g)&&a.edition===edition&&a.page===page&&g.source===a.source&&g.target===a.target&&g.sourceSHA===a.sourceSHA&&g.targetSHA===a.targetSHA&&JSON.stringify(g.indices)===JSON.stringify(a.indices)&&g.indices.every(i=>!blocked(page,i)&&row.unresolved[i]===true&&row.lines[i]===row.result[i]);
+  });
+  if(!allowed.length||new Set(allowed.flatMap(g=>g.indices)).size!==allowed.reduce((n,g)=>n+g.indices.length,0))return row;
+  const prior=row.retainedReadingAlignment,previous=currentRetainedMarkers.has(prior)&&prior.edition===edition&&prior.page===page?prior.groups.filter(g=>!allowed.some(a=>a.indices.some(i=>g.indices.includes(i)))):[];
+  const result=row.result.slice();for(const g of allowed){result[g.indices[0]]=g.target;for(const i of g.indices.slice(1))result[i]='';}
+  const meta=Object.freeze({schema:'retained-source-only-reading-coverage-v1',edition,page,groups:Object.freeze([...previous,...allowed.map(g=>Object.freeze({indices:g.indices,sourceSHA:g.sourceSHA,targetSHA:g.targetSHA,kind:g.kind,needsReview:g.needsReview}))])});
+  const sourceGroups=Object.freeze([...(currentRotatedApprovedGroups.get(prior)??[]).filter(g=>!allowed.some(a=>a.indices.some(i=>g.indices.includes(i)))),...allowed]);
+  if(!current()||!allowed.every(g=>g.current()))return row;
+  currentRetainedMarkers.add(meta);currentRotatedApprovedGroups.set(meta,sourceGroups);
+  return {...row,result,review:true,retainedReadingAlignment:meta};
+ }catch{return row;}
+}
 // A live independently reviewed native group or a newer exact lexical
 // decision may replace a preliminary retained reading. Revoke only that
 // obsolete transient coverage marker; never rewrite the new source/target,
@@ -128,7 +149,7 @@ export function carryCurrentRetainedDraftAlignmentPage({edition,page,row,blocked
  const groups=meta.groups.filter(m=>current.some(g=>sameRetainedGroup(m,g)));
  if(groups.length===meta.groups.length)return row;
  if(!groups.length){const {retainedReadingAlignment,...plain}=row;return plain;}
- const retainedReadingAlignment=Object.freeze({...meta,groups:Object.freeze(groups)});currentRetainedMarkers.add(retainedReadingAlignment);
+ const retainedReadingAlignment=Object.freeze({...meta,groups:Object.freeze(groups)});currentRetainedMarkers.add(retainedReadingAlignment);const bound=currentRotatedApprovedGroups.get(meta);if(bound)currentRotatedApprovedGroups.set(retainedReadingAlignment,Object.freeze(bound.filter(g=>groups.some(m=>sameRetainedGroup(m,g)))));
  return {...row,retainedReadingAlignment};
 }
 function sameRetainedGroup(m,g){return m.sourceSHA===g.sourceSHA&&m.targetSHA===g.targetSHA&&JSON.stringify(m.indices)===JSON.stringify(g.indices)&&m.kind===g.kind&&m.needsReview===g.needsReview;}
@@ -194,7 +215,7 @@ export function readCurrentRetainedOrdinaryGroups({doc,page,body,current,blocked
    const live=()=>{
     if(revoked)return false;
     try{
-     if(!exactPage()||results[anchor]!==g.target||g.indices.some(k=>k!==anchor&&results[k]!==''||unresolved[k]!==true||blocked(page,k)))revoked=true;
+     if(!exactPage()||g.current&&(!isCurrentBoundRotatedSourceGroup(g)||!isCurrentApprovedRotatedSourceCandidate(g.approvedSourceCandidate))||results[anchor]!==g.target||g.indices.some(k=>k!==anchor&&results[k]!==''||unresolved[k]!==true||blocked(page,k)))revoked=true;
     }catch{revoked=true;}
     return !revoked;
    };

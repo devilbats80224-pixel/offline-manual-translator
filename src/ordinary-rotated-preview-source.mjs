@@ -1,7 +1,8 @@
+import {readApprovedRotatedSourceCandidates,isCurrentApprovedRotatedSourceCandidate,hasApprovedRotatedSourceRecipe} from './approved-native-group-source.mjs';
 // Ordinary visual preview only: independently bound native source slots in
 // actual display orientation. No native Save, source approval or learning.
 import {nativeLineSourceProjection,nativeItemOwnershipForPage} from './native-item-ownership.mjs';
-import {readCurrentRetainedOrdinaryGroups,retainedCanonicalSourceGroups,projectRetainedDraftAlignmentPage} from './retained-reading-alignment.mjs';
+import {readCurrentRetainedOrdinaryGroups,retainedCanonicalSourceGroups,projectRetainedDraftAlignmentPage,projectApprovedRotatedDraftAlignmentPage} from './retained-reading-alignment.mjs';
 import {captureRotatedOrdinaryLogicalSourceTranscript,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
 import {adjacentOperatorSnapshot,captureAdjacentOperatorCurrent} from './rotated-native-frame.mjs';
 import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayTaskFinished,waitForCurrentNativeDisplayOperators} from './native-recovered-display-binding.mjs';
@@ -30,7 +31,7 @@ function rawIndicesFor(unit,row,items){
  // Extraction marks overlapping multiple-run source as unowned. Recover
  // only a unique exact contiguous original row projection, never guessed
  // concatenation or geometric proximity.
- const hits=[];for(let i=0;i<items.length;i++)for(let n=2;n<=Math.min(8,items.length-i);n++){const ids=Array.from({length:n},(_,j)=>i+j);if(items.slice(i,i+n).some(x=>typeof x.str!=='string'||!x.str.trim()))continue;if(exact(ids))hits.push(ids);}
+ const hits=[];for(let i=0;i<items.length;i++){const ids=[];for(let j=i;j<items.length;j++){const x=items[j];if(typeof x.str!=='string'||!x.str.trim())break;ids.push(j);if(ids.length<2)continue;const projection=nativeLineSourceProjection(ids.map(k=>items[k]));if(projection.x<b.x||projection.x+projection.w>b.x+b.w||projection.h>b.h)break;if(exact(ids))hits.push(ids.slice());}}
  return hits.length===1?hits[0]:null;
 }
 function sourceShowsFor(items,ids,trace,v){
@@ -38,7 +39,7 @@ function sourceShowsFor(items,ids,trace,v){
   const item=items[i],text=compact(item.str),q=rotatedOrdinaryRawDisplayRect(item,v),out=[];if(!q||!text)return out;
   for(let a=0;a<rows.length;a++){
    let t='';const picked=[];
-   for(let b=a;b<Math.min(a+12,rows.length);b++){
+   for(let b=a;b<rows.length;b++){
     const r=rows[b],scope=valid(r.bounds)&&project(r.bounds,v);
     if(!scope||!r.ordinaryVisualEligible||!inside(scope,q,.16*v.scale))break;
     t+=compact(r.text);picked.push(r);
@@ -59,10 +60,10 @@ function sourceShowsFor(items,ids,trace,v){
 // The whole proved union is omitted; no overlapping source ink is left.
 export function recoverCanonicalRotatedShows({items,ids,trace,viewport:v,source}={}){
  try{
-  if(typeof source!=='string'||!source.trim()||source.length>8000||!Array.isArray(ids)||!ids.length||ids.length>332||new Set(ids).size!==ids.length)return null;
+  if(typeof source!=='string'||!source.trim()||!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length)return null;
   const eps=.16*v.scale,raw=ids.map(i=>({text:compact(items[i].str),box:rotatedOrdinaryRawDisplayRect(items[i],v)}));if(raw.some(r=>!r.text||!valid(r.box)))return null;
   const candidates=trace.out.flatMap(r=>{const q=valid(r.bounds)&&project(r.bounds,v);return q&&raw.some(x=>inside(q,x.box,eps))?[{row:r,box:q,text:compact(r.text)}]:[];});
-  if(!candidates.length||candidates.length>332||candidates.some(x=>!x.text||!x.row.ordinaryVisualEligible||x.row.style?.ink!=='#000000'))return null;
+  if(!candidates.length||candidates.some(x=>!x.text||!x.row.ordinaryVisualEligible||x.row.style?.ink!=='#000000'))return null;
   const wanted=compact(source),memo=new Map(),shape=x=>JSON.stringify([x.text,x.box]);
   const walk=(i,pos)=>{const key=i+':'+pos;if(memo.has(key))return memo.get(key);if(i===candidates.length)return pos===wanted.length?[[]]:[];
    const x=candidates[i],out=[],add=rows=>{for(const row of rows){const stamp=JSON.stringify(row.map(j=>shape(candidates[j])));if(!out.some(v=>JSON.stringify(v.map(j=>shape(candidates[j])))===stamp))out.push(row);if(out.length>=2)break;}};
@@ -117,12 +118,13 @@ export function canonicalDistinctRotatedGlyphs(shows,source){
 // Genuine current source-only proof during native extraction. Keep all raw
 // fragment rows and their actual boxes for later optical verification; never
 // treat a duplicated extractor fragment as a separate translation input.
-const freshRotatedSources=new WeakMap();
+const freshRotatedSources=new WeakMap(),freshRotatedGroups=new WeakMap();
+export function isCurrentBoundRotatedSourceGroup(g){try{const r=freshRotatedGroups.get(g);return !!r?.doc&&r.doc.fileDigest===r.edition&&r.doc.sections?.[r.section.p-1]===r.section&&r.current()&&g.current()&&r.result.includes(g);}catch{return false;}}
 export function prepareFreshRotatedRetainedSource({edition,section,page,raw,list,OPS,viewport}={}){
  try{
   if(!/^[a-f0-9]{64}$/u.test(edition??'')||section?.p!==page?.pageNumber||![90,180,270].includes(page.rotate)||section.view.rotation!==page.rotate||
     !same(page.getViewport({scale:viewport.scale}).transform,viewport.transform)||!Array.isArray(raw?.items))return null;
-  const units=section.units,refs=units.slice(),sources=units.map(u=>u.orig),groups=retainedCanonicalSourceGroups({edition,page:section.p,sources});
+  const units=section.units,refs=units.slice(),sources=units.map(u=>u.orig),approved=readApprovedRotatedSourceCandidates({edition,page:section.p,sources}),groups=hasApprovedRotatedSourceRecipe(edition,section.p)?approved.map(g=>({...g,approvedSourceCandidate:g})):retainedCanonicalSourceGroups({edition,page:section.p,sources});
   if(!groups.length)return null;
   const owners=nativeItemOwnershipForPage(section)?.rows,seal=adjacentOperatorSnapshot(list,{retainCurrent:true}),liveList=seal&&captureAdjacentOperatorCurrent(list,seal),trace=captureRotatedOrdinaryLogicalSourceTranscript(page,list,OPS,{distinctGlyphGeometry:true}),rawGraph=JSON.stringify(raw.items);
   if(!owners||!liveList||!trace||trace.modes.length)return null;
@@ -139,8 +141,8 @@ export function prepareFreshRotatedRetainedSource({edition,section,page,raw,list
   selected.sort((a,b)=>a.shows[0]-b.shows[0]);if(!selected.length||!reviewedSingletonSelectedRawSHAs(list,OPS,selected.map(r=>r.shows)))return null;
   let live=true;const current=()=>{try{return live=live&&section.units===units&&units.length===refs.length&&units.every((u,i)=>u===refs[i]&&u.orig===sources[i]&&u.text===sources[i])&&JSON.stringify(raw.items)===rawGraph&&liveList();}catch{return live=false;}};
   if(!current())return null;
-  const result=Object.freeze(selected.map(({g})=>Object.freeze({...g,current,paintAuthority:false,saveAuthority:false,automaticStore:false})));
-  freshRotatedSources.set(section,{edition,result,current});return result;
+  const result=Object.freeze(selected.map(({g})=>Object.freeze({...g,current:()=>current()&&(!g.approvedSourceCandidate||isCurrentApprovedRotatedSourceCandidate(g.approvedSourceCandidate)),paintAuthority:false,saveAuthority:false,automaticStore:false})));
+  const custody={edition,section,result,current};freshRotatedSources.set(section,custody);for(const g of result)freshRotatedGroups.set(g,custody);return result;
  }catch{return null;}
 }
 export function bindFreshRotatedRetainedDocument(doc){
@@ -155,7 +157,7 @@ export function projectFreshRotatedRetainedBody({doc,section,row,groups,current,
  if(typeof current!=='function'||typeof blocked!=='function'||!current())return row;
  const admitted=readFreshRotatedRetainedSource(doc,section),ok=(groups??[]).filter(g=>admitted.includes(g)&&g.current()&&g.indices.every(i=>!blocked(i)&&row.unresolved?.[i]===true&&row.lines[i]===section.units[i].orig&&row.result[i]===row.lines[i]));
  if(!ok.length)return row;
- const indices=new Set(ok.flatMap(g=>g.indices)),projected=projectRetainedDraftAlignmentPage({edition:doc.fileDigest,page:section.p,row,blocked:(_p,i)=>!indices.has(i)||blocked(i)});
+ const indices=new Set(ok.filter(g=>!g.approvedSourceCandidate).flatMap(g=>g.indices)),old=projectRetainedDraftAlignmentPage({edition:doc.fileDigest,page:section.p,row,blocked:(_p,i)=>!indices.has(i)||blocked(i)}),projected=projectApprovedRotatedDraftAlignmentPage({edition:doc.fileDigest,page:section.p,row:old,groups:ok.filter(g=>g.approvedSourceCandidate),current,blocked:(_p,i)=>blocked(i)});
  return current()&&ok.every(g=>g.current())?projected:row;
 }
 
@@ -164,18 +166,18 @@ export function prepareRotatedOrdinarySourcePlan({doc,section,body,page,raw,list
  try{
   if(typeof current!=='function'||!current()||doc?.sections?.[section?.p-1]!==section||page?.pageNumber!==section.p||![90,180,270].includes(page.rotate)||section.view.rotation!==page.rotate||!same(page.getViewport({scale:viewport.scale}).transform,viewport.transform)||!Array.isArray(raw?.items)||raw.items.length>1500)return null;
   const owners=nativeItemOwnershipForPage(section),seal=adjacentOperatorSnapshot(list,{retainCurrent:true}),liveList=seal&&captureAdjacentOperatorCurrent(list,seal),rawGraph=JSON.stringify(raw.items),trace=captureRotatedOrdinaryLogicalSourceTranscript(page,list,OPS);
-  if(!owners||!liveList||!trace||trace.modes.length)return null;
+  if(!owners||!liveList||!trace||trace.modes.length){note('retained-physical-source-transcript-held');return null;}
   const row=body?.[section.p-1];if(!row||!Array.isArray(row.lines)||!Array.isArray(row.result)||row.lines.length!==section.units.length||!row.lines.every((s,i)=>s===section.units[i].orig))return null;
   const retained=readCurrentRetainedOrdinaryGroups({doc,page:section.p,body,current,blocked}),occupied=new Set(retained.flatMap(r=>r.indices)),groups=retained.filter(r=>r.disposition==='reading-complete').map(g=>({ordinals:g.indices,source:g.source,target:g.target,current:g.current,retained:true}));
   for(let i=0;i<section.units.length;i++){const u=section.units[i],target=row.result[i];if(occupied.has(i)||blocked(section.p,i)||row.unresolved?.[i]!==false||typeof target!=='string'||target!==u.tr||target===u.orig||!/\p{Script=Han}/u.test(target))continue;groups.push({ordinals:[i],source:u.orig,target,current:()=>section.units[i]===u&&u.tr===target&&row.result[i]===target&&row.unresolved[i]===false});}
   const selected=[],held=[];
   for(const g of groups){
    const ids=g.ordinals.flatMap(n=>rawIndicesFor(section.units[n],owners.rows[n],raw.items)??[null]);
-   if(ids.some(i=>i===null)||ids.some((n,i)=>i&&n<=ids[i-1])||owners.rows.some((r,n)=>r&&!g.ordinals.includes(n)&&r.indices.some(i=>ids.includes(i)))){held.push({ordinals:g.ordinals,stage:'raw-owner'});continue;}
-   const shows=sourceShowsFor(raw.items,ids,trace,viewport)??(g.retained?recoverCanonicalRotatedShows({items:raw.items,ids,trace,viewport,source:g.source}):null);
-   if(!shows?.length||shows.length>(g.retained?332:24)||shows.some(r=>!r.style||r.style.ink!=='#000000')){held.push({ordinals:g.ordinals,stage:'show-owner'});continue;}
+   if(ids.some(i=>i===null)||ids.some((n,i)=>i&&n<=ids[i-1])||owners.rows.some((r,n)=>r&&!g.ordinals.includes(n)&&r.indices.some(i=>ids.includes(i)))){held.push({ordinals:g.ordinals,stage:'raw-owner'});for(const n of g.ordinals)note('retained-physical-owner-'+n+'-raw-owner-held');continue;}
+   const direct=sourceShowsFor(raw.items,ids,trace,viewport),shows=direct&&(compact(direct.map(r=>r.text).join(''))===compact(g.source)||canonicalDistinctRotatedGlyphs(direct,g.source))?direct:g.retained?recoverCanonicalRotatedShows({items:raw.items,ids,trace,viewport,source:g.source}):null;
+   if(!shows?.length||shows.some(r=>!r.style||r.style.ink!=='#000000')){held.push({ordinals:g.ordinals,stage:'show-owner'});for(const n of g.ordinals)note('retained-physical-owner-'+n+'-show-owner-held');continue;}
    const supports=shows.map(r=>round(project(r.bounds,viewport))),scope=union(supports);
-   if(!valid(scope)||selected.some(r=>overlap(r.scope,scope)||r.ids.some(i=>ids.includes(i))||r.shows.some(j=>shows.some(x=>x.i===j)))){held.push({ordinals:g.ordinals,stage:'overlap'});continue;}
+   if(!valid(scope)||selected.some(r=>overlap(r.scope,scope)||r.ids.some(i=>ids.includes(i))||r.shows.some(j=>shows.some(x=>x.i===j)))){held.push({ordinals:g.ordinals,stage:'overlap'});for(const n of g.ordinals)note('retained-physical-owner-'+n+'-shared-owner-held');continue;}
    selected.push({...g,ids,shows:shows.map(r=>r.i),scope,supports});
   }
   selected.sort((a,b)=>a.shows[0]-b.shows[0]);const groupsOfShows=selected.map(r=>r.shows),hashes=reviewedSingletonSelectedRawSHAs(list,OPS,groupsOfShows);
