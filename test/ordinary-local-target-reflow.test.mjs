@@ -236,3 +236,21 @@ test('actual UIC whole instruction keeps exact projected source crop adjacent to
  assert.equal(ordinarySourceGroupCrop({minimal:[135,276,813,329],expanded,rasters,pageSize:[928,1200]}),null,'actual source crop touching original screenshot stays held');
  const expandedIntoForeign=[135,277,900,380];assert.deepEqual(ordinarySourceGroupCrop({minimal,expanded:expandedIntoForeign,rasters,pageSize:[928,1200]}),minimal);
 });
+
+test('distinct approved Fo12 source fields use separate actual clean backing and protect foreign ink inside their native row',async()=>{
+ const {reflowOrdinaryDistinctSourceRows}=await import('../src/ordinary-local-target-reflow.mjs');
+ const {default:catalogue}=await import('../src/public-local-native-group-reading.json',{with:{type:'json'}});
+ const g=catalogue.groups.find(x=>x.id==='cover-interleaved-native-three-cell-values'),targets=g.targetLines,target=targets.join(''),w=440,h=148,supports=[[8,5,300,43],[8,55,428,92],[8,105,300,143]],original=blank(w,h),clean=blank(w,h),host=blank(w,h),mark=(x,y)=>x>=8&&x<28&&y>=5&&y<43;
+ for(let y=5;y<43;y++)for(let x=8;x<300;x++){for(const a of [original,clean,host])a.set(mark(x,y)?[0,0,0,255]:[242,242,242,255],(y*w+x)*4);}
+ const segments=targets.map((target,i)=>({target,rows:[i],nominalSize:18})),args={segments,target,supports,width:w,height:h,sourceOriginal:original,clean,clearedHost:host,baseStyle:style,nominalSize:18,blocked:mark,current:()=>true,createCanvas,fontFamily:'"Noto Sans CJK TC",sans-serif',selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,includeTargetProof:true};
+ // Former distinct-row planner ignores vacancy inside the selected source
+ // scope and its late white-only target check must reject this clean authored
+ // backing, although the original role and current actual vacancy are exact.
+ const {planAdaptivePdfParagraph}=await import('../src/pdf-paragraph-reflow.mjs'),q=[8,h-43,300,h-5],context=createCanvas(1,1).getContext('2d');
+ const old=planAdaptivePdfParagraph({target:targets[0],sourceScopes:[q],page:[0,0,w,h],area:q,nominalSize:18,minSize:8,maxCharsPerLine:targets[0].length,measure:(text,size)=>{context.font=size+'px '+args.fontFamily;const m=context.measureText(text);return {width:m.width,left:m.actualBoundingBoxLeft,right:m.actualBoundingBoxRight,ascent:m.actualBoundingBoxAscent,descent:m.actualBoundingBoxDescent};},baseStyle:style,isVacant:()=>false,verifyVacancy:()=>false,current:()=>true});
+ assert.ok(old?.complete);assert.equal(host[(10*w+40)*4],242,'old late white backing condition would reject the entire cell');
+ const got=reflowOrdinaryDistinctSourceRows(args);assert.ok(got);assert.equal(got.lines.join(''),target);assert.equal(got.segmentBoxes.length,3);
+ for(let i=0;i<got.targetProof.ink.length;i++)if(got.targetProof.ink[i]){const x=i%w,y=Math.floor(i/w);assert.ok(supports.filter(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]).length===1);assert.equal(mark(x,y),false);}
+ assert.equal(reflowOrdinaryDistinctSourceRows({...args,segments:[segments[1],segments[0],segments[2]]}),null);
+ assert.equal(reflowOrdinaryDistinctSourceRows({...args,blocked:(x,y)=>mark(x,y)||y>=55&&y<92}),null);
+});

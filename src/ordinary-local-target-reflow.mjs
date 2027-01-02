@@ -300,15 +300,22 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
 // Preserve independently reviewed emphasis spans within one semantic whole.
 // Each span is fitted on its own actual backdrop; the first span's ink
 // becomes protected for subsequent spans. No original row-count obligation.
-export function reflowOrdinaryMixedBackdropTarget(args={}){
+export function reflowOrdinaryMixedBackdropTarget(args={}){return reflowOrdinarySourceSegments(args,false);}
+export function reflowOrdinaryDistinctSourceRows(args={}){return reflowOrdinarySourceSegments(args,true);}
+function reflowOrdinarySourceSegments(args,distinct){
  try{
   const {segments,target,supports,width:w,height:h,clearedHost,styles=[],blocked=()=>false,current}=args;
-  if(!Array.isArray(segments)||segments.length<2||segments.map(s=>s.target).join('')!==target||new Set(segments.map(s=>s.backdrop)).size<2||segments.flatMap(s=>s.rows).some((r,i)=>r!==i)||segments.flatMap(s=>s.rows).length!==supports.length||!current())return null;
+  if(!Array.isArray(segments)||segments.length<2||segments.map(s=>s.target).join('')!==target||(!distinct&&new Set(segments.map(s=>s.backdrop)).size<2)||segments.flatMap(s=>s.rows).some((r,i)=>r!==i)||segments.flatMap(s=>s.rows).length!==supports.length||!current())return null;
+  if(distinct&&segments.some(s=>s.rows.length!==1||typeof s.target!=='string'||!s.target||!finite(s.nominalSize)||s.nominalSize<=0))return null;
   let pixels=clearedHost.slice(),offset=0,count=0,size=Infinity;const ink=new Uint8Array(w*h),planLines=[],segmentBoxes=[],lines=[];
   for(const segment of segments){
    const owned=new Set(segment.rows),foreign=supports.filter((q,i)=>!owned.has(i));
    const range=styles.filter(s=>s.start<offset+segment.target.length&&s.end>offset).map(s=>({...s,start:Math.max(0,s.start-offset),end:Math.min(segment.target.length,s.end-offset)}));
-   const one=reflowOrdinaryLocalTarget({...args,target:segment.target,supports:segment.rows.map(i=>supports[i]),styles:range,clearedHost:pixels,requiredBackdrop:segment.backdrop,includeTargetProof:true,blocked:(x,y)=>blocked(x,y)||ink[y*w+x]===1||foreign.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3])});
+   const localSupports=segment.rows.map(i=>supports[i]),inside=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3];
+   // A separately authored table cell owns its own physical field, never a
+   // sibling's field. Use the same actual clean backing and alpha mask
+   // proof as a whole source paragraph, not the old estimated white fit.
+   const one=reflowOrdinaryLocalTarget({...args,target:segment.target,supports:localSupports,styles:range,clearedHost:pixels,requiredBackdrop:distinct?null:segment.backdrop,...(distinct?{nominalSize:segment.nominalSize}:{}),includeTargetProof:true,blocked:(x,y)=>blocked(x,y)||ink[y*w+x]===1||foreign.some(q=>inside(q,x,y))||distinct&&!localSupports.some(q=>inside(q,x,y))});
    if(!one?.targetProof||one.lines.join('')!==segment.target||!current())return null;
    if(segmentBoxes.length&&one.box[1]<segmentBoxes.at(-1)[1])return null;
    for(let i=0;i<ink.length;i++)if(one.targetProof.ink[i])ink[i]=1;

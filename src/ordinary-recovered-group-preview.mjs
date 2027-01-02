@@ -2,7 +2,7 @@ import {bindOrdinaryWholeAuthoredUnderlines,bindOrdinaryAuthoredUnderlineDisplay
 import {bindOrdinarySelectedProductUnderlines,bindOrdinarySelectedProductUnderlineDisplay,mergeOrdinarySelectedProductUnderlineStyles,clearOrdinarySelectedProductUnderline} from './ordinary-selected-product-underline.mjs';
 import {ordinaryInlineEmphasisRequired,bindOrdinaryInlineEmphasis,bindOrdinaryInlineEmphasisDisplay,clearOrdinaryInlineEmphasis} from './ordinary-inline-emphasis-source.mjs';
 import {ordinarySourceStage} from './ordinary-source-stage-diagnostic.mjs';
-import {ordinaryLocalVacantArea,ordinarySourceGroupCrop,reflowOrdinaryLocalTarget,reflowOrdinaryMixedBackdropTarget} from './ordinary-local-target-reflow.mjs';
+import {ordinaryLocalVacantArea,ordinarySourceGroupCrop,reflowOrdinaryLocalTarget,reflowOrdinaryMixedBackdropTarget,reflowOrdinaryDistinctSourceRows} from './ordinary-local-target-reflow.mjs';
 import {reconcileRetainedSelectedSourceCrop,quantizedOrdinaryAuthoredInk,exactApprovedNativeSharedPixel} from './ordinary-selected-source-delta.mjs';
 import {readOrdinaryWhiteRenderedShowRoles} from './native-adaptive-authored-font.mjs';
 import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
@@ -184,7 +184,8 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   boundary('whole-target-plan-enter');
   const targetBoundary=stage=>{const phase={'local-occupancy-enter':'whole-target-occupancy-enter','local-occupancy-end':'whole-target-occupancy-end','local-plan-enter':'whole-target-fit-enter','local-plan-end':'whole-target-fit-end','local-mask-enter':'whole-target-mask-enter','local-mask-end':'whole-target-mask-end'}[stage];if(phase)boundary(phase);};
   let plan,members,counts,output,inkAt,naturalTarget;
-  if(supplement&&!proof.distinctTargetLines){
+  if(supplement){
+   if(proof.distinctTargetLines&&proof.distinctTargetLines.length!==scopes.length)return hold('physical-row-plan');
    // Whole ordinary groups share the same actual-ink reflow path as
    // individual source owners. Native SHOW custody/selected-clean proof
    // above is unchanged. Do not require a wholly empty rectangular margin
@@ -205,12 +206,12 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
    // permission to overwrite a foreign pixel.
    const exactClean=new Uint8ClampedArray(original.data);
    for(let k=0;k<base.length;k+=4)if(!pixelSame(base,prior.data,k))exactClean.set(base.subarray(k,k+4),k);
-   const natural=runCurrentOrdinaryTargetPlan({live,cheap,plan:current=>(proof.backdropSegments?reflowOrdinaryMixedBackdropTarget:reflowOrdinaryLocalTarget)({segments:proof.backdropSegments,target:proof.target,supports:localScopes,width:w,height:h,sourceOriginal:original.data,
+   const natural=runCurrentOrdinaryTargetPlan({live,cheap,plan:current=>(proof.distinctTargetLines?reflowOrdinaryDistinctSourceRows:proof.backdropSegments?reflowOrdinaryMixedBackdropTarget:reflowOrdinaryLocalTarget)({segments:proof.distinctTargetLines?.map((target,i)=>({target,rows:[i],nominalSize:proof.rows[i].h*viewport.scale}))??proof.backdropSegments,target:proof.target,supports:localScopes,width:w,height:h,sourceOriginal:original.data,
     clean:exactClean,clearedHost:base,baseStyle:proof.stylePlan.baseStyle,styles,
     nominalSize:Math.min(...proof.rows.map(r=>r.h))*viewport.scale,selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,protectedVector:(x,y)=>vector.some(q=>contains(q,L+x,T+y)),
     blocked:targetBlocked,current,onBoundary:targetBoundary,createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('canvas size');return make();},
     fontFamily:font,includeTargetProof:true})});
-   if(!natural?.targetProof||natural.lines.join('')!==proof.target)return hold('natural-fit');
+   if(!natural?.targetProof||natural.lines.join('')!==proof.target)return hold(proof.distinctTargetLines?'physical-row-fit':'natural-fit');
    const p=natural.targetProof.plan,scale=viewport.scale;
    // Preserve the existing PDF-point plan/row interface. Ink ownership
    // comes from actual measured and drawn alpha, not guessed line boxes.
@@ -232,18 +233,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   const available=protectedScopes.reduce((rows,p)=>rows.flatMap(q=>cut(q,p)),scopes);
   const fit=(ss,area,target=proof.target,styles=proof.stylePlan.styles)=>planAdaptivePdfParagraph({target,sourceScopes:ss,page:viewport.viewBox,area,protectedScopes,nominalSize:Math.min(...proof.rows.map(r=>r.h)),minSize:8,maxCharsPerLine:target.length,measure,baseStyle:proof.stylePlan.baseStyle,styles,authoredInkPolicy:proof.authoredInkPolicy,isVacant,verifyVacancy:isVacant,current:cheap,memoizedMeasurement:true});
 
-  if(proof.distinctTargetLines){
-   if(proof.distinctTargetLines.length!==scopes.length)return hold('physical-row-plan');
-   const lines=[],sizes=[];let offset=0;
-   for(const [i,target] of proof.distinctTargetLines.entries()){
-    const row=scopes[i],free=protectedScopes.reduce((rs,p)=>rs.flatMap(q=>cut(q,p)),[row]);
-    const styles=proof.stylePlan.styles.filter(r=>r.start<offset+target.length&&r.end>offset).map(r=>({...r,start:Math.max(0,r.start-offset),end:Math.min(target.length,r.end-offset)}));
-    const one=fit(free,row,target,styles);
-    if(!one?.complete||one.lines.length!==1||one.lines[0].text!==target)return hold('physical-row-fit');
-    const line=one.lines[0];lines.push(Object.freeze({...line,runs:Object.freeze(line.runs.map(r=>Object.freeze({...r,start:r.start+offset,end:r.end+offset})))}));sizes.push(one.size);offset+=target.length;
-   }
-   plan=Object.freeze({complete:true,size:Math.min(...sizes),lines:Object.freeze(lines)});
-  }else if(!supplement){
+  if(!supplement){
    const localScopes=scopes.map(project).map(q=>[q[0]-L,q[1]-T,q[2]-L,q[3]-T]);
    const vector=native.filter(r=>r.kind==='vector').map(r=>project(r.scope));
    const exactClean=new Uint8ClampedArray(original.data);
