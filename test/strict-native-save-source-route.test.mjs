@@ -97,7 +97,7 @@ test('one batch audit traverses whole-document admission once and returns per-pa
 
 test('Fo13 installed reading metadata verifies current page 4 native intent without promoting page 2 or a partial document to strict native coverage',async()=>{
  const packs=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url),'utf8'));
- const p=packs.find(x=>x.id==='foamtec-13'),body=projectRetainedDraftAlignment({edition:p.rawSHA,body:p.body}),sections=p.nativeSkeleton.map((s,i)=>({...s,units:s.units.map((u,k)=>({...u,tr:body[i].result[k]===u.orig||body[i].unresolved?.[k]?null:body[i].result[k]}))}));
+ const p=packs.find(x=>x.id==='foamtec-13'),{readEarlyBundledDraft}=await import('../src/reviewed-results-pack.mjs'),body=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}).body,sections=p.nativeSkeleton.map((s,i)=>({...s,units:s.units.map((u,k)=>({...u,tr:body[i].result[k]===u.orig||body[i].unresolved?.[k]?null:body[i].result[k]}))}));
  const doc=harness({edition:p.rawSHA,allSections:sections,overrides:{fo13HostReading,fo13Page4HostReading}});
  const result=await doc.hasCurrentStrictNativeSaveRoute({...operation,audit:true});
  assert.equal(result.pages[1].hasStrictIntent,false);assert.equal(result.pages[3].hasStrictIntent,true);assert.equal(result.pages[3].coveredRows.length,1);assert.deepEqual(result.completePages,[]);assert.deepEqual(result.pages[3].nativeOnlySourceRows,[{kind:"single-line",ordinals:result.pages[3].coveredRows.map(r=>r.ordinal)}]);
