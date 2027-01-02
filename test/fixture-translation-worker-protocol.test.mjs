@@ -60,3 +60,10 @@ test('public bibliography unsupported-source fixture completes only engine healt
  const source='Plasma etch chamber: defect reduction, defect analysis, defect classification, and vacuum seal.';
  run({type:'translate-batch',id:2,sources:[source],nativeScopes:[null]});const [unsupported]=replies.shift();assert.equal(resolveTrainedMozillaResult(source,unsupported,null),'unverified word sequence');assert.equal(unsupported.exactNativeAction,false);assert.equal(unsupported.provisional,true);assert.equal(state.fixtureUnsupportedTranslationCalls,1);
 });
+
+test('only actually unsupported exact synthetic public phrase may attempt a scoped first fallback; known or recovered same source stays offline',async()=>{
+ const {exactSyntheticPublicShortRequest}=await import('./fixture-public-short-request.mjs');
+ const source='Plasma etch chamber: defect reduction, defect analysis, defect classification, and vacuum seal.',url='https://api.mymemory.translated.net/get?'+new URLSearchParams({q:source,langpair:'en|zh-TW'}),args={url,method:'GET',body:null,headers:{},expectedSource:source,eligible:true};
+ assert.deepEqual(exactSyntheticPublicShortRequest(args),{query:source,langpair:'en|zh-TW',method:'GET',body:null});
+ for(const bad of [{eligible:false},{expectedSource:'different public source'},{url:url+'&filename=private.pdf'},{url:url+'&q=private'},{url:url+'#fragment'},{url:url.replace('https://','https://user:secret@')},{url:url.replace('/get?','/other?')},{url:url.replace('api.mymemory.translated.net','example.invalid')},{method:'POST'},{body:'private'},{headers:{referer:'private'}},{headers:{cookie:'private'}},{headers:{authorization:'private'}},{headers:null}])assert.equal(exactSyntheticPublicShortRequest({...args,...bad}),null);
+});

@@ -1,3 +1,4 @@
+import {exactSyntheticPublicShortRequest} from './fixture-public-short-request.mjs';
 import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
 import {assertCurrentFixedUploadWorkflow} from './current-fixed-upload-workflow.mjs';
 import assert from 'node:assert/strict';
@@ -43,7 +44,7 @@ const origin='http://127.0.0.1:'+server.address().port+'/';
 let b;
 try{
  b=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.env.CHROME_PATH});
- const requests=[],blocked=[],supplemental=[];let verifyReuse=false;
+ const requests=[],blocked=[],supplemental=[],unsupportedSupplemental=[];let verifyReuse=false;
  async function newContext(unsupportedProvider=false){
  const ctx=await b.newContext({...ios?devices['iPhone 13']:profile==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
  // Isolate the genuine missing-provider branch from the real-model success
@@ -76,11 +77,17 @@ try{
    // A different, verified public sentence may request one short-sentence
    // supplement; learned terms must not be researched again. No fixture
    // text actually leaves the browser context. Require exact query scope.
-   const headers=await req.allHeaders();
-   if(u.origin==='https://api.mymemory.translated.net'&&u.pathname==='/get'&&req.method()==='GET'&&u.searchParams.get('q')===secondPhrase&&u.searchParams.get('langpair')==='en|zh-TW'&&[...u.searchParams.keys()].sort().join(',')==='langpair,q'&&req.postData()===null&&headers.referer===undefined&&headers.cookie===undefined&&headers.authorization===undefined){
-    supplemental.push({query:u.searchParams.get('q'),langpair:u.searchParams.get('langpair'),method:req.method(),body:req.postData()});return r.abort();
-   }
+   const headers=await req.allHeaders(),short=exactSyntheticPublicShortRequest({url:req.url(),method:req.method(),body:req.postData(),headers,expectedSource:secondPhrase,eligible:true});
+   if(short){supplemental.push(short);return r.abort();}
    blocked.push({method:req.method(),origin:u.origin,path:u.pathname});return r.abort();
+  }
+  // Real R26: only the deliberately unsupported local provider reached
+  // this one authorized synthetic public phrase fallback after discovery.
+  // Abort it locally as before; do not mistake authorized attempted scope
+  // for an unapproved network request, or allow any request on recovery.
+  if(u.origin==='https://api.mymemory.translated.net'){
+   const headers=await req.allHeaders(),short=exactSyntheticPublicShortRequest({url:req.url(),method:req.method(),body:req.postData(),headers,expectedSource:novelPhrase,eligible:unsupportedProvider===true});
+   if(short){unsupportedSupplemental.push(short);return r.abort();}
   }
   if(u.origin!=='https://api.crossref.org'||u.pathname!=='/works'){blocked.push(req.url());return r.abort();}
   requests.push({query:u.searchParams.get('query.bibliographic'),method:req.method(),body:req.postData(),referer:(await req.allHeaders()).referer});
@@ -133,7 +140,7 @@ try{
  // all four terms are correct. This branch must not create web knowledge.
  assert.deepEqual(await page.locator('#results pre[data-side=source]').allTextContents(),[novelPhrase]);
  assert.deepEqual(await page.locator('#results pre[data-side=translation]').allTextContents(),['電漿蝕刻腔室 減少缺陷、 缺陷分析、 缺陷分類及 真空密封。']);
- assert.deepEqual(requests,[]);assert.deepEqual(blocked,[]);
+ assert.deepEqual(requests,[]);assert.deepEqual(blocked,[]);assert.deepEqual(unsupportedSupplemental,[]);
  assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null);
  await ctx.close();
  // A separate clean profile replaces ONLY the local translation transport
@@ -148,6 +155,9 @@ try{
  for(const q of [novelQuery,...additionalTerms.map(x=>x+' semiconductor wafer plasma etch')]){
   assert.deepEqual(requests.filter(r=>r.query===q),[{query:q,method:'GET',body:null,referer:undefined}]);
  }
+ const beforeRecoverySupplemental=[{query:novelPhrase,langpair:'en|zh-TW',method:'GET',body:null}];
+ assert.deepEqual(unsupportedSupplemental,beforeRecoverySupplemental,'only the actually unsupported exact synthetic public source may attempt a short fallback before recovery');
+ assert.deepEqual(blocked,[]);
  const afterLearning=requests.length;
  await page.evaluate(({key,acceptedKey,legacyKey})=>{
   if(localStorage.getItem(legacyKey)!==null)throw Error('Reference lookup minted automatic approval');
@@ -175,7 +185,7 @@ try{
     blockedRouteTypes:blocked.map(r=>typeof r==='object'?{method:r.method,origin:r.origin,pathSHA:createHash('sha256').update(r.path).digest('hex')}:{method:'previous-stage',urlSHA:createHash('sha256').update(r).digest('hex')}),
     recoveredRoute:await page.evaluate(()=>{const tab=document.querySelector('.doc-tab'),status=document.querySelector('#status');let stored,engine;try{stored=JSON.parse(tab?.dataset.storedRecoveryTrace??'null');engine=JSON.parse(localStorage.getItem('paperflow.engine-diagnostic.v1')??'null');}catch{}return {restored:tab?.dataset.historyRestored==='true',pack:tab?.dataset.reviewedPackCheck??null,bundled:tab?.dataset.bundledDraftCheck??null,processing:tab?.dataset.processing??null,stored,engine:engine?{stage:engine.stage,error:engine.error,recovery:engine.recovery}:null,enginePhase:status?.dataset.enginePhase??null,workerSends:globalThis.fixtureRecoveredWorkerSends??null};})};
  assert.equal(recovered.length,1,JSON.stringify(recoveryDiagnostics));assert.ok(requiredRecoveredConcepts.every(text=>recovered[0].includes(text)),JSON.stringify(recoveryDiagnostics));
- assert.equal(requests.length,afterLearning);assert.deepEqual(supplemental,[]);assert.deepEqual(blocked,[]);
+ assert.equal(requests.length,afterLearning);assert.deepEqual(unsupportedSupplemental,beforeRecoverySupplemental);assert.deepEqual(supplemental,[]);assert.deepEqual(blocked,[]);
  await page.reload({timeout:90000});
  await choose(secondPublished);
  await page.locator('.doc-tab[data-stage=ready]').waitFor({timeout:65000});
