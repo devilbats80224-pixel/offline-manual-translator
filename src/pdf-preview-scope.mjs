@@ -1003,7 +1003,7 @@ export function collectVisualDraftSearchRows({region,section,edition,beforePixel
   // but completely blank rectangle must never be indexed as retained text.
   // Inspect the already captured local pixels once; no font-shape equality,
   // additional page render, or English-position constraint is imposed.
-  const visual=xs=>{let changed=false,ink=false;for(const [l,t,r,b] of xs){const lo=[255,255,255],hi=[0,0,0];let opaque=0;for(let y=t;y<b;y++)for(let x=l;x<r;x++){const k=(y*width+x)*4;if(!changed)for(let c=0;c<4;c++)if(beforePixels[k+c]!==afterPixels[k+c]){changed=true;break;}if(afterPixels[k+3]===0)continue;opaque++;for(let c=0;c<3;c++){lo[c]=Math.min(lo[c],afterPixels[k+c]);hi[c]=Math.max(hi[c],afterPixels[k+c]);}}if(opaque>1&&lo.some((v,i)=>hi[i]-v>=12))ink=true;if(changed&&ink)break;}return {changed,ink};};
+  const visual=xs=>{let changed=false,ink=false;for(const [l,t,r,b] of xs){const lo=[255,255,255],hi=[0,0,0];for(let y=t;y<b;y++)for(let x=l;x<r;x++){const k=(y*width+x)*4;if(!changed)for(let c=0;c<4;c++)if(beforePixels[k+c]!==afterPixels[k+c]){changed=true;break;}if(afterPixels[k+3]===0)continue;for(let c=0;c<3;c++){lo[c]=Math.min(lo[c],afterPixels[k+c]);hi[c]=Math.max(hi[c],afterPixels[k+c]);}}if(lo.some((v,i)=>hi[i]>v))ink=true;if(changed&&ink)break;}return {changed,ink};};
   for(const q of region.rows){
    if(!Number.isSafeInteger(q?.rowId)||q.rowId<0||sourceRows.has(q.rowId)||typeof q.source!=='string'||q.source!==section.units[q.rowId]?.orig)return null;
    sourceRows.set(q.rowId,{rowId:q.rowId,source:q.source,boxes:boxes(q.boxes)});

@@ -1169,3 +1169,11 @@ test('ordinary foreground forwards the exact retained source reading and protect
  blocked=true;assert.equal(proof.current(),false);
  blocked=false;job.sections=[{...body}];current=false;assert.equal(control.nativeRetainedOrdinaryBlocked(1,26),true);
 });
+
+test('selectable positively painted translated owner does not depend on a fixed raster contrast threshold',async()=>{
+ const {collectVisualDraftSearchRows}=await import('../src/pdf-preview-scope.mjs');const width=8,height=6,beforePixels=new Uint8ClampedArray(width*height*4).fill(255),afterPixels=beforePixels.slice(),put=(a,x,y,v)=>a.set([v,v,v,255],(y*width+x)*4);
+ const units=[{orig:'Edge'}],rows=[{rowId:0,source:'Edge',boxes:[[0,0,3,3]]}],placements=[{rowId:0,source:'Edge',translation:'邊緣',boxes:[[4,0,7,3]]}];put(beforePixels,1,1,80);put(afterPixels,5,1,248);
+ const args={section:{units},region:{width,height,rows,placements},beforePixels,afterPixels,width,height};assert.deepEqual(collectVisualDraftSearchRows(args).map(r=>r.translation),['邊緣']);
+ const blank=afterPixels.slice();put(blank,5,1,255);assert.deepEqual(collectVisualDraftSearchRows({...args,afterPixels:blank}),[]);
+ const unchanged=beforePixels.slice();assert.deepEqual(collectVisualDraftSearchRows({...args,afterPixels:unchanged}),[]);
+});

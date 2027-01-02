@@ -862,7 +862,7 @@ const ordinaryVisualSceneGeometry=new WeakMap(),ordinaryWhiteSceneVacancy=new We
 // the work. Keep the legacy/strict local source height and reject degenerate
 // source heights (not an excuse to infer a damaged printed line).
 export function ordinaryLocalSourceLineHeightAllowed(box,ordinaryScene){
- return Number.isFinite(box?.h)&&box.h>=6&&(ordinaryScene?ordinaryScene.current()===true:box.h<=20);
+ return Number.isFinite(box?.h)&&(ordinaryScene?box.h>0&&ordinaryScene.current()===true:box.h>=6&&box.h<=20);
 }
 
 // The ordinary paragraph transaction already owns the real text-free
