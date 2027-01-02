@@ -1408,5 +1408,20 @@
       "role": "image",
       "evidenceSHA": "428cb8f76afa2c2aa95a7544f5732c34cacda5de38d4f98ba969339e694a4333"
     }
+  },
+  {
+    "id": "r17-verified-origin-420-fb13fa4bc3db-p2",
+    "ordinal": 420,
+    "source": "Top",
+    "sourceSHA": "d5cdfcf7ff75338fa974145a13378ee35f7ea04cfabd74b8f5fb6df350cfbcca",
+    "targetSHA": "7a71376b7063ccc140ccc277bd959c663dc2171b3ae986e10da0cf856d5f43e8",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899",
+      "page": 2,
+      "role": "body",
+      "evidenceSHA": "fc615e795253376db04fadeca8b046f9f4154d6ae8fcc7b593e3f5b51a27fc70"
+    }
   }
 ]

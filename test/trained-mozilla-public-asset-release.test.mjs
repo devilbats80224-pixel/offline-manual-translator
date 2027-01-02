@@ -10,7 +10,7 @@ test('new current canonical index publishes independently while unchanged neural
  assert.equal(refs.length,7);assert.equal(old.length,6);
  assert.equal(manifest.associationFileSHA,H('reviewed-accepted-page-associations.json'));assert.equal(manifest.positiveIndexSHA,H('positive-approved-semantic-reference-index.json'));
  const group=JSON.parse(readFileSync(new URL('../src/approved-native-group-source-extent.json',import.meta.url)));assert.equal(group.associationFileSHA,manifest.associationFileSHA);assert.equal(group.positiveIndexSHA,manifest.positiveIndexSHA);
- assert.equal(current.file,'mozilla-native-index-r16.json');assert.equal(current.sha256,'bb424c70e583aac915f2496e3d873c496dbf91ef2d6fefdfcf4192b64879671f');assert.equal(current.bytes,5550912);assert.equal(manifest.releaseTag,'trained-native-zh-hant-semiconductor-20270102-r16');
+ assert.equal(current.file,'mozilla-native-index-r17.json');assert.equal(current.sha256,'102660c23fdc072397bea24bd70df0f32f62a7bcebf9b13804f3e5a062ee918f');assert.equal(current.bytes,5551667);assert.equal(manifest.releaseTag,'trained-native-zh-hant-semiconductor-20270102-r17');
  assert.equal(manifest.assets['mozilla-model'].sha256,'4d1f1bc7c0f8698091728f43b675b110c2dfcd9bfd2d99b392d8117717fbf22f');
  assert.equal(manifest.weightSource.sha256,'6b7342ff89809f7235dbf2bbc7fb2ab1b0c5a0070e96370741043b825f782168');
  const base='https://github.com/devilbats80224-pixel/offline-manual-translator/releases/download/';

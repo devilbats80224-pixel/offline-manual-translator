@@ -2,10 +2,10 @@
   "schema": "trained-mozilla-public-release-v1",
   "title": "核對的半導體專業翻譯語料與關聯庫",
   "publicDistribution": true,
-  "releaseTag": "trained-native-zh-hant-semiconductor-20270102-r16",
+  "releaseTag": "trained-native-zh-hant-semiconductor-20270102-r17",
   "engineRevision": "1de4a085d3a7afb625c51a60aabb5ad298e4059f",
   "associationFileSHA": "a647be95774e271590349c2acc49321ac7d9335abdd12d01a4d801579ec0e3ea",
-  "positiveIndexSHA": "ed299920c259566e51c91b96c47d71bd888059bb572938d029340605b0b27dfe",
+  "positiveIndexSHA": "d6a833bc2759b3a63e63769e3bc7a0c37959ef3c9493e7ed0cd0981b9434b46a",
   "glue": {
     "file": "bergamot-translator.js",
     "bytes": 93437,
@@ -44,9 +44,9 @@
       "releaseTag": "trained-native-zh-hant-semiconductor-20270102-r3"
     },
     "mozilla-native-index": {
-      "file": "mozilla-native-index-r16.json",
-      "bytes": 5550912,
-      "sha256": "bb424c70e583aac915f2496e3d873c496dbf91ef2d6fefdfcf4192b64879671f"
+      "file": "mozilla-native-index-r17.json",
+      "bytes": 5551667,
+      "sha256": "102660c23fdc072397bea24bd70df0f32f62a7bcebf9b13804f3e5a062ee918f"
     }
   },
   "weightSource": {

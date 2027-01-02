@@ -11,7 +11,7 @@ const fixture=p=>{
  const context={nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units,nativePageView:section.view,nativePageRotation:section.view.rotation,documentDigest:doc.fileDigest,sourcePage:p.page,nativePageLines:lines};
  return {doc,section,bytes:p.sourceBytes,terms,context,current:()=>true,blocked:()=>false};
 };
-test('51 independently reviewed actual intact source owners across 13 exact original pages complete known reading without pretending physical item custody',()=>{
+test('52 independently reviewed actual native source owners across 14 exact original pages complete known reading without pretending physical item custody',()=>{
  let count=0;
  for(const pin of pins.entries){
   const f=fixture(pin);assert.equal(prepareAcceptedNativeBodyPage(f).size,0,'old glyph-item-only path cannot read when exact current physical item registry is held');
@@ -19,7 +19,7 @@ test('51 independently reviewed actual intact source owners across 13 exact orig
   for(const g of pin.rows){const u=f.section.units[g.ordinal],r=rows.get(u);assert.ok(r);assert.equal(r.sourceSHA,g.sourceSHA);assert.equal(r.targetSHA,g.targetSHA);assert.equal(r.evidenceSHA,g.evidenceSHA);assert.equal(r.physicalAuthority,false);assert.equal(r.paintAuthority,false);assert.equal(r.saveAuthority,false);assert.equal(r.automaticStore,false);
    assert.equal(readApprovedNativeRosterBodyReading(r,f),r);assert.equal(readAcceptedNativeBodyOccurrence(r,f),null);assert.equal(readApprovedNativeRosterBodyReading({...r},f),null);count++;}
  }
- assert.equal(count,51);
+ assert.equal(count,52);
 });
 test('foreign edition/page, altered source member/geometry, fresh generation, user override and unrelated nonapproved rows are not granted source or physical authority',()=>{
  const pin=pins.entries[0],f=fixture(pin),i=pin.rows[0].ordinal;

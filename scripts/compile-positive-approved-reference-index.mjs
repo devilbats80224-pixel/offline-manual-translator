@@ -1,3 +1,4 @@
+import {restoreCurrentFo13TopSourceAuthority} from './restore-current-fo13-top-source-authority.mjs';
 import {verifyCurrentMitGasOwnerSource} from './verify-current-mit-gas-owner-source.mjs';
 import {recoverCurrentUtahPositiveTitle} from './recover-current-utah-positive-title.mjs';
 // Explicit local audited corpus input; never auto-approve new associations.
@@ -89,5 +90,6 @@ for(const k of new Set(current.filter(x=>newKeys.has(pairKey(x))).map(x=>N(x.sou
 const originalCanonHashes=new Set([...originalCanon.keys()].map(H));const actualCanonicalCount=canon.length-[...retiredCanonicalKeys].filter(k=>originalCanon.has(k)&&!by.has(k)).length+Object.keys(refs).filter(k=>!originalCanonHashes.has(k)).length;
 const bits=Buffer.alloc(Math.ceil(pack.pairs.length/8));for(const i of eligible)bits[i>>3]|=1<<(i%8);
 const baseResult={schema:'exact-current-positive-reference-index-v1',associationFileSHA:finalSHA,associationLedgerSHA:pack.ledgerSHA,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false,pairCount:pack.pairs.length,eligibleBits:bits.toString('base64'),canonicalRefs:refs,scopeRequired:[...scope],canonicalCountAudit:actualCanonicalCount,knownReferenceCount:Object.keys(refs).length};
-const recovered=recoverCurrentUtahPositiveTitle(pack,baseResult),mitKey=latestMitScopeKey,result={...recovered,scopeRequired:[...recovered.scopeRequired.filter(k=>k!==mitKey),...(recovered.scopeRequired.includes(mitKey)?[mitKey]:[])]},approvedCount=[...Buffer.from(result.eligibleBits,'base64')].reduce((n,v)=>n+v.toString(2).replace(/0/g,'').length,0);
+const recovered=recoverCurrentUtahPositiveTitle(pack,baseResult),mitKey=latestMitScopeKey,sourceResult={...recovered,scopeRequired:[...recovered.scopeRequired.filter(k=>k!==mitKey),...(recovered.scopeRequired.includes(mitKey)?[mitKey]:[])]};
+const result=restoreCurrentFo13TopSourceAuthority(pack,sourceResult),approvedCount=[...Buffer.from(result.eligibleBits,'base64')].reduce((n,v)=>n+v.toString(2).replace(/0/g,'').length,0);
 await writeFile(resolve(outFile),JSON.stringify(result)+'\n');console.log({references:Object.keys(refs).length,eligible:approvedCount,held:pack.pairs.length-approvedCount,scopeRequired:result.scopeRequired.length,newRelationships:newKeys.size,retiredRelationships:baseline.length-(current.length-newKeys.size),indexSHA:H(JSON.stringify(result)+'\n')});
