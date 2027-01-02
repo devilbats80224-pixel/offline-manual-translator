@@ -158,6 +158,7 @@ import {countedSupplyTailVacantRight,countedSupplyFullTailPlacement} from './nat
 import {compactPdfHeading,compactVerifiedCountedBomDisplay,preferredVerifiedDiamondRow,preferredVerifiedUltraSolvRow,detectVendorWordmark,findCaptionSpace,vendorWordmarkCaption} from './supply-labels.mjs';
 import {imageTextCandidates,projectNativeOverlap,planImageCrops,prepareMaskedOwnerGap,maskedOwnerGapFrame,acceptMaskedOwnerGapRows,appendMaskedOwnerGapLabels,prepareUncoveredImageContinuation,currentOwnerContinuationRows,bindOwnerContinuationRecord,planSuspectCrops,projectOcrRows,originalImageSourceCropFrame,partialOwnerSourceCropFrame,distinctPartialOwnerRows,planHeldImageLabelConfirmation,takeConfirmedImageLabel,bindHeldConfirmationRecord,stickyHeldConfirmationCurrent,continuousGraphicStripAreas,graphicFragmentContextAreas,wholePageGraphicFragmentPlan,takeWholePageGraphicFragmentObservation,groupedGraphicOcrObservations,heldGraphicStripSpan} from './ocr-coverage.mjs';
 import {sourceGraphicInventory,sourceCoverageCensus,graphicSourceBinding,currentGraphicInventory} from './source-graphic-inventory.mjs';
+import {readReviewedOriginalRasterPartition,reviewedOriginalRasterPartitionLabels,reviewedOriginalRasterPendingRegions} from './reviewed-original-raster-partition-source.mjs';
 import {estimatedLines,officeReflowRisk,pdfWrapAtoms,fitPdfRows,fitLargestMeasuredRatio,contiguousUniformBomGroups,uniformBomGroupFit} from './layout-report.mjs';
 import {pptxPart,orderedPptxSlides} from './pptx-paths.mjs';
 import {createOfficeOriginalLayoutPreview} from './office-original-preview.mjs';
@@ -634,12 +635,18 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       const geometry=imageGeometry.get(index);
       const originals=geometry.raster;
       const imageRegions=originals.map(box=>({...rect(box),ownerFigure:box})).filter(r=>r.w>0&&r.h>0);
+      const partitionSection=sections[index-1],partitionBinding=graphicInventory.get(index);
+      const partitionCandidate=readReviewedOriginalRasterPartition({edition:inventoryEdition,page:index,bytes:documentBuffer.byteLength,section:partitionSection,inventory:geometry.inventory,raster:originals,named:geometry.uprightNamed,
+       current:()=>sections[index-1]===partitionSection&&imageGeometry.get(index)===geometry&&graphicInventory.get(index)===partitionBinding&&currentGraphicInventory(partitionBinding,partitionSection)===geometry.inventory});
+      const partitionPending=partitionCandidate&&reviewedOriginalRasterPendingRegions(partitionCandidate,imageRegions),partition=partitionPending?partitionCandidate:null;
+      const partitionLabels=partition?reviewedOriginalRasterPartitionLabels(partition,view):[];
+
       const textRegions=geometry.text.map(box=>rect(ocrTextBox(box)));
       // For a genuinely direct, opaque, disjoint raster page, recognize the
       // original pixels themselves once instead of painting the full page
       // and recognizing all native text, then rerendering the image crops.
       // Complex/unknown source paint still takes the existing complete path.
-      if((typeof __LITE__==='undefined'||!__LITE__)&&typeof inventoryEdition==='string'&&
+      if(!partition&&(typeof __LITE__==='undefined'||!__LITE__)&&typeof inventoryEdition==='string'&&
         !hasReviewedNativeOcrPage(inventoryEdition,index,base.rotation)&&!hasAnyPublicImageReadingPage(inventoryEdition,index,base.rotation)&&
         !publicCompositedSourceGroups.some(g=>g.edition===inventoryEdition&&g.page===index&&g.rotation===base.rotation)&&
         geometry.inventory.vector===false&&!geometry.potentialWordmark){
@@ -662,21 +669,21 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       try{
         observe?.('render',index,0,0,canvas.width*canvas.height);
         const sourceRenderTask=page.render({canvas,viewport:view,background:'white'});await sourceRenderTask.promise;
-        const settings={imageRegions,textRegions};
+        const settings={imageRegions:partition?partitionPending:imageRegions,textRegions};
         // Keep exact edition-bound reviewed graphic protocols unchanged.
         // Only the ordinary full source lane requests wider suspect recovery
         // and retains uncertain readings after its bounded independent crop.
         const ordinarySourceRecognition=(typeof __LITE__==='undefined'||!__LITE__)&&typeof inventoryEdition==='string'&&
           !hasReviewedNativeOcrPage(inventoryEdition,index,base.rotation)&&!hasAnyPublicImageReadingPage(inventoryEdition,index,base.rotation)&&
           !publicCompositedSourceGroups.some(g=>g.edition===inventoryEdition&&g.page===index&&g.rotation===base.rotation);
-        const splitNativeRaster=ordinaryRasterOnlyOcrPlan({ordinary:ordinarySourceRecognition,inventory:geometry.inventory,imageRegions,textRegions,named:geometry.uprightNamed,width:canvas.width,height:canvas.height});
+        const splitNativeRaster=!!partition||ordinaryRasterOnlyOcrPlan({ordinary:ordinarySourceRecognition,inventory:geometry.inventory,imageRegions,textRegions,named:geometry.uprightNamed,width:canvas.width,height:canvas.height});
         // Known native text must not be submitted to OCR again merely
         // because this page contains a composited or non-direct bitmap.
         // Unknown/vector paint and actually scanned pages keep source OCR.
         const rows=splitNativeRaster?[]:await (async()=>{observe?.('whole-image',index,0,0,canvas.width*canvas.height);return recognize(canvas);})();
         const first=imageTextCandidates(rows,{...settings,wideSuspectRetry:ordinarySourceRecognition});
         let stripAreas=[],stripContext=null,fragmentContext=null,legacyStripAreas=[],wholePageAppended=0;
-        if(typeof __LITE__==='undefined'||!__LITE__){
+        if(!partition&&(typeof __LITE__==='undefined'||!__LITE__)){
           const stripEdition=await digest,reviewedStripGroups=publicCompositedSourceGroups.filter(g=>g.kind==='strip-all'&&g.edition===stripEdition&&g.page===index&&g.rotation===base.rotation);
           if(shouldStop())break;
           stripContext={regions:imageRegions,paintReceipts:geometry.paintReceipts,uprightNamed:geometry.uprightNamed,textRegions,width:canvas.width,height:canvas.height,rotation:base.rotation,inventory:geometry.inventory,reviewedGroups:reviewedStripGroups};
@@ -688,7 +695,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         }
         const stripCrops=stripAreas.filter(p=>!p.reviewedGeometry);
         const stripObservations=[];
-        const initialImagePlans=planImageCrops(imageRegions,first.labels,canvas.width,canvas.height,{groupedPlans:stripAreas,groupContext:stripContext});
+        const initialImagePlans=partition?partitionPending.flatMap(owner=>planImageCrops([owner],[],canvas.width,canvas.height)):planImageCrops(imageRegions,first.labels,canvas.width,canvas.height,{groupedPlans:stripAreas,groupContext:stripContext});
         const suspectPlans=planSuspectCrops(first.suspects,first.labels,canvas.width,canvas.height);
         const crops=[
           ...suspectPlans,
@@ -844,7 +851,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         }
         if(!shouldStop()){
           observe?.('wordmark',index);
-          const artworkCandidate=geometry.potentialWordmark?await pageRasterWordmark(page,await page.getOperatorList(),originals,geometry.text.map(previewTextBox),artwork).catch(()=>null):null;
+          const artworkCandidate=!partition&&geometry.potentialWordmark?await pageRasterWordmark(page,await page.getOperatorList(),originals,geometry.text.map(previewTextBox),artwork).catch(()=>null):null;
           if(artwork.stopped())break;
           const nativeLogo=artworkCandidate?.approved?artworkCandidate:null;
           const wordmark=nativeLogo?{source:nativeLogo.approved.source,translation:nativeLogo.approved.strips.map(x=>x.text).join('｜'),anchor:nativeLogo.anchor}:detectVendorWordmark(rows.map(r=>r.text??''));
@@ -864,7 +871,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const a=view.convertToPdfPoint(r.x,r.y+r.h),b=view.convertToPdfPoint(r.x+r.w,r.y);
             return [Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];
           };
-          const vector=geometry.inventory.vector||geometry.inventory.unboundRaster?imageTextCandidates(rows,{imageRegions:[{x:0,y:0,w:canvas.width,h:canvas.height}],textRegions:[...textRegions,...imageRegions],preserveUncertain:ordinarySourceRecognition}):null;
+          const vector=!partition&&(geometry.inventory.vector||geometry.inventory.unboundRaster)?imageTextCandidates(rows,{imageRegions:[{x:0,y:0,w:canvas.width,h:canvas.height}],textRegions:[...textRegions,...imageRegions],preserveUncertain:ordinarySourceRecognition}):null;
           const labels=found.labels.filter(x=>!wordmarkOcrMemberCovered(x,nativeLogo,rect)).map(x=>{
             if(x.readingOnly||(page.rotate??0)!==0)return x;
             const box=position(x.rect), eligible=originals.filter(([l,b,r,t])=>l<=box[0]+1&&b<=box[1]+1&&r>=box[2]-1&&t>=box[3]-1);
@@ -932,9 +939,11 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           // Seal the complete final reading array after all normal label
           // deduplication. This source-only projection cannot mint a figure.
           if(maskedGapResults.length){const projected=appendMaskedOwnerGapLabels(maskedGapResults,labels);if(!projected)throw Error('原始圖字辨識範圍已變動，請重新辨識。');partialOwnerHeld+=projected.held;}
+          if(partition){if(!partition.current()||partitionLabels.length!==partition.knownRows.length)throw Error('原始圖字辨識範圍已變動，請重新辨識。');labels.push(...partitionLabels);}
           if(confirmationCurrent&&!confirmationCurrent()||ownerContinuation?.status().completed&&!ownerContinuation.sourceCurrent()||!sealVectorGraphicOwners(nativeOcrSourceDocument(),index,labels))throw Error('原始圖字辨識範圍已變動，請重新辨識。');
           observe?.('ready',index);
           const sourceCoverage=sourceCoverageCensus(geometry.inventory,{regions:imageRegions,plans:crops,completed:completedCrops,actualCompletedPlans,quickDone:true,labels,nativeOverlap:projectNativeOverlap(found,view),groupContext:stripContext,ownerContinuation:ownerContinuation?.status(),uncertainRows:(found.rejected.lowConfidence??0)+(found.rejected.unverified??0)+partialOwnerHeld});
+          if(partition)sourceCoverage.reviewedOriginalSourcePartition=Object.freeze({knownOwnerIndices:partition.knownOwnerIndices,pendingOwnerCount:partitionPending.length,sourceOnly:true,paintAuthority:false,saveAuthority:false});
           if(fragmentContext)sourceCoverage.fragmentGeometry={candidateGroups:fragmentContext.candidateGroups,candidateMembers:fragmentContext.candidateMembers,scheduledMembers:fragmentContext.scheduledMembers,heldGeometryMembers:fragmentContext.heldGeometryMembers,wholePageCandidates:fragmentContext.observations.length,wholePageAppended};
           if(maskedGapResults.length)sourceCoverage.maskedOwnerGap=Object.freeze({completed:maskedGapResults.length,readingOnly:true});
           if(failedGapPlans.size)sourceCoverage.maskedOwnerGapHeld=failedGapPlans.size;

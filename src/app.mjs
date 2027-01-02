@@ -59,6 +59,7 @@ import {prepareContextBatchPage,contextBatchDraft,prepareReviewedConflictAssocia
 import {readReviewedPublicContextualSeedPage,beginReviewedPublicSeedCommit} from './reviewed-public-contextual-seed.mjs';
 import {readAcceptedPageAssociation,prepareAcceptedNativeBodyPage,readAcceptedNativeBodyOccurrence,exactCurrentApprovedNativeBodyAuthority} from './reviewed-accepted-page-associations.mjs';
 import {prepareApprovedNativeRosterBodyReadings,readApprovedNativeRosterBodyReading} from './current-approved-native-roster-body-reading.mjs';
+import {readReviewedOriginalRasterPartitionLabel} from './reviewed-original-raster-partition-source.mjs';
 import {beginReviewedPairCommit} from './reviewed-pair-index.mjs';
 import {bundledReviewedPairIndex,matchesBundledApprovedCompleteNativeProse} from './reviewed-pair-bundled.mjs';
 import {captureOrdinaryVisualQueueGeneration,captureDocumentRenderGeneration,publishLazyPreparedDraftRows,currentDocumentExport,capturePageRenderGeneration,captureReviewedFigureInput,captureDerivedFigure,retainReviewedFigure,bindCommittedRenderFrame,bindCommittedRenderFramePair,committedRenderFrameGeneration,committedRenderFrameCurrent,committedRenderFramePairCurrent,committedRenderFramePairBound,combineMountedPageRenderGenerations,effectiveFigureInput,stagedFigurePreviewCurrent,retainStagedFigurePreview,clearStagedFigurePreviews,requireCurrentRenderGeneration,StaleRenderGenerationError} from './current-render-generation.mjs';
@@ -8509,6 +8510,11 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
          if(!focus&&!syntheticPublic)noteImmediateSemanticComparison(j,{kind:'image',page:index,ordinal:data.labels.indexOf(x),source:row.source,target:row.target,state:screenReading(row.source,row.target,{unresolved:false}).state,unresolved:false,ownerBound:true});
          observations.push(row);
         }
+        const reviewedPartitionReading=x=>{
+         const row=readReviewedOriginalRasterPartitionLabel(x,coverageDoc,index);
+         return row?.current()&&alternateSourceCurrent()&&!bulkClaimOverride(j,{source:row.source},terms)&&!reviewedMemoryOverridePresent(activePrivateEntriesFor(j),memoryScopeFor(j),fileCorrectionScope(scopeFor(j),coverageDoc.fileDigest),row.source)&&
+          ![...(terms.userKeys??[])].some(k=>typeof k==='string'&&row.source.toLowerCase().includes(k.toLowerCase()))?row:null;
+        };
         const figurePrepared=new Map();
         const figureVector=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__&&!syntheticPublic&&!publicImageRecovery&&!bulkRecovery&&!graphicSourceUnknownAt(coverageDoc.fileDigest,index)&&!reviewedNativeOcrPage(j,index)&&!isPublicTechnicalImagePage(j,index)&&!bulkClaims.length;
         if(figureVector){
@@ -8517,7 +8523,7 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
          const ownerCurrent=()=>live=live&&activeGlossary(j)===stamp&&data.labels===sourceLabels&&alternateSourceCurrent();
          const vectorCurrent=()=>executing=executing&&ownerCurrent()&&(!fragmentIntake||fragmentIntake.current())&&!stopped()&&!signal.aborted&&imageWorkCurrent()&&halt?.signal===signal&&ownerCurrent();
          const known=x=>{
-          if(fragmentIntake?.reading(x))return true;
+          if(fragmentIntake?.reading(x)||reviewedPartitionReading(x))return true;
           if(x.lowConfidenceSourceObservation===true)return false;
           if(x.bulkImageSourceHeld===true||x.sourceGroupedObservation===true||x.kind==='reference'||closedOcrReadings.has(x)||hasNativeLayeredTitleSource(x,coverageDoc,index)||readNativeOcrLineDuplicate(x,coverageDoc,index))return true;
           const learned=canonicalMiraWipeReading(x.text,findScopedCorrection(corrections,memoryScopeFor(j),x.text));
@@ -8558,6 +8564,8 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
           if(stopped())return;
           requireConfirmation();
           if(fragmentIntake&&!fragmentIntake.current())throw Error('圖中文字閱讀來源或詞庫已變動，請重新處理此頁。');
+          const partitionReading=reviewedPartitionReading(x);
+          if(partitionReading){closedOcrGuards.push(partitionReading.current);observeVerifiedPublicGraphic(x,{ordinal:lines.length,source:partitionReading.source,target:partitionReading.target,ownerBound:true,placement:'reading-only',unresolved:false});lines.push(partitionReading.source);result.push(partitionReading.target);unresolved.push(false);unplaced++;continue;}
           const exactFragmentReading=fragmentIntake?.reading(x);
           if(exactFragmentReading){
            if(!alternateSourceCurrent()||!fragmentIntake.current())throw Error('圖中文字閱讀來源或詞庫已變動，請重新處理此頁。');
