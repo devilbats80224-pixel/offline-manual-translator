@@ -514,3 +514,25 @@ test('UIC original roughness rows with fractional source projection include thei
  if(actualBefore&&actualAfter&&process.env.UIC_ROUGHNESS_ROW_EVIDENCE){const path=process.env.UIC_ROUGHNESS_ROW_EVIDENCE,contact=createCanvas(660,300),x=contact.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(host,245,625,165,75,0,0,660,300);const png=contact.toBuffer('image/png');await writeFile(path+'.png',png);await writeFile(path+'.json',JSON.stringify({schema:'uic-p3-actual-roughness-source-row-proof-v1',sourceOnly:true,noWholeRender:true,qualification:false,beforeSHA:hash(await readFile(actualBefore)),hostSHA:hash(await readFile(actualAfter)),ownerRGBA:owner.rgbaSHA,rows,changed,foreign:0,contactSHA:hash(png)},null,2)+'\n');}
  live=false;assert.equal(prepareReviewedExpandedUITableRow({proof,owner,cell:cells[0],viewport,before,host:h,current:()=>live}),null);
 });
+
+test('actual UIC4 FOCUS source cell admits complete natural Chinese glyphs, not English ink-area minimum',async()=>{
+ const {reviewedUINaturalTargetRole,fitNaturalReviewedUITarget,currentReviewedUICellBox,reviewedUIInkSupport}=await import('../src/ordinary-reviewed-ui-source-visual.mjs'),{reviewedUISourceCellBackdrop}=await import('../src/ordinary-direct-flat-label-visual.mjs'),{createCanvas,loadImage}=await import('@napi-rs/canvas');
+ const s=sources.entries.find(r=>r.id==='uic-kla-p7'&&r.page===4),p=packs.find(p=>p.rawSHA===s.edition),raster=s.objects.map(o=>o.box.slice()),named=s.objects.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),anchor=[370.119,245.74,434.8,310.86],reflected=[{operatorIndex:1249,name:'img_p3_6',width:215,height:216,anchor,matrix:[-64.681,0,0,65.12,434.8,245.74]}];raster.push(anchor.slice());
+ const doc={fileDigest:p.rawSHA,sections:p.nativeSkeleton,graphicInventoryAt:()=>s.inventory,rasterAt:()=>raster,namedRasterOwnersAt:()=>named,protectedReflectedRasterOwnersAt:()=>reflected};
+ let live=true;const f=fresh.readFreshReviewedGraphicSource({doc,page:4,bytes:p.rawBytes,revision:['current'],current:()=>live,overridden:()=>false}),proof=fresh.readFreshReviewedUISourceCells(f.section,{doc,page:4}),owner=proof.owners.find(o=>o.operatorIndex===1235),cell=owner.cells[0];
+ assert.equal(cell.source,'FOCUS');assert.equal(cell.target,'對焦');assert.deepEqual(cell.assetBox,[5,1,42,13]);
+ assert.equal(reviewedUINaturalTargetRole({proof,owner,cell}),'reviewed-authored-ui-menu-button-label');
+ assert.equal(reviewedUINaturalTargetRole({proof,owner,cell:{...cell,target:'錯誤'}}),null);
+ const q=currentReviewedUICellBox(owner,cell,{rotation:0,convertToViewportPoint:(x,y)=>[x*1200/792,(792-y)*1200/792]});assert.deepEqual(q,[450,591,508,609]);
+ const [l,t,r,b]=q,w=r-l,h=b-t,canvas=createCanvas(w,h),ctx=canvas.getContext('2d');ctx.fillStyle='#eeeeee';ctx.fillRect(0,0,w,h);ctx.fillStyle='#000';ctx.font='bold 15px sans-serif';ctx.textBaseline='alphabetic';ctx.fillText('FOCUS',2,14);
+ if(process.env.UIC4_EXISTING_ORIGINAL_FRAME){
+  const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),bytes=await readFile(process.env.UIC4_EXISTING_ORIGINAL_FRAME);assert.equal(createHash('sha256').update(bytes).digest('hex'),'203a9095249c6e63303ce5bc582756134e532e79875c7fca54c506869ce553b9');
+  const im=await loadImage(bytes);assert.equal(im.width,928);assert.equal(im.height,1200);ctx.drawImage(im,l,t,w,h,0,0,w,h);
+ }
+ const before=ctx.getImageData(0,0,w,h).data,bg=reviewedUISourceCellBackdrop(before,w,h);assert.ok(bg);
+ const target=fitNaturalReviewedUITarget({target:cell.target,prior:before,backdrop:bg,width:w,height:h,createCanvas,font:'"PingFang TC", "Noto Sans CJK TC", sans-serif'});assert.ok(target?.complete);assert.deepEqual(target.lines,['對焦']);
+ const srcInk=reviewedUIInkSupport(before,w,h,bg),targetInk=reviewedUIInkSupport(target.pixels,w,h,bg);assert.ok(targetInk>0);
+ if(process.env.UIC4_EXISTING_ORIGINAL_FRAME)assert.ok(targetInk<srcInk,'actual two Traditional Chinese characters require less ink than five Latin glyphs');
+ for(let i=0;i<bg.mask.length;i++)if(!bg.mask[i])assert.deepEqual(target.pixels.subarray(i*4,i*4+4),before.subarray(i*4,i*4+4));
+ live=false;assert.equal(reviewedUINaturalTargetRole({proof,owner,cell}),null);
+});
