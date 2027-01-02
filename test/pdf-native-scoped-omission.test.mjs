@@ -151,3 +151,13 @@ test('ordinary adaptive exact decimal retry preserves the literal exact neighbor
  for(const bad of [{sourceSha:'0'.repeat(64)},{targets:[{...targets[0],original:'WRONG'}]},{targets:[{...targets[0],scope:[19,76,160,94]}]},{displayRotation:90},{current:()=>false}])assert.equal(await prepareAdaptiveOrdinaryExactAdvanceOmission({...args,current:()=>true,...bad}),null);
  let live=true;assert.equal(await prepareAdaptiveOrdinaryExactAdvanceOmission({...args,current:()=>live,onStage:s=>{if(s==='numeric-omission')live=false;}}),null);
 });
+
+test('strict native source transcript preserves an unrelated 300-glyph SHOW and all subsequent owners',async()=>{
+ const {captureBoundedNativeLogicalOmissionTranscript}=await import('../src/pdf-native-scoped-omission.mjs');
+ const doc=await PDFDocument.create(),p=doc.addPage([2500,180]),f=await doc.embedFont(StandardFonts.Courier),long='i'.repeat(300);
+ p.node.setFontDictionary(N('Courier'),f.ref);
+ p.node.set(N('Contents'),doc.context.register(doc.context.flateStream('BT /Courier 12 Tf 1 0 0 1 20 115 Tm ('+long+') Tj ET\nBT /Courier 12 Tf 1 0 0 1 20 80 Tm (REPLACE THIS) Tj ( KEEP) Tj ET')));
+ const source=await doc.save({useObjectStreams:false}),a=open(source.slice());
+ try{const page=await (await a.promise).getPage(1),trace=captureBoundedNativeLogicalOmissionTranscript(page,await page.getOperatorList(),OPS);assert.ok(trace);assert.equal(trace.out[0].text,long);assert.deepEqual(trace.out.slice(1).map(q=>q.text),['REPLACE THIS',' KEEP']);}finally{await a.destroy();}
+ const {readNativePageResourceWitness}=await import('../src/pdf-native-resource-witness.mjs');const parsed=await PDFDocument.load(source);assert.ok(await readNativePageResourceWitness({document:parsed,pageNumber:1,ordered:true}));
+});

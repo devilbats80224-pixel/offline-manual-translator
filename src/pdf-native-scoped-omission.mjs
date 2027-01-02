@@ -103,7 +103,7 @@ export function nativeOmissionReadbackDifference(before,after,expectedText,expec
   return null;
  }catch{return Object.freeze({field:'comparison-unavailable',run:null,expected:null,actual:null});}
 }
-const bounded=n=>Number.isFinite(n)&&Math.abs(n)<100000;
+const bounded=n=>Number.isFinite(n);
 const box=r=>Array.isArray(r)&&r.length===4&&r.every(bounded)&&r[2]>r[0]&&r[3]>r[1];
 const finiteScope=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isFinite)&&r[2]>r[0]&&r[3]>r[1];
 const inside=(a,b,e=0)=>a[0]>=b[0]-e&&a[1]>=b[1]-e&&a[2]<=b[2]+e&&a[3]<=b[3]+e;
@@ -167,7 +167,7 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
   if(op===OPS.setTextRenderingMode){s.mode=a[0];if(!ordinarySignedAdvance||s.mode!==0)modes.push([i,s.mode]);}
   if(op!==OPS.showText)continue;
   const glyph=a?.[0];
-  if(!Array.isArray(glyph)||!genericOwned&&glyph.length>256||glyph.some(v=>typeof v==='number'?!(genericOwned?Number.isFinite(v):bounded(v)):!v||!(genericOwned?Number.isFinite(v.width):bounded(v.width))))return refuse("show-operands");
+  if(!Array.isArray(glyph)||glyph.some(v=>typeof v==='number'?!(genericOwned?Number.isFinite(v):bounded(v)):!v||!(genericOwned?Number.isFinite(v.width):bounded(v.width))))return refuse("show-operands");
   const text=glyph.flatMap(v=>typeof v==='number'?[]:[v.unicode??'']).join('');
   const units=glyph.reduce((sum,v)=>sum+(typeof v==='number'?-v:v.width+(s.spacing+(v.isSpace?s.word:0))*1000/s.size),0);
   const advance=units*s.size*s.scale/100000;
@@ -373,8 +373,8 @@ async function read(open,OPS,buffer,pageNumber,displayRotation,allowHelveticaDef
   task=open(new Uint8Array(buffer),...(styleProof||sealRaw?[{fontExtraProperties:true}]:[]));const doc=await task.promise,page=await doc.getPage(pageNumber);
   if((displayRotation===undefined?Boolean(page.rotate):page.rotate!==displayRotation))return null;
   const list=await page.getOperatorList();
-  const rawSnapshot=sealRaw?adjacentOperatorSnapshot(list,{genericOwned}):null;if(sealRaw&&!rawSnapshot)return null;
-  const readingList=sealRaw?rawSnapshot.list:list;if(!genericOwned&&readingList.fnArray.length>6000)return null;
+  const rawSnapshot=sealRaw?adjacentOperatorSnapshot(list,{genericOwned:true}):null;if(sealRaw&&!rawSnapshot)return null;
+  const readingList=sealRaw?rawSnapshot.list:list;
   const transcript=capture(page,readingList,OPS,displayRotation,allowHelveticaDefault,styleProof,false,false,genericOwned);if(!transcript)return null;
   const items=(await page.getTextContent()).items.filter(v=>typeof v.str==='string').map(v=>[v.str,v.transform,v.width,v.height]);
   if(seventh){
@@ -382,7 +382,7 @@ async function read(open,OPS,buffer,pageNumber,displayRotation,allowHelveticaDef
    if(white.length!==1||white[0].ink!=='#ffffff'||!same(white[0].box,[0,0,612,792])||list.fnArray[3]!==OPS.constructPath||
       await hash(new TextEncoder().encode(JSON.stringify(list.argsArray[3])))!=='134672a201451110470f040ce68b734228d1410688e981707e6bce2ee299a0e6')return null;
   }
-  if(sealRaw&&adjacentOperatorSnapshot(list,{genericOwned})?.seal!==rawSnapshot.seal)return null;
+  if(sealRaw&&adjacentOperatorSnapshot(list,{genericOwned:true})?.seal!==rawSnapshot.seal)return null;
   return {...transcript,items,view:page.view,rotation:page.rotate,pages:doc.numPages,...(sealRaw?{rawOperatorList:rawSnapshot.list}:{})};
  }finally{if(task)await task.destroy().catch(()=>{});}
 }
@@ -727,7 +727,7 @@ export function captureAdaptiveRecoveredCompleteRawPlan({doc,section,physical,so
   const paints=[],raster=rasterBounds(list,OPS,{onRasterPaint:r=>paints.push(r)}),inventory=sourceGraphicInventory(list,OPS,raster,paints,annotations.length);
   if(inventory.unboundRaster!==false||inventory.rasterCount!==raster.length||raster.some(q=>!box(q)||targets.some(t=>Math.max(q[0],t.scope[0])<Math.min(q[2],t.scope[2])&&Math.max(q[1],t.scope[1])<Math.min(q[3],t.scope[3]))))return null;
   const trace=captureBoundedNativeLogicalOmissionTranscript(page,list,OPS);
-  if(!trace||trace.out.length<=192||trace.out.length>332||targets.some((t,i)=>{const matched=matchRecoveredPhysicalLineShows(trace.out,t.scope,t.original);return matched?.length!==1||!same(matched[0].map(n=>trace.out[n].i),groups[i]);}))return null;
+  if(!trace||trace.out.length<=192||targets.some((t,i)=>{const matched=matchRecoveredPhysicalLineShows(trace.out,t.scope,t.original);return matched?.length!==1||!same(matched[0].map(n=>trace.out[n].i),groups[i]);}))return null;
   const refUnits=physical.members.map(n=>section.units[n]),committed=refUnits.map(u=>u.tr);
   if(committed.some(t=>typeof t!=='string'||!t))return null;
   const authoredColors=authoredColorProof?readAdaptiveRecoveredAuthoredColorRoles(authoredColorProof,physical,committed):null;if(authoredColorProof&&!authoredColors)return null;
@@ -752,7 +752,7 @@ export async function prepareAdaptiveRecoveredCompleteGroupSourceOmission({plan,
 export function reviewedCompleteRawSlotChunks(slots,decodedLength,slotCount){return completeRawSlotChunks(slots,decodedLength,slotCount,332);}
 function completeRawSlotChunks(slots,decodedLength,slotCount,bound){
  try{
-  if(!Array.isArray(slots)||Object.getPrototypeOf(slots)!==Array.prototype||!Number.isSafeInteger(decodedLength)||decodedLength<1||!Number.isSafeInteger(slotCount)||slotCount!==slots.length||slotCount<1||slotCount>bound||Reflect.ownKeys(slots).length!==slotCount+1)return null;
+  if(!Array.isArray(slots)||Object.getPrototypeOf(slots)!==Array.prototype||!Number.isSafeInteger(decodedLength)||decodedLength<1||!Number.isSafeInteger(slotCount)||slotCount!==slots.length||slotCount<1||Reflect.ownKeys(slots).length!==slotCount+1)return null;
   const chunks=[];let end=0;
   for(let i=0;i<slotCount;i++){
    const row=Object.getOwnPropertyDescriptor(slots,String(i))?.value,from=Object.getOwnPropertyDescriptor(row??{},'from')?.value,to=Object.getOwnPropertyDescriptor(row??{},'to')?.value,k=Object.getOwnPropertyDescriptor(row??{},'k')?.value;
@@ -981,7 +981,7 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
  if((exactOversize||exactFo13)&&!fence)return null;
  if(fence)targets=fence.snapshot;
  if(!(source instanceof Uint8Array)||!Array.isArray(targets)||!targets.length||!generic&&displayRotation===undefined&&targets.length>4||
-   targets.some(t=>!box(t?.scope)||typeof t.original!=='string'||!generic&&t.original.length>300||normal(t.original).length<2)||
+   targets.some(t=>!box(t?.scope)||typeof t.original!=='string'||normal(t.original).length<2)||
    typeof open!=='function'||!OPS||!Number.isSafeInteger(pageNumber)||pageNumber<1||
    displayRotation!==undefined&&![0,90,180,270].includes(displayRotation)||typeof contextualFontDefaults!=='boolean'||contextualFontDefaults&&displayRotation!==0)return null;
  if(exactLegacy&&(displayRotation!==0||exactOversize||exactFo13||seventh||preserved||atomicPrimary||singleton||generic||completeGroup||contextualFontDefaults))return null;
@@ -1021,7 +1021,7 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
    witness=takeAdaptiveAuthoredOriginalWitness(authoredOriginal,{source:sealed,sourceSha:sealedSha,pageNumber,mode:decorated,targets,current:()=>{check();return true;}});check();
    if(!witness)return fail('source-resource');
   }else{const pdf=await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true});check();
-   witness=await readNativePageResourceWitness({document:pdf,pageNumber,ordered:true,scopedOriginalSha,preservedRasterResources:preserved,soleOverprintModeResources:atomicPrimary||!!soleScope,adaptiveDecorationResources:decorated,preservedSymbolicFonts:soleScope?.foreignPreservedSymbolicFonts===true,genericOwned:generic,current:generic?genericCurrent:()=>true});check();}
+   witness=await readNativePageResourceWitness({document:pdf,pageNumber,ordered:true,scopedOriginalSha,preservedRasterResources:preserved,soleOverprintModeResources:atomicPrimary||!!soleScope,adaptiveDecorationResources:decorated,preservedSymbolicFonts:soleScope?.foreignPreservedSymbolicFonts===true,genericOwned:true,current:generic?genericCurrent:()=>true});check();}
   if(!witness||soleScope&&(!same(witness.soleOverprintModeResourceClosure,soleScope.closure)||Boolean(witness.foreignPreservedSymbolicFonts)!==soleScope.foreignPreservedSymbolicFonts)||decorated&&!witness.adaptiveDecorationResourceClosure||exactOversize&&!witness.exactTelResourceClosure||exactFo13!==Boolean(witness.exactFo13ResourceClosure)||witness.soleOverprintModeResourceClosure&&displayRotation!==0)return fail('source-resource');
   if(generic&&(exactOversize||exactFo13||seventh||preserved||atomicPrimary||singleton||displayRotation!==0||Object.keys(witness.graphics.images).length||Object.keys(witness.graphics.extStates).length))return fail('generic-source-visibility-resource');
   if(completeGroup&&(exactOversize||exactFo13||seventh||preserved||atomicPrimary||singleton||generic||displayRotation!==0||!decorated&&(Object.keys(witness.graphics.images).length||!soleScope&&Object.keys(witness.graphics.extStates).length)))return fail('reviewed-group-source-resource');
@@ -1032,7 +1032,7 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
   // independently substantiate that default. No custom/embedded font or
   // explicit invalid rendered matrix can borrow this proof.
   const fonts=Object.values(witness.fonts),allowHelveticaDefault=contextualFontDefaults&&fonts.length>0&&fonts.every(f=>f.standardHelveticaDefaultMatrix===true&&f.ref===fonts[0].ref);
-  const text=raw(witness.decodedBytes),tokens=tokenize(text,{genericOwned:generic}),slots=tokens&&quotedShowOps(tokens);
+  const text=raw(witness.decodedBytes),tokens=tokenize(text,{genericOwned:true}),slots=tokens&&quotedShowOps(tokens);
   if(!slots?.length||tokens.some(x=>['"','Tr'].includes(x.word)))return null;
   // Preserve an exact blank next-line show in raw/native ordering. It is
   // never editable: the actual PDF.js run must be exactly one space, its
@@ -1046,12 +1046,12 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
   // ordinary 192-atom limit. Never slice/truncate the native transcript.
   const completeChunks=completeGroup?(draftComplete?completeRawSlotChunks(slots,witness.decodedBytes.length,slots.length,6000):reviewedCompleteRawSlotChunks(slots,witness.decodedBytes.length,slots.length)):null;
   if(completeGroup&&(!completeChunks||recovered&&slots.length!==recovered.slotCount))return fail('raw-slot-budget');
-  const enlarged=slots.length>192&&!completeGroup&&!generic&&!protectedExact;
-  if(enlarged){
+  let exactDualBom=false;
+  if(slots.length===332&&!completeGroup&&!generic&&!protectedExact){
    const pairedTargets=Object.freeze(targets.map(t=>Object.freeze({original:t.original,scope:Object.freeze(t.scope.slice())})));
    const atomHashes=slots.length===332?await Promise.all([298,304].map(i=>hash(witness.decodedBytes.subarray(slots[i].from,slots[i].to)))):[];
-   if(!admitsExactDualBomBudget({edition:sealedSha,decodedSha:witness.decodedSha,pageNumber,rotation:displayRotation,slotCount:slots.length,targets:pairedTargets,atomHashes}))return fail('raw-slot-budget');
-   targets=pairedTargets;
+   exactDualBom=admitsExactDualBomBudget({edition:sealedSha,decodedSha:witness.decodedSha,pageNumber,rotation:displayRotation,slotCount:slots.length,targets:pairedTargets,atomHashes});
+   if(exactDualBom)targets=pairedTargets;
   }
   note('native-transcript');
   const before=await read(open,OPS,sealed,pageNumber,displayRotation,allowHelveticaDefault,seventh,styleProof,singleton||generic||completeGroup||decorated||microUnit||protectedExact,generic);check();
@@ -1103,7 +1103,7 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
    else if(selected.some(i=>!before.out[i].style||before.out[i].style.ink!=='#000000'))return fail('source-style-held');
   }
   if(protectedExact&&!same(operatorGroups,protectedSupplement.groups))return fail('protected-supplement-owner-groups');
-  if(enlarged&&!exactDualBomSelection({selected,operatorIndices:selected.map(i=>before.out[i].i),renderedCount:before.out.length}))return fail('bounded-bom-atom-selection');
+  if(exactDualBom&&!exactDualBomSelection({selected,operatorIndices:selected.map(i=>before.out[i].i),renderedCount:before.out.length}))return fail('bounded-bom-atom-selection');
   ranges.sort((a,b)=>a[0]-b[0]);
   if(ranges.some((r,i)=>i&&r[0]<ranges[i-1][1]))return null;
   let expectedText=string;

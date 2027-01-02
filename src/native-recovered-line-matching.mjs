@@ -9,7 +9,7 @@ const inside=(a,b)=>rect(a)&&a[0]>=b[0]-.25&&a[1]>=b[1]-.25&&a[2]<=b[2]+.25&&a[3
 export function matchBoundedNativeLineShows(rows,scope,original,{microIdentity=false,ligatureFi=false,genericOwned=false,onRefusal}={}){
  const refuse=(code,value=null,detail=null)=>{try{onRefusal?.(code,detail);}catch{}return value;};
  try{
-  if(!Array.isArray(rows)||rows.length<1||!genericOwned&&rows.length>6000||!rect(scope)||typeof original!=='string'||!genericOwned&&original.length>16000)return refuse('m1');
+  if(!Array.isArray(rows)||rows.length<1||!rect(scope)||typeof original!=='string')return refuse('m1');
   const source=normal(original),identity=microIdentity?compileNativeMicroUnitIdentity(original):null;
   if(!source.length||microIdentity&&!identity)return refuse('m2');
   const exact=s=>identity?identity.exact(s):s===source,prefix=s=>identity?identity.prefix(s):source.startsWith(s),matches=[];let eligibleStart=false,insideStart=false,prefixStart=false,firstMask=0,continuationMask=0;
@@ -38,7 +38,7 @@ export function matchBoundedNativeLineShows(rows,scope,original,{microIdentity=f
 }
 
 export function matchRecoveredPhysicalLineShows(rows,scope,original,options={}){
- if(typeof original!=='string'||original.length>300||normal(original).length<2){try{options.onRefusal?.('m9');}catch{}return null;}
+ if(typeof original!=='string'||!normal(original).length){try{options.onRefusal?.('m9');}catch{}return null;}
  return matchBoundedNativeLineShows(rows,scope,original,options);
 }
 

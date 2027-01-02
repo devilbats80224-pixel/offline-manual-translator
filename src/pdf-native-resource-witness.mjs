@@ -241,14 +241,13 @@ async function boundedGraphReceipt(document,r,certificate=null){
  const maxNodes=certificate?.maxNodes??20000,maxRefs=certificate?.refs??64;
  const seen=new Map(),active=new Set();let total=0,nodes=0;
  async function visit(v,depth=0){
-  if(++nodes>maxNodes||depth>32||active.has(v))throw Error('bounded-resource-graph');
+  if(!Number.isSafeInteger(++nodes)||active.has(v))throw Error('bounded-resource-graph');
   if(v instanceof PDFRef){
    const key=s(v);if(seen.has(key))return;
-   if(seen.size>=maxRefs)throw Error('bounded-resource-refs');
    const o=document.context.lookup(v);if(!o)throw Error('missing-resource');
    seen.set(key,null);
    if(o instanceof PDFRawStream){
-    const b=o.getContents();total+=b.length;if(total>512*1024)throw Error('bounded-resource-bytes');
+    const b=o.getContents();if(!Number.isSafeInteger(total+=b.length))throw Error('bounded-resource-bytes');
     seen.set(key,[await textHash(s(o.dict)),await hash(b),b.length]);await visit(o.dict,depth+1);
    }else {seen.set(key,[await textHash(s(o))]);await visit(o,depth+1);}
    return;
@@ -294,9 +293,9 @@ export async function sameFo13NonselectedPages(before,after,selected=4){
   async function graph(document,page){
    const seen=new Map(),active=new Set();let total=0,nodes=0;
    async function visit(v,depth=0){
-    if(++nodes>60000||depth>32||active.has(v))throw Error('fo13-chain-resource-graph');
-    if(v instanceof PDFRef){const key=s(v);if(seen.has(key))return;if(seen.size>=512)throw Error('fo13-chain-refs');const x=document.context.lookup(v);if(!x)throw Error('fo13-chain-ref');seen.set(key,null);
-     if(x instanceof PDFRawStream){const b=x.getContents();total+=b.length;if(total>8*1024*1024)throw Error('fo13-chain-bytes');seen.set(key,[await textHash(s(x.dict)),await hash(b),b.length]);await visit(x.dict,depth+1);}
+    if(!Number.isSafeInteger(++nodes)||active.has(v))throw Error('fo13-chain-resource-graph');
+    if(v instanceof PDFRef){const key=s(v);if(seen.has(key))return;const x=document.context.lookup(v);if(!x)throw Error('fo13-chain-ref');seen.set(key,null);
+     if(x instanceof PDFRawStream){const b=x.getContents();if(!Number.isSafeInteger(total+=b.length))throw Error('fo13-chain-bytes');seen.set(key,[await textHash(s(x.dict)),await hash(b),b.length]);await visit(x.dict,depth+1);}
      else{seen.set(key,[await textHash(s(x))]);await visit(x,depth+1);}return;}
     if(v instanceof PDFDict||v instanceof PDFArray){active.add(v);try{if(v instanceof PDFDict)for(const k of v.keys())await visit(v.get(k),depth+1);else for(let i=0;i<v.size();i++)await visit(v.get(i),depth+1);}finally{active.delete(v);}}
    }
@@ -399,18 +398,18 @@ async function exactFo13Resources(document,pageNumber,refs,r,sourceSha){
 // This only bounds the page-stream read; it is not a PDF document sandbox.
 const contentRefs=node=>{const value=node.get(N('Contents'));return value instanceof PDFArray?value.asArray():[value];};
 export async function readNativePageResourceWitness({document,pageNumber,expectedDecodedSha,ordered=false,scopedOriginalSha,preservedRasterResources=false,soleOverprintModeResources=false,adaptiveDecorationResources=false,preservedSymbolicFonts=false,genericOwned=false,current=()=>true}={}){
- if(typeof genericOwned!=='boolean'||typeof current!=='function'||!Number.isSafeInteger(pageNumber)||pageNumber<1||!genericOwned&&pageNumber>2048||genericOwned&&(!ordered||!current())||expectedDecodedSha!==undefined&&!/^[a-f0-9]{64}$/u.test(expectedDecodedSha))return null;
+ if(typeof genericOwned!=='boolean'||typeof current!=='function'||!Number.isSafeInteger(pageNumber)||pageNumber<1||genericOwned&&(!ordered||!current())||expectedDecodedSha!==undefined&&!/^[a-f0-9]{64}$/u.test(expectedDecodedSha))return null;
  try{
   const p=document.getPage(pageNumber-1),refs=contentRefs(p.node);
-  if(typeof ordered!=='boolean'||typeof preservedRasterResources!=='boolean'||typeof soleOverprintModeResources!=='boolean'||typeof adaptiveDecorationResources!=='boolean'||typeof preservedSymbolicFonts!=='boolean'||preservedSymbolicFonts&&!soleOverprintModeResources||(preservedRasterResources||soleOverprintModeResources||adaptiveDecorationResources)&&!ordered||preservedRasterResources&&soleOverprintModeResources||adaptiveDecorationResources&&(preservedRasterResources||soleOverprintModeResources)||refs.length<1||!genericOwned&&refs.length>(ordered?8:1)||refs.some(ref=>!(ref instanceof PDFRef)))return null;
+  if(typeof ordered!=='boolean'||typeof preservedRasterResources!=='boolean'||typeof soleOverprintModeResources!=='boolean'||typeof adaptiveDecorationResources!=='boolean'||typeof preservedSymbolicFonts!=='boolean'||preservedSymbolicFonts&&!soleOverprintModeResources||(preservedRasterResources||soleOverprintModeResources||adaptiveDecorationResources)&&!ordered||preservedRasterResources&&soleOverprintModeResources||adaptiveDecorationResources&&(preservedRasterResources||soleOverprintModeResources)||refs.length<1||!ordered&&refs.length!==1||refs.some(ref=>!(ref instanceof PDFRef)))return null;
   const ids=refs.map(s),idSet=new Set(ids);
   if(ids.length!==idSet.size||ordered&&document.getPages().some((page,index)=>index!==pageNumber-1&&
     contentRefs(page.node).some(value=>idSet.has(s(value)))))return null;
   const [ref]=refs,parts=[],streams=[];
   let at=0;
   for(const [index,dataRef] of refs.entries()){
-   const decoded=await boundedStream(document.context.lookup(dataRef),{genericOwned,current});
-   if(!decoded||!current()||!Number.isSafeInteger(at+decoded.length)||!genericOwned&&at+decoded.length>limit)return null;
+   const decoded=await boundedStream(document.context.lookup(dataRef),{genericOwned:ordered||genericOwned,current});
+   if(!decoded||!current()||!Number.isSafeInteger(at+decoded.length))return null;
    parts.push(decoded);
    if(ordered)streams.push(Object.freeze({ref:ids[index],offset:at,length:decoded.length,decodedSha:await hash(decoded)}));
    at+=decoded.length;
@@ -421,7 +420,7 @@ export async function readNativePageResourceWitness({document,pageNumber,expecte
   for(const part of parts){decodedBytes.set(part,at);at+=part.length;}
   const decodedSha=await hash(decodedBytes);
   if(expectedDecodedSha!==undefined&&decodedSha!==expectedDecodedSha)return null;
-  const tokens=tokenize(Array.from(decodedBytes,x=>String.fromCharCode(x)).join(''),{genericOwned});
+  const tokens=tokenize(Array.from(decodedBytes,x=>String.fromCharCode(x)).join(''),{genericOwned:ordered||genericOwned});
   if(!tokens)return null;
   const r=p.node.Resources(),fonts=Object.create(null),images=Object.create(null),extStates=Object.create(null);
   if(!(r instanceof PDFDict))return null;
@@ -575,9 +574,9 @@ export async function sameAtomicPrimaryNonselectedPages(original,candidate,selec
    const dict=async(v,depth,stream=false)=>{const keys=v.keys().filter(k=>!stream||s(k)!=='/Length').sort((a,b)=>s(a)<s(b)?-1:1),out=[];
     for(const k of keys)out.push([s(k),await visit(v.get(k),depth+1)]);return out;};
    const visit=async(v,depth=0)=>{
-    if(++nodes>20000||depth>32||active.has(v))throw Error('atomic-page-graph-bound');
-    if(v instanceof PDFRef){const key=s(v);if(refs.has(key)){if(refs.get(key)===null)throw Error('atomic-page-ref-cycle');return ['ref',key];}if(refs.size>=64)throw Error('atomic-page-refs');const value=doc.context.lookup(v);if(value===undefined)throw Error('atomic-page-ref-held');refs.set(key,null);refs.set(key,await visit(value,depth+1));return ['ref',key];}
-    if(v instanceof PDFRawStream){const data=v.getContents(),length=v.dict.lookup(N('Length'));if(!(length instanceof PDFNumber)||length.asNumber()!==data.length||(bytes+=data.length)>512*1024)throw Error('atomic-page-stream-length');return ['stream',data.length,await hash(data),await dict(v.dict,depth,true)];}
+    if(!Number.isSafeInteger(++nodes)||active.has(v))throw Error('atomic-page-graph-bound');
+    if(v instanceof PDFRef){const key=s(v);if(refs.has(key)){if(refs.get(key)===null)throw Error('atomic-page-ref-cycle');return ['ref',key];}const value=doc.context.lookup(v);if(value===undefined)throw Error('atomic-page-ref-held');refs.set(key,null);refs.set(key,await visit(value,depth+1));return ['ref',key];}
+    if(v instanceof PDFRawStream){const data=v.getContents(),length=v.dict.lookup(N('Length'));if(!(length instanceof PDFNumber)||length.asNumber()!==data.length||!Number.isSafeInteger(bytes+=data.length))throw Error('atomic-page-stream-length');return ['stream',data.length,await hash(data),await dict(v.dict,depth,true)];}
     if(v instanceof PDFDict||v instanceof PDFArray){active.add(v);try{if(v instanceof PDFDict)return ['dict',await dict(v,depth)];const values=[];for(let j=0;j<v.size();j++)values.push(await visit(v.get(j),depth+1));return ['array',values];}finally{active.delete(v);}}
     if(v===undefined)throw Error('atomic-page-undefined');return [v.constructor.name,s(v)];
    };
