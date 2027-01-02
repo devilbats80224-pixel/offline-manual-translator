@@ -79,3 +79,13 @@ test('actual RIT ASML reticle diagram school marks are two exact printed source 
  assert.equal(boundedSourceSHA256(JSON.stringify(nativePageLines)),e.nativeSourceRowsSHA);assert.deepEqual(nativePageLines.flatMap((v,i)=>v==='RIT'?[i]:[]),[15,16]);
  for(const sourceOrdinal of [15,16]){const ctx={documentDigest:p.rawSHA,sourcePage:2,sourceOrdinal,nativePageLines};assert.deepEqual(printedLiteralPolicy('RIT',ctx),{role:'verified-institution-header',preserve:true,approved:true});assert.deepEqual(await renderText('RIT',new Map(),()=>{throw Error('diagram label cannot infer');},ctx),{text:'RIT',caution:false,review:false});assert.deepEqual(screenReading('RIT','RIT 轉',ctx),{state:'quality-screen',issues:['printed-institution-header-changed']});assert.deepEqual(screenReading('RIT','RIT',ctx),{state:'exact-printed-literal',issues:[]});for(const wrong of [{sourcePage:3},{sourceOrdinal:14},{documentDigest:'a'.repeat(64)},{nativePageLines:nativePageLines.map((v,i)=>i===8?v+' foreign':v)}])assert.equal(verifiedInstitutionHeaderLiteral('RIT',{...ctx,...wrong}),false);}
 });
+
+test('current independently reviewed exact Yale page-three attribution and Utah dated revision retain original identity without translation',async()=>{
+ const {default:docs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{renderText}=await import('../src/core.mjs'),{screenReading}=await import('../src/upload-coverage.mjs');
+ for(const [id,page,ordinal] of [['yale-kla-p7',3,7],['kla-tencor-utah',7,20]]){
+  const d=docs.find(x=>x.id===id),nativePageLines=d.nativeSkeleton[page-1].units.map(u=>u.orig),source=nativePageLines[ordinal],ctx={documentDigest:d.rawSHA,sourcePage:page,sourceOrdinal:ordinal,nativePageLines};
+  assert.deepEqual(printedLiteralPolicy(source,ctx),{role:'verified-institution-header',preserve:true,approved:true});assert.deepEqual(await renderText(source,new Map(),()=>{throw Error('original public attribution must not infer');},ctx),{text:source,caution:false,review:false});
+  assert.equal(screenReading(source,source,ctx).state,'exact-printed-literal');
+  for(const bad of [{sourcePage:page+1},{sourceOrdinal:ordinal-1},{documentDigest:'f'.repeat(64)},{nativePageLines:nativePageLines.map((x,i)=>i===0?x+' foreign':x)}])assert.equal(verifiedInstitutionHeaderLiteral(source,{...ctx,...bad}),false);
+ }
+});

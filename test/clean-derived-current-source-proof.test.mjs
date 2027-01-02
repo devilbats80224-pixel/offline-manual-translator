@@ -174,3 +174,10 @@ test('complete native Fo11 identity follows the exact current prepared artifact,
  assert.equal(exactFo11PreservedLiteralOccurrences(source,'HT4540S-10 5-10 ea. 中文 HT4536DS-10 5-10 ea. HT4536DS-10',literal),false);
  if(process.env.FOAMTEC11_ORIGINAL){const input=await readFile(process.env.FOAMTEC11_ORIGINAL),a=await readCleanDerivedSourceExpectation({sha:edition,bytes:input.length,pages:1,input});assert.equal(isCompletePreparedFo11Expectation(a,edition),true);assert.equal(isCompletePreparedFo11Expectation({...a},edition),false);assert.equal(isCompletePreparedFo11Expectation(a,'b'.repeat(64)),false);}
 });
+
+test('exact Yale toolbar retained oracle omitted the authored leading closing punctuation; only current source-bound approved target can supersede it',async()=>{
+ const {cleanCurrentApprovedBodyTargetEquivalent}=await import('./clean-derived-current-source-proof.mjs'),{readRetainedSearchablePage}=await import('../src/retained-searchable-archive.mjs'),{readCurrentProfilometerToolbarRecipe}=await import('../src/publisher-profilometer-ui-relations.mjs');
+ const d=packs.find(x=>x.id==='yale-kla-p7'),p=3,source=d.body[p-1].lines[11],expected=readRetainedSearchablePage(d,p).body.result[11],actual=readCurrentProfilometerToolbarRecipe(source,d.body[p-1].lines,{edition:d.rawSHA,page:p}).target,args={edition:d.rawSHA,page:p,source,expected,actual};
+ assert.equal(H(expected),'f85c4de3e1eb0f880d3fb8009474fa086c844a868a8ec37cdf20d0d2997e4cd0');assert.equal(H(actual),'7c87a69484b29f3bb550054a7c8991b347b41b0ee10a215cc28f990a0fa93bc4');assert.equal(cleanCurrentApprovedBodyTargetEquivalent(args),true);
+ for(const bad of [{...args,page:4},{...args,source:source+' changed'},{...args,edition:'f'.repeat(64)},{...args,expected:'unknown prior'},{...args,actual:actual.replace('配方','設定')}])assert.equal(cleanCurrentApprovedBodyTargetEquivalent(bad),false);
+});

@@ -65,11 +65,17 @@ const ritTeosPageRows=Object.freeze([26,24,20,14,33,33,26,27]);
 const yaleAttributionSource=Object.freeze({7:'cddb41fc19905f3b5ad7cc6b69547774b7b6d806523ff165d90bcf6c3482f4b6',18:'189bf8a86f61559543bcdd58229f8435f4e0587cf7a0ae597fe6a5dc67a832d6',20:'3aa3b2304d1d299ec05cfb4c45abcfc78598a34ab792448c844e3a629a3a4055',21:'c39d24930e7c8644f2f5a941e1b8222580beecf16130a2ae2fa40cb8d393bf7f'});
 export function verifiedInstitutionHeaderLiteral(source,{documentDigest=null,sourcePage=null,sourceOrdinal=null,nativePageLines=null,nativeSectionRef=null,nativePageUnits=null}={}){
  if(!Number.isSafeInteger(sourceOrdinal))return false;
- const yalePage=sourcePage===1&&Object.hasOwn(yaleAttributionSource,sourceOrdinal)?{count:22,roster:'7b5f8210c6d44edab8278ca2a2a11724283bb01ceb2616466b0199a22b2214ac'}:sourcePage===2&&sourceOrdinal===7?{count:21,roster:'01688389fa06138368f6f4dd8a6b1d757c2b9a5098c7596f44fa9c1086f8c9ad'}:null;
- if(documentDigest==='74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c'&&yalePage){
+ // The original Yale author identity recurs on page 3, and the Utah
+ // revision row contains a date and author name (not a translatable
+ // procedural command). These exact current source rosters authorize
+ // preservation only, never general personal-name translation.
+ const yalePage=sourcePage===1&&Object.hasOwn(yaleAttributionSource,sourceOrdinal)?{count:22,roster:'7b5f8210c6d44edab8278ca2a2a11724283bb01ceb2616466b0199a22b2214ac'}:sourcePage===2&&sourceOrdinal===7?{count:21,roster:'01688389fa06138368f6f4dd8a6b1d757c2b9a5098c7596f44fa9c1086f8c9ad'}:sourcePage===3&&sourceOrdinal===7?{count:24,roster:'85f071f741e947c2dbd8216832f190e2db8184ea97a436c2076f9304f06ce0b4'}:null;
+ const utahPage=documentDigest==='f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793'&&sourcePage===7&&sourceOrdinal===20?{count:24,roster:'ee667fe1e118ee86aae2907497df76ed748991b29f4e4cc8b60326d218a9d9ad',sourceSHA:'20cb9d012d38ee908a005401df2b6234e5a73ae75c99d59748e2143e10a8b232'}:null;
+ const attribution=documentDigest==='74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c'&&yalePage?{...yalePage,sourceSHA:yaleAttributionSource[sourceOrdinal]}:utahPage;
+ if(attribution){
   try{
-   if(!Array.isArray(nativePageLines)||nativePageLines.length!==yalePage.count||nativePageLines[sourceOrdinal]!==source||boundedSourceSHA256(source)!==yaleAttributionSource[sourceOrdinal]||boundedSourceSHA256(JSON.stringify(nativePageLines))!==yalePage.roster)return false;
-   if(nativeSectionRef||nativePageUnits){const row=nativeItemOwnershipForPage(nativeSectionRef)?.rows[sourceOrdinal];if(nativeSectionRef?.p!==sourcePage||nativeSectionRef.units!==nativePageUnits||nativePageUnits?.length!==yalePage.count||nativePageUnits.some((u,i)=>u.orig!==nativePageLines[i]||u.text!==u.orig)||row?.role!=='native-extraction-source-items-only'||!row.indices?.length||row.sourceSHA!==yaleAttributionSource[sourceOrdinal])return false;}
+   if(!Array.isArray(nativePageLines)||nativePageLines.length!==attribution.count||nativePageLines[sourceOrdinal]!==source||boundedSourceSHA256(source)!==attribution.sourceSHA||boundedSourceSHA256(JSON.stringify(nativePageLines))!==attribution.roster)return false;
+   if(nativeSectionRef||nativePageUnits){const row=nativeItemOwnershipForPage(nativeSectionRef)?.rows[sourceOrdinal];if(nativeSectionRef?.p!==sourcePage||nativeSectionRef.units!==nativePageUnits||nativePageUnits?.length!==attribution.count||nativePageUnits.some((u,i)=>u.orig!==nativePageLines[i]||u.text!==u.orig)||row?.role!=='native-extraction-source-items-only'||!row.indices?.length||row.sourceSHA!==attribution.sourceSHA)return false;}
    return true;
   }catch{return false;}
  }

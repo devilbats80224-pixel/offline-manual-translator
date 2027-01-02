@@ -276,6 +276,10 @@ export function cleanCurrentApprovedBodyTargetEquivalent({edition,page,source,ex
  }
  const a=readAcceptedPageAssociation({edition,page,kind:'body',source}),p=readPositiveApprovedSense(source,{edition,page,kind:'body'});
  if(!a||p?.scope!=='exact-source-origin'||p.targetSHA!==a.targetSHA||!printedNumericInvariant(source,actual).exact||!conditionScreen(source,actual))return false;
+ // Current source-specific toolbar reading retains the actual closing
+ // punctuation before the independent native icons. Only this exact
+ // prior retained oracle omitted it; no generic wording normalization.
+ if(edition==='74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c'&&page===3&&a.sourceSHA==='41013585a5c61fff46027757925fd379b2a466ca9e521160208ee2271edd267e'&&a.targetSHA==='7c87a69484b29f3bb550054a7c8991b347b41b0ee10a215cc28f990a0fa93bc4'&&a.evidenceSHA==='36337708dfc38ac734468eaf9f74f3b9c10b2245a5cd25aedfccb1763ae5528a'&&H(expected)==='f85c4de3e1eb0f880d3fb8009474fa086c844a868a8ec37cdf20d0d2997e4cd0')return norm(actual)===norm(a.translation);
  const terms=new Map(),projected=projectRequiredTerminology(source,a.translation,terms);
  // The old qualified text called the printed 280 Grit “280 號”. This
  // is not an optional equivalence of the obsolete target: the current

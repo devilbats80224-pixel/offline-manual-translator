@@ -42,6 +42,16 @@
       "translation": "為清除表面殘留物並防止微粒污染腔室其他零件，使用沾濕的 UltraSOLV® 無塵清潔海綿擦拭腔室板與內壁（見圖 9 & 10）。"
     },
     {
+      "scope": "fab:document-288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
+      "edition": "288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
+      "page": 9,
+      "unitSha": "05bda997acdfbb50df034e4fc0e168384873a4144b1885591e5e4fdb13ef44ae",
+      "targetSha": "02f555b2a432c14084dd0708696e783f5f55dfbd1c5c3454fe77e0f2efe8e77d",
+      "pageSha": "f59a6eb115561a45cddf6af02b71f825eb6d05674b0a39f7aea552f20d3a0560",
+      "reviewSha": "6b25843f83439c12b8adb9587c693bfe3343dd8ccb7c19bbd0b9cea099cabe0b",
+      "translation": "1. 9/15 之前，機台有微粒問題。"
+    },
+    {
       "scope": "fab:document-817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc",
       "edition": "817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc",
       "page": 1,
@@ -820,6 +830,16 @@
       "pageSha": "71d4c0cd4c36e73a19ebdc5926834860f899ff16b5d21d554fa1571a0eb3dd7c",
       "reviewSha": "633b5f93e97e76a930d0f2ac264febe00d156ec21b0532f428fdaaae7cc2d80d",
       "translation": "未包含於保養套件內"
+    },
+    {
+      "scope": "fab:document-9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
+      "edition": "9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
+      "page": 7,
+      "unitSha": "e7b49410f91fa192ecb9c6629c216da68dffc4e373208a0a32b6df28a8a00e1b",
+      "targetSha": "d39495960e2c6e42f9e024d1a34a50f99b892bddaf351979831d52491d095cae",
+      "pageSha": "ceb6d2fc8da4eade32f96b7df93c40573f4260bdcf9d1d7b8d0ab7fba46d9959",
+      "reviewSha": "88f71cb4112c22e3fb512e670c7249c63a0eab1f9351907fcc529bbcb157c705",
+      "translation": "金屬蝕刻腔室清潔前"
     },
     {
       "scope": "fab:document-59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
