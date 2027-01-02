@@ -82,7 +82,7 @@ function orientedFrame(fields,view){
  if(points.some(q=>q.some(t=>!Number.isFinite(t)))||points.some(([px,py])=>px<-.5||py<-.5||px>vw+.5||py>vh+.5))return null;
  return {rotation,direction:direction*90,baseline:[start,end],viewportAdvance:points};
 }
-const evidence=new WeakMap();
+const evidence=new WeakMap(),extractionOnlyEvidence=new WeakMap();
 const viewBytes=v=>JSON.stringify(['width','height','rotation','viewBox','transform'].map(k=>own(v,k)));
 // Only exact original native line boxes are eligible. The specialized joined
 // bath box, recovered/unknown rows and blank raw items remain unmapped.
@@ -112,6 +112,7 @@ function typedSourceExclusive(row,items){
  return true;
 }
 export function recordNativeItemOwnership(raw,section,lineBindings){
+ extractionOnlyEvidence.delete(section);
  try{
   const items=own(raw,'items'),units=own(section,'units'),view=own(section,'view');
   const rotation=own(view,'rotation');
@@ -122,6 +123,28 @@ export function recordNativeItemOwnership(raw,section,lineBindings){
   for(const indices of lineBindings.values()){
    if(!denseOwnDataArray(indices))return;
    for(const n of indices){if(n===null||n===undefined)continue;if(allClaimed.has(n))return;allClaimed.add(n);}
+  }
+  // Preserve source-only membership for unsupported physical orientation
+  // (including skew/rotated source). This native extraction already owns the
+  // exact raw run/box binding. Do not require a paintable cardinal frame:
+  // these receipts cannot enter physical placement or omission.
+  if(units.some(u=>own(u,'boxes')?.some(b=>own(b,'noOverlay')===true))){
+   const seal=captureNativeRawGraphLease(raw),selected=new Map();
+   if(seal){
+    for(const [ordinal,u] of units.entries()){
+     const boxes=own(u,'boxes'),text=own(u,'orig');
+     if(!denseOwnDataArray(boxes)||!boxes.length||boxes.some(b=>own(b,'noOverlay')!==true)||typeof text!=='string'||own(u,'text')!==text||boxes.map(b=>own(b,'text')).join(' ')!==text)continue;
+     const refs=boxes.slice(),parts=[],indices=[];let valid=true;
+     for(const b of boxes){const matched=lineBindings.get(b);
+      if(!denseOwnDataArray(matched)||!matched.length||matched.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>=items.length||i&&n<=matched[i-1])||matched.some(n=>indices.includes(n))) {valid=false;break;}
+      const runs=matched.map(n=>items[n]),fields=runs.map(r=>runFields(r,{oriented:true})),bytes=lineBytes(b);
+      if(fields.some(x=>!x)||lineBytes({...nativeLineSourceProjection(runs),noOverlay:true})!==bytes){valid=false;break;}
+      indices.push(...matched);parts.push({b,bytes});
+     }
+     if(valid&&indices.length)selected.set(ordinal,{u,text,boxes,refs,parts,indices});
+    }
+    if(selected.size)extractionOnlyEvidence.set(section,{seal,units,refs:units.slice(),view,viewGraph:viewBytes(view),selected});
+   }
   }
   const seen=new Set(),rows=[],refs=units.slice();
   for(let ordinal=0;ordinal<units.length;ordinal++){
@@ -240,6 +263,21 @@ function currentNativeOwnershipDocumentSection(doc,page){
  if(!b||own(doc,'fileDigest')!==b.edition||own(doc,'sections')!==b.sections||!same(b.refs,b.sections)||
     !Number.isSafeInteger(page)||page<1||page>b.sections.length)return null;
  const section=b.sections[page-1];return own(section,'p')===page?section:null;
+}
+// A closed group receipt for source-only reading of an independently
+// identified compact original roster. No physical native ownership API is
+// changed. The full raw graph, source section and every selected original
+// line object remain exact; any mutation or re-record invalidates the lease.
+export function captureNativeExtractionOnlyGroup(doc,page,ordinals){
+ try{
+  const section=currentNativeOwnershipDocumentSection(doc,page),r=section&&extractionOnlyEvidence.get(section);
+  if(!r||!Array.isArray(ordinals)||!ordinals.length||new Set(ordinals).size!==ordinals.length)return null;
+  const rows=ordinals.map(n=>r.selected.get(n));if(rows.some(x=>!x))return null;
+  const indices=rows.flatMap(x=>x.indices);if(new Set(indices).size!==indices.length)return null;
+  const owners=Object.freeze(rows.map((x,i)=>Object.freeze({ordinal:ordinals[i],sourceSHA:boundedSourceSHA256(x.text),indices:Object.freeze(x.indices.slice()),role:'native-exact-extraction-reading-only'})));
+  let valid=true;const current=()=>{if(!valid)return false;try{return valid=currentNativeOwnershipDocumentSection(doc,page)===section&&extractionOnlyEvidence.get(section)===r&&own(section,'units')===r.units&&same(r.refs,r.units)&&own(section,'view')===r.view&&viewBytes(r.view)===r.viewGraph&&r.seal()&&rows.every((x,i)=>r.units[ordinals[i]]===x.u&&own(x.u,'orig')===x.text&&own(x.u,'text')===x.text&&own(x.u,'boxes')===x.boxes&&same(x.refs,x.boxes)&&x.parts.every(p=>lineBytes(p.b)===p.bytes));}catch{return valid=false;}};
+  return current()?Object.freeze({owners,current,sourceOnly:true,paintAuthority:false}):null;
+ }catch{return null;}
 }
 export function nativeItemOwnershipForDocument(doc,page){
  const section=currentNativeOwnershipDocumentSection(doc,page);return section?nativeItemOwnershipForPage(section):null;
