@@ -1,7 +1,7 @@
 import {currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
 import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.mjs';
 import {rasterBounds} from './pdf-image-bounds.mjs';
-import {capturePassivePreviewLinkScopes} from './passive-preview-link-scope.mjs';
+import {captureOrdinarySourceLinkScopes} from './passive-preview-link-scope.mjs';
 import {sourceGraphicInventory} from './source-graphic-inventory.mjs';
 const opts=Object.freeze({fillGeometry:true,records:true,retainOrthogonalVectorText:true,retainShearedForeignText:true}),cache=new WeakMap();
 const same=(a,b)=>a?.length===b?.length&&a.every((v,i)=>Object.is(v,b[i]));
@@ -17,7 +17,7 @@ export function readOrdinarySourceSceneGeometry(shared,selected,view,OPS){
   const {page,list,raw,annotations}=shared;if(!(selected instanceof Set)||!Array.isArray(view)||!currentOrdinaryVisualOperatorScene(shared,{page,list})||!same(view,shared.view.viewBox))return null;
   if([...selected].some(i=>{const t=raw.items[i]?.transform;return Array.isArray(t)&&t[0]>0&&t[3]>0&&Math.abs(t[1])<=1e-6&&Math.abs(t[2])>1e-6;}))return null;
   let prior=cache.get(shared);
-  if(!prior){const all=atomicSourceProtectedGeometry(raw,new Set(),list,view,OPS,opts),paints=[],raster=rasterBounds(list,OPS,{onRasterPaint:r=>paints.push(r)}),inventory=sourceGraphicInventory(list,OPS,raster,paints,annotations.length),links=capturePassivePreviewLinkScopes(annotations,view);
+  if(!prior){const all=atomicSourceProtectedGeometry(raw,new Set(),list,view,OPS,opts),paints=[],raster=rasterBounds(list,OPS,{onRasterPaint:r=>paints.push(r)}),inventory=sourceGraphicInventory(list,OPS,raster,paints,annotations.length),links=captureOrdinarySourceLinkScopes(annotations,view,raw.items);
    if(!links?.current()||!currentOrdinaryVisualOperatorScene(shared,{page,list}))return null;
    prior={OPS,view:view.slice(),all:all?freeze(all):null,raster:freeze(raster),inventory:freeze(inventory),links};cache.set(shared,prior);
   }

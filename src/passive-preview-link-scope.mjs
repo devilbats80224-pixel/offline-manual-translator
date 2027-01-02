@@ -5,7 +5,7 @@ import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 const own=(x,k)=>Object.getOwnPropertyDescriptor(x??{},k)?.value;
 const rectangle=x=>Array.isArray(x)&&x.length===4&&x.every(Number.isFinite)&&x[0]<x[2]&&x[1]<x[3];
 const overlaps=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
-export function capturePassivePreviewLinkScopes(annotations,page){
+function captureAppearanceFreeLinkScopes(annotations,page,allowedFlags){
  try{
   if(!Array.isArray(annotations)||annotations.length>32||!rectangle(page))return null;
   const originalPage=page.slice(),scopes=[];
@@ -22,13 +22,33 @@ export function capturePassivePreviewLinkScopes(annotations,page){
    records.push(()=>Object.getPrototypeOf(x)===proto&&Reflect.ownKeys(x).length===entries.length&&entries.every(([k,v])=>{const d=Object.getOwnPropertyDescriptor(x,k);return !!d&&Object.hasOwn(d,'value')&&Object.is(d.value,v);}));return true;
   };
   const seen=new Set();for(const a of annotations){const rect=own(a,'rect'),border=own(a,'borderStyle'),id=own(a,'id');
-   if(own(a,'annotationType')!==2||own(a,'subtype')!=='Link'||own(a,'annotationFlags')!==0||own(a,'hasAppearance')!==false||own(a,'hasOwnCanvas')!==false||own(a,'rotation')!==0||own(a,'isEditable')!==false||own(a,'oc')!==undefined||own(border,'width')!==0||typeof id!=='string'||!id||seen.has(id)||!rectangle(rect)||rect[0]<page[0]||rect[1]<page[1]||rect[2]>page[2]||rect[3]>page[3])return null;
+   if(own(a,'annotationType')!==2||own(a,'subtype')!=='Link'||!allowedFlags.has(own(a,'annotationFlags'))||own(a,'hasAppearance')!==false||own(a,'hasOwnCanvas')!==false||own(a,'rotation')!==0||own(a,'isEditable')!==false||own(a,'oc')!==undefined||own(border,'width')!==0||typeof id!=='string'||!id||seen.has(id)||!rectangle(rect)||rect[0]<page[0]||rect[1]<page[1]||rect[2]>page[2]||rect[3]>page[3])return null;
    seen.add(id);scopes.push(Object.freeze(rect.slice()));
   }
   if(!visit(annotations))return null;Object.freeze(scopes);
   let valid=true;const current=()=>{try{return valid=valid&&page.length===4&&originalPage.every((x,i)=>page[i]===x)&&records.every(f=>f());}catch{return valid=false;}};
   const disjoint=ownerScopes=>current()&&Array.isArray(ownerScopes)&&ownerScopes.every(x=>rectangle(x)&&!scopes.some(a=>overlaps(a,x)))&&current();
   return current()?Object.freeze({scopes,current,disjoint}):null;
+ }catch{return null;}
+}
+
+export function capturePassivePreviewLinkScopes(annotations,page){return captureAppearanceFreeLinkScopes(annotations,page,new Set([0]));}
+
+// An existing source-proven printed navigation owner is a protected native
+// rectangle, not a global ordinary page failure. Reuse its authentic source
+// witness and exact full annotation graph, and never authorize painting over
+// the rect or change the strict passive route used by other callers.
+export function captureOrdinarySourceLinkScopes(annotations,page,rawItems){
+ try{
+  if(!Array.isArray(annotations))return null;
+  const printed=annotations.filter(a=>own(a,'annotationFlags')===4);
+  if(!printed.length)return capturePassivePreviewLinkScopes(annotations,page);
+  const source=captureOrdinaryUnpaintedLinkSource(printed,page,rawItems);
+  const geometry=source?.current()&&captureAppearanceFreeLinkScopes(annotations,page,new Set([0,4]));
+  if(!geometry?.current()||!source.current())return null;
+  const current=()=>geometry.current()&&source.current();
+  const disjoint=scopes=>current()&&geometry.disjoint(scopes)&&current();
+  return Object.freeze({scopes:geometry.scopes,current,disjoint,sourceOnly:true,paintAuthority:false,saveAuthority:false});
  }catch{return null;}
 }
 

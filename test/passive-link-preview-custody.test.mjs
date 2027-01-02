@@ -11,3 +11,14 @@ test('appearance, border, active/non-link, unsupported visibility, malformed sco
  const a=[link()];const r=capturePassivePreviewLinkScopes(a,page);a[0].url='https://example.org/';assert.equal(r.current(),false);
  assert.deepEqual(capturePassivePreviewLinkScopes([],page).scopes,[]);
 });
+
+test('actual distant flags4 native URI Fo19p6 protects only its source rectangle for ordinary unrelated caption geometry',async()=>{
+ const {captureOrdinarySourceLinkScopes}=await import('../src/passive-preview-link-scope.mjs');
+ const uri='http://www.foamtecintlwcc.com/VacuumChamberWipers',a={...link(),id:'39R',annotationFlags:4,rect:[303.3,555.276,351.258,570.168],url:uri,unsafeUrl:uri,overlaidText:'HT5790S',noHTML:false,noRotate:false,contentsObj:{str:''}},raw=[{str:'HT5790S',transform:[12,0,0,12,303.29999999999995,557.7601],width:47.964,height:12}],ann=[a];
+ const captions=[[387.48,248.8759,528.25725,271.0201],[302.76,140.5201,444.226902,150.5401]];
+ assert.equal(capturePassivePreviewLinkScopes(ann,page),null,'unchanged strict passive route');
+ const r=captureOrdinarySourceLinkScopes(ann,page,raw);assert.ok(r?.current());assert.deepEqual(r.scopes,[a.rect]);assert.ok(r.disjoint(captions));assert.equal(r.disjoint([a.rect]),false);assert.equal(r.paintAuthority,false);assert.equal(r.saveAuthority,false);
+ for(const [k,v]of [['hasAppearance',true],['annotationFlags',2],['overlaidText','wrong'],['unsafeUrl','https://foreign.example'],['rect',[303.3,700,351.258,715]]])assert.equal(captureOrdinarySourceLinkScopes([{...a,[k]:v}],page,raw),null);
+ assert.equal(captureOrdinarySourceLinkScopes([a,a],page,raw),null);assert.equal(captureOrdinarySourceLinkScopes(ann,page,[{...raw[0],str:'HT5791S'}]),null);
+ a.color[0]=1;assert.equal(r.current(),false);assert.equal(r.disjoint(captions),false);
+});
