@@ -2,7 +2,7 @@ import {bindOrdinaryWholeAuthoredUnderlines,bindOrdinaryAuthoredUnderlineDisplay
 import {bindOrdinarySelectedProductUnderlines,bindOrdinarySelectedProductUnderlineDisplay,mergeOrdinarySelectedProductUnderlineStyles,clearOrdinarySelectedProductUnderline} from './ordinary-selected-product-underline.mjs';
 import {ordinaryInlineEmphasisRequired,bindOrdinaryInlineEmphasis,bindOrdinaryInlineEmphasisDisplay,clearOrdinaryInlineEmphasis} from './ordinary-inline-emphasis-source.mjs';
 import {ordinarySourceStage} from './ordinary-source-stage-diagnostic.mjs';
-import {ordinaryLocalVacantArea,ordinarySourceGroupCrop,reflowOrdinaryLocalTarget,reflowOrdinaryMixedBackdropTarget,reflowOrdinaryDistinctSourceRows} from './ordinary-local-target-reflow.mjs';
+import {ordinaryLocalVacantArea,ordinarySourceGroupCrop,reflowOrdinaryLocalTarget,reflowOrdinaryMixedBackdropTarget,reflowOrdinaryDistinctSourceRows,separateNativeSourceWritingBands} from './ordinary-local-target-reflow.mjs';
 import {reconcileRetainedSelectedSourceCrop,quantizedOrdinaryAuthoredInk,exactApprovedNativeSharedPixel} from './ordinary-selected-source-delta.mjs';
 import {readOrdinaryWhiteRenderedShowRoles} from './native-adaptive-authored-font.mjs';
 import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
@@ -195,6 +195,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
    // above is unchanged. Do not require a wholly empty rectangular margin
    // around the new target or reproduce original English row count.
    const localScopes=scopes.map(project).map(q=>[q[0]-L,q[1]-T,q[2]-L,q[3]-T]);
+   const writingBands=proof.distinctTargetLines?separateNativeSourceWritingBands(localScopes,w,h):null;
    const authoredBackdrop=new Set(authoredUnderlines.flatMap(m=>m.backgroundIndices??[]));
    const vector=native.filter(r=>r.kind==='vector'&&r.index!==inline?.index&&!productUnderlines.some(x=>x.index===r.index)&&!authoredBackdrop.has(r.index)).map(r=>project(r.scope));
    const existingStyles=inline?[...proof.stylePlan.styles,inline.style].sort((a,b)=>a.start-b.start):proof.stylePlan.styles;
@@ -210,7 +211,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
    // permission to overwrite a foreign pixel.
    const exactClean=new Uint8ClampedArray(original.data);
    for(let k=0;k<base.length;k+=4)if(!pixelSame(base,prior.data,k))exactClean.set(base.subarray(k,k+4),k);
-   const natural=runCurrentOrdinaryTargetPlan({live,cheap,plan:current=>(proof.distinctTargetLines?reflowOrdinaryDistinctSourceRows:proof.backdropSegments?reflowOrdinaryMixedBackdropTarget:reflowOrdinaryLocalTarget)({segments:proof.distinctTargetLines?.map((target,i)=>({target,rows:[i],nominalSize:proof.rows[i].h*viewport.scale}))??proof.backdropSegments,target:proof.target,supports:localScopes,width:w,height:h,sourceOriginal:original.data,
+   const natural=runCurrentOrdinaryTargetPlan({live,cheap,plan:current=>(proof.distinctTargetLines?reflowOrdinaryDistinctSourceRows:proof.backdropSegments?reflowOrdinaryMixedBackdropTarget:reflowOrdinaryLocalTarget)({segments:proof.distinctTargetLines?.map((target,i)=>({target,rows:[i],nominalSize:proof.rows[i].h*viewport.scale}))??proof.backdropSegments,target:proof.target,supports:localScopes,writingBands,width:w,height:h,sourceOriginal:original.data,
     clean:exactClean,clearedHost:base,baseStyle:proof.stylePlan.baseStyle,styles,
     nominalSize:Math.min(...proof.rows.map(r=>r.h))*viewport.scale,selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,protectedVector:(x,y)=>vector.some(q=>contains(q,L+x,T+y)),
     blocked:targetBlocked,current,onBoundary:targetBoundary,createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('canvas size');return make();},
@@ -239,10 +240,11 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
 
   if(!supplement){
    const localScopes=scopes.map(project).map(q=>[q[0]-L,q[1]-T,q[2]-L,q[3]-T]);
+   const writingBands=proof.distinctTargetLines?separateNativeSourceWritingBands(localScopes,w,h):null;
    const vector=native.filter(r=>r.kind==='vector').map(r=>project(r.scope));
    const exactClean=new Uint8ClampedArray(original.data);
    for(let k=0;k<base.length;k+=4)if(!eq(base.subarray(k,k+4),prior.data.subarray(k,k+4)))exactClean.set(base.subarray(k,k+4),k);
-   const natural=runCurrentOrdinaryTargetPlan({live,cheap,plan:current=>reflowOrdinaryLocalTarget({target:proof.target,supports:localScopes,width:w,height:h,sourceOriginal:original.data,clean:exactClean,clearedHost:base,baseStyle:proof.stylePlan.baseStyle,styles:proof.stylePlan.styles,nominalSize:Math.min(...proof.rows.map(r=>r.h))*viewport.scale,selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,protectedVector:(x,y)=>vector.some(q=>contains(q,L+x,T+y)),blocked:(x,y)=>{const px=L+x,py=T+y,k=(y*w+x)*4;return blocked(px,py)||!eq(prior.data.subarray(k,k+4),original.data.subarray(k,k+4));},current,onBoundary:targetBoundary,createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('canvas size');return make();},fontFamily:font,includeTargetProof:true})});
+   const natural=runCurrentOrdinaryTargetPlan({live,cheap,plan:current=>reflowOrdinaryLocalTarget({target:proof.target,supports:localScopes,writingBands,width:w,height:h,sourceOriginal:original.data,clean:exactClean,clearedHost:base,baseStyle:proof.stylePlan.baseStyle,styles:proof.stylePlan.styles,nominalSize:Math.min(...proof.rows.map(r=>r.h))*viewport.scale,selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,protectedVector:(x,y)=>vector.some(q=>contains(q,L+x,T+y)),blocked:(x,y)=>{const px=L+x,py=T+y,k=(y*w+x)*4;return blocked(px,py)||!eq(prior.data.subarray(k,k+4),original.data.subarray(k,k+4));},current,onBoundary:targetBoundary,createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('canvas size');return make();},fontFamily:font,includeTargetProof:true})});
    if(!natural?.targetProof||natural.lines.join('')!==proof.target)return hold('natural-fit');
    naturalTarget=natural;
    const p=natural.targetProof.plan,scale=viewport.scale;

@@ -344,18 +344,20 @@ export function reflowOrdinaryMixedBackdropTarget(args={}){return reflowOrdinary
 export function reflowOrdinaryDistinctSourceRows(args={}){return reflowOrdinarySourceSegments(args,true);}
 function reflowOrdinarySourceSegments(args,distinct){
  try{
-  const {segments,target,supports,width:w,height:h,clearedHost,styles=[],blocked=()=>false,current}=args;
+  const {segments,target,supports,width:w,height:h,clearedHost,sourceOriginal,clean,writingBands=null,styles=[],blocked=()=>false,current}=args;
   if(!Array.isArray(segments)||segments.length<2||segments.map(s=>s.target).join('')!==target||(!distinct&&new Set(segments.map(s=>s.backdrop)).size<2)||segments.flatMap(s=>s.rows).some((r,i)=>r!==i)||segments.flatMap(s=>s.rows).length!==supports.length||!current())return null;
   if(distinct&&segments.some(s=>s.rows.length!==1||typeof s.target!=='string'||!s.target||!finite(s.nominalSize)||s.nominalSize<=0))return null;
+  if(writingBands!==null&&(!distinct||!Array.isArray(writingBands)||writingBands.length!==supports.length||writingBands.some((q,i)=>!rect(q)||q[0]<0||q[1]<0||q[2]>w||q[3]>h||q[0]>supports[i][0]||q[1]>supports[i][1]||q[2]<supports[i][2]||q[3]<supports[i][3]||i&&q[1]<writingBands[i-1][3])))return null;
   let pixels=clearedHost.slice(),offset=0,count=0,size=Infinity;const ink=new Uint8Array(w*h),planLines=[],segmentBoxes=[],lines=[];
   for(const segment of segments){
    const owned=new Set(segment.rows),foreign=supports.filter((q,i)=>!owned.has(i));
    const range=styles.filter(s=>s.start<offset+segment.target.length&&s.end>offset).map(s=>({...s,start:Math.max(0,s.start-offset),end:Math.min(segment.target.length,s.end-offset)}));
-   const localSupports=segment.rows.map(i=>supports[i]),inside=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3];
+   const localSupports=segment.rows.map(i=>supports[i]),allowedBands=writingBands?segment.rows.map(i=>writingBands[i]):localSupports,inside=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3];
+   const genuineAdjacentVacancy=(x,y)=>{if(localSupports.some(q=>inside(q,x,y)))return true;if(!writingBands)return false;const k=(y*w+x)*4;return [0,1,2,3].every(c=>sourceOriginal[k+c]===clean[k+c]&&clean[k+c]===pixels[k+c]);};
    // A separately authored table cell owns its own physical field, never a
    // sibling's field. Use the same actual clean backing and alpha mask
    // proof as a whole source paragraph, not the old estimated white fit.
-   const one=reflowOrdinaryLocalTarget({...args,target:segment.target,supports:localSupports,styles:range,clearedHost:pixels,requiredBackdrop:distinct?null:segment.backdrop,...(distinct?{nominalSize:segment.nominalSize}:{}),includeTargetProof:true,blocked:(x,y)=>blocked(x,y)||ink[y*w+x]===1||foreign.some(q=>inside(q,x,y))||distinct&&!localSupports.some(q=>inside(q,x,y))});
+   const one=reflowOrdinaryLocalTarget({...args,target:segment.target,supports:localSupports,styles:range,clearedHost:pixels,requiredBackdrop:distinct?null:segment.backdrop,...(distinct?{nominalSize:segment.nominalSize}:{}),includeTargetProof:true,blocked:(x,y)=>blocked(x,y)||ink[y*w+x]===1||foreign.some(q=>inside(q,x,y))||distinct&&(!allowedBands.some(q=>inside(q,x,y))||!genuineAdjacentVacancy(x,y))});
    if(!one?.targetProof||one.lines.join('')!==segment.target||!current())return null;
    if(segmentBoxes.length&&one.box[1]<segmentBoxes.at(-1)[1])return null;
    for(let i=0;i<ink.length;i++)if(one.targetProof.ink[i])ink[i]=1;

@@ -288,3 +288,14 @@ test('actual Fo13 three arrow label supports keep each exact approved reading in
  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(red(x,y))assert.deepEqual(r.pixels.subarray((y*w+x)*4,(y*w+x)*4+4),host.subarray((y*w+x)*4,(y*w+x)*4+4));
  assert.equal(reflowOrdinaryDistinctSourceRows({...args,blocked:(x,y)=>red(x,y)||y>=25&&y<41}),null);
 });
+
+test('three exact native table fields use genuine adjacent whitespace with original owner ink limited to its source support',async()=>{
+ const {reflowOrdinaryDistinctSourceRows,separateNativeSourceWritingBands}=await import('../src/ordinary-local-target-reflow.mjs');const {default:catalogue}=await import('../src/public-local-native-group-reading.json',{with:{type:'json'}});
+ const g=catalogue.groups.find(x=>x.id==='cover-interleaved-native-three-cell-values'),targets=g.targetLines,target=targets.join(''),w=440,h=90,supports=[[10,5,36,24],[10,34,54,53],[10,63,36,81]],clean=blank(w,h),original=clean.slice(),host=clean.slice(),mark=(x,y)=>x>=100&&x<102&&y>=3&&y<25||x>=410&&x<414;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mark(x,y)){for(const a of [clean,original,host])a.set([0,0,0,255],(y*w+x)*4);}
+ const segments=targets.map((target,i)=>({target,rows:[i],nominalSize:18})),args={segments,target,supports,width:w,height:h,sourceOriginal:original,clean,clearedHost:host,baseStyle:style,nominalSize:18,blocked:mark,current:()=>true,createCanvas,fontFamily:'"Noto Sans CJK TC",sans-serif',selectedAuthoredBacking:true,allowAuthoredColorVacancy:true,includeTargetProof:true};
+ const writingBands=separateNativeSourceWritingBands(supports,w,h);assert.ok(writingBands);
+ const got=reflowOrdinaryDistinctSourceRows({...args,writingBands});assert.ok(got);assert.equal(got.lines.join(''),target);assert.equal(got.segmentBoxes.length,3);assert.ok(got.segmentBoxes[1][2]>supports[1][2]);
+ for(let i=0;i<got.targetProof.ink.length;i++)if(got.targetProof.ink[i]){const x=i%w,y=Math.floor(i/w);assert.ok(writingBands.filter(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]).length===1);assert.equal(mark(x,y),false);}
+ const blocked=(x,y)=>mark(x,y)||y>=writingBands[0][1]&&y<writingBands[0][3];assert.equal(reflowOrdinaryDistinctSourceRows({...args,writingBands,blocked}),null);
+});
