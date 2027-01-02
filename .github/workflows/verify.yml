@@ -250,6 +250,12 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - name: Fetch exact retired catalogue history for migration regressions only
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 6c4a87cbedb3f12ea26d92436a2e8fa6818adf85
+          git cat-file -e d7941058d4e4af00ecba85b471c60af6a50065c8^{blob}
+          git cat-file -e 54e4aa1111dae62038bc94b4136d5dc12a6b8774^{blob}
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
@@ -2018,6 +2024,13 @@ jobs:
         env:
           FONT_PACKAGE_SHA: ${{ needs.ubuntu-font.outputs.ubuntu-font-package-sha }}
         run: python3 -B scripts/ubuntu-cjk-font-artifact.py install "${RUNNER_TEMP}/ubuntu-cjk-font" "$FONT_PACKAGE_SHA"
+      - name: Fetch exact retired catalogue history for migration regressions only
+        if: matrix.lane == 'ordinary'
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 6c4a87cbedb3f12ea26d92436a2e8fa6818adf85
+          git cat-file -e d7941058d4e4af00ecba85b471c60af6a50065c8^{blob}
+          git cat-file -e 54e4aa1111dae62038bc94b4136d5dc12a6b8774^{blob}
       - name: Exact raised glyph and counted SKU source-owner proof
         if: matrix.lane == 'ordinary'
         env:
