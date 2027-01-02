@@ -6093,7 +6093,7 @@ async function flushCurrentContextualQueue(job,allowDelayedRetry){
    automaticMemory=fresh;automaticMemoryStoredBytes=data.automatic;continue;
    }catch{return;}}
   try{
-   const readback=await vettedMemory.save({automatic:exact},{allowed,expected:{automatic:bytes,corrections:basis.corrections,glossary:basis.glossary},onOwnAutomaticReadback:qaWrite?receipt=>qaWrite.commitOwnReadback({next,receipt}):null});
+   const readback=await vettedMemory.save({automatic:exact},{allowed,expected:{automatic:bytes,corrections:basis.corrections,glossary:basis.glossary},onOwnAutomaticReadback:qaWrite?receipt=>qaWrite.commitOwnReadback({next,receipt}):null,onOwnAutomaticReadbackRefusal:qaWrite?.noteWriterRefusal});
    if(readback?.data?.automatic===exact&&allowed()){await publish(true,readback.data.automatic,true);return;}
   }catch{}
   if(!allowed())return;
@@ -6211,7 +6211,7 @@ async function learnFinishedJob(job){
  try{
   // Existing CAS save performs independent readback. No changes to manual
   // corrections, source-bound bundled entries, storage cap or permission.
-  const exact=serializeAutomaticMemory(memory),readback=await vettedMemory.save({automatic:exact},{allowed,expected:{automatic:savedBytes,corrections:savedBasis.corrections,glossary:savedBasis.glossary},onOwnAutomaticReadback:qaWrite?receipt=>qaWrite.commitOwnReadback({next:memory,receipt}):null});if(readback?.data?.automatic!==exact)return;queueFolderBackup();if(allowed()&&automaticMemory===savedState){automaticMemory=memory;automaticMemoryStoredBytes=exact;refreshMemory();if(batchReport){job.automaticBatchSummary={...batchReport,durableReadback:true,changed:true};job.associationBatchState='readback-confirmed';}}}
+  const exact=serializeAutomaticMemory(memory),readback=await vettedMemory.save({automatic:exact},{allowed,expected:{automatic:savedBytes,corrections:savedBasis.corrections,glossary:savedBasis.glossary},onOwnAutomaticReadback:qaWrite?receipt=>qaWrite.commitOwnReadback({next:memory,receipt}):null,onOwnAutomaticReadbackRefusal:qaWrite?.noteWriterRefusal});if(readback?.data?.automatic!==exact)return;queueFolderBackup();if(allowed()&&automaticMemory===savedState){automaticMemory=memory;automaticMemoryStoredBytes=exact;refreshMemory();if(batchReport){job.automaticBatchSummary={...batchReport,durableReadback:true,changed:true};job.associationBatchState='readback-confirmed';}}}
  catch{/* Manual corrections and the current translation are untouched. */}
  }finally{if(job.contextualBatchSummary?.durableReadback===true)await finalizeIncrementalGenericCompletion(job);}
 }

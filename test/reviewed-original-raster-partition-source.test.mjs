@@ -52,3 +52,13 @@ test('actual scanner uses source partition only after current proof and preserve
  assert.match(layout,/sourceCoverageCensus\(geometry\.inventory,\{regions:imageRegions,plans:crops,completed:completedCrops/u);
  assert.match(app,/if\(partitionReading\)\{closedOcrGuards\.push\(partitionReading\.current\);observeVerifiedPublicGraphic\(x,\{[^\n]*ownerBound:true,placement:'reading-only',unresolved:false/u);
 });
+
+test('closed source-role partition admission reports actual first refusal only on the exact reviewed original page, with no source text',()=>{
+ const f=fixture(),reasons=[];const diagnostic=reason=>reasons.push(reason);
+ assert.equal(readReviewedOriginalRasterPartition({...f,bytes:f.bytes+1,diagnostic}),null);assert.deepEqual(reasons.splice(0),['source-roster-held']);
+ assert.equal(readReviewedOriginalRasterPartition({...f,inventory:{...f.inventory,unboundRaster:true},diagnostic}),null);assert.deepEqual(reasons.splice(0),['source-inventory-held']);
+ assert.equal(readReviewedOriginalRasterPartition({...f,named:f.named.map((x,i)=>i===0?{...x,operatorIndex:x.operatorIndex+1}:x),diagnostic}),null);assert.deepEqual(reasons.splice(0),['raster-owner-identity-held']);
+ assert.equal(readReviewedOriginalRasterPartition({...f,current:()=>false,diagnostic}),null);assert.deepEqual(reasons.splice(0),['source-current-held']);
+ assert.ok(readReviewedOriginalRasterPartition({...f,diagnostic}));assert.deepEqual(reasons.splice(0),['accepted']);
+ assert.equal(readReviewedOriginalRasterPartition({...f,edition:'0'.repeat(64),diagnostic}),null);assert.deepEqual(reasons,[]);
+});

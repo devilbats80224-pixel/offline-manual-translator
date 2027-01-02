@@ -82,14 +82,15 @@ export function createDurableMemory({move,seed,validate}){
   }),
   // Read-only backup and recycle listings must not adopt another tab's write CAS.
   peek:()=>enqueue(async()=>{const record=await move();return record===undefined?null:checked(record);}),
-  save:(patch,{allowed=()=>true,approvedCorrection,expected=null,onOwnAutomaticReadback=null}={})=>enqueue(async()=>{
-   if(!allowed())throw new DOMException('Local memory permission changed.','AbortError');
-   if(!state)throw Error('Memory not ready');
+  save:(patch,{allowed=()=>true,approvedCorrection,expected=null,onOwnAutomaticReadback=null,onOwnAutomaticReadbackRefusal=null}={})=>enqueue(async()=>{
+   const refuse=reason=>{if(typeof onOwnAutomaticReadbackRefusal==='function')try{onOwnAutomaticReadbackRefusal(reason);}catch{}};
+   if(!allowed()){refuse('writer-precondition-held');throw new DOMException('Local memory permission changed.','AbortError');}
+   if(!state){refuse('writer-precondition-held');throw Error('Memory not ready');}
    if(patch?.corrections!==undefined&&(state.correctionTombstones?.length||state.recycle?.some(x=>x.kind==='correction')))await guardCorrectionPatch(patch.corrections,state,approvedCorrection);
    try{
     let ownAutomatic=null;
     const committed=await move(old=>{
-     if(!allowed())throw new DOMException('Local memory permission changed.','AbortError');
+     if(!allowed()){refuse('writer-cas-held');throw new DOMException('Local memory permission changed.','AbortError');}
      const current=checked(old);
      if(patch?.drafts!==undefined)guardLocalDraftPatch(patch.drafts,current);
      if(patch?.automatic!==undefined)guardAutomaticPatch(patch.automatic,current);
@@ -107,8 +108,9 @@ export function createDurableMemory({move,seed,validate}){
      const token=Object.freeze({});ownAutomaticMemoryReadbacks.set(token,ownAutomatic);
      try{onOwnAutomaticReadback(token);}catch{/* Readback observer cannot alter the successful durable transaction. */}
     }
+    else if(typeof onOwnAutomaticReadback==='function')refuse(ownAutomatic?'writer-readback-not-own':'writer-own-proof-shape-held');
     return readback;
-   }catch(e){try{await recover();}catch{}throw e;}
+   }catch(e){refuse('writer-error');try{await recover();}catch{}throw e;}
   }),
   changeRecycle:(transform,{allowed=()=>true,backupFence=null}={})=>enqueue(async()=>{
    if(!allowed()||!state)throw Error('Memory not ready');

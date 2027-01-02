@@ -10,7 +10,7 @@ async function fixture(base,{afterWrite=()=>{},beforeRead=()=>{}}={}){
 }
 async function commit(store,stage,base,next,{allowed=safe,expected=serialize(base)}={}){
  let accepted=false,receipt=null;
- try{await store.save({automatic:serialize(next)},{allowed,expected:{automatic:expected,corrections:'',glossary:''},onOwnAutomaticReadback:token=>{receipt=token;accepted=stage.commitOwnReadback({next,receipt:token});}});}catch{}
+ try{await store.save({automatic:serialize(next)},{allowed,expected:{automatic:expected,corrections:'',glossary:''},onOwnAutomaticReadback:token=>{receipt=token;accepted=stage.commitOwnReadback({next,receipt:token});},onOwnAutomaticReadbackRefusal:stage.noteWriterRefusal});}catch{}
  return {accepted,receipt};
 }
 test('old global bundled-only gate rejects actual verified same-run CAS additions; authorized capture follows only exact own committed per-row witnesses',async()=>{
@@ -79,4 +79,14 @@ test('blocked is non-authority: explicit same-run verified source conflict callb
   const p=make(),stage=p.stage(old,true);if(observed)stage.observe(blocked,{nonAuthority:true});
   const next=blocked.key===seed.key?[blocked]:[seed,blocked];assert.equal((await commit(await fixture(old),stage,old,next)).accepted,false);
  }
+});
+
+test('QA-only diagnostics report the first exact closed stage/refusal and counts, never any source key/target',async()=>{
+ const p=make(),base=[seed],next=[seed,row];assert.equal(p.stage(base,true,'wrong-bytes'),null);
+ assert.equal(p.diagnostics().firstRefusal,'stage-expected-bytes-mismatch');
+ const stage=p.stage(base,true);const store=await fixture(base);assert.equal((await commit(store,stage,base,next)).accepted,false);
+ const r=p.diagnostics();assert.equal(r.stageAttempts,2);assert.equal(r.stageAccepted,1);assert.equal(r.ownReadbacks,1);assert.equal(r.committed,0);assert.equal(r.lastRefusal,'commit-unobserved-row');assert.equal(r.knownRowCount,1);
+ assert.ok(!JSON.stringify(r).includes(seed.key));assert.ok(!JSON.stringify(r).includes(seed.translation));
+ const q=make(),nextStage=q.stage(base,true);nextStage.observe(row);assert.equal((await commit(await fixture(base),nextStage,base,next,{allowed:()=>false})).receipt,null);
+ assert.equal(q.diagnostics().firstRefusal,'writer-precondition-held');assert.equal(q.diagnostics().ownReadbacks,0);
 });

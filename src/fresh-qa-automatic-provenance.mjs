@@ -4,6 +4,9 @@ import {readOwnAutomaticMemoryReadback} from './local-durable-memory.mjs';
 // hook attests the selected job. No stored/imported proof can mint a row.
 export function createFreshQaAutomaticProvenance({bundled,serialize}={}){
  let ledgerBytes=null,stamps=null;
+ const diagnostic={stageAttempts:0,stageAccepted:0,observedPositive:0,observedBlocked:0,observedIgnored:0,ownReadbacks:0,committed:0,firstRefusal:null,lastRefusal:null};
+ const failure=reason=>{if(!diagnostic.firstRefusal)diagnostic.firstRefusal=reason;diagnostic.lastRefusal=reason;return false;};
+ const writerReasons=new Set(['writer-precondition-held','writer-cas-held','writer-own-proof-shape-held','writer-readback-not-own','writer-error']);
  const stamp=row=>JSON.stringify(row);
  const positive=row=>!!row&&typeof row.key==='string'&&/^[a-f0-9]{64}$/u.test(row.key)&&typeof row.translation==='string'&&row.translation.length>0&&row.blocked!==true&&!row.pendingNativeActions?.length;
  const nonAuthority=row=>!!row&&typeof row.key==='string'&&/^[a-f0-9]{64}$/u.test(row.key)&&row.blocked===true&&!Object.hasOwn(row,'translation')&&!row.pendingNativeActions?.length;
@@ -16,30 +19,31 @@ export function createFreshQaAutomaticProvenance({bundled,serialize}={}){
   }catch{return false;}
  };
  const stage=(base,authorized,expectedBytes=serialize(base))=>{
-  if(!current(base,authorized)||expectedBytes!==serialize(base)&&!(expectedBytes===''&&base.length===0))return null;
+  diagnostic.stageAttempts++;if(!current(base,authorized)){failure('stage-base-not-current');return null;}if(expectedBytes!==serialize(base)&&!(expectedBytes===''&&base.length===0)){failure('stage-expected-bytes-mismatch');return null;}diagnostic.stageAccepted++;
   const observed=new Map(),observedPositiveKeys=new Set();
   let closed=false;
   return Object.freeze({
-   observe(row,{nonAuthority:conflict=false}={}){if(closed)return;if(positive(row)&&!conflict){observed.set(row,stamp(row));observedPositiveKeys.add(row.key);}else if(conflict&&nonAuthority(row))observed.set(row,stamp(row));},
+   observe(row,{nonAuthority:conflict=false}={}){if(closed)return;if(positive(row)&&!conflict){observed.set(row,stamp(row));observedPositiveKeys.add(row.key);diagnostic.observedPositive++;}else if(conflict&&nonAuthority(row)){observed.set(row,stamp(row));diagnostic.observedBlocked++;}else diagnostic.observedIgnored++;},
+   noteWriterRefusal(reason){if(!closed&&writerReasons.has(reason))failure(reason);},
    commitOwnReadback({next,receipt}={}){
     try{
-     if(closed)return false;closed=true;
+     diagnostic.ownReadbacks++;if(closed)return failure('commit-duplicate');closed=true;
      const own=readOwnAutomaticMemoryReadback(receipt);
-     if(!own||own.beforeAutomatic!==expectedBytes||own.afterRevision!==own.beforeRevision+1||!current(base,authorized)||!Array.isArray(next)||serialize(next)!==own.afterAutomatic)return false;
+     if(!own)return failure('commit-receipt-missing');if(own.beforeAutomatic!==expectedBytes)return failure('commit-expected-base-mismatch');if(own.afterRevision!==own.beforeRevision+1)return failure('commit-revision-mismatch');if(!current(base,authorized))return failure('commit-base-no-longer-current');if(!Array.isArray(next)||serialize(next)!==own.afterAutomatic)return failure('commit-readback-bytes-mismatch');
      const oldByKey=new Map(base.map(r=>[r.key,r])),nextByKey=new Map(next.map(r=>[r.key,r]));
-     if(nextByKey.size!==next.length||base.some(r=>!nextByKey.has(r.key)))return false;
+     if(nextByKey.size!==next.length||base.some(r=>!nextByKey.has(r.key)))return failure('commit-duplicate-or-removed-key');
      for(const r of next){
       const old=oldByKey.get(r.key);
       if(old&&stamps.get(r.key)===stamp(r))continue;
-      if(observed.get(r)!==stamp(r))return false;
-      if(nonAuthority(r)){if(!old&&!observedPositiveKeys.has(r.key))return false;continue;}
-      if(!positive(r)||old&&(old.blocked||old.translation!==r.translation))return false;
+      if(observed.get(r)!==stamp(r))return failure('commit-unobserved-row');
+      if(nonAuthority(r)){if(!old&&!observedPositiveKeys.has(r.key))return failure('commit-unobserved-blocked-origin');continue;}
+      if(!positive(r)||old&&(old.blocked||old.translation!==r.translation))return failure('commit-changed-or-unapproved-target');
      }
-     if(!current(base,authorized))return false;
-     ledgerBytes=own.afterAutomatic;stamps=stampsFor(next);return true;
-    }catch{return false;}
+     if(!current(base,authorized))return failure('commit-base-no-longer-current');
+     ledgerBytes=own.afterAutomatic;stamps=stampsFor(next);diagnostic.committed++;return true;
+    }catch{return failure('commit-error');}
    }
   });
  };
- return Object.freeze({current,stage});
+ return Object.freeze({current,stage,diagnostics:()=>Object.freeze({...diagnostic,knownRowCount:stamps?.size??0})});
 }

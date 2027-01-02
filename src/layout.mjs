@@ -635,11 +635,13 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       const geometry=imageGeometry.get(index);
       const originals=geometry.raster;
       const imageRegions=originals.map(box=>({...rect(box),ownerFigure:box})).filter(r=>r.w>0&&r.h>0);
-      const partitionSection=sections[index-1],partitionBinding=graphicInventory.get(index);
+      const partitionSection=sections[index-1],partitionBinding=graphicInventory.get(index);let partitionReason=null;
       const partitionCandidate=readReviewedOriginalRasterPartition({edition:inventoryEdition,page:index,bytes:documentBuffer.byteLength,section:partitionSection,inventory:geometry.inventory,raster:originals,named:geometry.uprightNamed,
-       current:()=>sections[index-1]===partitionSection&&imageGeometry.get(index)===geometry&&graphicInventory.get(index)===partitionBinding&&currentGraphicInventory(partitionBinding,partitionSection)===geometry.inventory});
+       current:()=>sections[index-1]===partitionSection&&imageGeometry.get(index)===geometry&&graphicInventory.get(index)===partitionBinding&&currentGraphicInventory(partitionBinding,partitionSection)===geometry.inventory,diagnostic:reason=>{partitionReason=reason;}});
       const partitionPending=partitionCandidate&&reviewedOriginalRasterPendingRegions(partitionCandidate,imageRegions),partition=partitionPending?partitionCandidate:null;
+      if(partitionCandidate&&!partitionPending)partitionReason='source-region-binding-held';
       const partitionLabels=partition?reviewedOriginalRasterPartitionLabels(partition,view):[];
+      const auditPartition=coverage=>{if(partitionReason)coverage.reviewedOriginalSourcePartitionAudit=Object.freeze({reason:partitionReason,rawOwnerCount:originals.length,knownOwnerCount:partition?.knownRows.length??0,pendingOwnerCount:partitionPending?.length??0});};
 
       const textRegions=geometry.text.map(box=>rect(ocrTextBox(box)));
       // For a genuinely direct, opaque, disjoint raster page, recognize the
@@ -659,7 +661,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
          const found=imageTextCandidates(rows,{imageRegions,textRegions,preserveUncertain:true});
          // Direct reading-only geometry is not a validated translated ink frame.
          const labels=found.labels.map(x=>({...x,readingOnly:true,directEmbeddedSource:true})),sourceCoverage=sourceCoverageCensus(geometry.inventory,{regions:imageRegions,plans:plan,completed:plan.length,quickDone:true,labels,uncertainRows:found.rejected.lowConfidence+found.rejected.unverified});
-         observe?.('ready',index);
+         auditPartition(sourceCoverage);observe?.('ready',index);
          await consume(index,{...found,labels,wordmark:null,imageCount:imageRegions.length,sourceCoverage,sourceCoverageHeld:sourceCoverage.held,directEmbeddedSource:true});
          page.cleanup();continue;
         }
@@ -943,7 +945,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(confirmationCurrent&&!confirmationCurrent()||ownerContinuation?.status().completed&&!ownerContinuation.sourceCurrent()||!sealVectorGraphicOwners(nativeOcrSourceDocument(),index,labels))throw Error('原始圖字辨識範圍已變動，請重新辨識。');
           observe?.('ready',index);
           const sourceCoverage=sourceCoverageCensus(geometry.inventory,{regions:imageRegions,plans:crops,completed:completedCrops,actualCompletedPlans,quickDone:true,labels,nativeOverlap:projectNativeOverlap(found,view),groupContext:stripContext,ownerContinuation:ownerContinuation?.status(),uncertainRows:(found.rejected.lowConfidence??0)+(found.rejected.unverified??0)+partialOwnerHeld});
-          if(partition)sourceCoverage.reviewedOriginalSourcePartition=Object.freeze({knownOwnerIndices:partition.knownOwnerIndices,pendingOwnerCount:partitionPending.length,sourceOnly:true,paintAuthority:false,saveAuthority:false});
+          auditPartition(sourceCoverage);if(partition)sourceCoverage.reviewedOriginalSourcePartition=Object.freeze({knownOwnerIndices:partition.knownOwnerIndices,pendingOwnerCount:partitionPending.length,sourceOnly:true,paintAuthority:false,saveAuthority:false});
           if(fragmentContext)sourceCoverage.fragmentGeometry={candidateGroups:fragmentContext.candidateGroups,candidateMembers:fragmentContext.candidateMembers,scheduledMembers:fragmentContext.scheduledMembers,heldGeometryMembers:fragmentContext.heldGeometryMembers,wholePageCandidates:fragmentContext.observations.length,wholePageAppended};
           if(maskedGapResults.length)sourceCoverage.maskedOwnerGap=Object.freeze({completed:maskedGapResults.length,readingOnly:true});
           if(failedGapPlans.size)sourceCoverage.maskedOwnerGapHeld=failedGapPlans.size;
