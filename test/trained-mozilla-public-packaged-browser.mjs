@@ -6,6 +6,7 @@ import {once} from 'node:events';
 import {chromium} from '@playwright/test';
 import {build} from 'esbuild';
 import pins from '../src/trained-mozilla-public-release-assets.json' with {type:'json'};
+import exactCases from './fixtures/current-four-native-worker-cases.json' with {type:'json'};
 import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const bundle=process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html';
@@ -20,7 +21,7 @@ try{
  // Only invented test strings and approved exact literal; no manual text or
  // raw product corpus. A semantic hold remains a failure, not a positive.
  console.log(JSON.stringify({stage:'actual-trained-public-packed-model',outbound,...proof}));
- assert.equal(outbound,0);assert.equal(proof.oneWorker,true);assert.equal(proof.requests,8);assert.equal(proof.exactWholes.length,4);for(const row of proof.exactWholes){assert.equal(row.exact,true,row.id);assert.equal(row.actual,row.targetSHA,row.id);assert.equal(row.actualSource,row.sourceSHA,row.id);assert.equal(row.pair,row.ordinal,row.id);assert.ok(row.nativeSteps>0,row.id);}assert.equal(proof.foreign.exact,false);
+ assert.equal(outbound,0);assert.equal(proof.oneWorker,true);assert.equal(proof.requests,4+exactCases.length);assert.equal(proof.exactWholes.length,exactCases.length);for(const row of proof.exactWholes){assert.equal(row.exact,true,row.id);assert.equal(row.actual,row.targetSHA,row.id);assert.equal(row.actualSource,row.sourceSHA,row.id);assert.equal(row.pair,row.ordinal,row.id);assert.ok(row.nativeSteps>0,row.id);}assert.equal(proof.foreign.exact,false);
  assert.deepEqual(Object.keys(proof.assets).sort(),Object.keys(pins.assets).sort());assert.equal(proof.assetCount,Object.keys(pins.assets).length);
  for(const times of Object.values(proof.assets))assert.equal(times,1,'actual native owner retrieves each asset once');
  assert.equal(proof.known.exactNativeAction,true);assert.ok(proof.known.nativeSteps>0);assert.equal(proof.known.text,'電漿');

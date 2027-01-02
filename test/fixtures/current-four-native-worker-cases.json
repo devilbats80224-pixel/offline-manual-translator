@@ -58,5 +58,125 @@
       "role": "body-group",
       "evidenceSHA": "ac60a9b9c43d2a25cdb99357603890bc006be54d70813f0c59ca20b8e8efdd63"
     }
+  },
+  {
+    "id": "foamtec-22-grit",
+    "ordinal": 815,
+    "source": "As the HT4528D 280 Grit Diamond ScrubPAD begins to load up with deposition, pull ScrubPAD across dampened UltraSOLV® Sponge to properly unload ScrubPAD (See Fig 6, 7 & 8)",
+    "sourceSHA": "2243ab45381a135f9bd8dee17625ed2e2280f23e0bcdbd5a0397ed6904ac592c",
+    "targetSHA": "dc2c33a0cca9c989f8b43b9f3cc91ffaae1b9d1b58339a8fbca14ea81666fee4",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "page": 4,
+      "role": "body",
+      "evidenceSHA": "ac058bab63e4e34d78501335d6428829ff8498511ef81c5580436f05d12374a7"
+    }
+  },
+  {
+    "id": "utah-title-4",
+    "ordinal": 2183,
+    "source": "Tencor Profilometer SOP",
+    "sourceSHA": "bf712241bb07272e0cbcc21799d3b790ac5216f752c0e4cf27f0b13b1554a070",
+    "targetSHA": "9b98a413af31c1de50f1d8fd688fd82353418de945917660c775020dd7e1c366",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+      "page": 4,
+      "role": "body",
+      "evidenceSHA": "1e4f2d80095346c640a395481b0330b85e16070bb26069b4010e4ffbf2097d37"
+    }
+  },
+  {
+    "id": "utah-title-3",
+    "ordinal": 2183,
+    "source": "Tencor Profilometer SOP",
+    "sourceSHA": "bf712241bb07272e0cbcc21799d3b790ac5216f752c0e4cf27f0b13b1554a070",
+    "targetSHA": "9b98a413af31c1de50f1d8fd688fd82353418de945917660c775020dd7e1c366",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+      "page": 3,
+      "role": "body",
+      "evidenceSHA": "9c7a373565b36aa78ae4bfbafcca05b6e4eda621a60affe1120a99d5e3b3d3ee"
+    }
+  },
+  {
+    "id": "utah-title-5",
+    "ordinal": 2183,
+    "source": "Tencor Profilometer SOP",
+    "sourceSHA": "bf712241bb07272e0cbcc21799d3b790ac5216f752c0e4cf27f0b13b1554a070",
+    "targetSHA": "9b98a413af31c1de50f1d8fd688fd82353418de945917660c775020dd7e1c366",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+      "page": 5,
+      "role": "body",
+      "evidenceSHA": "c1065684504e80ae4a06eed99bee89929cd5f6957695d1602744642842edcc21"
+    }
+  },
+  {
+    "id": "utah-title-6",
+    "ordinal": 2183,
+    "source": "Tencor Profilometer SOP",
+    "sourceSHA": "bf712241bb07272e0cbcc21799d3b790ac5216f752c0e4cf27f0b13b1554a070",
+    "targetSHA": "9b98a413af31c1de50f1d8fd688fd82353418de945917660c775020dd7e1c366",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+      "page": 6,
+      "role": "body",
+      "evidenceSHA": "f02abd2618c82e960c589d6ec951061a531b7b77fc6a9b62cf13ae2c163237b7"
+    }
+  },
+  {
+    "id": "utah-title-7",
+    "ordinal": 2183,
+    "source": "Tencor Profilometer SOP",
+    "sourceSHA": "bf712241bb07272e0cbcc21799d3b790ac5216f752c0e4cf27f0b13b1554a070",
+    "targetSHA": "9b98a413af31c1de50f1d8fd688fd82353418de945917660c775020dd7e1c366",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+      "page": 7,
+      "role": "body",
+      "evidenceSHA": "9a0f6d712c68356bb201cae6a10a09d8b9c1d9a60a29db437c77c839a0820526"
+    }
+  },
+  {
+    "id": "utah-title-1",
+    "ordinal": 2183,
+    "source": "Tencor Profilometer SOP",
+    "sourceSHA": "bf712241bb07272e0cbcc21799d3b790ac5216f752c0e4cf27f0b13b1554a070",
+    "targetSHA": "9b98a413af31c1de50f1d8fd688fd82353418de945917660c775020dd7e1c366",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "ffbb9aa9d930f25862956ba2061802d8b57fc88ad5cc5311ef290eb083e9bf82"
+    }
+  },
+  {
+    "id": "utah-title-2",
+    "ordinal": 2183,
+    "source": "Tencor Profilometer SOP",
+    "sourceSHA": "bf712241bb07272e0cbcc21799d3b790ac5216f752c0e4cf27f0b13b1554a070",
+    "targetSHA": "9b98a413af31c1de50f1d8fd688fd82353418de945917660c775020dd7e1c366",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "litho",
+      "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+      "page": 2,
+      "role": "body",
+      "evidenceSHA": "94ed385b771466525691a2aadd578f69c3e750e53fb929f2a4f4cf1195d8854d"
+    }
   }
 ]

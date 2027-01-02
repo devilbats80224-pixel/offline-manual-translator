@@ -41,7 +41,7 @@ globalThis.__trainedPublicPackagedModelProof=async()=>{
   }
   const exactWholes=[];
   for(const {id,ordinal,source,sourceSHA,targetSHA,scope} of exactWholeCases){const result=await call('translate',{text:source,nativeScope:scope});exactWholes.push({id,ordinal,sourceSHA,targetSHA,actual:result?.targetSHA,actualSource:result?.targetRef?.sourceSHA,pair:result?.targetRef?.pairOrdinal,exact:result?.exactNativeAction===true,nativeSteps:result?.nativeSteps??0});}
-  const scoped=exactWholeCases.at(-1);let foreign;try{const result=await call('translate',{text:scoped.source,nativeScope:{...scoped.scope,page:scoped.scope.page+1}});foreign={exact:result?.exactNativeAction===true,targetSHA:result?.targetSHA??null};}catch(e){foreign={exact:false,held:true};}
+  const scoped=exactWholeCases.find(x=>x.ordinal===3794);let foreign;try{const result=await call('translate',{text:scoped.source,nativeScope:{...scoped.scope,page:scoped.scope.page+1}});foreign={exact:result?.exactNativeAction===true,targetSHA:result?.targetSHA??null};}catch(e){foreign={exact:false,held:true};}
   return {known,outcomes,exactWholes,foreign,readyMs,requests,oneWorker:true,assets:Object.fromEntries(assets),assetCount:names.length};
  }finally{worker.terminate();URL.revokeObjectURL(url);}
 };
