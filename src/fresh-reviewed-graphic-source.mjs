@@ -1,10 +1,11 @@
+import compactOriginalCatalogueProof from './compact-original-source-catalogue-proof.json' with {type:'json'};
 import {hasCompactReviewedOriginalGraphicRoster,readCompactReviewedOriginalGraphicRoster} from './compact-reviewed-original-graphic-rosters.mjs';
 import compactVectorRoles from './compact-reviewed-vector-wordmark-source.json' with {type:'json'};
 import {readAcceptedPageAssociation,readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
 import {hasCompactTiledOrPhotoSource,readCompactTiledOrPhotoSource} from './compact-reviewed-tiled-and-photo-source.mjs';
 import {readCompactPECVDOriginalAdjacentSource} from './compact-pecvd-original-adjacent-source.mjs';
 import {readCompactReviewedUIOriginalSource} from './compact-reviewed-ui-original-source.mjs';
-import {readCurrentUICCompactUIReview,readCurrentUICInstitutionSource,readCurrentUICReflectedSourceClosure,currentUICReviewedCellVariant,exactCurrentUICFormCellGroup} from './current-uic-institution-source.mjs';
+import {readCurrentUICCompactUIReview,readCurrentUICInstitutionSource,readCurrentUICOriginalInstitutionRoster,readCurrentUICReflectedSourceClosure,currentUICReviewedCellVariant,exactCurrentUICFormCellGroup} from './current-uic-institution-source.mjs';
 import {readAZP3OriginalUISourceRoster} from './az-pecvd-p3-original-ui-source-roster.mjs';
 import {readAZP2ToolbarSourceRoster,readAZP2LowerSourceRoster} from './az-pecvd-p2-toolbar-source-roster.mjs';
 import {hasReviewedZeroRasterVectorSourcePage,readReviewedZeroRasterVectorDisposition} from './current-zero-raster-vector-reading.mjs';
@@ -103,7 +104,7 @@ function compactVectorSource(edition,page){
  }catch{return null;}
 }
 const exactPartialPhotoPage=(edition,page)=>edition===partialPhotoSource.edition&&page===partialPhotoSource.page;
-export const hasFreshReviewedGraphicSourcePage=(edition,page)=>hasCompactReviewedOriginalGraphicRoster(edition,page)||hasCompactTiledOrPhotoSource(edition,page)||exactPartialPhotoPage(edition,page)||hasCompactReviewedWordmarkSourcePage(edition,page)||hasReviewedZeroRasterVectorSourcePage(edition,page)||sourceNoteKeys.has(edition+':'+page)||hasCurrentPhotoSourceDispositionPage(edition,page)||!!compactVectorSource(edition,page);
+export const hasFreshReviewedGraphicSourcePage=(edition,page)=>!!readCurrentUICOriginalInstitutionRoster(edition,page)||hasCompactReviewedOriginalGraphicRoster(edition,page)||hasCompactTiledOrPhotoSource(edition,page)||exactPartialPhotoPage(edition,page)||hasCompactReviewedWordmarkSourcePage(edition,page)||hasReviewedZeroRasterVectorSourcePage(edition,page)||sourceNoteKeys.has(edition+':'+page)||hasCurrentPhotoSourceDispositionPage(edition,page)||!!compactVectorSource(edition,page);
 const sourceNotes=new WeakMap();
 const az2Toolbar=readAZP2ToolbarSourceRoster(),az2Lower=readAZP2LowerSourceRoster(),isAZP2Toolbar=(edition,page)=>!!az2Toolbar&&az2Toolbar.edition===edition&&az2Toolbar.page===page;
 const reconciledAZP3=readAZP3OriginalUISourceRoster(),isReconciledAZP3=(edition,page)=>!!reconciledAZP3&&reconciledAZP3.edition===edition&&reconciledAZP3.page===page;
@@ -192,11 +193,22 @@ export function coveredReviewedNativeBulkSource(e,claims){
   return owner.length===1&&e.objects.length===3&&e.objects.filter(o=>o.disposition==='equipment-photo-printed-model-or-distant-unreadable-mark-preserve').length===2&&owner[0].disposition===newRole&&rows.length===1&&rows[0].ownerRGBA===c.rgbaSHA&&rows[0].ownerXref===owner[0].xref&&rows[0].source===c.source&&rows[0].target===c.target&&c.sourceReadRotation===180&&c.nativeRegionClear===true;
  }catch{return false;}
 }
-export function hasFreshReviewedAdjacentBulkSourcePage(edition,page){return sourceEntries.some(e=>e.edition===edition&&e.page===page&&(coveredReviewedAdjacentBulkSource(e,publicBulkImageClaims(edition,page,e.rotation))||coveredReviewedNativeBulkSource(e,publicBulkImageClaims(edition,page,e.rotation))||!!readCompactPECVDOriginalAdjacentSource(e,publicBulkImageClaims(edition,page,e.rotation))));}
+export function hasFreshReviewedAdjacentBulkSourcePage(edition,page){return sourceEntries.some(e=>e.edition===edition&&e.page===page&&(coveredReviewedAdjacentBulkSource(e,publicBulkImageClaims(edition,page,e.rotation))||coveredReviewedNativeBulkSource(e,publicBulkImageClaims(edition,page,e.rotation))||!!readCompactPECVDOriginalAdjacentSource(e,publicBulkImageClaims(edition,page,e.rotation))||!!compactOriginalCatalogue(e,publicBulkImageClaims(edition,page,e.rotation))&&publicBulkImageClaims(edition,page,e.rotation).length>0));}
 const noteSection=(page,count,rows)=>({label:`PDF 第 ${page} 頁 · 圖片辨識`,lines:rows.length?rows.map(r=>r.source):['本頁無可確認的圖中文字。'],result:rows.length?rows.map(r=>r.target):['已核對原照片可辨內容，保留原圖。'],unresolved:(rows.length?rows:[{}]).map(()=>false),review:false,caution:false,imageReview:{images:count,labels:rows.length,uncertain:0,untranslated:0,unplaced:rows.filter(r=>r.source!==r.target).length,graphicSourceUnknown:0}});
+function compactOriginalCatalogue(e,claims=null){
+ try{
+  const c=compactOriginalCatalogueProof,v=e?.sourceReviewEvidence,rows=v?.sourceGraphicRows;
+  if(c.schema!=='compact-exact-original-source-catalogue-proof-v1'||c.sourceOnly!==true||c.paintAuthority!==false||c.saveAuthority!==false||c.automaticStore!==false||e?.sourceMatches!==undefined||!noAuthority(e)||!Array.isArray(rows)||!rows.length)return null;
+  const rs=c.entries.filter(r=>r.edition===e.edition&&r.page===e.page);if(rs.length!==1)return null;const r=rs[0];
+  if(r.sourceMetadataSHA!==sourceHash(JSON.stringify(e))||r.sourceCatalogPageSHA!==v.sourceCatalogPageSHA||r.originalOwnerRosterSHA!==sourceHash(JSON.stringify(e.objects))||r.approvedRowsSHA!==sourceHash(JSON.stringify(rows))||rows.some(q=>{const a=readAcceptedPageAssociation({edition:e.edition,page:e.page,kind:'image',source:q.source}),p=readPositiveApprovedSense(q.source,{edition:e.edition,page:e.page,kind:'image'});return a?.translation!==q.target||p?.scope!=='exact-source-origin'||p.targetSHA!==a.targetSHA;}))return null;
+  if(claims!==null&&(!Array.isArray(claims)||claims.length!==r.bulkClaimSHAs.length||new Set(claims.map(x=>sourceHash(JSON.stringify(x)))).size!==claims.length||claims.some(x=>!r.bulkClaimSHAs.includes(sourceHash(JSON.stringify(x))))))return null;
+  return r;
+ }catch{return null;}
+}
 function exactOriginalSourceCatalog(e){
  try{
   if(e.sourceMatches!==undefined)return false;
+  if(compactOriginalCatalogue(e))return true;
   const c=catalogue.pages.filter(x=>x.edition===e.edition&&x.page===e.page);
   return c.length===1&&c[0].sourceOnly===true&&sourceHash(JSON.stringify(c[0]))===e.sourceReviewEvidence?.sourceCatalogPageSHA&&
    c[0].sourceOwners.length===e.objects.length&&e.objects.every(o=>c[0].sourceOwners.filter(v=>v.operatorIndex===o.operatorIndex&&v.key===`rgba:${o.width}x${o.height}:${o.rgbaSHA}`&&near(v.box,o.box)).length===1);
@@ -302,6 +314,16 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
   const reviewedOriginal=!specializedOriginal&&hasCompactReviewedOriginalGraphicRoster(edition,page)&&(inventory?.annotation===false||sourceLinks?.current()===true)?readCompactReviewedOriginalGraphicRoster({doc,page,bytes,current:stable,overridden}):null;
   const reviewedLinks=sourceLinks?.current()===true&&(sourceEntries.some(e=>e.edition===edition&&e.page===page&&e.sourceMatches===true&&e.inventory?.annotation===true&&e.inventory.annotationCount===sourceLinks.linkCount)||linkedPhoto?.current()===true&&linkedPhoto.sourcePhotoPassiveLinkCount===sourceLinks.linkCount||reviewedOriginal?.current()===true);
   if(!origin||native?.p!==page||native.view?.rotation!==0||!inventory||inventory.annotation!==false&&!reviewedLinks||inventory.annotationUnknown!==false||inventory.unboundRaster!==false)return null;
+  const institutionOriginal=readCurrentUICOriginalInstitutionRoster(edition,page);
+  if(institutionOriginal){
+   const {source:e,row,group}=institutionOriginal,raster=doc.rasterAt?.(page),named=doc.namedRasterOwnersAt?.(page),o=e.objects[0];
+   if(e.sourceBytes!==bytes||e.pageCount!==sections.length||!same(native.view.viewBox,e.view)||Object.entries(e.inventory).some(([k,v])=>inventory[k]!==v)||!Array.isArray(raster)||raster.length!==1||!Array.isArray(named)||named.length!==1||!near(raster[0],o.box)||named[0].operatorIndex!==o.operatorIndex||named[0].width!==o.width||named[0].height!==o.height||!near(named[0].anchor,o.box)||overridden(row.source))return null;
+   const section=noteSection(page,1,[row]),stamp=JSON.stringify(section),ownerStamp=JSON.stringify([raster,named,inventory]);let valid=true;
+   const live=()=>{try{return valid=valid&&stable()&&doc.rasterAt(page)===raster&&doc.namedRasterOwnersAt(page)===named&&JSON.stringify([raster,named,inventory])===ownerStamp&&JSON.stringify(section)===stamp&&!!readCurrentUICOriginalInstitutionRoster(edition,page)&&!overridden(row.source);}catch{return valid=false;}};
+   if(!live())return null;
+   sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([group]),rows:Object.freeze([row]),reviewedCount:1,live});
+   return Object.freeze({section,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
+  }
   const compact=readCompactReviewedWordmarkOriginalSource({doc,page,bytes,current:stable,overridden});
   if(compact?.current()){
    const {section,rows,reviewedCount,current:live}=compact;
@@ -461,7 +483,7 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
   const claims=publicBulkImageClaims(edition,page,native.view.rotation);
   if(adjacentBulkSourcePins.has(sourceHash(JSON.stringify(e)))&&!coveredReviewedAdjacentBulkSource(e,claims))return null;
   const visible=actual.filter(a=>[legacyRole,newRole].includes(role(a.o)));
-  const compactPECVD=readCompactPECVDOriginalAdjacentSource(e,claims);
+  const compactPECVD=readCompactPECVDOriginalAdjacentSource(e,claims),catalogueBulk=claims.length&&compactOriginalCatalogue(e,claims);
   const observedRows=legacy?visible.length===1?adjacentWordmarkRows.map(r=>({source:r.source,target:r.translation,owner:visible[0].o})):null:e.sourceReviewEvidence.sourceGraphicRows.map(r=>{
    const matching=visible.filter(a=>String(a.o.xref)===String(r.ownerXref)&&a.o.rgbaSHA===r.ownerRGBA);
    return matching.length===1?{source:r.source,target:r.target,owner:matching[0].o}:null;
@@ -479,7 +501,7 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
   if(lowerRows.some(r=>!r.owner))return null;
   const supplemental=[...toolbarRows,...lowerRows],allRows=[...rows,...supplemental];
   const requiredReadings=rows===observedRows?allRows:[...observedRows,...allRows];
-  const currentReadings=()=>requiredReadings.every(r=>!overridden(r.source)&&(!r.source.includes('…')||exactPartialSourceReading(e,r,native)))&&(!compactPECVD||compactPECVD.claims.every(c=>!overridden(c.source)));
+  const currentReadings=()=>requiredReadings.every(r=>!overridden(r.source)&&(!r.source.includes('…')||exactPartialSourceReading(e,r,native)))&&(!compactPECVD||compactPECVD.claims.every(c=>!overridden(c.source)))&&(!catalogueBulk||!!compactOriginalCatalogue(e,claims)&&claims.every(c=>!overridden(c.source)));
   if(!currentReadings())return null;
   const section=noteSection(page,owners.length,allRows);
   if(toolbar){section.review=true;section.imageReview.graphicSourceUnknown=1;}
@@ -491,7 +513,7 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
   // current original-artwork verifier. The wordmark stays in its existing
   // independently verified wordmark renderer.
   const groups=visible.map(({o})=>Object.freeze({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:Object.freeze(o.box.slice()),ref:o.ref,assetSHA:o.rgbaSHA,rawAssetSHA:o.rawAssetSHA??o.rawSHA,...(o.opaque===true&&o.nonOpaquePixels===0?{rgbaSHA:o.rgbaSHA,originalRGBSHA:o.originalRGBSHA,decodedOpaque:true}:{}),...(exactIndexedGraphicSourceOwner(o)?{indexedProof:Object.freeze({...o.sourceResourceProof})}:{}),rows:Object.freeze(rows.filter(r=>r.owner===o&&(!adjacentWordmarkDimensions(o.width,o.height)||!adjacentWordmarkRows.some(w=>w.source===r.source&&w.translation===r.target))).map(r=>Object.freeze({source:r.source,translation:r.target,ink:'#141414'})))})).filter(g=>g.rows.length);
-  sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze(groups),rows:Object.freeze(allRows.map(r=>Object.freeze({source:r.source,target:r.target,literal:false}))),reviewedCount:owners.length,...(compactPECVD?{coveredBulkClaims:compactPECVD.claims,coveredAdjacentSource:true}:{}),...(toolbarUI?{uiOwners:toolbarUI,invisibleOwners:Object.freeze([]),cameraControlAdjacent:true,complete:false}:{}),live});
+  sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze(groups),rows:Object.freeze(allRows.map(r=>Object.freeze({source:r.source,target:r.target,literal:false}))),reviewedCount:owners.length,...(compactPECVD?{coveredBulkClaims:compactPECVD.claims,coveredAdjacentSource:true}:catalogueBulk?{coveredBulkClaims:Object.freeze(claims.slice()),coveredAdjacentSource:true}:{}),...(toolbarUI?{uiOwners:toolbarUI,invisibleOwners:Object.freeze([]),cameraControlAdjacent:true,complete:false}:{}),live});
   return Object.freeze({section,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false,...(coveredReviewedNativeBulkSource(e,claims)?{nativeBulkSourceOnly:true}:{})});
  }catch{return null;}
 }

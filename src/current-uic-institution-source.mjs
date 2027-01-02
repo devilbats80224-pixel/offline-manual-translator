@@ -41,6 +41,18 @@ export function readCurrentUICCompactUIReview(source){
   compactReviews.set(record,{source,pin});return record;
  }catch{return null;}
 }
+// The independently reviewed original institution artwork on p7 is
+// also a standalone source role, not only a reference for other pages.
+// Its compact exact source proof survives the stripped private frames.
+export function readCurrentUICOriginalInstitutionRoster(editionValue,page){
+ try{
+  if(editionValue!==edition||page!==7||!compactHeader()||!reference?.sourceMatches||reference.sourceOnly!==true||reference.paintAuthority!==false||reference.saveAuthority!==false||reference.automaticStore!==false||reference.objects.length!==1||reference.inventory.rasterCount!==1||reference.inventory.annotation!==false||reference.inventory.annotationUnknown!==false||reference.inventory.unboundRaster!==false)return null;
+  const q=compactUI.reference,o=reference.objects[0],lines=['UIC Nanotechnology','UNIVERSITY OF ILLINOIS','AT CHICAGO','Core Facility','COLLEGE OF ENGINEERING'],r=readInstitutionWordmarkRelation(o.rgbaSHA,lines);
+  if(h(q)!=='f7336d351b861ee6f4951dc3c10b3a5439464614d471a4331b782788b764259a'||h(reference)!==q.sourceMetadataSHA||o.rgbaSHA!==q.originalAssetSHA||o.disposition!=='original-institution-wordmark-complete-adjacent-reading'||o.opaque!==true||o.nonOpaquePixels!==0||o.ref!==undefined&&o.ref!==String(o.xref)+'R'||!r||sha(r.lines.join(' '))!==q.sourceSHA||sha(r.target)!==q.targetSHA)return null;
+  const row=Object.freeze({source:r.lines.join(' '),target:r.target,literal:false}),group=Object.freeze({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:Object.freeze(o.box.slice()),ref:String(o.xref)+'R',assetSHA:o.rgbaSHA,rawAssetSHA:o.rawAssetSHA,rgbaSHA:o.rgbaSHA,originalRGBSHA:o.originalRGBSHA,decodedOpaque:true,rows:Object.freeze([Object.freeze({source:row.source,translation:row.target,ink:'#141414'})])});
+  return Object.freeze({source:reference,row,group,sourceOnly:true,automaticStore:false,paintAuthority:false,saveAuthority:false});
+ }catch{return null;}
+}
 export function readCurrentUICInstitutionSource(source,record){
  try{
   const p=pins.get(source?.page),compact=compactReviews.get(record);

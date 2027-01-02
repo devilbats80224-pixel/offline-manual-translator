@@ -1,3 +1,4 @@
+import {readAZP2ToolbarSourceRoster,readAZP2LowerSourceRoster} from '../src/az-pecvd-p2-toolbar-source-roster.mjs';
 import {ordinaryFastHoldStages} from '../src/ordinary-source-stage-diagnostic.mjs';
 import {ordinaryVisualStageEvidence,ordinaryVisualHoldKind} from '../src/ordinary-visual-completion.mjs';
 import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
@@ -147,7 +148,7 @@ export async function readCleanDerivedSourceExpectation({sha,bytes,pages,input})
  const prior=readEarlyBundledDraft({sha,bytes,recipe:p.recipe});need(prior&&prior.body.length===pages&&prior.images.length===pages&&prior.paintAuthority===false,'source-only current independently pinned readings');
  const native=[],currentBody=prior.body.slice(),currentImages=prior.images.slice();const task=open(input);
  try{const doc=await task.promise;need(doc.numPages===pages,'exact original page count');for(let page=1;page<=pages;page++){
-  const pg=await doc.getPage(page),r=await readCleanDerivedPageSourceExpectation(p,prior.body[page-1],pg,page);native.push(r.native);currentBody[page-1]=r.body;currentImages[page-1]=currentRetrospectivePhotoExpectedReading(currentImages[page-1],r.retrospectivePhotoSource);if(r.wordmarkSource)currentImages[page-1]=currentReviewedWordmarkExpectedReading(currentImages[page-1],r.wordmarkSource.proof,r.wordmarkSource.doc,page);if(r.uicReflectedSource)currentImages[page-1]=currentReviewedUICReflectedExpectedReading(currentImages[page-1],r.uicReflectedSource,p.rawBytes,page);pg.cleanup();
+  const pg=await doc.getPage(page),r=await readCleanDerivedPageSourceExpectation(p,prior.body[page-1],pg,page);native.push(r.native);currentBody[page-1]=r.body;currentImages[page-1]=currentRetrospectivePhotoExpectedReading(currentImages[page-1],r.retrospectivePhotoSource);if(r.wordmarkSource)currentImages[page-1]=currentReviewedWordmarkExpectedReading(currentImages[page-1],r.wordmarkSource.proof,r.wordmarkSource.doc,page);if(r.uicReflectedSource)currentImages[page-1]=currentReviewedUICReflectedExpectedReading(currentImages[page-1],r.uicReflectedSource,p.rawBytes,page);if(r.pecvdExpandedSource)currentImages[page-1]=currentReviewedPECVDExpandedExpectedReading(currentImages[page-1],r.pecvdExpandedSource,p.rawBytes,page);pg.cleanup();
  }}finally{await task.destroy();}
  const a=Object.freeze({sha,pages,body:Object.freeze(currentBody),images:Object.freeze(currentImages),native:Object.freeze(native),paintAuthority:false,saveAuthority:false});registered.set(a,{mounted:new Map(),verifiedBodyReading:new Map(),inputSHA:sha});return a;
 }
@@ -196,6 +197,18 @@ export function currentReviewedUICReflectedExpectedReading(image,doc,bytes,page)
  if(!upgraded||upgraded.imageReview?.graphicSourceUnknown!==0||!readFreshReviewedGraphicSourceCoverage(upgraded,{doc,page,revision:cleanWordmarkRevision})?.current())return image;
  return Object.freeze({...image,lines:Object.freeze(upgraded.lines.slice()),result:Object.freeze(upgraded.result.slice()),unresolved:Object.freeze(upgraded.unresolved.slice()),imageReview:Object.freeze({...upgraded.imageReview})});
 }
+// Exact original UI source growth (19 + 8 toolbar + 19 lower
+// independently reviewed cells). Keep its genuinely unknown OEM/photo
+// remainder explicitly held; this is a reading expectation, never complete
+// original-position visual or Save authority.
+function pecvdExpandedSource(edition,page){const a=readAZP2ToolbarSourceRoster(),b=readAZP2LowerSourceRoster();return a?.edition===edition&&a.page===page&&b?.edition===edition&&b.page===page?{a,b}:null;}
+export function currentReviewedPECVDExpandedExpectedReading(image,doc,bytes,page){
+ const q=pecvdExpandedSource(doc?.fileDigest,page),e=q&&allSources.find(e=>e.edition===doc.fileDigest&&e.page===page),base=e?.sourceReviewEvidence?.sourceGraphicRows;
+ if(!q||!Array.isArray(base)||!same(image.lines,base.map(r=>r.source))||!same(image.result,base.map(r=>r.target)))return image;
+ const rows=[...base,...q.a.rows,...q.b.rows],proof=readFreshReviewedGraphicSource({doc,page,bytes,revision:cleanWordmarkRevision,current:()=>true,overridden:()=>false});
+ if(!proof?.current()||!same(proof.section.lines,rows.map(r=>r.source))||!same(proof.section.result,rows.map(r=>r.target))||proof.section.imageReview.graphicSourceUnknown!==1||readFreshReviewedGraphicSourceCoverage(proof.section,{doc,page,revision:cleanWordmarkRevision})?.complete!==false)return image;
+ return Object.freeze({...image,lines:Object.freeze(rows.map(r=>r.source)),result:Object.freeze(rows.map(r=>r.target)),unresolved:Object.freeze(rows.map(()=>false)),imageReview:Object.freeze({...proof.section.imageReview}),review:true});
+}
 export async function readCleanDerivedPageSourceExpectation(p,body,pg,page){
  const v=pg.getViewport({scale:1}),raw=await pg.getTextContent(),list=await pg.getOperatorList(),{section}=await extractNativePdfPageText({pg,raw,view:v,p:page,OPS,operatorList:list}),source=section.units.map(u=>u.orig);
  const old=p.nativeSkeleton[page-1].units.map(u=>u.orig),variant=readCurrentRaisedMarkSourceVariant(p,section);
@@ -209,7 +222,7 @@ export async function readCleanDerivedPageSourceExpectation(p,body,pg,page){
  sourceDoc.nativeSourceItemAt=bindNativeItemOwnershipDocument(sourceSections,p.rawSHA);
  body=readCleanDerivedPublisherConjunctionBody({doc:sourceDoc,section,body});
  const approvedWholeGroups=readCurrentApprovedNativeWholeGroups(sourceDoc,page).filter(g=>g.current()&&g.sourceOnly===true&&g.paintAuthority===false).map(g=>Object.freeze({ordinals:g.ordinals,sourceSHA:g.sourceSHA,targetSHA:H(g.expectedTarget),evidenceSHA:g.approvedEvidenceSHA}));
- const rasterReceipts=[],retrospectiveNeeded=hasCurrentRetrospectivePhotoSourcePage(p.rawSHA,page)||hasPublicEmptyCameraSourcePage(p.rawSHA,page)||hasPublicTransparentPhotoSourcePage(p.rawSHA,page),wordmarkNeeded=exactFo35WordmarkSource(p.rawSHA,page),uicReflectedNeeded=exactUICReflectedSource(p.rawSHA,page),retrospectiveNamed=[],reflectedNamed=[],rasters=rasterBounds(list,OPS,{onRasterPaint:r=>rasterReceipts.push(r),...(retrospectiveNeeded||wordmarkNeeded||uicReflectedNeeded?{onUprightNamed:r=>retrospectiveNamed.push(r)}:{}),...(uicReflectedNeeded?{onReflectedNamed:r=>reflectedNamed.push(r)}:{})}),q=readRetainedSearchablePage(p,page)??readRecoveredReviewedPreviewPage(p,page),record=q?.record;
+ const rasterReceipts=[],retrospectiveNeeded=hasCurrentRetrospectivePhotoSourcePage(p.rawSHA,page)||hasPublicEmptyCameraSourcePage(p.rawSHA,page)||hasPublicTransparentPhotoSourcePage(p.rawSHA,page),wordmarkNeeded=exactFo35WordmarkSource(p.rawSHA,page),uicReflectedNeeded=exactUICReflectedSource(p.rawSHA,page),pecvdExpandedNeeded=!!pecvdExpandedSource(p.rawSHA,page),retrospectiveNamed=[],reflectedNamed=[],rasters=rasterBounds(list,OPS,{onRasterPaint:r=>rasterReceipts.push(r),...(retrospectiveNeeded||wordmarkNeeded||uicReflectedNeeded||pecvdExpandedNeeded?{onUprightNamed:r=>retrospectiveNamed.push(r)}:{}),...(uicReflectedNeeded?{onReflectedNamed:r=>reflectedNamed.push(r)}:{})}),q=readRetainedSearchablePage(p,page)??readRecoveredReviewedPreviewPage(p,page),record=q?.record;
  let tiledPartition=null;
  if(record?.tiledCoverReview){
   need(verifyFo10TiledCover(raw,section),'exact tiled current original source owner',{page});
@@ -225,17 +238,17 @@ export async function readCleanDerivedPageSourceExpectation(p,body,pg,page){
  // Count uncovered tiles through their real aggregate source owner, not
  // whether a tile sits on the border of a separately reviewed inner crop.
  const partition=tiledPartition??stripPartition,unboundRaster=partition?partition.filter(o=>!covered(o.box)).reduce((n,o)=>n+o.count,0):rasters.filter(o=>!covered(o)).length;
- const originalAnnotations=await pg.getAnnotations({intent:'any'});let retrospectivePhotoSource=null,wordmarkSource=null,uicReflectedSource=null;
- if(retrospectiveNeeded||wordmarkNeeded||uicReflectedNeeded){
+ const originalAnnotations=await pg.getAnnotations({intent:'any'});let retrospectivePhotoSource=null,wordmarkSource=null,uicReflectedSource=null,pecvdExpandedSourceDoc=null;
+ if(retrospectiveNeeded||wordmarkNeeded||uicReflectedNeeded||pecvdExpandedNeeded){
   const inventory=sourceGraphicInventory(list,OPS,rasters,rasterReceipts,originalAnnotations.length,{items:raw.items,viewBox:v.viewBox,rotation:v.rotation,annotations:originalAnnotations,edition:p.rawSHA,page}),named=retrospectiveNamed;
   const photoSections=Array.from({length:p.pages},(_,i)=>i===page-1?section:null),photoDoc={fileDigest:p.rawSHA,sections:photoSections,graphicInventoryAt:n=>n===page?inventory:null,rasterAt:n=>n===page?rasters:null,namedRasterOwnersAt:n=>n===page?named:null,protectedReflectedRasterOwnersAt:n=>n===page?reflectedNamed:null};
-  if(uicReflectedNeeded)uicReflectedSource=photoDoc;
+  if(uicReflectedNeeded)uicReflectedSource=photoDoc;if(pecvdExpandedNeeded)pecvdExpandedSourceDoc=photoDoc;
   const photo=currentPhotoSourceDisposition(photoDoc,page,p.rawBytes,inventory);
   retrospectivePhotoSource=(photo?.retrospectivePhotoSourceOnly===true||hasPublicEmptyCameraSourcePage(p.rawSHA,page)&&photo?.currentPhotoSourceOnly===true&&photo.currentExactCameraClosure===true&&!photo.printedLiteralRows?.length||hasPublicTransparentPhotoSourcePage(p.rawSHA,page)&&photo?.currentPhotoSourceOnly===true&&photo.sourceTransparentAnnotationOwner===true)&&photo.current()?photo:null;
   if(wordmarkNeeded){const proof=readFreshReviewedGraphicSource({doc:photoDoc,page,bytes:p.rawBytes,revision:cleanWordmarkRevision,current:()=>true,overridden:()=>false});if(proof?.current())wordmarkSource={proof,doc:photoDoc};}
  }
  const native={page,view:pg.view.slice(),rotation:pg.rotate,userUnit:pg.userUnit??1,annotations:annotationIdentity(originalAnnotations),approvedWholeGroups:Object.freeze(approvedWholeGroups),owners,rasters:rasters.length,unboundRaster};
- return {native,body,requiresFreshVisual:variant?.requiresFreshVisual===true,retrospectivePhotoSource,wordmarkSource,uicReflectedSource};
+ return {native,body,requiresFreshVisual:variant?.requiresFreshVisual===true,retrospectivePhotoSource,wordmarkSource,uicReflectedSource,pecvdExpandedSource:pecvdExpandedSourceDoc};
 }
 
 function annotationIdentity(anns){return anns.map(a=>JSON.stringify([a.subtype,a.url??a.unsafeUrl??null,a.dest??null,a.action??null,a.fieldName??null,a.annotationFlags??null])).sort();}
