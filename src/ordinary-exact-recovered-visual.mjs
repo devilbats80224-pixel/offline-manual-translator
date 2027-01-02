@@ -87,6 +87,28 @@ export function matchOrdinaryRecoveredLatinLine(rows,scope,original){
  if(!Array.isArray(rows)||typeof original!=='string'||!rows.some(r=>/[\uFB00-\uFB06]/u.test(r?.text??'')))return direct;
  return matchBoundedNativeLineShows(rows.map(r=>({...r,text:typeof r.text==='string'?r.text.replace(/[\uFB00-\uFB06]/gu,ch=>ch.normalize('NFKC')):r.text})),scope,original);
 }
+// Ordinary source-only omission may encounter an overlapping foreign
+// text *envelope* (e.g. a native superscript below a previous line).
+// Never relax target placement, raster, annotation, vector/current marks,
+// or strict authority. Prove the actual connected source ink is entirely
+// within the selected owner's own SHOW supports, reaches a nonforeign
+// part of that owner, and disappears against the same clean white backing.
+// An actual touching foreign glyph, unknown backing or changed host fails.
+export function retainedNativeFringeComponent({x,y,width,height,old,clean,host,supports,foreign,blocked,ink,cache=new Map()}={}){
+ try{
+  if(![x,y,width,height].every(Number.isSafeInteger)||x<0||y<0||x>=width||y>=height||![old,clean,host].every(v=>v?.length===width*height*4)||!supports?.length||typeof foreign!=='function'||typeof blocked!=='function')return false;
+  const key=y*width+x;if(cache.has(key))return cache.get(key);
+  const white=[255,255,255,255],seen=new Set(),todo=[key],own=(a,b)=>supports.some(q=>contains(q,a,b));let exclusive=false,valid=true;
+  while(todo.length){const n=todo.pop();if(seen.has(n))continue;const a=n%width,b=Math.floor(n/width),k=n*4,p=old.subarray(k,k+4);if(eq(p,white))continue;
+   seen.add(n);
+   if(!own(a,b)||blocked(a,b)||!eq(clean.subarray(k,k+4),white)||!retainedSourceInkBlend(p,white,ink)||!(eq(host.subarray(k,k+4),p)||eq(host.subarray(k,k+4),white))){valid=false;break;}
+   if(!foreign(a,b))exclusive=true;
+   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=a+dx,yy=b+dy;if((dx||dy)&&xx>=0&&xx<width&&yy>=0&&yy<height)todo.push(yy*width+xx);}
+  }
+  valid=valid&&exclusive&&seen.has(key);if(valid)for(const n of seen)cache.set(n,true);else cache.set(key,false);
+  return valid;
+ }catch{return false;}
+}
 // Ordinary retained native line: a real raised/lowered printed literal can
 // extend the precise source owner only after independent raw/SHOW proof.
 // This adds no style, paint or Save authority.
@@ -421,7 +443,11 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
   // alpha-only transaction; foreign text/raster/annotations are protected
   // geometrically as well. Vector envelopes do not substitute for actual
   // painted ink on independently white target pixels.
-  const hard=[...geometry.filter(r=>r.kind!=='vector').map(r=>r.scope),...raster,...annotations.map(a=>a.rect)].map(q=>project(q,viewport)).concat(protectedBoxes),protectedAt=(x,y)=>hard.some(q=>contains(q,x,y));
+  const foreignNative=geometry.filter(r=>r.kind==='native').map(r=>project(r.scope,viewport)),nonNativeHard=[...geometry.filter(r=>r.kind!=='native'&&r.kind!=='vector').map(r=>r.scope),...raster,...annotations.map(a=>a.rect)].map(q=>project(q,viewport)).concat(protectedBoxes),hard=[...foreignNative,...nonNativeHard],protectedAt=(x,y)=>hard.some(q=>contains(q,x,y));
+  // Vector envelopes are protected for the exceptional source fringe only:
+  // unlike the normal selected-only delta, no source envelope ambiguity
+  // may be resolved in an overlapping nontext authored mark.
+  const fringeHard=nonNativeHard.concat(geometry.filter(r=>r.kind==='vector').map(r=>project(r.scope,viewport)));
   const W=before.width,H=before.height,old=before.getContext('2d').getImageData(0,0,W,H),prior=host.getImageData(0,0,W,H),make=(w,h)=>{const c=createCanvas(w,h);if(!c||c===before||c===host.canvas||made.includes(c)||c.width!==w||c.height!==h)throw Error('canvas');made.push(c);return c;};let active=true;
   const live=()=>{try{return active=active&&current()&&ownerRaw.current()&&opCurrent()&&protectedGeometry.current()&&(scene?scene.current()&&(!protectedApprovedOccurrences||actualRoles?.current())&&shiftedRoleProofs.every(p=>p.current()):JSON.stringify(raw.items)===stamp)&&rows.every(r=>r.reading.current());}catch{return active=false;}};
   // One shared selected-only clean plane at the exact retained display
@@ -436,9 +462,15 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
   ordinarySourceStage('shared-selected-render-end');
   if(failed||!binding?.current()||!alpha?.complete()||!recoveredNativeDisplayTaskFinished(task,page,clean,lv,filter,display)||!live())return hold('selected-render');
   ordinarySourceStage('shared-source-delta-enter');
-  const cleaned=g.getImageData(0,0,w,h).data,deltas=rows.map(()=>[]),invalid=new Set();let outside=0,samples=[];
+  const cleaned=g.getImageData(0,0,w,h).data,deltas=rows.map(()=>[]),invalid=new Set(),fringeCaches=rows.map(()=>new Map());let outside=0,samples=[];
+  const sourceProtectedAt=(i,x,y)=>{
+   if(!protectedAt(x,y))return false;if(!scene||protectedApprovedOccurrences||!scene.current()||!ownerRaw.current()||!protectedGeometry.current())return true;
+   const r=rows[i],inkHex=r.lines[0].style.ink;if(r.targetInk?.spans.length||r.lines.some(l=>l.style.ink!==inkHex))return true;
+   const ink=inkHex.slice(1).match(/../g).map(z=>parseInt(z,16)),other=rows.filter((_,n)=>n!==i).flatMap(v=>v.supports);
+   return !retainedNativeFringeComponent({x,y,width:W,height:H,old:old.data,clean:cleaned,host:prior.data,supports:r.supports,foreign:(a,b)=>foreignNative.some(q=>contains(q,a,b)),blocked:(a,b)=>fringeHard.some(q=>contains(q,a,b))||other.some(q=>contains(q,a,b)),ink,cache:fringeCaches[i]});
+  };
   for(let k=0;k<cleaned.length;k+=4){const x=L+k/4%w,y=T+Math.floor(k/4/w),j=(y*W+x)*4;if(eq(cleaned.subarray(k,k+4),old.data.subarray(j,j+4)))continue;
-   const own=rows.flatMap((r,i)=>r.supports.some(q=>contains(q,x,y))?[i]:[]);if(own.length!==1){outside++;if(samples.length<8)samples.push([x,y,[...old.data.subarray(j,j+4)],[...cleaned.subarray(k,k+4)]]);continue;}if(protectedAt(x,y)||cleaned[k+3]!==255||!eq(prior.data.subarray(j,j+4),old.data.subarray(j,j+4))&&!eq(prior.data.subarray(j,j+4),cleaned.subarray(k,k+4))){invalid.add(own[0]);continue;}deltas[own[0]].push([j,k]);}
+   const own=rows.flatMap((r,i)=>r.supports.some(q=>contains(q,x,y))?[i]:[]);if(own.length!==1){outside++;if(samples.length<8)samples.push([x,y,[...old.data.subarray(j,j+4)],[...cleaned.subarray(k,k+4)]]);continue;}if(sourceProtectedAt(own[0],x,y)||cleaned[k+3]!==255||!eq(prior.data.subarray(j,j+4),old.data.subarray(j,j+4))&&!eq(prior.data.subarray(j,j+4),cleaned.subarray(k,k+4))){invalid.add(own[0]);continue;}deltas[own[0]].push([j,k]);}
   if(outside){
    // An independently retained original may have been rasterized by a
    // different browser/OS. Never consume its unrelated differences.
@@ -449,7 +481,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
    // must be an opaque grayscale-antialiased blend of source ink/backing.
    const blend=retainedSourceInkBlend;
    invalid.clear();for(const [i,r]of rows.entries()){deltas[i].length=0;const q=union(r.supports),others=rows.filter(x=>x!==r).flatMap(x=>x.supports),inkHex=r.lines[0].style.ink;if(r.targetInk?.spans.length||r.lines.some(l=>l.style.ink!==inkHex)||others.some(s=>r.supports.some(x=>overlap(s,x)))){invalid.add(i);continue;}const ink=inkHex.slice(1).match(/../g).map(x=>parseInt(x,16));let backing=null,bad=false,count=0;
-    for(let y=Math.max(0,q[1]);y<Math.min(H,q[3])&&!bad;y++)for(let x=Math.max(0,q[0]);x<Math.min(W,q[2]);x++){if(!r.supports.some(s=>contains(s,x,y)))continue;const k=(y*W+x)*4,p=old.data.subarray(k,k+4),b=cleaned.subarray(k,k+4),h=prior.data.subarray(k,k+4);if(b[3]!==255||backing&&!eq(backing,b)){bad=true;break;}if(!backing)backing=Array.from(b);if(eq(p,b))continue;if(protectedAt(x,y)||!blend(p,b,ink)||!eq(h,p)&&!eq(h,b)){bad=true;break;}deltas[i].push([k,k]);count++;}
+    for(let y=Math.max(0,q[1]);y<Math.min(H,q[3])&&!bad;y++)for(let x=Math.max(0,q[0]);x<Math.min(W,q[2]);x++){if(!r.supports.some(s=>contains(s,x,y)))continue;const k=(y*W+x)*4,p=old.data.subarray(k,k+4),b=cleaned.subarray(k,k+4),h=prior.data.subarray(k,k+4);if(b[3]!==255||backing&&!eq(backing,b)){bad=true;break;}if(!backing)backing=Array.from(b);if(eq(p,b))continue;if(sourceProtectedAt(i,x,y)||!blend(p,b,ink)||!eq(h,p)&&!eq(h,b)){bad=true;break;}deltas[i].push([k,k]);count++;}
     // All actual old ink in the source scope must belong to this exact
     // selected support, or to an independently protected foreign item.
     if(!bad&&backing&&count){const fringe=collectRetainedSelectedSourceFringe({width:W,height:H,scope:r.scope,supports:r.supports,other:others,old:old.data,clean:cleaned,host:prior.data,backing,ink,selected:deltas[i],protectedAt});
