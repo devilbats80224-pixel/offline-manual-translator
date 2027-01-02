@@ -11,7 +11,6 @@ const hash=x=>typeof x==='string'&&/^[\da-f]{64}$/u.test(x);
 const digest=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
 const pdf=b=>b instanceof Uint8Array&&b.length>=14&&[37,80,68,70,45].every((v,i)=>b[i]===v);
 const equal=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
-const cropBudget=240_000;
 const bounds=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[0]<b[2]&&b[1]<b[3];
 const owns=({scope,pageNumber,pageCount,open,createCanvas,signal}={})=>bounds(scope)&&
  Number.isSafeInteger(pageNumber)&&Number.isSafeInteger(pageCount)&&pageCount>0&&pageNumber>0&&pageNumber<=pageCount&&
@@ -24,7 +23,7 @@ function describe(page,scope){
  const viewport=page.getViewport({scale}),width=Math.ceil(viewport.width),height=Math.ceil(viewport.height);
  if(![width,height].every(v=>Number.isSafeInteger(v)&&v>0)||!Number.isSafeInteger(width*height*4))return null;
  const crop=projectNativePdfRect(viewport,scope,width,height);
- if(!crop||(crop[2]-crop[0])*(crop[3]-crop[1])>cropBudget)return null;
+ if(!crop||!Number.isSafeInteger((crop[2]-crop[0])*(crop[3]-crop[1])*4))return null;
  return {scale,viewport,width,height,crop};
 }
 

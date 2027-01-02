@@ -127,7 +127,7 @@ import {verifiedRasterGlyphMask,verifiedRasterGroupInkMask,verifiedRasterWordmar
 import {reviewedRasterWitnesses,validCurrentRasterWitness,reviewedWordmarkLines,reviewedEmbeddedOwner} from './private-reviewed-raster-association.mjs';
 import {nativeBlackLabelOp,opaquePaperAfterGlyphRemoval,nativeWhiteIslandBudget,isNativePaperSafetyLabel,nativePaperSafetyLabel,nativeFigureCaptionPlan,nativeCaptionCropProof,nativeFigureCaptionFit} from './native-white-island.mjs';
 import {readExactSampleRemovalInterlock} from './operation-bindings.mjs';
-import {nativeWhiteProcedureRowPlan,sameNativeWhiteProcedureRow,nativeWhiteProcedureCropProof,nativeWhiteProcedureMaxPixels,bindNativeWhiteProcedureRow,nativeWhiteProcedureAnnotationBoxes,settleNativeWhiteProcedureAttempt} from './native-white-procedure-row.mjs';
+import {nativeWhiteProcedureRowPlan,sameNativeWhiteProcedureRow,nativeWhiteProcedureCropProof,nativeWhiteProcedureCropProofRows,bindNativeWhiteProcedureRow,nativeWhiteProcedureAnnotationBoxes,settleNativeWhiteProcedureAttempt} from './native-white-procedure-row.mjs';
 import {verifiedPdfRegion} from './sop-region-pdfjs-provider-20261217.mjs';
 import {verifiedCompactPdfField} from './verified-corpus-terms.mjs';
 import {p15CursorMatches,p15CursorChinese,p15CursorPatchSafe} from './verified-p15-cursor.mjs';
@@ -4080,12 +4080,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             return true;
           }finally{c.width=c.height=after.width=after.height=0;}
         }
-        let procedureRowBudget=2;
+        const attemptedProcedureRows=new Set();
         async function replaceVerifiedNativeWhiteProcedure(t,rowId){
           // Only a separately verified source/target procedure relationship
           // enters this bounded route. In particular, an arbitrary Han draft
           // is not a license to remove original ink above a raster.
-          if(procedureRowBudget<=0||(originalPage.rotate??0)!==0)return false;
+          if(attemptedProcedureRows.has(rowId)||(originalPage.rotate??0)!==0)return false;
           const pageNumber=s.p,rowList=s.units;
           const binding=bindNativeWhiteProcedureRow(t,()=>!artwork.stopped()&&s.p===pageNumber&&sections[pageNumber-1]===s&&s.units===rowList&&rowList[rowId]===t);
           if(!binding||readExactSampleRemovalInterlock(binding.source)!==binding.target)return false;
@@ -4106,7 +4106,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const region=[left,bottom,right,top],overlaps=([l,b,r,t])=>l<right&&r>left&&b<top&&t>bottom;
           const allAnnotations=nativeWhiteProcedureAnnotationBoxes(await readOriginalAnnotations());
           if(!current()||!allAnnotations||[...allAnnotations,...committedCaptions,...stampedRegions].some(overlaps))return false;
-          procedureRowBudget--;
+          attemptedProcedureRows.add(rowId);
           const after=document.createElement('canvas'),c=document.createElement('canvas');
           after.width=proof.width;after.height=proof.height;c.width=w;c.height=h;
           try{
@@ -4119,8 +4119,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             }}).promise;
             if(!current()||!displayBound||removed.size!==indices.size)return false;
             const cleaned=after.getContext('2d',{willReadFrequently:true});
-            if(!nativeWhiteProcedureCropProof(context.getImageData(0,0,proof.width,proof.height).data,
-               cleaned.getImageData(0,0,proof.width,proof.height).data,proof.width,proof.height,{x,y,w,h}))return false;
+            if(!nativeWhiteProcedureCropProofRows(proof.width,proof.height,{x,y,w,h},
+               (...q)=>context.getImageData(...q).data,(...q)=>cleaned.getImageData(...q).data,current))return false;
             const ctx=c.getContext('2d',{willReadFrequently:true});
             ctx.putImageData(cleaned.getImageData(x,y,w,h),0,0);ctx.textBaseline='alphabetic';ctx.textAlign='left';
             const family='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';

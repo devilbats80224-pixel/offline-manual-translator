@@ -140,3 +140,15 @@ test('fractional host copy, proof and take read bounded wider stripes without mi
  assert.equal(copyAndPaintFractionalNativeRegion({...args,signal:controller.signal}),null);
  assert.ok(fullReads(source).length<10,'abort prevents remaining source stripes');
 });
+test('large actual fractional scope and >8192 dirty runs are not omitted; current source readback streams and verifies all writes',async()=>{
+ const {paintFractionalNativeRegion}=await import('../src/pdf-native-fractional-region.mjs');
+ const w=500,h=500,identity={...snap,page:25,width:w,height:h,transform:[1,0,0,-1,0,h]},scope=[0,0,w,h],patchRect=[8,8,w-8,h-8],paper=new Uint8Array(w*h*4).fill(255),host=paper.slice(),owned=paper.slice(),freshInk=paper.slice(),reopened=paper.slice(),retained=paper.slice();
+ host.set(old,0);owned.set(old,0);const foreign=(w*h-1)*4;host.set(keep,foreign);retained.set(keep,foreign);reopened.set(keep,foreign);
+ let expected=1;for(let y=10;y<50;y++)for(let x=10;x<w-10;x+=2){const at=(y*w+x)*4;freshInk.set(blue,at);reopened.set(blue,at);expected++;}
+ assert.ok(w*h>200000&&expected>8192);
+ const receipt=stageFractionalNativeRegion({identity,scope,patchRect,host,original:host.slice(),owned,omitted:retained.slice(),retained,freshInk,reopened});assert.ok(receipt);
+ const data=Uint8ClampedArray.from(host),calls=[];
+ const context={canvas:{width:w,height:h},getImageData(x,y,width,height){return{data:data.slice(y*w*4,(y+height)*w*4)}},createImageData(width,height){return{width,height,data:new Uint8ClampedArray(width*height*4)}},putImageData(img,x,y,dx,dy,width,height){calls.push([x,y,dx,dy,width,height]);assert.equal(height,1);data.set(img.data.subarray((dy*img.width+dx)*4,(dy*img.width+dx+width)*4),((y+dy)*w+x+dx)*4)}};
+ const painted=paintFractionalNativeRegion({receipt,view:{...identity,scope},context});assert.deepEqual(painted,{pixels:expected,runs:expected});assert.equal(calls.length,expected);assert.deepEqual(data,Uint8ClampedArray.from(reopened));
+ const altered=host.slice();altered[foreign]=255;assert.equal(stageFractionalNativeRegion({identity,scope,patchRect,host:altered,original:host,owned,omitted:retained,retained,freshInk,reopened}),null);
+});

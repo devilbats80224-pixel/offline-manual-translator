@@ -37,3 +37,18 @@ test('same-original independently rendered disjoint native owner pages compose, 
  right.width=right.height=1;assert.equal(composite.check(),true,'detached owner canvas can be released after exact composite');
  left.getContext('2d').fillRect(145,12,1,1);left.getContext('2d').fillStyle='#fff';left.getContext('2d').fillRect(145,12,1,1);assert.equal(composite.check(),false);
 });
+
+test('complete typed writer retains every exact source piece and box in a densely populated page',async()=>{
+ const {planScopedSavePages,bindScopedSavePage}=await import('../src/pdf-native-scoped-layout.mjs');
+ const original='Fig 6: Dampened 280 grit diamond ScrubPAD',tr='圖 6：已沾濕的 280 grit 鑽石研磨墊（diamond ScrubPAD）。';
+ const pieces=Array.from(original.replace(/\s/gu,'')),boxes=pieces.map((_,i)=>({x:20+i*24,y:100,w:24,h:10}));
+ const sections=[{p:1,view:{rotation:0,viewBox:[0,0,1200,220]},units:[{orig:original,tr,boxes}]}];
+ const [intent]=planScopedSavePages(sections,undefined,{allPages:true});
+ assert.equal(intent.rows[0].boxes.length,pieces.length);
+ const items=Array.from({length:1600},()=>({str:'Foreign',width:25,height:8,transform:[8,0,0,8,5,180]}));
+ items.push(...pieces.map((str,i)=>({str,width:22,height:10,transform:[10,0,0,10,20+i*24,100]})));
+ const bound=bindScopedSavePage(intent,items);assert.equal(bound?.length,1);
+ assert.equal(bound[0].original,original);assert.ok(bound[0].scope[2]-bound[0].scope[0]>650);
+ const changed=items.slice();changed[1618]={...changed[1618],str:'X'};assert.equal(bindScopedSavePage(intent,changed),null);
+ assert.equal(bindScopedSavePage(intent,items.concat(items.slice(1600))),null,'ambiguous exact owner remains refused');
+});

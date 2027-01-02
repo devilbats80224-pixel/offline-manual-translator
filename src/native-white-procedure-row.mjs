@@ -5,10 +5,9 @@ const eq=(a,b,t=.15)=>Number.isFinite(a)&&Math.abs(a-b)<=t;
 const normalize=s=>s.trim().replace(/\s+/gu,' ');
 const flat=m=>m?.length===6&&eq(m[0],1,.00001)&&eq(m[1],0,.00001)&&eq(m[2],0,.00001)&&eq(m[3],1,.00001);
 const identity=m=>flat(m)&&eq(m[4],0,.00001)&&eq(m[5],0,.00001);
-export const nativeWhiteProcedureMaxPixels=60000;
 export function nativeWhiteProcedureRowPlan({source,box,items,opList,ops}={}){
- if(typeof source!=='string'||source.length<20||source.length>180||/[\r\n]/u.test(source)||!box||box.noOverlay||
-    ![box.x,box.y,box.w,box.h].every(Number.isFinite)||box.w<30||box.w>450||box.h<8||box.h>14||
+ if(typeof source!=='string'||!source.length||/[\r\n]/u.test(source)||!box||box.noOverlay||
+    ![box.x,box.y,box.w,box.h].every(Number.isFinite)||box.w<=0||box.h<=0||
     !Array.isArray(items)||!ops||!opList)return null;
  const native=items.filter(i=>i.str===source&&i.dir==='ltr'&&i.transform?.length===6&&eq(i.transform[0],box.h,.25)&&
    eq(i.transform[1],0,.00001)&&eq(i.transform[2],0,.00001)&&eq(i.transform[3],box.h,.25)&&
@@ -38,7 +37,7 @@ export function nativeWhiteProcedureRowPlan({source,box,items,opList,ops}={}){
    rows.push({index:i,x:matrix[4],font:a[k-3][0],size:a[k-3][1],text});
   }
  }
- if(rows.length<2||rows.length>64||!eq(rows[0].x,box.x,.15)||
+ if(!rows.length||!eq(rows[0].x,box.x,.15)||
     rows.some((r,i)=>r.font!==rows[0].font||!eq(r.size,rows[0].size,.001)||i&&r.x-rows[i-1].x<=.1)||
     normalize(rows.map(r=>r.text).join(''))!==normalize(source))return null;
  return rows.map(({index,x,size,text,font})=>({index,x,size,text,font}));
@@ -46,19 +45,43 @@ export function nativeWhiteProcedureRowPlan({source,box,items,opList,ops}={}){
 export function sameNativeWhiteProcedureRow(a,b){
  return !!a&&!!b&&a.length===b.length&&a.every((r,i)=>r.index===b[i].index&&eq(r.x,b[i].x,.00001)&&eq(r.size,b[i].size,.00001)&&r.text===b[i].text&&r.font===b[i].font);
 }
-export function nativeWhiteProcedureCropProof(normal,filtered,W,H,{x,y,w,h}={}){
- if(![W,H,x,y,w,h].every(Number.isSafeInteger)||W<1||H<1||x<0||y<0||x+w>W||y+h>H||w<12||h<12||
-   w*h>nativeWhiteProcedureMaxPixels||normal?.length!==W*H*4||filtered?.length!==normal.length)return false;
+// Validate every actual source/exterior pixel with bounded streaming
+// readbacks rather than a full image buffer or fixed admitted pixel count.
+// The caller's independently selected SHOW proof still owns the omission.
+export function nativeWhiteProcedureCropProofRows(W,H,{x,y,w,h}={},readOriginal,readFiltered,current=()=>true){
+ if(![W,H,x,y,w,h].every(Number.isSafeInteger)||W<1||H<1||x<0||y<0||x+w>W||y+h>H||w<1||h<1||
+   !Number.isSafeInteger(W*H*4)||typeof readOriginal!=='function'||typeof readFiltered!=='function'||typeof current!=='function')return false;
  let ink=0;
- for(let yy=0;yy<H;yy++)for(let xx=0;xx<W;xx++){
-  const p=(yy*W+xx)*4,inside=xx>=x&&xx<x+w&&yy>=y&&yy<y+h;
-  if(!inside){if(normal[p]!==filtered[p]||normal[p+1]!==filtered[p+1]||normal[p+2]!==filtered[p+2]||normal[p+3]!==filtered[p+3])return false;continue;}
-  if(filtered[p]!==255||filtered[p+1]!==255||filtered[p+2]!==255||filtered[p+3]!==255||normal[p+3]!==255)return false;
-  if(normal[p]===255&&normal[p+1]===255&&normal[p+2]===255)continue;
-  if(xx<x+2||xx>=x+w-2||yy<y+2||yy>=y+h-2)return false;
-  ink++;
- }
- return ink>=12&&ink<w*h*.55;
+ try{
+  // This is a working-buffer target, not an admission limit. Every row
+  // participates even on a much larger valid source, and a wide row can
+  // itself be scanned in column chunks.
+  const columns=Math.min(W,Math.max(1,Math.floor(512*1024/4))),rows=Math.max(1,Math.floor(512*1024/(columns*4)));
+  for(let top=0;top<H;top+=rows)for(let left=0;left<W;left+=columns){
+   if(!current())return false;
+   const count=Math.min(rows,H-top),span=Math.min(columns,W-left),normal=readOriginal(left,top,span,count),filtered=readFiltered(left,top,span,count);
+   if(normal?.length!==span*count*4||filtered?.length!==normal.length)return false;
+   for(let dy=0;dy<count;dy++)for(let dx=0;dx<span;dx++){
+    const xx=left+dx,yy=top+dy,p=(dy*span+dx)*4,inside=xx>=x&&xx<x+w&&yy>=y&&yy<y+h;
+    if(!inside){if(normal[p]!==filtered[p]||normal[p+1]!==filtered[p+1]||normal[p+2]!==filtered[p+2]||normal[p+3]!==filtered[p+3])return false;continue;}
+    if(filtered[p]!==255||filtered[p+1]!==255||filtered[p+2]!==255||filtered[p+3]!==255||normal[p+3]!==255)return false;
+    if(normal[p]===255&&normal[p+1]===255&&normal[p+2]===255)continue;
+    // A visible mark on the actual crop boundary can represent a clipped
+    // target/source. Do not demand arbitrary margins or ink density.
+    if(xx===x||xx===x+w-1||yy===y||yy===y+h-1)return false;
+    ink++;
+   }
+  }
+  return ink>0&&current();
+ }catch{return false;}
+}
+export function nativeWhiteProcedureCropProof(normal,filtered,W,H,scope){
+ if(!Number.isSafeInteger(W*H*4)||normal?.length!==W*H*4||filtered?.length!==normal.length)return false;
+ const read=plane=>(left,top,w,h)=>{
+  if(left===0&&w===W)return plane.subarray(top*W*4,(top+h)*W*4);
+  const out=new Uint8Array(w*h*4);for(let i=0;i<h;i++)out.set(plane.subarray(((top+i)*W+left)*4,((top+i)*W+left+w)*4),i*w*4);return out;
+ };
+ return nativeWhiteProcedureCropProofRows(W,H,scope,read(normal),read(filtered));
 }
 
 // Bind the immutable approved source/target and exact physical row to each
@@ -75,7 +98,7 @@ export function bindNativeWhiteProcedureRow(unit,isCurrent){
  return Object.freeze({source,target,box,current});
 }
 export function nativeWhiteProcedureAnnotationBoxes(value){
- if(!Array.isArray(value)||value.length>4096)return null;
+ if(!Array.isArray(value))return null;
  const own=(o,k)=>o&&Object.getOwnPropertyDescriptor(o,k);
  const data=d=>d&&Object.hasOwn(d,'value');
  const result=[];

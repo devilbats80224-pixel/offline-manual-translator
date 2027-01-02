@@ -153,7 +153,7 @@ export function boundedScopedSaveWorkerRequest({source,sourceSha,contextualOrigi
     (display&&['display','contextual'].includes(t.kind)? !txt(t.original,240)||!txt(t.localized,96)||t.current!==t.localized||!/[\p{Script=Han}]/u.test(t.localized):
     !readScopedNativePlan({kind:t.kind,source:t.original,localized:t.localized})||
     !readScopedNativePlan({kind:t.kind,source:t.original,localized:t.current}))||
-    !Array.isArray(t.boxes)||!t.boxes.length||t.boxes.length>(['display','contextual'].includes(t.kind)?1:6)||
+    !Array.isArray(t.boxes)||!t.boxes.length||(['display','contextual'].includes(t.kind)?t.boxes.length!==1:!display&&t.boxes.length>6)||
     t.boxes.some(b=>![b?.x,b?.y,b?.w,b?.h].every(finite)||b.w<=0||b.h<=0))return null;
   rows.push({rowIndex:t.rowIndex,kind:t.kind,original:t.original,localized:t.localized,current:t.current,
    boxes:t.boxes.map(({x,y,w,h})=>({x,y,w,h})),...(contextualRow?{contextualEntry:{scope:entry.scope,source:entry.source,translation:entry.translation,association}}:{})});

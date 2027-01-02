@@ -158,3 +158,17 @@ test('explicit generic unsupported owner rolls back as rejection, never masks ge
   assert.equal(collector.readFinalizedLedger(),null,mode);assert.equal(collector.beginOwner({pageToken,ordinal:0,protectedScopes:[[20,20,30,30]],viewports:[makeView(1),makeView(1.5)]}),null,mode);
  }
 });
+test('large genuine white procedure scope and many exact SHOWs stream without an omission quota',async()=>{
+ const long=Array.from({length:80},()=> 'read ').join('').trim(),b={x:100,y:500,w:640,h:11},raw={str:long,dir:'ltr',transform:[11,0,0,11,100,500],width:640,height:11};
+ const rr=Array.from({length:80},(_,i)=>row(100+i*8,i===79?'read':'read ')).flat();
+ const actual=nativeWhiteProcedureRowPlan({source:long,box:b,items:[raw],opList:list(rr),ops});assert.equal(actual?.length,80);
+ const W=1200,H=300,scope={x:10,y:6,w:1180,h:280},blank=new Uint8ClampedArray(W*H*4).fill(255),original=blank.slice();
+ for(let y=20;y<40;y++)for(let x=20;x<40;x++)original.set([0,0,0,255],(y*W+x)*4);
+ assert.ok(scope.w*scope.h>60000);assert.equal(nativeWhiteProcedureCropProof(original,blank,W,H,scope),true);
+ const {nativeWhiteProcedureCropProofRows}=await import('../src/native-white-procedure-row.mjs');let reads=0;
+ const read=plane=>(x,y,w,h)=>{reads++;assert.ok(w*h*4<=512*1024);return plane.subarray(y*W*4,(y+h)*W*4);};
+ assert.equal(nativeWhiteProcedureCropProofRows(W,H,scope,read(original),read(blank)),true);assert.ok(reads>2);
+ const changed=blank.slice();changed[(W*H-1)*4]=0;
+ assert.equal(nativeWhiteProcedureCropProofRows(W,H,scope,read(original),read(changed)),false);
+ let live=true;assert.equal(nativeWhiteProcedureCropProofRows(W,H,scope,read(original),(...q)=>{live=false;return read(blank)(...q)},()=>live),false);
+});

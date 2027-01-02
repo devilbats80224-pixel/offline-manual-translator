@@ -16,7 +16,7 @@ export function planScopedSavePages(sections,diagnostic,{allPages=false}={}){
   if(s.view.rotation!==0){if(allPages)continue;return reject('section-domain');}
   const rows=[];
   for(const [rowIndex,u] of s.units.entries()){
-   if(!Array.isArray(u.boxes)||!u.boxes.length||u.boxes.length>6||u.boxes.some(b=>!refBox(b))){if(diagnostic){
+   if(!Array.isArray(u.boxes)||!u.boxes.length||!allPages&&u.boxes.length>6||u.boxes.some(b=>!refBox(b))){if(diagnostic){
     diagnostic.geometryRejected=(diagnostic.geometryRejected??0)+1;
     if(scopedNativeApprovedReading(u.orig,{compact:true}))diagnostic.approvedGeometryRejected=(diagnostic.approvedGeometryRejected??0)+1;
    }
@@ -40,7 +40,7 @@ export function planScopedSavePages(sections,diagnostic,{allPages=false}={}){
 }
 
 export function bindScopedSavePage(intent,items){
- if(!intent||!Array.isArray(items)||items.length>1500||!validView(intent.view))return null;
+ if(!intent||!Array.isArray(items)||!validView(intent.view))return null;
  const raw=items.filter(r=>norm(r?.str)&&Array.isArray(r.transform)&&r.transform.length===6&&r.transform.every(point)&&
    [r.width,r.height].every(point)&&r.width>0&&r.height>0);
  const targets=[];
@@ -49,17 +49,17 @@ export function bindScopedSavePage(intent,items){
   if(!Array.isArray(boxes)||!boxes.length||!boxes.every(refBox)||!readScopedNativePlan({kind,source:original,localized}))return null;
   const x0=Math.min(...boxes.map(b=>b.x)),x1=Math.max(...boxes.map(b=>b.x+b.w)),
    y0=Math.min(...boxes.map(b=>b.y-b.h*.3)),y1=Math.max(...boxes.map(b=>b.y+b.h));
-  const matches=[];
+  const matches=[],expected=norm(original);
   for(let start=0;start<raw.length;start++){
    let s='',part=[];
-   for(let j=start;j<Math.min(raw.length,start+16);j++){
+   for(let j=start;j<raw.length;j++){
     const r=raw[j],x=r.transform[4],y=r.transform[5];
     // Native extraction must match the translated layout's original line
     // geometry as well as exact literal text, including a raised mark.
     if(r.dir==='rtl'||r.transform[1]!==0||r.transform[2]!==0||x<x0-1.5||x>=x1+.3||y<y0||y>y1+.3)break;
     s+=norm(r.str);part.push(r);
-    if(s===norm(original)){matches.push(part);break;}
-    if(!norm(original).startsWith(s))break;
+    if(s===expected){matches.push(part);break;}
+    if(!expected.startsWith(s))break;
    }
   }
   if(matches.length!==1)return null;
@@ -69,7 +69,7 @@ export function bindScopedSavePage(intent,items){
    Math.max(...parts.map(k=>k.transform[4]+k.width))+(caption?4.26:18.3),
    Math.max(...parts.map(k=>k.transform[5]+k.height*(caption?(boxes.length===1?1.05:.9):.88)))+(caption?.26:1.3)];
   const [l,b,r,h]=intent.view;
-  if(scope[0]<l||scope[1]<b||scope[2]>r||scope[3]>h||scope[2]-scope[0]>650||scope[3]-scope[1]>100)return null;
+  if(scope[0]<l||scope[1]<b||scope[2]>r||scope[3]>h)return null;
   targets.push({kind,original,localized,scope,placement:{x:scope[0]+(caption?.3:1.1),y:parts[0].transform[5]+(caption?0:1),
    size:Math.min(parts[0].height,12)}});
  }
