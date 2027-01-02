@@ -1,3 +1,4 @@
+import {officeSheetWindow,officeSheetMergeWindow,excelRowCount,excelColumnCount} from './office-sheet-window.mjs';
 // Local OOXML layout approximation. No export, PDF conversion, Office
 // execution, remote resources or HTML injection. The original byte archive,
 // actual editable XML nodes and independently completed unit translations
@@ -14,7 +15,7 @@ const color=v=>/^[0-9a-f]{6}$/iu.test(v??'')?'#'+v:null;
 const font=v=>typeof v==='string'&&v.length<=100&&/^[\p{L}\p{N}\s.,_-]+$/u.test(v)?v:null;
 const twip=v=>v/15,emu=v=>v/9525;
 const localPart=(owner,target)=>{
- if(typeof target!=='string'||target.length>512||target.startsWith('//')||/[:\\?#%\u0000-\u001f]/u.test(target))return null;
+ if(typeof target!=='string'||target.startsWith('//')||/[:\\?#%\u0000-\u001f]/u.test(target))return null;
  const parts=target.startsWith('/')?[]:owner.split('/').slice(0,-1);
  for(const segment of target.split('/')){if(!segment||segment==='.')continue;if(segment==='..'){if(!parts.length)return null;parts.pop();}else parts.push(segment);}
  return parts.join('/');
@@ -28,7 +29,7 @@ const pathType=path=>/\.(png)$/iu.test(path)?'image/png':/\.jpe?g$/iu.test(path)
 export function createOfficeOriginalLayoutPreview({archive,type,parseXml,working,orderedSlides=[]}={}){
  if(!['docx','pptx','xlsx'].includes(type)||!archive||typeof parseXml!=='function'||!(working instanceof Map))return null;
  const raw=Object.assign(Object.create(null),archive),originalDocs=new Map(),targetDocs=new Map(),assets=new Map(),tracked=new Map(),claimed=new WeakSet(),trackedParts=new Map();
- let mounted=null,revision=0;const maxNodes=24000;
+ let mounted=null,revision=0;const sheetWindows=new Map(),sheetIndexes=new WeakMap();
  const docFor=(part,side)=>{
   if(!raw[part])return null;
   const cache=side==='target'?targetDocs:originalDocs;
@@ -78,9 +79,9 @@ export function createOfficeOriginalLayoutPreview({archive,type,parseXml,working
  const styleData=doc=>{
   const map=new Map();for(const st of desc(doc,'style')){const id=at(st,'styleId');if(id&&!map.has(id))map.set(id,st);}return map;
  };
- function renderSide(host,side,map,flags){
-  const dom=host.ownerDocument;let count=0;
-  const el=(tag,cls)=>{if(++count>maxNodes){flags.add('document-preview-node-budget');throw Error('preview node budget');}const n=dom.createElement(tag);if(cls)n.className=cls;return n;};
+ function renderSide(host,side,map,flags,viewport,moveWindow,windowed){
+  const dom=host.ownerDocument;
+  const el=(tag,cls)=>{const n=dom.createElement(tag);if(cls)n.className=cls;return n;};
   const textNode=(out,n)=>{const t=dom.createTextNode(n?.textContent??'');out.append(t);if(n){const a=map.get(n)??[];a.push(t);map.set(n,a);}return t;};
   const label=(out,text)=>{const n=el('p','office-preview-label');n.textContent=text;out.append(n);};
   const img=(out,owner,id,w,h)=>{
@@ -186,13 +187,38 @@ export function createOfficeOriginalLayoutPreview({archive,type,parseXml,working
    const workbook=docFor('xl/workbook.xml','source'),shared=desc(docFor('xl/sharedStrings.xml',side),'si'),styles=docFor('xl/styles.xml','source'),xfs=children(desc(styles,'cellXfs')[0],'xf'),fonts=children(desc(styles,'fonts')[0],'font'),fills=children(desc(styles,'fills')[0],'fill'),sheets=desc(workbook,'sheet');
    for(const [idx,sh] of sheets.entries()){
     const owner=relationship('xl/workbook.xml',at(sh,'id'));if(!owner){flags.add('xlsx-sheet-relationship-held');continue;}const d=docFor(owner,side),sheetData=desc(d,'sheetData')[0];if(!sheetData){flags.add('xlsx-sheet-held');continue;}
-    const section=el('article','office-preview-sheet');label(section,at(sh,'name')??'工作表 '+(idx+1));const table=el('table','office-preview-table office-preview-grid'),colGroup=el('colgroup'),tbody=el('tbody'),cells=new Map(),rowMap=new Map(),merges=new Map(),covered=new Set();let lastRow=-1,lastCol=-1;
-    for(const r of children(sheetData,'row')){const ri=number(r,'r')-1;if(!positive(ri,0,1048575)){flags.add('xlsx-row-held');continue;}rowMap.set(ri,r);lastRow=Math.max(lastRow,ri);for(const c of children(r,'c')){const q=cellAddress(at(c,'r'));if(!q||q.row!==ri){flags.add('xlsx-cell-held');continue;}if(cells.size>=maxNodes){flags.add('xlsx-grid-budget');continue;}cells.set(q.row+':'+q.col,c);lastCol=Math.max(lastCol,q.col);}}
-    for(const m of desc(d,'mergeCell')){const [a,b]=String(at(m,'ref')??'').split(':').map(cellAddress);if(!a||!b||b.row<a.row||b.col<a.col||b.row-a.row>1000||b.col-a.col>128){flags.add('xlsx-merge-held');continue;}if(covered.size+(b.row-a.row+1)*(b.col-a.col+1)>maxNodes){flags.add('xlsx-merge-held');continue;}merges.set(a.row+':'+a.col,{row:b.row-a.row+1,col:b.col-a.col+1});lastRow=Math.max(lastRow,b.row);lastCol=Math.max(lastCol,b.col);for(let r=a.row;r<=b.row;r++)for(let c=a.col;c<=b.col;c++)if(r!==a.row||c!==a.col)covered.add(r+':'+c);}
-    if(lastRow>=1000||lastCol>=128||(lastRow+1)*(lastCol+1)>maxNodes-count){flags.add('xlsx-grid-budget');lastRow=Math.min(lastRow,999,Math.max(0,Math.floor((maxNodes-count)/Math.max(1,Math.min(lastCol+1,128)))-1));lastCol=Math.min(lastCol,127);}
-    const cols=desc(d,'col'),widths=[],heights=[];for(let c=0;c<=lastCol;c++){const def=cols.find(q=>number(q,'min')<=c+1&&number(q,'max')>=c+1),w=number(def,'width',number(desc(d,'sheetFormatPr')[0],'defaultColWidth',8.43)),px=Math.max(10,Math.min(2000,Math.round(w*7+5)));widths.push(px);const col=el('col');col.style.width=px+'px';colGroup.append(col);}
-    for(let r=0;r<=lastRow;r++){const tr=el('tr'),rh=number(rowMap.get(r),'ht',15),height=Math.max(10,Math.min(1000,rh*4/3));heights.push(height);tr.style.height=height+'px';for(let c=0;c<=lastCol;c++){
-     const key=r+':'+c;if(covered.has(key))continue;const td=el('td'),cell=cells.get(key),merge=merges.get(key);td.dataset.officeCell=key;if(merge){td.rowSpan=merge.row;td.colSpan=merge.col;}
+    const section=el('article','office-preview-sheet');label(section,at(sh,'name')??'工作表 '+(idx+1));const table=el('table','office-preview-table office-preview-grid'),colGroup=el('colgroup'),tbody=el('tbody');
+    let index=sheetIndexes.get(d);if(!index){
+     const cells=new Map(),rowMap=new Map(),merges=[],sourceFlags=new Set();let lastRow=0,lastCol=0;
+     const valid=q=>q&&q.row>=0&&q.row<excelRowCount&&q.col>=0&&q.col<excelColumnCount;
+     for(const r of children(sheetData,'row')){const ri=number(r,'r')-1;if(!Number.isSafeInteger(ri)||ri<0||ri>=excelRowCount){sourceFlags.add('xlsx-row-held');continue;}rowMap.set(ri,r);lastRow=Math.max(lastRow,ri);
+      for(const c of children(r,'c')){const q=cellAddress(at(c,'r'));if(!valid(q)||q.row!==ri){sourceFlags.add('xlsx-cell-held');continue;}const key=q.row+':'+q.col;if(cells.has(key)){sourceFlags.add('xlsx-cell-held');continue;}cells.set(key,c);lastCol=Math.max(lastCol,q.col);}
+     }
+     for(const m of desc(d,'mergeCell')){const [a,b]=String(at(m,'ref')??'').split(':').map(cellAddress);if(!valid(a)||!valid(b)||b.row<a.row||b.col<a.col){sourceFlags.add('xlsx-merge-held');continue;}
+      const rect={row:a.row,col:a.col,endRow:b.row,endCol:b.col};if(merges.some(q=>rect.row<=q.endRow&&q.row<=rect.endRow&&rect.col<=q.endCol&&q.col<=rect.endCol)){sourceFlags.add('xlsx-merge-held');continue;}
+      merges.push(rect);lastRow=Math.max(lastRow,b.row);lastCol=Math.max(lastCol,b.col);
+     }
+     index={cells,rowMap,merges,lastRow,lastCol,sourceFlags};sheetIndexes.set(d,index);
+    }
+    const {cells,rowMap,merges,lastRow,lastCol,sourceFlags}=index;for(const f of sourceFlags)flags.add(f);
+    const cols=desc(d,'col'),format=desc(d,'sheetFormatPr')[0],columnWidth=c=>{const def=cols.find(q=>number(q,'min')<=c+1&&number(q,'max')>=c+1),w=number(def,'width',number(format,'defaultColWidth',8.43));return Math.max(1,Math.round(w*7+5));},rowHeight=r=>Math.max(1,number(rowMap.get(r),'ht',number(format,'defaultRowHeight',15))*4/3);
+    const anchor=sheetWindows.get(owner)??{row:0,col:0},view=officeSheetWindow({lastRow,lastCol,...anchor,rowHeight,columnWidth,viewportWidth:viewport.width,viewportHeight:viewport.height});
+    if(!view){flags.add('xlsx-sheet-window-held');continue;}
+    const {row:rowStart,col:colStart,endRow,endCol}=view;
+    if(rowStart>0||colStart>0||endRow<lastRow||endCol<lastCol){
+     windowed.add(owner);
+     const nav=el('div','office-preview-sheet-navigation'),row=el('input'),col=el('input'),go=el('button');row.type=col.type='number';row.min=col.min='1';row.max=String(lastRow+1);col.max=String(lastCol+1);row.value=String(rowStart+1);col.value=String(colStart+1);
+     label(nav,'目前列 '+(rowStart+1)+'–'+(endRow+1)+'／'+(lastRow+1)+'；欄 '+(colStart+1)+'–'+(endCol+1)+'／'+(lastCol+1));go.type='button';go.textContent='跳至指定列／欄';
+     row.setAttribute?.('aria-label','工作表起始列');col.setAttribute?.('aria-label','工作表起始欄');go.onclick=()=>moveWindow(owner,Number(row.value)-1,Number(col.value)-1,lastRow,lastCol);
+     nav.append(row,col,go);
+     for(const [text,r,c,disabled] of [['上一區列',Math.max(0,rowStart-(endRow-rowStart+1)),colStart,rowStart===0],['下一區列',endRow+1,colStart,endRow===lastRow],['上一區欄',rowStart,Math.max(0,colStart-(endCol-colStart+1)),colStart===0],['下一區欄',rowStart,endCol+1,endCol===lastCol]]){const button=el('button');button.type='button';button.textContent=text;button.disabled=disabled;button.onclick=()=>moveWindow(owner,r,c,lastRow,lastCol);nav.append(button);}
+     section.append(nav);
+    }
+    const covered=new Map(),windowMerges=new Map();
+    for(const merge of merges){const projected=officeSheetMergeWindow(merge,view);if(!projected)continue;const {row,col,rows,cols:span,ownerRow,ownerCol}=projected,key=row+':'+col;windowMerges.set(key,{row:rows,col:span,owner:ownerRow+':'+ownerCol});for(let r=row;r<row+rows;r++)for(let c=col;c<col+span;c++)if(r!==row||c!==col)covered.set(r+':'+c,true);}
+    for(let c=colStart;c<=endCol;c++){const col=el('col');col.style.width=columnWidth(c)+'px';colGroup.append(col);}
+    for(let r=rowStart;r<=endRow;r++){const tr=el('tr');tr.style.height=rowHeight(r)+'px';for(let c=colStart;c<=endCol;c++){
+     const key=r+':'+c;if(covered.has(key))continue;const td=el('td'),merge=windowMerges.get(key),cell=cells.get(merge?.owner??key);td.dataset.officeCell=merge?.owner??key;if(merge){td.rowSpan=merge.row;td.colSpan=merge.col;}
      if(cell){const xf=xfs[number(cell,'s')],f=fonts[number(xf,'fontId')],fill=fills[number(xf,'fillId')];if(f){
       if(token(f,'b'))td.style.fontWeight='bold';if(token(f,'i'))td.style.fontStyle='italic';const fc=color(String(at(one(f,'color'),'rgb')??'').slice(-6));if(fc)td.style.color=fc;const size=number(one(f,'sz'),'val');if(positive(size,4,200))td.style.fontSize=size+'pt';const name=font(at(one(f,'name'),'val'));if(name)td.style.fontFamily=name;
      }const bg=color(String(at(desc(fill,'fgColor')[0],'rgb')??'').slice(-6));if(bg)td.style.backgroundColor=bg;const align=one(xf,'alignment'),h=at(align,'horizontal');if(['left','right','center','justify'].includes(h))td.style.textAlign=h;if(at(align,'wrapText')==='1')td.style.whiteSpace='pre-wrap';
@@ -204,7 +230,11 @@ export function createOfficeOriginalLayoutPreview({archive,type,parseXml,working
      }tr.append(td);
     }tbody.append(tr);}table.append(colGroup,tbody);const grid=el('div','office-preview-sheet-grid');grid.append(table);
     const drawing=desc(d,'drawing')[0],drawOwner=drawing&&relationship(owner,at(drawing,'id'));if(drawOwner){const dd=docFor(drawOwner,side);for(const anchor of children(dd?.documentElement)){
-     if(anchor.localName!=='twoCellAnchor'){flags.add('xlsx-drawing-anchor-held');continue;}const a=one(anchor,'from'),b=one(anchor,'to'),coord=(q,axis,sizes)=>{const ix=Number(one(q,axis)?.textContent),off=Number(one(q,axis+'Off')?.textContent);if(!Number.isInteger(ix)||ix<0||ix>sizes.length||!Number.isFinite(off))return null;return sizes.slice(0,ix).reduce((n,v)=>n+v,0)+emu(off);},x=coord(a,'col',widths),y=coord(a,'row',heights),right=coord(b,'col',widths),bottom=coord(b,'row',heights),blip=desc(anchor,'blip')[0];if([x,y,right,bottom].some(v=>v===null)||right<=x||bottom<=y||!blip){flags.add('xlsx-drawing-held');continue;}const n=img(grid,drawOwner,at(blip,'embed'),right-x,bottom-y);if(n){n.style.position='absolute';n.style.left=x+'px';n.style.top=y+'px';}
+     if(anchor.localName!=='twoCellAnchor'){flags.add('xlsx-drawing-anchor-held');continue;}const a=one(anchor,'from'),b=one(anchor,'to'),sum=(start,end,size)=>{let n=0;for(let i=start;i<end;i++)n+=size(i);return n;},coord=(q,axis,size,start,max)=>{const ix=Number(one(q,axis)?.textContent),off=Number(one(q,axis+'Off')?.textContent);if(!Number.isInteger(ix)||ix<0||ix>max||!Number.isFinite(off))return null;return (ix>=start?sum(start,ix,size):-sum(ix,start,size))+emu(off);},x=coord(a,'col',columnWidth,colStart,excelColumnCount),y=coord(a,'row',rowHeight,rowStart,excelRowCount),right=coord(b,'col',columnWidth,colStart,excelColumnCount),bottom=coord(b,'row',rowHeight,rowStart,excelRowCount),blip=desc(anchor,'blip')[0];
+     if([x,y,right,bottom].some(v=>v===null)||right<=x||bottom<=y||!blip){flags.add('xlsx-drawing-held');continue;}
+     const width=sum(colStart,endCol+1,columnWidth),height=sum(rowStart,endRow+1,rowHeight);if(right<=0||bottom<=0||x>=width||y>=height)continue;
+     const n=img(grid,drawOwner,at(blip,'embed'),right-x,bottom-y);if(n){n.style.position='absolute';n.style.left=x+'px';n.style.top=y+'px';}
+
     }}else if(drawing)flags.add('xlsx-drawing-held');
     section.append(grid);host.append(section);
    }
@@ -244,10 +274,10 @@ export function createOfficeOriginalLayoutPreview({archive,type,parseXml,working
    return true;
   }catch{return m.valid=false;}
  }
- function mountCustody(before,after,sourceMap,targetMap,flags){
+ function mountCustody(before,after,sourceMap,targetMap,flags,windowed){
   const dom=before.ownerDocument,ancestors=new Set(),roots=[actualChildren(before),actualChildren(after)];
   for(const host of [before,after])for(let n=host.parentNode;n;n=n.parentNode)ancestors.add(n);
-  const m={before,after,dom,beforeParent:before.parentNode,afterParent:after.parentNode,roots,sourceMap,targetMap,coverageHeld:Object.freeze(dedup([...flags]).sort()),unitStates:new Map(),totals:{sourceMapped:0,targetMapped:0,translatedUnits:0,translatedVisible:0},valid:true,observer:null,checkRecords(records,expected=null){
+  const m={before,after,dom,beforeParent:before.parentNode,afterParent:after.parentNode,roots,sourceMap,targetMap,coverageHeld:Object.freeze(dedup([...flags]).sort()),windowed:windowed.size>0,unitStates:new Map(),totals:{sourceMapped:0,targetMapped:0,translatedUnits:0,translatedVisible:0},valid:true,observer:null,checkRecords(records,expected=null){
    if(!m.valid)return false;
    for(const record of records){
     if(record.type==='characterData'&&expected?.has(record.target)&&mountedTextCurrent(after,record.target))continue;
@@ -281,13 +311,16 @@ export function createOfficeOriginalLayoutPreview({archive,type,parseXml,working
  }
  function receipt(){
   if(!mountedCurrent(true))return null;
-  return Object.freeze({schema:'office-layout-preview-v1',type,revision,sourceUnits:tracked.size,...mounted.totals,coverageHeld:mounted.coverageHeld,originalFormatVerified:false,physicalAcceptance:'held'});
+  return Object.freeze({schema:'office-layout-preview-v1',type,revision,sourceUnits:tracked.size,...mounted.totals,coverageHeld:mounted.coverageHeld,windowed:mounted.windowed,originalFormatVerified:false,physicalAcceptance:'held'});
  }
- function renderOfficeComparison({before,after,current=()=>true}={}){
+ function renderOfficeComparison({before,after,current=()=>true,onWindowChange}={}){
   if(!before||!after||before===after||before.ownerDocument!==after.ownerDocument||before.isConnected!==true||after.isConnected!==true||typeof current!=='function'||!current())return null;
   if(mounted?.before===before&&mounted?.after===after){const exact=receipt();if(exact)return exact;}
-  invalidate();const dom=before.ownerDocument,source=dom.createDocumentFragment(),target=dom.createDocumentFragment(),sourceMap=new WeakMap(),targetMap=new WeakMap(),flags=new Set();
-  try{renderSide(source,'source',sourceMap,flags);renderSide(target,'target',targetMap,flags);if(!current()){invalidate();return null;}before.replaceChildren(source);after.replaceChildren(target);mounted=mountCustody(before,after,sourceMap,targetMap,flags);for(const unit of tracked.keys())refreshUnit(unit);return receipt();}
+  invalidate();const dom=before.ownerDocument,source=dom.createDocumentFragment(),target=dom.createDocumentFragment(),sourceMap=new WeakMap(),targetMap=new WeakMap(),flags=new Set(),windowed=new Set();
+  const sizes=[before,after].map(n=>({width:n.clientWidth||n.getBoundingClientRect?.().width||dom.defaultView?.innerWidth||0,height:n.clientHeight||n.getBoundingClientRect?.().height||dom.defaultView?.innerHeight||0}));
+  const sharedSize=k=>{const values=sizes.map(x=>x[k]).filter(n=>Number.isFinite(n)&&n>0);return values.length?Math.min(...values):0;},viewport={width:sharedSize('width'),height:sharedSize('height')};
+  const moveWindow=(part,row,col,lastRow,lastCol)=>{if(!mountedCurrent()||!current()||!Number.isSafeInteger(row)||!Number.isSafeInteger(col)||row<0||col<0||row>lastRow||col>lastCol)return;sheetWindows.set(part,{row,col});invalidate();const next=renderOfficeComparison({before,after,current,onWindowChange});try{onWindowChange?.(next);}catch{}};
+  try{renderSide(source,'source',sourceMap,flags,viewport,moveWindow,windowed);renderSide(target,'target',targetMap,flags,viewport,moveWindow,windowed);if(!current()){invalidate();return null;}before.replaceChildren(source);after.replaceChildren(target);mounted=mountCustody(before,after,sourceMap,targetMap,flags,windowed);for(const unit of tracked.keys())refreshUnit(unit);return receipt();}
   catch{invalidate();return null;}
  }
  return Object.freeze({track,notify,renderOfficeComparison,receipt,close:invalidate});

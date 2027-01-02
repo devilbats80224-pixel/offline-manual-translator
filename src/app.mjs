@@ -4718,12 +4718,14 @@ function refreshOfficeComparison(){
  const job=officePreviewJob,doc=officePreviewDocument;if(!job||!doc)return;
  if(current!==job||job.doc!==doc||!jobs.includes(job)||typeof doc.renderOfficeComparison!=='function'){closeOfficeComparison();return;}
  const live=()=>officePreviewJob===job&&officePreviewDocument===doc&&job.doc===doc&&current===job&&jobs.includes(job);
- const receipt=doc.renderOfficeComparison({before:$('office-compare-before'),after:$('office-compare-after'),current:live});
- if(!live())return;
- if(!receipt){delete $('office-compare').dataset.receipt;$('office-compare-status').textContent='目前版面預覽無法完整顯示；不影響原稿。';return;}
- $('office-compare').dataset.receipt=JSON.stringify(receipt);
- const unmapped=receipt.sourceUnits-receipt.targetMapped,unplaced=receipt.translatedUnits-receipt.translatedVisible;
- $('office-compare-status').textContent='繁中原位顯示 '+receipt.translatedVisible+'／'+receipt.translatedUnits+' 組，已識別 '+receipt.sourceUnits+' 組。'+(unmapped>0||unplaced>0?' 部分原位或樣式尚未確認。':'')+(receipt.coverageHeld.length?' 有 '+receipt.coverageHeld.length+' 類版面功能尚未確認；此為本機版面近似預覽，不是 Office 原生排版驗收。':' 此為本機版面近似預覽。');
+ const showReceipt=receipt=>{
+  if(!live())return;
+  if(!receipt){delete $('office-compare').dataset.receipt;$('office-compare-status').textContent='目前版面預覽無法完整顯示；不影響原稿。';return;}
+  $('office-compare').dataset.receipt=JSON.stringify(receipt);
+  const unmapped=receipt.sourceUnits-receipt.targetMapped,unplaced=receipt.translatedUnits-receipt.translatedVisible;
+  $('office-compare-status').textContent=(receipt.windowed?'目前可見區域繁中原位顯示 ':'繁中原位顯示 ')+receipt.translatedVisible+'／'+receipt.translatedUnits+' 組，已識別 '+receipt.sourceUnits+' 組。'+(receipt.windowed?' 可切換至實際工作表列／欄查看其他內容；未掛載資料不代表漏譯。':unmapped>0||unplaced>0?' 部分原位或樣式尚未確認。':'')+(receipt.coverageHeld.length?' 有 '+receipt.coverageHeld.length+' 類版面功能尚未確認；此為本機版面近似預覽，不是 Office 原生排版驗收。':' 此為本機版面近似預覽。');
+ };
+ showReceipt(doc.renderOfficeComparison({before:$('office-compare-before'),after:$('office-compare-after'),current:live,onWindowChange:showReceipt}));
 }
 $('office-compare-open').addEventListener('click',()=>{
  if(typeof current?.doc?.renderOfficeComparison!=='function')return;

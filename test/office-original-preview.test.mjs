@@ -91,3 +91,14 @@ test('Browser observer cannot conceal native XML value drift outside the mounted
   n.textContent='錯誤原生值';assert.equal(preview.receipt(),null);n.textContent='擁有者';assert.equal(preview.receipt(),null);preview.close();
  }finally{outputDoc.defaultView=previous;}
 });
+test('actual far Excel source cell beyond former row/column caps navigates on both sides without claiming unmounted data is visible',()=>{
+ const book=documentXml(xml('workbook',{},'',xml('sheets',{},'',xml('sheet',{name:'Far',id:'rId1'})))),rel=documentXml(xml('Relationships',{},'',xml('Relationship',{Id:'rId1',Target:'worksheets/sheet1.xml',Type:'worksheet'}))),path='xl/worksheets/sheet1.xml';
+ const inlineCell=(r,value)=>xml('c',{r,t:'inlineStr'},'',xml('is',{},'',t(value)));
+ const sheet=documentXml(xml('worksheet',{},'',xml('sheetData',{},'',xml('row',{r:1},'',inlineCell('A1','First')),xml('row',{r:1048576},'',inlineCell('XFD1048576','Far actual owner')))));
+ const {preview,working}=fixture('xlsx',{'xl/workbook.xml':book,'xl/_rels/workbook.xml.rels':rel,[path]:sheet}),node=all(working.get(path),'t')[1],u={text:'Far actual owner'};assert.ok(preview.track(u,{part:path,nodes:[node]}));
+ const before=container(),after=container();before.clientWidth=after.clientWidth=350;before.clientHeight=after.clientHeight=160;
+ let latest;const first=preview.renderOfficeComparison({before,after,onWindowChange:r=>latest=r});assert.ok(first);assert.equal(first.windowed,true);assert.equal(first.sourceMapped,0);assert.ok(all(before,'td').length<1000);
+ node.textContent='最遠實際來源';preview.notify(u,'最遠實際來源');const inputs=all(after,'input');inputs[0].value='1048576';inputs[1].value='16384';all(after,'button').find(x=>x.textContent==='跳至指定列／欄').onclick();
+ assert.ok(latest);assert.equal(latest.sourceMapped,1);assert.equal(latest.targetMapped,1);assert.equal(latest.translatedVisible,1);assert.equal(latest.originalFormatVerified,false);
+ assert.match(before.textContent,/Far actual owner/);assert.match(after.textContent,/最遠實際來源/);assert.equal(all(after,'td').filter(x=>x.dataset.officeCell==='1048575:16383').length,1);
+});
