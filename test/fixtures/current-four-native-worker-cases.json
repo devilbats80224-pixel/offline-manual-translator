@@ -193,5 +193,395 @@
       "role": "body",
       "evidenceSHA": "2944cd346741cbfe09ed2dd53b96bef73dbc3d20ae2cb2984776bf5898a9a102"
     }
+  },
+  {
+    "id": "foamtec-03-p3-owner2-r9",
+    "ordinal": 99,
+    "source": "PM PROCEDURE USING FOAMTEC'S PM KIT (CONT’D):",
+    "sourceSHA": "d95c614e22746dedf00fc6ee402c26c411a7a5f4aa90a7ff6f745f4460269597",
+    "targetSHA": "8bbc67872292063b553503cc094ee93f8df4f12b28710057da0580e04ce8e2ee",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 3,
+      "role": "body",
+      "evidenceSHA": "b909cc9cf9de118dc6b4aa47705dbfa7c07f9c0df53e796ab9c959b6b753c36c"
+    }
+  },
+  {
+    "id": "foamtec-03-p4-owner2-r9",
+    "ordinal": 99,
+    "source": "PM PROCEDURE USING FOAMTEC'S PM KIT (CONT’D):",
+    "sourceSHA": "d95c614e22746dedf00fc6ee402c26c411a7a5f4aa90a7ff6f745f4460269597",
+    "targetSHA": "8bbc67872292063b553503cc094ee93f8df4f12b28710057da0580e04ce8e2ee",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 4,
+      "role": "body",
+      "evidenceSHA": "ea56d2b72cb14e78d34fc75a62130aec04e5b231422697cd95bf4f83d6ea480c"
+    }
+  },
+  {
+    "id": "foamtec-03-p5-owner2-r9",
+    "ordinal": 99,
+    "source": "PM PROCEDURE USING FOAMTEC'S PM KIT (CONT’D):",
+    "sourceSHA": "d95c614e22746dedf00fc6ee402c26c411a7a5f4aa90a7ff6f745f4460269597",
+    "targetSHA": "8bbc67872292063b553503cc094ee93f8df4f12b28710057da0580e04ce8e2ee",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 5,
+      "role": "body",
+      "evidenceSHA": "e8ea7b136510766bebb884e6c6eed90e9bb6d02a6b5358195996c149e1f62a26"
+    }
+  },
+  {
+    "id": "foamtec-03-p6-owner2-r9",
+    "ordinal": 99,
+    "source": "PM PROCEDURE USING FOAMTEC'S PM KIT (CONT’D):",
+    "sourceSHA": "d95c614e22746dedf00fc6ee402c26c411a7a5f4aa90a7ff6f745f4460269597",
+    "targetSHA": "8bbc67872292063b553503cc094ee93f8df4f12b28710057da0580e04ce8e2ee",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 6,
+      "role": "body",
+      "evidenceSHA": "f7170eb1c78d2ee7ca0aefcfae5d2b6b5df555cc9de917785f2ed35783546ea0"
+    }
+  },
+  {
+    "id": "foamtec-03-p7-owner2-r9",
+    "ordinal": 99,
+    "source": "PM PROCEDURE USING FOAMTEC'S PM KIT (CONT’D):",
+    "sourceSHA": "d95c614e22746dedf00fc6ee402c26c411a7a5f4aa90a7ff6f745f4460269597",
+    "targetSHA": "8bbc67872292063b553503cc094ee93f8df4f12b28710057da0580e04ce8e2ee",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 7,
+      "role": "body",
+      "evidenceSHA": "68723aceac36c2b4cc96945fd82a6547d1bf0fe52a43f22fdfcc49333e8cf2a6"
+    }
+  },
+  {
+    "id": "foamtec-03-p9-owner2-r9",
+    "ordinal": 99,
+    "source": "PM PROCEDURE USING FOAMTEC'S PM KIT (CONT’D):",
+    "sourceSHA": "d95c614e22746dedf00fc6ee402c26c411a7a5f4aa90a7ff6f745f4460269597",
+    "targetSHA": "8bbc67872292063b553503cc094ee93f8df4f12b28710057da0580e04ce8e2ee",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 9,
+      "role": "body",
+      "evidenceSHA": "ca121d508bed498277a2c37691a4582ba7675405e3decd0f90a097343a7bf729"
+    }
+  },
+  {
+    "id": "foamtec-03-p8-owner2-r9",
+    "ordinal": 99,
+    "source": "PM PROCEDURE USING FOAMTEC'S PM KIT (CONT’D):",
+    "sourceSHA": "d95c614e22746dedf00fc6ee402c26c411a7a5f4aa90a7ff6f745f4460269597",
+    "targetSHA": "8bbc67872292063b553503cc094ee93f8df4f12b28710057da0580e04ce8e2ee",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 8,
+      "role": "body",
+      "evidenceSHA": "27a1dcb2e7302f5b8af2648a2be1e9e1cbf95557627f1bcd7932d58914aa404d"
+    }
+  },
+  {
+    "id": "foamtec-10-p7-owner4-r9",
+    "ordinal": 3829,
+    "source": "Continue the same technique using a new section of the UltraSOLV® Foam Wiper for each wipe across the decel column. Refold wiper and replace wiper as necessary",
+    "sourceSHA": "d634f726216c5406656c4e155932d55c9cfa33e716535e6bdfcd34d2a53790e8",
+    "targetSHA": "813f9049ae4fc68408fbafd59ae4ae5d2f40cfcbd78a558aafcad0eee837ff0b",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf",
+      "page": 7,
+      "role": "body",
+      "evidenceSHA": "3ee9536aecb9fdc6da8a9618beb7b47c97c0c62a2679755b46c6ff5823feae59"
+    }
+  },
+  {
+    "id": "foamtec-22-p1-owner25-r9",
+    "ordinal": 3830,
+    "source": "Not included in PM Kit",
+    "sourceSHA": "cc4c057a35f154f8443a9437600d4756360c373753fc46f1561c42bd3f86090e",
+    "targetSHA": "129c0ce8871d53fcfe601e9c29ded54e00d782176f3ee002a30243de9fa85da8",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "7d1263e9fb653546dc0a6316beb96e9983f5be2c24093d82d094063e843fdbf5"
+    }
+  },
+  {
+    "id": "foamtec-23-p1-owner15-r9",
+    "ordinal": 3831,
+    "source": "2+ hours using silicon carbide scrubbing pads with ethanol (or equivalent final wipe solvent) 100+ wipes Tool recovery: 6 to 8 hours conditioning wafers",
+    "sourceSHA": "4f85ee75fa974367667e328cfef410c10c99d8430c263def82ada215bbffc592",
+    "targetSHA": "fdb60bcb14bfc4871ffc715c718e881235647087602868e3ba195a1b9e91989f",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "e39aad0ef6b51cc4a807fc5705a3cc2367cd511fea639813693fff9104ed5ee3",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "37400be7760c8daf1472ba680bc6ddd949ab16d634f8d38c7df5a9dfe2b3d2e1"
+    }
+  },
+  {
+    "id": "foamtec-25-p1-owner3-r9",
+    "ordinal": 147,
+    "source": "BEFORE",
+    "sourceSHA": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
+    "targetSHA": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "7313bf165d77e7f1c31618031e6969ddd7a2f295900efd9784813040df7d9adc"
+    }
+  },
+  {
+    "id": "foamtec-25-p1-owner12-r9",
+    "ordinal": 3832,
+    "source": "ACCUMULATED RESIDUE FROM BACKSIDE OF ELECTRODE",
+    "sourceSHA": "ecf363917bcb92685e9518eb1163a951e00f8a38851da0ce8d8b41b2fde88202",
+    "targetSHA": "b067ed2e8a7694c92875039a639fb8e025b57cea39bba36d95bfb31a25b01b53",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "dc4fbb8ae9f1241a09ff1d0c4955eb5aa6c99e1d2478883350ae01862176c732"
+    }
+  },
+  {
+    "id": "foamtec-27-p3-owner9-r9",
+    "ordinal": 3833,
+    "source": "After performing initial wipe with the UltraSOLV® Sponge for at least 15 minutes, take the moist 360 Grit Diamond ScrubPAD from the container of DI water and begin scrubbing the Metal ETCH Chamber and bottom of e-chuck (See Fig 5)",
+    "sourceSHA": "6672e7a32411e73d6e89cedd80d45e219097d29db28e8c9e350ed0f02ebf2fee",
+    "targetSHA": "b54d16116cdb804f0aca642328f1fa64a4d11014e90ccdc12312ff7cb2433fa0",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
+      "page": 3,
+      "role": "body",
+      "evidenceSHA": "b3bc7456d706f13315813ab4351ccb7a494954d514ee460d2497cc6144884b38"
+    }
+  },
+  {
+    "id": "foamtec-32-p5-owner14-r9",
+    "ordinal": 3834,
+    "source": "ETCH CHAMBER PREPARED FOR FINAL MIRAWIPE & IPA WIPE DOWN",
+    "sourceSHA": "3c4dc00f0c414ebd76a4267075976f800bf3c996ebf889cf354d0a6775c291e7",
+    "targetSHA": "680f293ec2dae853300180d81456cc9805120ebdf41c42cc928ff700095f651c",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "3b4c5d049ec50a503afe9a433796409d278b45cea4843f46334073a5c8fe1db4",
+      "page": 5,
+      "role": "body",
+      "evidenceSHA": "bd37584ed6b12d1b67b600cdb4bf8033c4330877cb5ff2f09f7c91583a9be045"
+    }
+  },
+  {
+    "id": "tel-rie-pc-p2-owner7-r9",
+    "ordinal": 3835,
+    "source": "Remove the chamber lid and lower electrode before scrubbing (Fig 1-4)",
+    "sourceSHA": "b8edd694e47e56b79af862ed595e49533c87c868c49a0d429b0d10e639ccab70",
+    "targetSHA": "cb0e716796e4741014d7c18c5e69dc7da668722b23523474ea213668611aa420",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
+      "page": 2,
+      "role": "body",
+      "evidenceSHA": "d6e3acf6a1a845596ddac0babe3e55a017d836b10f56392083e832495659a638"
+    }
+  },
+  {
+    "id": "mit-lam-rainbow-p1-owner6-r9",
+    "ordinal": 3836,
+    "source": "Location:ICL",
+    "sourceSHA": "ae4fe2355f1ff6dc8642b9d3233d8e665f6a1366969c9a3795c94fd0676bf20d",
+    "targetSHA": "1f1eb9369254051e48d98d534119c7229c0f3838f92877bade7949071c51fe85",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "9794c2d2bad51452a28ca435733bc947e4892dd023750679256b2e17ff57e11e"
+    }
+  },
+  {
+    "id": "mit-lam-rainbow-p1-owner14-r9",
+    "ordinal": 3837,
+    "source": "b. After system is initialized, the transfer arm picks the wafer from the load cassette and transports it to the optical sensor for flat orientation.",
+    "sourceSHA": "33d861ba327d3f51f912cd8ebea82e829d4cdcf02a423243931a739c729ff541",
+    "targetSHA": "abc282ed23c95d3501703d118ea6e717312990051b09979520446c3be4720a90",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "7d756e190539cae7ea0525cbd6a5dffb9a39939f4ff2473b23af8ebddacc2674"
+    }
+  },
+  {
+    "id": "mit-lam-rainbow-p1-owner15-r9",
+    "ordinal": 3838,
+    "source": "c. After the wafer is oriented, it is transported to the entrance load lock and pumped to a suitable transfer pressure.",
+    "sourceSHA": "29c0b1163140eb33a85fa94b4698790af171acc67130dd19e80af8e4ee798988",
+    "targetSHA": "94654c7991ffeab771541acb86cd863b6085bf370c97c24b6b3dedbb483c6c4c",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "c9dcf1095a2b286deaa3b61977777c5cbf235f4dea113d9738cd4acc87d34b3c"
+    }
+  },
+  {
+    "id": "mit-lam-rainbow-p1-owner16-r9",
+    "ordinal": 3839,
+    "source": "d. When the proper transfer pressure is reached the wafer is then transported into the chamber for processing.",
+    "sourceSHA": "fea527ed1ab15e855715f7c7e8d377f1e043dd89d729b49e3dbdf5fd8e08b43d",
+    "targetSHA": "11898bfc99812f8cd6966967c698679371982cae24a770105e78cc37287ba899",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "3915e2016ec51c448f51cb46646db1fe1f07c887eaf4e21ace0da7354ab2de19"
+    }
+  },
+  {
+    "id": "mit-lam-rainbow-p1-owner17-r9",
+    "ordinal": 3840,
+    "source": "e. The processing gasses are turned on and stabilized, then the RF power turns and the process begins.",
+    "sourceSHA": "0c1b81b5117468edd8a6ca0617b3ea9df1cac5fe5dec6ad9a9d25051880a1e2b",
+    "targetSHA": "7a204d044c13eac778cd3fe52e25f6a68b8a499e0991952d40fe1ff7909246a5",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "7eec94cf1ab0b7fff680fd3e6baea4ecf1a0d47fad8191cbe4a256e5bcc6e35e"
+    }
+  },
+  {
+    "id": "mit-lam-rainbow-p1-owner19-r9",
+    "ordinal": 3841,
+    "source": "g. The wafer is transported out of the exit (plasma) load lock to a rinse station for a wet passivation, spin-dried, and then placed into the exit storage cassette.",
+    "sourceSHA": "b0eb0c574f69c09a187e734169680f612347655a5ab672d1fd7b007d52f2e247",
+    "targetSHA": "5cb51268a9136a5865f8e4949e039274abcb30d49d3395059e483b70b5c6fc01",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "82f02fe4ae6a7822dde87d8e59b6d6b2bff4846880b6ee5bfd9e9b7949289769"
+    }
+  },
+  {
+    "id": "mit-lam-rainbow-p1-owner24-r9",
+    "ordinal": 3842,
+    "source": "1. Select the desired recipe either from the hard dive or A drive.",
+    "sourceSHA": "6f856f508c60e57fbffd48216105fa5608044dfd4e877490e54ce8e919182bba",
+    "targetSHA": "114e7e34cce937a5bb04d39525a190283a7aa4fa9e8e1fb67985c2afdbfe577f",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "6735eee36495def69137bd7513af31a7f1355ad3d2d22a044de03a0e1f35db25"
+    }
+  },
+  {
+    "id": "mit-lam-rainbow-p1-owner27-r9",
+    "ordinal": 3843,
+    "source": "3. For 6-inch wafer processing: simply place the wafers in the cassette, no pre load wafer orientation is required.",
+    "sourceSHA": "1dea92badd4b51b6591c5de62a6531c0cb07c218ecc7d554b55c8420d0a77202",
+    "targetSHA": "86852a9cc5557a6f8dce4a8da6bd8b0be11f5adf8ae7038be53af06fb5e6e4d4",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "239dedc32c9732c73e662aa60fcac94ea00d3173f55a4dc22668c27d052dc306"
+    }
+  },
+  {
+    "id": "mit-lam-rainbow-p1-owner28-r9",
+    "ordinal": 3844,
+    "source": "4. Place the cassette onto the entrance elevator. The wafers do not have to be oriented prior to loading, the system will orient them automatically.",
+    "sourceSHA": "6831673fadd6ebe58f5a020df5771c6cd5932c1fd7164e4a7636784ed2e9a3b2",
+    "targetSHA": "fe1cde20c6691621e8955fe1626f04253ee639be72d085a2339e0e6f2fa867c9",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "9c441600400edb6180e7075e156b4ab993531397e716e14574d764a1baf817cc"
+    }
+  },
+  {
+    "id": "mit-lam-rainbow-p1-owner29-r9",
+    "ordinal": 3845,
+    "source": "Go to the STATUS page to monitor your process:",
+    "sourceSHA": "c5c222b1086ea41bcb7297a9be0d08b3f8edb6ff9c1af695a11785b7ef40ec36",
+    "targetSHA": "efb2952b3517e458d10cbdaa3a8796e22846cceff96c348f492f5c396ff540ed",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "0f397ab22f7dac28e3d3da398ae8ae49b71b3127603dc71e3137aef23ea39cc8"
+    }
+  },
+  {
+    "id": "foamtec-33-p1-owner8-r9",
+    "ordinal": 3846,
+    "source": "LAM 9600 METAL ETCH, OR EQUIVALENT",
+    "sourceSHA": "85842dbf07e455db77ef9afad3fb8bdd08bbcd04293ce78db068085cc940a0b9",
+    "targetSHA": "47dec4a33525ec4223bf4125078b18656bca21bdc0f128e3309cbb3124dd5903",
+    "scope": {
+      "kind": "verified-source-origin",
+      "profile": "fab",
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "page": 1,
+      "role": "body",
+      "evidenceSHA": "ac40d3fb9a329b7833b5a2304a2af27879ba49fbbff44ba1ca657b1638008629"
+    }
   }
 ]
