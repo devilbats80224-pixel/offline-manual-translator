@@ -57,7 +57,7 @@ import {readOrdinaryFastPagePlacementObservation} from './ordinary-rendered-page
 import {localBodyFailureProbe,recordCommittedLocalBodyFailures} from './local-body-failure-observation.mjs';
 import {prepareContextBatchPage,contextBatchDraft,prepareReviewedConflictAssociation,beginReviewedConflictAssociationCommit} from './reviewed-pair-app-bridge.mjs';
 import {readReviewedPublicContextualSeedPage,beginReviewedPublicSeedCommit} from './reviewed-public-contextual-seed.mjs';
-import {readAcceptedPageAssociation,prepareAcceptedNativeBodyPage,readAcceptedNativeBodyOccurrence,exactCurrentApprovedNativeBodyAuthority} from './reviewed-accepted-page-associations.mjs';
+import {readAcceptedPageAssociation,prepareAcceptedNativeBodyPage,readAcceptedNativeBodyOccurrence,prepareApprovedNativeRosterBodyReadings,readApprovedNativeRosterBodyReading,exactCurrentApprovedNativeBodyAuthority} from './reviewed-accepted-page-associations.mjs';
 import {beginReviewedPairCommit} from './reviewed-pair-index.mjs';
 import {bundledReviewedPairIndex,matchesBundledApprovedCompleteNativeProse} from './reviewed-pair-bundled.mjs';
 import {captureOrdinaryVisualQueueGeneration,captureDocumentRenderGeneration,publishLazyPreparedDraftRows,currentDocumentExport,capturePageRenderGeneration,captureReviewedFigureInput,captureDerivedFigure,retainReviewedFigure,bindCommittedRenderFrame,bindCommittedRenderFramePair,committedRenderFrameGeneration,committedRenderFrameCurrent,committedRenderFramePairCurrent,committedRenderFramePairBound,combineMountedPageRenderGenerations,effectiveFigureInput,stagedFigurePreviewCurrent,retainStagedFigurePreview,clearStagedFigurePreviews,requireCurrentRenderGeneration,StaleRenderGenerationError} from './current-render-generation.mjs';
@@ -6974,6 +6974,11 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         const acceptedBodyReadings=!syntheticPublic&&alternatePageContext?prepareAcceptedNativeBodyPage({doc:coverageDoc,section:s,terms,context:renderContext,
          current:batchCurrent,blocked:(u,accepted)=>batchOverridden(u)||builtIn.has(u)||reviewedMemory.actions.has(u)||((reading=>reading&&!reading.currentNativeApprovedSource)(publicTechnicalPhraseReading(publicTechnical,u)))||privateRows?.get(u)!=null||
            (!exactCurrentApprovedNativeBodyAuthority(accepted,{edition:coverageDoc.fileDigest,page:s.p,source:u.text})&&(batchReadings.has(u)||publicSeedReadings.has(u)||bundledBackfillReadings.has(u)||(()=>{const canonical=readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext);return canonical!==null&&canonical!==accepted?.translation;})()))}):new Map();
+        // Existing exact native roster reading may survive a held glyph-item
+        // producer. Keep physical source/placement admission independent.
+        const exactRosterReadings=!syntheticPublic&&alternatePageContext?prepareApprovedNativeRosterBodyReadings({doc:coverageDoc,section:s,bytes:j.file.size,terms,context:renderContext,current:batchCurrent,
+         blocked:(u)=>batchOverridden(u)||sourceConflictFor(u.text,catalog,terms)||reviewedMemory.actions.has(u)||privateRows?.get(u)!=null||Boolean(publicTechnicalPhraseReading(publicTechnical,u))}):new Map();
+        for(const [unit,reading] of exactRosterReadings)if(!acceptedBodyReadings.has(unit))acceptedBodyReadings.set(unit,reading);
         // A reviewed whole correction supersedes stale individual legacy
         // fragments before they reach a provider, without granting fragment
         // learning authority or overriding genuine user/current source roles.
@@ -7253,6 +7258,8 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
             return {u,a:{text:u.text,caution:false,review:false,sourceFilenameFooter:true,sourceFooterCurrent},remembered:null,builtinText:null,autoHit:null};
           }
           const groupOwner=splitClipOwners.get(u)?.group?splitClipOwners.get(u):null;
+          const rosterReading=exactRosterReadings.get(u);
+          if(rosterReading?.current()&&!groupOwner&&!conflict)return {u,a:{text:rosterReading.text,caution:preserveInstruction(u.text),review:false,verifiedProcedure:false,sourceOnlyCandidate:true},remembered:null,builtinText:null,autoHit:null,acceptedCurrentBodyReceipt:rosterReading,fallbackCurrent:rosterReading.current};
           const splitClipTechnical=publicTechnicalPhraseReading(publicTechnical,u);
           if(splitClipTechnical?.splitClipPrimary===true&&!splitClipOwners.has(u)){
            if(!splitClipCurrent()||conflict)throw Error('原始字形來源或用語已變更。');
@@ -7566,7 +7573,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
          // Exact known source-only rows still complete an independent
          // semantic comparison. They are not new learned associations.
          if(!focus&&!syntheticPublic&&ordinal>=0&&batchCurrent()&&selectionCurrent()){
-          const accepted=d?.acceptedCurrentBodyReceipt&&readAcceptedNativeBodyOccurrence(d.acceptedCurrentBodyReceipt,{doc:coverageDoc,section:s});
+          const accepted=d?.acceptedCurrentBodyReceipt&&(readAcceptedNativeBodyOccurrence(d.acceptedCurrentBodyReceipt,{doc:coverageDoc,section:s})??readApprovedNativeRosterBodyReading(d.acceptedCurrentBodyReceipt,{doc:coverageDoc,section:s}));
           if(accepted?.unit===u&&accepted.ordinal===ordinal&&accepted.source===u.text&&accepted.target===a?.text&&!a.untranslated&&accepted.current()){
            liveReader(j,{row:[index,ordinal,u,accepted.target,false]});
            noteImmediateSemanticComparison(j,{kind:'body',page:s.p,ordinal,source:accepted.source,target:accepted.target,state:'verified-current-relation',unresolved:false,ownerBound:true,journaled:false});
