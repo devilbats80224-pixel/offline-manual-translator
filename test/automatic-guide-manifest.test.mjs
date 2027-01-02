@@ -31,3 +31,21 @@ test('automatic guide receipt requires real backup roundtrip, old-off defaults, 
   const x=fixture();mutate(x);assert.throws(()=>check(x),/Current utility guide receipt/);
  }
 });
+
+test('new guide capture observes real automatic upload, not the retired historical screenshots controls',async()=>{
+ const current=await readFile(new URL('./actual-minimal-guide-capture.mjs',import.meta.url),'utf8'),synthetic=await readFile(new URL('./illustrated-sop-capture.mjs',import.meta.url),'utf8');
+ for(const code of [current,synthetic]){
+  assert.match(code,/assertCurrentFixedUploadWorkflow\(page,'ordinary'\)/u);
+  assert.doesNotMatch(code,/locator\('#(?:page-step|auto-start|public-auto|saved-results-enabled)'\)\.(?:evaluate|check|click)|setTestWorkflowState\(/u);
+ }
+ assert.match(synthetic,/locator\('#file'\)\.setInputFiles[\s\S]*?locator\('#count'\)/u);
+ assert.match(synthetic,/storage-category\]\[value=history\]/u);
+ assert.match(synthetic,/translator-illustrated-synthetic-current-workflow-v2/u);
+});
+
+test('current local observed-draft package acceptance reads immutable defaults before genuine upload',async()=>{
+ const code=await readFile(new URL('./local-observed-draft-package-browser.mjs',import.meta.url),'utf8');
+ assert.match(code,/await assertCurrentFixedUploadWorkflow\(page,'ordinary'\);[\s\S]*?locator\('#file'\)\.setInputFiles/u);
+ assert.doesNotMatch(code,/document\.getElementById\(id\)\?\.checked===true/u);
+ assert.match(code,/actualFreshBody:/u);assert.match(code,/browserRestartRetains:/u);
+});

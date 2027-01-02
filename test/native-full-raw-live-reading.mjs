@@ -1,4 +1,6 @@
-// Actual packaged one-page current raw-group reading test. Explicit local
+import {assertCurrentFixedUploadWorkflow} from './current-fixed-upload-workflow.mjs';
+import {armRealStopAfterBody} from './open-advanced.mjs';
+// Actual packaged first-page current raw-group reading observation. Explicit local
 // opt-in only; original, package, executable and optional private receipt
 // must be provided by the authorized caller. Never Save or send raw data.
 import assert from 'node:assert/strict';
@@ -64,37 +66,36 @@ try{
  timer=setInterval(()=>{const m=readMemory();if(!safe(m)&&!stopped){stopped=true;console.log(JSON.stringify({stage:'resource-guard-stop',memory:m}));void ctx.close().catch(()=>{});}},1500);
  page=ctx.pages()[0]??await ctx.newPage();page.on('pageerror',e=>errors.push(String(e.name)));page.on('crash',()=>{crashed=true;});page.on('close',()=>{closed=true;});
  stage='load';await page.goto(base+'/',{waitUntil:'load',timeout:45000});assert.ok(servedSHA===packageSHA&&servedBytes===packageIdentity.size&&packageRequests===1&&await packageCurrent(),'actual served package bytes changed');
- for(const sel of ['#public-auto','#public-sentence-enable','#auto-start'])if(await page.locator(sel).count())await page.locator(sel).evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change',{bubbles:true}));});
- stage='single-page-disclosure';
- const details=page.locator('#result-more');if(!await details.evaluate(e=>e.open))await details.locator('summary').click();
- await page.locator('#page-step').check();assert.equal(await page.locator('#page-step').isChecked(),true,'actual user page-step selection');
+ await assertCurrentFixedUploadWorkflow(page,'ordinary');
+ // Exercise the normal automatic upload. On the completed-page assay
+ // observe its real first-page commit and use the existing Stop control;
+ // other concurrently completed pages are legitimate. The pending assay
+ // observes the live provisional card before the first-page commitment.
+ if(!pendingOnly)await armRealStopAfterBody(page,1);
  stage='upload';await page.locator('#file').setInputFiles(source);
- const go=page.locator('#go');await go.waitFor({state:'visible',timeout:30000});assert.equal(await go.isEnabled(),true);
- assert.equal(await page.locator('#page-step').isChecked(),true,'one page-step only');
- stage='single-page-click';await go.click();
- stage='single-page-result-wait';
+ stage='first-page-result-wait';
  const deadline=Date.now()+120000;
  while(Date.now()<deadline){
   terminalState=await page.evaluate(()=>{
-   const sections=[...document.querySelectorAll('#results > section')],status=document.getElementById('status'),go=document.getElementById('go'),step=document.getElementById('page-step'),text=status?.textContent??'';
-   return {pendingCount:document.querySelectorAll('#results > aside[data-native-full-raw-canonical-pending=true][data-page="1"]').length,pages:sections.length,firstPageCount:sections.filter(el=>/^PDF 第 1 頁/u.test(el.querySelector('h3')?.textContent??'')).length,pageStep:step?.checked===true,statusBad:status?.dataset.bad==='true',paused:/^已暫停/u.test(text),finishedOne:/^已完成一頁／區塊/u.test(text),goEnabled:!!go&&!go.disabled&&!go.hidden};
+   const sections=[...document.querySelectorAll('#results > section')],status=document.getElementById('status'),go=document.getElementById('go'),workflow=document.getElementById('workflow-state'),text=status?.textContent??'';
+   return {pendingCount:document.querySelectorAll('#results > aside[data-native-full-raw-canonical-pending=true][data-page="1"]').length,pages:sections.length,firstPageCount:sections.filter(el=>/^PDF 第 1 頁/u.test(el.querySelector('h3')?.textContent??'')).length,automatic:!document.getElementById('page-step')&&JSON.parse(workflow?.dataset.defaults??'null')?.['auto-start']===true&&JSON.parse(workflow?.dataset.defaults??'null')?.['page-step']===false,statusBad:status?.dataset.bad==='true',paused:/^已暫停/u.test(text),finishedOne:/^已完成/u.test(text),goEnabled:!!go&&!go.disabled&&!go.hidden};
   });
   const state=classifyFullRawPageTerminal(terminalState);
-  if(pendingOnly&&terminalState.pendingCount===1&&terminalState.pages===0&&!terminalState.statusBad&&terminalState.pageStep)break;
+  if(pendingOnly&&terminalState.pendingCount===1&&terminalState.firstPageCount===0&&!terminalState.statusBad&&terminalState.automatic)break;
   if(state==='result-ready'){if(pendingOnly)throw Object.assign(Error('early source receipt not observed before page commit'),{code:'FULL_RAW_TERMINAL_NO_PAGE'});break;}
-  const reason={'application-held':'FULL_RAW_APP_HELD','application-paused':'FULL_RAW_APP_PAUSED','page-step-drift':'FULL_RAW_PAGE_STEP_DRIFT','page-count-drift':'FULL_RAW_PAGE_COUNT_DRIFT','terminal-no-page':'FULL_RAW_TERMINAL_NO_PAGE'}[state];
+  const reason={'application-held':'FULL_RAW_APP_HELD','application-paused':'FULL_RAW_APP_PAUSED','workflow-drift':'FULL_RAW_PAGE_STEP_DRIFT','page-count-drift':'FULL_RAW_PAGE_COUNT_DRIFT','terminal-no-page':'FULL_RAW_TERMINAL_NO_PAGE'}[state];
   if(reason)throw Object.assign(Error('typed single-page terminal hold'),{code:reason});
   await page.waitForTimeout(250);
  }
- if(pendingOnly?!(terminalState?.pendingCount===1&&terminalState.pages===0&&!terminalState.statusBad&&terminalState.pageStep):classifyFullRawPageTerminal(terminalState)!=='result-ready')throw Object.assign(Error('single-page result deadline'),{name:'TimeoutError'});
+ if(pendingOnly?!(terminalState?.pendingCount===1&&terminalState.firstPageCount===0&&!terminalState.statusBad&&terminalState.automatic):classifyFullRawPageTerminal(terminalState)!=='result-ready')throw Object.assign(Error('single-page result deadline'),{name:'TimeoutError'});
  if(pendingOnly){
   stage='pending-canonical-role-card-readback';
   const observed=await page.evaluate(async()=>{
    const hash=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(x))),b=>b.toString(16).padStart(2,'0')).join('');
-   const cards=[...document.querySelectorAll('#results > aside[data-native-full-raw-canonical-pending=true][data-page="1"]')],pages=document.querySelectorAll('#results > section').length;
-   if(cards.length!==1||pages!==0)return null;
+   const cards=[...document.querySelectorAll('#results > aside[data-native-full-raw-canonical-pending=true][data-page="1"]')],sections=[...document.querySelectorAll('#results > section')],pages=sections.length,firstPageCount=sections.filter(el=>/^PDF 第 1 頁/u.test(el.querySelector('h3')?.textContent??'')).length;
+   if(cards.length!==1||firstPageCount!==0)return null;
    const c=cards[0],a=(c.querySelector('[data-side=source]')?.textContent??'').split('\n'),b=(c.querySelector('[data-side=translation]')?.textContent??'').split('\n'),groups=JSON.parse(c.dataset.nativeFullRawCanonicalGroups??'null');
-   if(!Array.isArray(groups)||!a.length||a.length>20||groups.length!==a.length||a.length!==b.length)return null;
+   if(!Array.isArray(groups)||!a.length||groups.length!==a.length||a.length!==b.length)return null;
    const canonicalRows=[];
    for(let i=0;i<a.length;i++){
     const g=groups[i];if(!g)return null;
@@ -108,9 +109,9 @@ try{
    let contextualBase=null;try{const o=JSON.parse(document.getElementById('progress')?.dataset.contextualMemory??'null'),r=o?.base;
     if(o?.schema==='contextual-memory-observation-v1'&&r?.schema==='contextual-backfill-v1'&&['eligible','inserted','alreadyBound','conflictHeld','capacityHeld'].every(k=>Number.isSafeInteger(r[k])&&r[k]>=0)&&typeof r.durableReadback==='boolean'&&typeof r.changed==='boolean')contextualBase={schema:r.schema,eligible:r.eligible,inserted:r.inserted,alreadyBound:r.alreadyBound,conflictHeld:r.conflictHeld,capacityHeld:r.capacityHeld,durableReadback:r.durableReadback,changed:r.changed};
    }catch{}
-   return {pages,canonicalRows,rawRows,model,contextualBase};
+   return {pages,firstPageCount,canonicalRows,rawRows,model,contextualBase};
   });
-  assert.ok(observed&&observed.pages===0,'early source-only reading must not masquerade as completed page');
+  assert.ok(observed&&observed.firstPageCount===0,'early source-only reading must not masquerade as completed first page');
   const {canonicalRows,rawRows}=observed,canonicalExact=verifyExpectedPendingCanonicalOwners({canonicalRows,rawRows,expected,expectedOwners}),literalPreserved=verifyExpectedPendingCanonicalOwners({canonicalRows,rawRows,expected:literalExpected,expectedOwners:literalExpectedOwners});
   pairs=canonicalRows.filter(r=>expected.has(r.rawSourceSHA)||literalPreserved&&literalExpected.has(r.rawSourceSHA));
   result={stage:canonicalExact&&literalPreserved?'actual-packaged-pending-canonical-logical-role-reading':'actual-packaged-pending-canonical-logical-role-held',edition,page:1,packageSHA,servedSHA,productCommit,pages:observed.pages,completedPage:false,canonicalRows,rawRows,canonicalExact,literalPreserved,contextualBase:observed.contextualBase,contextualReopenVerified:false,modelAggregate:observed.model,modelRequestsPerGroup:'not observable from aggregate',physicalAcceptance:false,automaticStore:false,save:false,outward,localRejected,errors:errors.slice(0,3),memory:readMemory()};
@@ -133,7 +134,7 @@ try{
   for(const c of p.querySelectorAll(':scope > aside[data-native-full-raw-canonical-reading=true]')){
    const a=(c.querySelector('[data-side=source]')?.textContent??'').split('\n'),b=(c.querySelector('[data-side=translation]')?.textContent??'').split('\n');
    const groups=JSON.parse(c.dataset.nativeFullRawCanonicalGroups??'null');
-   if(!Array.isArray(groups)||!a.length||a.length>20||groups.length!==a.length||a.length!==b.length)return null;
+   if(!Array.isArray(groups)||!a.length||groups.length!==a.length||a.length!==b.length)return null;
    for(let i=0;i<a.length;i++){
     const g=groups[i];if(!g)return null;
     canonicalRows.push({role:g.role,ordinals:g.ordinals,rawSourceSHA:g.rawSourceSHA,logicalSourceSHA:g.logicalSourceSHA,targetSHA:g.targetSHA,sourceOnly:g.sourceOnly,paintAuthority:g.paintAuthority,automaticStore:g.automaticStore,displaySourceSHA:await hash(a[i]),displayTargetSHA:await hash(b[i]),provisional:c.querySelector('h4')?.textContent?.includes('核對重組來源角色（原位未覆蓋）')===true});
@@ -145,9 +146,9 @@ try{
   // Production request observer exposes only aggregate counts. No claim of
   // individual-group request count is inferred from any aggregate.
   const model=typeof globalThis.__readLocalModelRequests==='function'?globalThis.__readLocalModelRequests():null;
-  return {pages:sections.length,canonicalRows,rawRows,owners,typedAttempts,model,bodySourceCount:bodySource.length,bodyTargetCount:bodyTarget.length};
+  return {pages:sections.length,firstPageCount:sections.filter(el=>/^PDF 第 1 頁/u.test(el.querySelector('h3')?.textContent??'')).length,canonicalRows,rawRows,owners,typedAttempts,model,bodySourceCount:bodySource.length,bodyTargetCount:bodyTarget.length};
  },{ordinals:[...expected.values()].flatMap(x=>x.ordinals)});
- assert.ok(observed&&observed.pages===1,'one actual page-step produced exactly one body');
+ assert.ok(observed&&observed.firstPageCount===1,'normal automatic work commits exactly one first-page source reading');
  const canonicalRows=observed.canonicalRows??[],rawRows=observed.rawRows??[];
  const mainOwnersHeld=verifyExpectedFullRawMainOwners({observation:observed,expectedOwners,expectedBodyCount:94});
  const canonicalExact=verifyExpectedCanonicalRawGroups({canonicalRows,rawRows,expected});

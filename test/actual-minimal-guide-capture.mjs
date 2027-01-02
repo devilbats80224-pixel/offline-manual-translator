@@ -1,3 +1,4 @@
+import {assertCurrentFixedUploadWorkflow} from './current-fixed-upload-workflow.mjs';
 import assert from 'node:assert/strict';
 import {createReadStream} from 'node:fs';
 import {mkdir,readdir,readFile,writeFile,stat} from 'node:fs/promises';
@@ -10,7 +11,7 @@ import {chromium,webkit,expect} from '@playwright/test';
 import {PDFDocument} from 'pdf-lib';
 import {publisherSourcePdf} from './publisher-source.mjs';
 import {rememberCorrection,serializeCorrections} from '../src/translation-memory.mjs';
-import {openAdvanced,openUtility,setTestWorkflowState,assertTestWorkflowState} from './open-advanced.mjs';
+import {openAdvanced,openUtility,assertTestWorkflowState} from './open-advanced.mjs';
 
 const layout='維修手冊_離線翻譯.html',html='dist/'+layout,out=process.env.SOP_CAPTURE_DIR;
 assert.ok(out,'require fresh hosted capture directory');
@@ -75,7 +76,7 @@ try{
    await shot('entry',['#drop','#utility-close','#relation-open','#settings-open']);
 
    await openUtility(page,'settings');await expect(page.locator('#utility-close')).toHaveAttribute('aria-pressed','false');
-   for(const id of ['auto-start','memory-enabled','history-enabled','repeat-enabled','public-auto','public-sentence-enable','saved-results-enabled']){await expect(page.locator('#'+id)).toBeChecked();await expect(page.locator('#'+id)).toBeHidden();}
+   await assertCurrentFixedUploadWorkflow(page,'ordinary');
    assert.equal(await page.locator('#profile').count(),0);assert.equal(await page.locator('#workflow-state').getAttribute('data-scope'),'auto');
    await assertTestWorkflowState(page,'page-step',false);
    await assertTestWorkflowState(page,'learning-collect',false);

@@ -1,3 +1,4 @@
+import {assertCurrentFixedUploadWorkflow} from './current-fixed-upload-workflow.mjs';
 import assert from 'node:assert/strict';
 import {readFile,mkdtemp,rm} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
@@ -83,7 +84,7 @@ async function visibleDraft(page){
 try{
  for(const [i,e] of examples.entries()){
   stage=phases[i]+'-boot';const page=await boot(),before=await storage(page,e.sha);
-  const defaults=await page.evaluate(()=>['auto-start','memory-enabled','public-auto','public-sentence-enable','history-enabled'].every(id=>document.getElementById(id)?.checked===true));assert.equal(defaults,true,'normal default flow');
+  await assertCurrentFixedUploadWorkflow(page,'ordinary');
   stage=phases[i]+'-upload';const start=performance.now();await page.locator('#file').setInputFiles({name:'new-public-learning-reference.pdf',mimeType:'application/pdf',buffer:e.bytes});
   await page.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'||document.querySelector('#status')?.dataset.bad==='true',null,{timeout:90000});
   const readyMs=Math.round(performance.now()-start);

@@ -19,16 +19,27 @@ test('actual packaged harness failure classes separate renderer crash, context l
  assert.equal(classifyFullRawLiveFailure(Error('unknown'),{closed:true}),'target-closed');
 });
 
-test('single-page terminal observer immediately holds actual application errors and never waits for the full document',()=>{
- const waiting={pages:0,firstPageCount:0,pageStep:true,statusBad:false,paused:false,finishedOne:false,goEnabled:false};
+test('first-page automatic terminal observer immediately holds actual application errors and never waits for the full document',()=>{
+ const waiting={pages:0,firstPageCount:0,automatic:true,statusBad:false,paused:false,finishedOne:false,goEnabled:false};
  assert.equal(classifyFullRawPageTerminal(waiting),'waiting');
  assert.equal(classifyFullRawPageTerminal({...waiting,statusBad:true}),'application-held');
  assert.equal(classifyFullRawPageTerminal({...waiting,paused:true}),'application-paused');
- assert.equal(classifyFullRawPageTerminal({...waiting,pageStep:false}),'page-step-drift');
- assert.equal(classifyFullRawPageTerminal({...waiting,pages:2,firstPageCount:1}),'page-count-drift');
- assert.equal(classifyFullRawPageTerminal({...waiting,pages:1,firstPageCount:0}),'page-count-drift');
+ assert.equal(classifyFullRawPageTerminal({...waiting,automatic:false}),'workflow-drift');
+ assert.equal(classifyFullRawPageTerminal({...waiting,pages:2,firstPageCount:1}),'result-ready');
+ assert.equal(classifyFullRawPageTerminal({...waiting,pages:1,firstPageCount:0}),'waiting');
  assert.equal(classifyFullRawPageTerminal({...waiting,finishedOne:true,goEnabled:true}),'terminal-no-page');
  assert.equal(classifyFullRawPageTerminal({...waiting,pages:1,firstPageCount:1}),'result-ready');
+ assert.equal(classifyFullRawPageTerminal({...waiting,pages:3,firstPageCount:1,paused:true}),'result-ready');
+ assert.equal(classifyFullRawPageTerminal({...waiting,pages:3,firstPageCount:2}),'page-count-drift');
  assert.equal(classifyFullRawPageTerminal({...waiting,pages:1,firstPageCount:1,statusBad:true}),'application-held');
  assert.equal(classifyFullRawLiveFailure({code:'FULL_RAW_APP_HELD',message:'fixture-private'}),'application-held');
+});
+
+test('local actual first-page assay observes normal automatic upload and real Stop, never manipulates retired page-step',async()=>{
+ const {readFile}=await import('node:fs/promises'),s=await readFile(new URL('./native-full-raw-live-reading.mjs',import.meta.url),'utf8');
+ assert.match(s,/assertCurrentFixedUploadWorkflow\(page,'ordinary'\)/u);
+ assert.match(s,/if\(!pendingOnly\)await armRealStopAfterBody\(page,1\);[\s\S]*?locator\('#file'\)\.setInputFiles\(source\)/u);
+ assert.doesNotMatch(s,/locator\('#page-step'\)\.(?:check|isChecked|evaluate)|terminalState\.pageStep/u);
+ assert.match(s,/terminalState\.firstPageCount===0/u);assert.match(s,/observed\.firstPageCount===1/u);
+ assert.match(s,/verifyExpectedFullRawMainOwners\(/u);assert.match(s,/verifyExpectedPendingCanonicalOwners\(/u);
 });
