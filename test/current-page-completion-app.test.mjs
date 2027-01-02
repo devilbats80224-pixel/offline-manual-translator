@@ -77,7 +77,7 @@ test('first current preview avoids optional source carriers until the actual bas
  const isCurrentOrdinarySinglePageCover=new Function(predicate+'return isCurrentOrdinarySinglePageCover;')();
  const run=({background=true,explicitSelection=false,imagesReady=false,bodyOnly=false,retain=false,deferred=false,priorBody=false,ordinary=false,protectedNative=false}={})=>{
    let calls=[];const j={doc:{requiresCurrentNativePreview:()=>protectedNative}},stage={dataset:{...(deferred?{nativeProofDeferred:'true'}:{}),...(priorBody?{nativeBodyOnly:'true'}:{})}};
-   const bind={isCurrentOrdinarySinglePageCover,currentSettledFullPreviewInputs,currentSettledMountedFallback,fullSopOffline:false,adaptiveSurface:'normal',background,explicitSelection,imagesReady,bodyOnly,retain,stage,j,p:1,__LITE__:false,hasReviewedRaster:false,nativeSelectionEpoch:0,
+   const bind={isCurrentOrdinarySinglePageCover,currentSettledFullPreviewInputs,currentSettledMountedFallback,fullSopOffline:false,adaptiveSurface:'normal',background,explicitSelection,imagesReady,bodyOnly,retain,stage,j,p:1,__LITE__:false,hasReviewedRaster:false,nativeSelectionEpoch:0,pendingInitialNativePreview:null,ticket:1,
     uiPhase:()=>{},imageCurrent:()=>false,uiCurrent:()=>true,coverageRevision:()=>0,$:()=>({}),captureCurrentBodyOnlyPreview:()=>null,
     prepareOrdinaryAdaptivePreviewCover:()=>{calls.push('adaptive');return ordinary?{page:1,rows:[{ordinaryDraftOwner:{}}],current:()=>true}:{rows:[]};},
     prepareReviewedDamagedExportCover:()=>{calls.push('damaged');return {};},

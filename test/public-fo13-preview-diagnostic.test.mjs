@@ -333,6 +333,6 @@ test('protected native preparation requests exact source owner pages without sel
  assert.match(app,/const frame=await getPdfDirectPreview\(j,page,[\s\S]*?nativeScopedPreview:true,nativeOrdinaryVisualDraftOverlay:!fullSopOffline,background:true/u);
  assert.match(app,/const settledFull=protectedPrepared\?\?/u);
  assert.match(app,/const ordinaryReadyCover=!protectedPrepared&&/u);
- assert.match(app,/return strictNativePreparationReady\(job\)&&job\?\.doc\?\.sameFormatExportAvailable/u);
+ assert.match(app,/return \(partial\|\|strictNativePreparationReady\(job\)\)&&job\?\.doc\?\.sameFormatExportAvailable/u);
  assert.match(preview,/const protectedPreparationPages=job\.doc\.nativePreviewPreparationPages\?\.\(\)\?\?\[\];/u);
 });

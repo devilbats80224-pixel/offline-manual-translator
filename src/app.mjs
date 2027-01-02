@@ -2394,10 +2394,11 @@ async function restoreClosedCaptionPlan(j,doc,section,receipt,context,terms,curr
 function mainBodyProjection(j,body,{includeRaw=true}={}){
  const doc=j?.doc,records=nativeParagraphReadings.get(body),splitRecords=nativeSplitClipReadings.get(body),page=doc?.sections?.find(s=>s.label===body.label)?.p;
  const rawCandidate=includeRaw&&Number.isSafeInteger(page)&&doc.publicReconstructedBodyReadingAt?.(page)?.hasRawNativeOwnerGroups===true;
- if(!doc||!records&&!splitRecords?.length&&!rawCandidate)return null;
+ const wholeCandidate=Number.isSafeInteger(page)&&hasCurrentApprovedNativeWholeRecipe(doc,page);
+ if(!doc||!records&&!splitRecords?.length&&!rawCandidate&&!wholeCandidate)return null;
  const current=()=>!memoryPending&&j.doc===doc&&j.sections.includes(body)&&j.sections.filter(x=>x.label===body.label).length===1&&nativeParagraphReadings.get(body)===records;
- let splitProjection=null,reconstructed=null;
- if(current()&&(splitRecords?.length||rawCandidate))try{
+ let splitProjection=null,reconstructed=null,approvedWhole=null;
+ if(current()&&(splitRecords?.length||rawCandidate||wholeCandidate))try{
   const lexical=captureNativeMainLexicalCurrent(j),terms=lexical.terms,revision=coverageRevision(j),profile=j.profile,scope=j.automaticScope,scopeKey=memoryScopeFor(j),exactScope=fileCorrectionScope(scopeFor(j),doc.fileDigest);
   const active=activePrivateEntriesFor(j),activeRefs=active.slice(),activeStamp=JSON.stringify(active),correctionRefs=corrections,correctionStamp=JSON.stringify(corrections),session=j.sessionContextualEntries,sessionStamp=JSON.stringify(session??null);
   let valid=true;const splitCurrent=()=>{if(!valid)return false;try{
@@ -2409,8 +2410,9 @@ function mainBodyProjection(j,body,{includeRaw=true}={}){
   const blocked=(u,source)=>reviewedMemoryOverride(j,u)||!!sourceConflictFor(source,j.docConsumables,terms)||reviewedMemoryOverridePresent(corrections,scopeKey,exactScope,source)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),scopeKey,exactScope,source)||findScopedCorrection(corrections,scopeKey,source)!==null||findScopedCorrection(corrections,exactScope,source)!==null;
   if(splitRecords?.length)splitProjection=prepareNativeReviewedSplitBodyProjection({doc,body,records:splitRecords,terms,current:splitCurrent,blocked});
   if(rawCandidate)reconstructed={terms,profile,current:splitCurrent,blocked,excludedOrdinals:Object.freeze((splitRecords??[]).map(r=>r.ordinal))};
+  if(wholeCandidate)approvedWhole={terms,profile,current:splitCurrent,blocked};
  }catch{/* No source-only projection when current source policy is unavailable. */}
- return prepareNativeMainBodyProjection({doc,body,records:records??[],current,splitProjection,reconstructed});
+ return prepareNativeMainBodyProjection({doc,body,records:records??[],current,splitProjection,reconstructed,approvedWhole});
 }
 // Same intrinsic exact lexical fence as the existing adaptive Preview.
 // A known unchanged input need not parse/resolve the full glossary again

@@ -1,3 +1,7 @@
+import {parseGlossary} from '../src/core.mjs';
+import {defaultTerms} from '../src/glossary.mjs';
+import {readCleanDerivedPublisherConjunctionBody} from './clean-derived-current-source-proof.mjs';
+import {prepareNativeMainBodyProjection} from '../src/native-main-body-projection.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';import {createHash} from 'node:crypto';import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {fileURLToPath} from 'node:url';
@@ -27,6 +31,10 @@ try{await direct.withDocument(async(pdf,lease)=>{
  const effective=archive.effective;assert.deepEqual(ordinals.map(i=>effective.result[i]),[g.target,'','','']);assert.deepEqual(ordinals.map(i=>effective.unresolved[i]),[false,false,false,false]);assert.ok(completedVisualFrameReadingStamp(effective));assert.equal(completedVisualFrameReadingStamp(structuredClone(effective)),null,'blank continuation without exact group custody is not complete');
  assert.equal(captureOrdinaryArchiveBody({...args,blocked:u=>u===section.units[4]}),null);
  const corrupt=structuredClone(archive.projection);corrupt[0].members[1].resultSHA='0'.repeat(64);assert.equal(projectOrdinaryArchiveBody(body,corrupt),null);
+ const oldLiteral={...body,result:body.result.slice()};oldLiteral.result[29]=oldLiteral.lines[29];
+ const corrected=readCleanDerivedPublisherConjunctionBody({doc,section,body:oldLiteral});
+ assert.equal(corrected.result[29],'HT1700 及 HT1701');assert.equal(H(corrected.result[29].replace(/\s/gu,'')),'0dbf0ed934fd32b6c4785e36a779482367a5717c86d9558672f44f60247fd68b');
+ assert.equal(oldLiteral.result[29],oldLiteral.lines[29]);assert.equal(readCleanDerivedPublisherConjunctionBody({doc:{...doc,nativeSourceItemAt:null},section,body:oldLiteral}),oldLiteral);
  const raw=structuredClone(body);assert.equal(raw.unresolved[4],true);assert.notEqual(raw.result[4],g.target);
  const image={label:'PDF 第 1 頁 · 圖片辨識待校（0 段）',lines:[],result:[],imageReview:{images:0,labels:0,uncertain:0,untranslated:0}};
  let state={docs:new Map(),meta:new Map()},now=0;const history=makeDocumentHistory(async(mode,run)=>{const draft=structuredClone(state),out=await run({get:(s,k)=>structuredClone(draft[s].get(k)),all:s=>structuredClone([...draft[s].values()]),put(s,k,v){draft[s].set(k,structuredClone(v));},clear(s){draft[s].clear();}});if(mode==='readwrite')state=draft;return out;},{now:()=>++now});
@@ -47,5 +55,18 @@ try{await direct.withDocument(async(pdf,lease)=>{
  assert.equal((await history.save(saved,{generation})).saved,true);assert.equal((await history.get(identity)).record.visualPages.length,1);
  blockedUnit=section.units[4];assert.equal(reused.current(),false);assert.equal(archive.current(),false);blockedUnit=null;assert.equal(reused.current(),false);
  assert.equal(await createVisualPageHistory({...config,readBodyForPage:()=>archiveToken}).read(1),null);
+ // The clean public receiver's actual current main BODY showed these
+ // four owned rows in English, despite the independent native whole source
+ // and approved target being available. Keep that raw physical state intact.
+ const logical={...body,lines:body.lines.slice(),result:body.result.slice(),unresolved:body.unresolved.slice()};
+ for(const i of ordinals){section.units[i].put(null);logical.result[i]=logical.lines[i];logical.unresolved[i]=true;}
+ const lexical=parseGlossary(defaultTerms('fab'));let denied=null;const logicalArgs={doc,body:logical,records:[],current:()=>true,approvedWhole:{terms:lexical,profile:'fab',current:()=>true,blocked:u=>u===denied}};
+ const view=prepareNativeMainBodyProjection(logicalArgs);assert.ok(view?.current(),'actual Fo11 exact current approved whole native source projects into logical BODY without painting');
+ assert.equal(H(view.result[3]),H(g.target));assert.deepEqual(ordinals.map(i=>view.result[i]),[g.target,'','','']);assert.deepEqual(ordinals.map(i=>logical.result[i]),ordinals.map(i=>logical.lines[i]));assert.ok(ordinals.every(i=>logical.unresolved[i]&&section.units[i].tr===null));
+ assert.equal(prepareNativeMainBodyProjection({...logicalArgs,doc:{...doc,nativeSourceItemAt:null}}),null,'foreign clone without original native source must not borrow native source');
+ denied=section.units[4];assert.equal(view.current(),false);assert.equal(prepareNativeMainBodyProjection(logicalArgs),null);denied=null;assert.equal(view.current(),false,'observed active override revokes exact logical projection');
+ const next=prepareNativeMainBodyProjection(logicalArgs);assert.ok(next?.current());logical.result[4]='獨立譯文';assert.equal(next.current(),false);assert.equal(prepareNativeMainBodyProjection(logicalArgs),null);logical.result[4]=logical.lines[4];
+ assert.equal(next.current(),false);
+ const last=prepareNativeMainBodyProjection(logicalArgs);assert.ok(last?.current());lexical.set('wafer','錯誤新詞');assert.equal(last.current(),false);
  console.log(JSON.stringify({edition,ordinals,sourceOnly:true,originalUnresolved:ordinals.map(i=>raw.unresolved[i]),archiveRestored:true,groupTargetSHA:H(g.target)}));
 });}finally{await direct.close();}

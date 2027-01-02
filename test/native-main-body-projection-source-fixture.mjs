@@ -1,3 +1,4 @@
+import {hasCurrentApprovedNativeWholeRecipe} from '../src/approved-native-group-source.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
@@ -42,7 +43,7 @@ export async function verifyNativeMainBodyProjectionSource({doc,section,reading,
  // original source group supplied by the mandatory native source fixture.
  const uiBody=structuredClone(body),job={doc,sections:[uiBody]},records=new WeakMap([[uiBody,Object.freeze([reading])]]);
  const app=appSource??await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('function mainBodyProjection('),end=app.indexOf('async function restoreMainBodyGroups(',start);assert.ok(start>=0&&end>start);
- const api=new Function('nativeParagraphReadings','nativeSplitClipReadings','memoryPending','prepareNativeMainBodyProjection','current',app.slice(start,end)+'return {refreshMainBodyProjection,clearMainBodyProjection};')(records,new WeakMap(),false,prepareNativeMainBodyProjection,job);
+ const api=new Function('nativeParagraphReadings','nativeSplitClipReadings','memoryPending','prepareNativeMainBodyProjection','hasCurrentApprovedNativeWholeRecipe','current',app.slice(start,end)+'return {refreshMainBodyProjection,clearMainBodyProjection};')(records,new WeakMap(),false,prepareNativeMainBodyProjection,hasCurrentApprovedNativeWholeRecipe,job);
  const pre={textContent:uiBody.result.join('\n'),dataset:{}},note={hidden:true},slot={j:job,body:uiBody,pre,note,projection:null};
  assert.ok(!pre.textContent.includes(reading.text));assert.ok(api.refreshMainBodyProjection(slot)?.current());
  assert.ok(pre.textContent.includes(reading.text));assert.equal(pre.textContent.split(reading.text).length,2);assert.deepEqual(JSON.parse(pre.dataset.nativeBodyResults),uiBody.result);assert.deepEqual(JSON.parse(pre.dataset.nativeBodyGroups),projection.groups);assert.equal(note.hidden,false);

@@ -1,3 +1,4 @@
+import {readCurrentApprovedNativeWholeGroups} from './approved-native-group-source.mjs';
 import {currentApprovedCommittedParagraphReading,compatibleReviewedParagraphTerms} from './source-semantic-group.mjs';
 import {printedLiteralPolicy,printedNumericInvariant} from './printed-literal-policy.mjs';
 import {reconstructedPrintedRoleScreen} from './reconstructed-printed-role.mjs';
@@ -213,7 +214,7 @@ export function readReconstructedFullRawDraftSection({doc,body,canonical=false}=
  }catch{return null;}
 }
 
-export function prepareNativeMainBodyProjection({doc,body,records,current,splitProjection=null,reconstructed=null}={}){
+export function prepareNativeMainBodyProjection({doc,body,records,current,splitProjection=null,reconstructed=null,approvedWhole=null}={}){
  try{
   if(typeof current!=='function'||current()!==true||!Array.isArray(records)||!Array.isArray(body?.lines)||!Array.isArray(body?.result)||body.lines.length!==body.result.length)return null;
   const pages=doc?.sections?.filter(s=>s.label===body.label);if(pages?.length!==1)return null;
@@ -253,21 +254,46 @@ export function prepareNativeMainBodyProjection({doc,body,records,current,splitP
     rawSelected.push({r,live});
    }
   }
-  if(!selected.length&&!split&&!rawSelected.length)return null;
+  // A current source-native whole approval does not require a historical
+  // rendered frame or an already-produced native paragraph record. Its
+  // current exclusive native owner proof licenses only the logical reading;
+  // individual original/unresolved rows remain unchanged for native Save.
+  const wholeSelected=[];
+  if(approvedWhole?.terms instanceof Map&&typeof approvedWhole.current==='function'&&typeof approvedWhole.blocked==='function'&&approvedWhole.current()===true){
+   const {terms,profile,blocked}=approvedWhole,stamp=()=>JSON.stringify([[...terms],[...terms.userKeys??[]],[...terms.conflicts??[]]]),initial=stamp();
+   for(const g of readCurrentApprovedNativeWholeGroups(doc,page)){
+    if(g.ordinals.some(i=>occupied.has(i)||!rawOwnerUnresolved(i)))continue;
+    const sources=[g.source,...g.ordinals.map(i=>lines[i])],intents=sources.map(source=>captureReviewedReconstructedTermIntent(terms,source));
+    if(intents.some(f=>!f)||sources.some(source=>!currentClosedRecipeTerms(g,terms,profile,source))||!printedNumericInvariant(g.source,g.expectedTarget).exact||!admitsDomainSentence(g.source,g.expectedTarget))continue;
+    let valid=true;const live=()=>{if(!valid)return false;try{
+     const exact=()=>bodyCurrent()&&stamp()===initial&&g.ordinals.every(rawOwnerUnresolved)&&g.ordinals.map(i=>lines[i]).join(' ')===g.source;
+     const invoke=f=>exact()&&f()===true&&exact();
+     return valid=invoke(current)&&invoke(approvedWhole.current)&&invoke(g.current)&&intents.every(f=>invoke(f))&&g.ordinals.every(i=>invoke(()=>blocked(units[i],lines[i])===false)&&invoke(()=>blocked(units[i],g.source)===false))&&exact();
+    }catch{return valid=false;}};
+    if(!live())continue;
+    g.ordinals.forEach(i=>occupied.add(i));wholeSelected.push({g,live});
+   }
+  }
+  if(!selected.length&&!split&&!rawSelected.length&&!wholeSelected.length)return null;
   const results=split?split.result.slice():raw.slice(),groups=[],rawReconstructedGroups=[];
   for(const {r} of rawSelected){
    results[r.ordinals[0]]=r.text;for(const i of r.ordinals.slice(1))results[i]='';
    rawReconstructedGroups.push(Object.freeze({kind:'reviewed-raw-reconstructed-body',members:Object.freeze(r.ordinals.map(i=>Object.freeze({page,ordinal:i+1}))),sourceSHA:sha(r.source),targetSHA:sha(r.text)}));
   }
+  for(const {g} of wholeSelected){
+   results[g.ordinals[0]]=g.expectedTarget;for(const i of g.ordinals.slice(1))results[i]='';
+   groups.push(Object.freeze({members:Object.freeze(g.ordinals.map(i=>Object.freeze({page,ordinal:i+1}))),sourceSHA:g.sourceSHA,targetSHA:sha(g.expectedTarget),approvedNativeWholeSource:true}));
+  }
   for(const {proof} of selected){
    results[proof.ordinals[0]]=proof.text;for(const i of proof.ordinals.slice(1))results[i]='';
    groups.push(Object.freeze({members:Object.freeze(proof.ordinals.map(i=>Object.freeze({page,ordinal:i+1}))),sourceSHA:sha(proof.source),targetSHA:sha(proof.text),...(proof.closedFragmentRole?{closedFragmentRole:proof.closedFragmentRole}:{}),...(proof.singleMemberMainRole?{singleMemberMainRole:proof.singleMemberMainRole}:{}),...(proof.priorReviewedParagraphRole?{priorReviewedParagraphRole:proof.priorReviewedParagraphRole}:{})}));
   }
+  groups.sort((a,b)=>a.members[0].ordinal-b.members[0].ordinal);
   let valid=true;
   const live=()=>{if(!valid)return false;let ordinaryValid=false;try{
    ordinaryValid=current()===true&&doc.sections[page-1]===section&&section.units===units&&body.lines===lines&&body.result===raw&&body.unresolved===unresolved&&JSON.stringify([lines,raw,unresolved])===snapshot&&
     selected.every(({reading,proof})=>!revoked.has(reading)&&proof.current()&&proof.ordinals.every(i=>units[i]?.text===lines[i]&&raw[i]===lines[i]&&unresolved[i]===true));
-   const splitValid=!split||split.current();let rawValid=rawSelected.every(({r,live})=>!revoked.has(r.reading)&&live());ordinaryValid=ordinaryValid&&current()===true&&bodyCurrent();rawValid=rawValid&&rawSelected.every(({r})=>r.ordinals.every(i=>rawNativeOwnerUnresolved(units[i])));valid=ordinaryValid&&splitValid&&rawValid;if(!rawValid||!ordinaryValid)for(const {r} of rawSelected)revoked.add(r.reading);
+   const splitValid=!split||split.current();let rawValid=rawSelected.every(({r,live})=>!revoked.has(r.reading)&&live());ordinaryValid=ordinaryValid&&current()===true&&bodyCurrent();rawValid=rawValid&&rawSelected.every(({r})=>r.ordinals.every(i=>rawNativeOwnerUnresolved(units[i])));valid=ordinaryValid&&splitValid&&rawValid&&wholeSelected.every(({live})=>live())&&bodyCurrent();if(!rawValid||!ordinaryValid)for(const {r} of rawSelected)revoked.add(r.reading);
   }catch{valid=false;for(const {r} of rawSelected)revoked.add(r.reading);}if(!ordinaryValid)for(const {reading} of selected)revoked.add(reading);return valid;};
   if(!live())return null;const proof=Object.freeze({current:live,records:Object.freeze(selected.map(x=>x.reading)),groups:Object.freeze(groups),...(rawSelected.length?{rawReconstructedGroups:Object.freeze(rawReconstructedGroups),rawReconstructedReadings:Object.freeze(rawSelected.map(({r})=>r.reading))}:{}),...(split?{splitGroups:split.splitGroups}:{}),raw:Object.freeze(raw.slice()),result:Object.freeze(results)});mainBodyProofs.set(proof,{doc,body,split});return proof;
  }catch{return null;}

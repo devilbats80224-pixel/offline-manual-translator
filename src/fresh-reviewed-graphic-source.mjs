@@ -8,7 +8,7 @@ import {readOrdinaryGraphicLinkSource} from './source-graphic-inventory.mjs';
 // the ordinary renderer's responsibility; unknown or edited input is held.
 import catalogue from './public-embedded-image-draft-catalog.json' with {type:'json'};
 import coverSources from './current-reviewed-cover-graphic-source.json' with {type:'json'};
-import {projectReviewedCoverGraphicSource} from './public-embedded-image-draft-reading.mjs';
+import {projectReviewedCoverGraphicSource,hasCompactReviewedWordmarkSourcePage,readCompactReviewedWordmarkOriginalSource} from './public-embedded-image-draft-reading.mjs';
 import a1 from './current-photo-source-reading-a1.json' with {type:'json'};
 import a2 from './current-photo-source-reading-a1-second.json' with {type:'json'};
 import a3 from './current-photo-source-reading-a1-third.json' with {type:'json'};
@@ -69,7 +69,7 @@ function retainedVectorSource(edition,page){
  }
  return {c,pack,rows,nativeOverlapCurrent};
 }
-export const hasFreshReviewedGraphicSourcePage=(edition,page)=>hasReviewedZeroRasterVectorSourcePage(edition,page)||sourceNoteKeys.has(edition+':'+page)||hasCurrentPhotoSourceDispositionPage(edition,page)||!!retainedVectorSource(edition,page);
+export const hasFreshReviewedGraphicSourcePage=(edition,page)=>hasCompactReviewedWordmarkSourcePage(edition,page)||hasReviewedZeroRasterVectorSourcePage(edition,page)||sourceNoteKeys.has(edition+':'+page)||hasCurrentPhotoSourceDispositionPage(edition,page)||!!retainedVectorSource(edition,page);
 const sourceNotes=new WeakMap();
 const reconciledAZP3=readAZP3OriginalUISourceRoster(),isReconciledAZP3=(edition,page)=>!!reconciledAZP3&&reconciledAZP3.edition===edition&&reconciledAZP3.page===page;
 const legacyRole='exact-existing-wordmark-reading',newRole='original-visible-graphic-reading-adjacent-target';
@@ -188,6 +188,12 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
   const reviewedLinks=sourceLinks?.current()===true&&sourceEntries.some(e=>e.edition===edition&&e.page===page&&e.sourceMatches===true&&e.inventory?.annotation===true&&e.inventory.annotationCount===sourceLinks.linkCount);
   if(!origin||native?.p!==page||native.view?.rotation!==0||!inventory||inventory.annotation!==false&&!reviewedLinks||inventory.annotationUnknown!==false||inventory.unboundRaster!==false)return null;
   const stable=()=>current()===true&&(!sourceLinks||sourceLinks.current())&&doc.fileDigest===edition&&doc.sections===sections&&sections[page-1]===native&&doc.graphicInventoryAt(page)===inventory;
+  const compact=readCompactReviewedWordmarkOriginalSource({doc,page,bytes,current:stable,overridden});
+  if(compact?.current()){
+   const {section,rows,reviewedCount,current:live}=compact;
+   sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),rows,reviewedCount,live});
+   return Object.freeze({section,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
+  }
   // Fresh original cover uses the same independently reviewed complete
   // logo/product/other-photo source roster as the existing archive
   // migration. The expected reading is constructed from source review,

@@ -38,7 +38,7 @@ test('actual source scheduling helper is bound to real current document, exact s
 });
 
 test('actual SOP automatic selected native Preview yields to accepted Save; explicit user Preview retains priority',async()=>{
- const {getPdfDirectPreview,reservePdfPreviewForSave}=await import('../src/pdf-preview-scope.mjs');
+ const {getPdfDirectPreview,reservePdfPreviewForSave,deferAutomaticProtectedNativePreview}=await import('../src/pdf-preview-scope.mjs');
  const {captureDocumentRenderGeneration,StaleRenderGenerationError}=await import('../src/current-render-generation.mjs');
  const a=app.indexOf('function openPdfPreview(j,'),z=app.indexOf("$('pdf-compare-open').onclick",a);assert.ok(a>=0&&z>a);
  for(const automatic of [true,false]){
@@ -46,7 +46,7 @@ test('actual SOP automatic selected native Preview yields to accepted Save; expl
   const entered=Promise.withResolvers(),released=Promise.withResolvers();let signal,aborted=false,route;
   const job={fullSopPage:1,doc:{fileDigest:'invented-unseen-edition',sections:[{p:1,units:[unit]}],async export(_images,_repairs,_page,cs,control){signal=control.signal;signal.addEventListener('abort',()=>{aborted=true;},{once:true});entered.resolve();await released.promise;return {direct:!!cs};}},sections:[{lines:[unit.orig],result:[unit.tr]}],imageSections:[],repairs:[],glossary:'g',revision:['g']};
   const select={value:'1',replaceChildren(){}},elements={'pdf-compare':{hidden:true},'pdf-compare-range':{},'pdf-compare-page':select};
-  const env={isAutomaticRetainedArchivePreview,current:job,loading:false,syntheticPublic:false,compareJob:null,fullSopOffline:true,$:id=>elements[id],previewReadyCount:()=>1,applySplit(){},syncPdfPreviewOptions(){},Option:class{},document:{querySelectorAll:()=>[]},renderComparisonPage:options=>{route=options;return getPdfDirectPreview(job,1,()=>[{},{}],{...options,uiCurrent:()=>true});}};
+  const env={isAutomaticRetainedArchivePreview,deferAutomaticProtectedNativePreview,previewPageWaitingForImages:()=>false,current:job,loading:false,syntheticPublic:false,compareJob:null,fullSopOffline:true,$:id=>elements[id],previewReadyCount:()=>1,applySplit(){},syncPdfPreviewOptions(){},Option:class{},document:{querySelectorAll:()=>[]},renderComparisonPage:options=>{route=options;return getPdfDirectPreview(job,1,()=>[{},{}],{...options,uiCurrent:()=>true});}};
   const open=new Function(...Object.keys(env),app.slice(a,z)+'return openPdfPreview;')(...Object.values(env));
   const prior=open(job,{automatic});prior.catch(()=>{});await entered.promise;
   const reserve=reservePdfPreviewForSave(job,captureDocumentRenderGeneration(job,j=>j.revision),()=>true);assert.ok(reserve);let settled=false;

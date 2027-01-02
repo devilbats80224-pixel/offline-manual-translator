@@ -1,3 +1,4 @@
+import {memoSynchronousNativeSourceRead} from '../src/native-synchronous-source-read-fence.mjs';
 import {parseGlossary} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import test from 'node:test';
@@ -36,7 +37,7 @@ test('exact Fo10 source-only proof keeps completed target separate and admits se
  };
  const f=make();assert.ok(api.verifyFo10TiledCover(raw,f.section));f.section.units[2].tr=pin.groups[2].target;
  assert.ok(api.verifyFo10TiledCover(raw,f.section),'actual pinned source shape must not expire at independently committed target');
- const bindings={issuedAcceptedNativeOccurrences:new WeakMap(),captureNativeItemOwnershipRowsForDocument:()=>new Map(),captureFo10TiledCoverSourceOwners:api.capture,requiresIndependentApprovedSourceRole,readAcceptedPageAssociation,readPositiveApprovedSense,printedNumericInvariant,translationIssues,admitsDomainSentence,conditionScreen,exactBrandOrder,acceptsApprovedEtchText,acceptsApprovedBrandText,projectRequiredTerminology};
+ const bindings={memoSynchronousNativeSourceRead,issuedAcceptedNativeOccurrences:new WeakMap(),captureNativeItemOwnershipRowsForDocument:()=>new Map(),captureFo10TiledCoverSourceOwners:api.capture,requiresIndependentApprovedSourceRole,readAcceptedPageAssociation,readPositiveApprovedSense,printedNumericInvariant,translationIssues,admitsDomainSentence,conditionScreen,exactBrandOrder,acceptsApprovedEtchText,acceptsApprovedBrandText,projectRequiredTerminology};
  const actual=acceptedSource.slice(acceptedSource.indexOf('export function prepareAcceptedNativeBodyPage('),acceptedSource.indexOf('// Native model references reuse')).replace('export function ','function ');
  const prepare=new Function(...Object.keys(bindings),actual+'return prepareAcceptedNativeBodyPage;')(...Object.values(bindings));
  const run=(f,blocked=()=>false)=>prepare({...f,current:()=>true,blocked,ordinals});

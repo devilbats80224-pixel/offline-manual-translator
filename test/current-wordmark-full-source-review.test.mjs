@@ -1,3 +1,5 @@
+import compact from '../src/compact-wordmark-original-role.json' with {type:'json'};
+import {readCompactReviewedWordmarkOriginalSource} from '../src/public-embedded-image-draft-reading.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 import catalog from '../src/public-embedded-image-draft-catalog.json' with {type:'json'};
@@ -21,5 +23,19 @@ test('complete exact current original source roles clear only historic wordmark 
   const changed=structuredClone(source);changed.result[0]='wrong';assert.equal(projectKnownAdjacentWordmarkReading({...args,section:changed}).imageReview.graphicSourceUnknown,1);
   const unknown=structuredClone(source);unknown.imageReview.graphicSourceUnknown=2;assert.equal(projectKnownAdjacentWordmarkReading({...args,section:unknown}).imageReview.graphicSourceUnknown,2);
   assert.equal(projectKnownAdjacentWordmarkReading({...args,current:()=>false}).imageReview.graphicSourceUnknown,1);
+ }
+});
+
+test('derived compact source role contains only verified owner metadata and approved references, independent of old OCR/draft/history',()=>{
+ assert.equal(compact.entries.length,4);
+ for(const e of compact.entries){
+  assert.ok(e.sourceOnly&&e.paintAuthority===false&&e.saveAuthority===false&&e.automaticStore===false);
+  assert.equal(e.approved.length,3);assert.ok(e.approved.every(r=>Object.keys(r).sort().join(',')==='evidenceSHA,sourceSHA,targetSHA'));
+  for(const key of ['oldSection','nativeSource','oldRowDisposition','body','images','beforePNG','afterPNG','actualReviewRows'])assert.ok(!Object.hasOwn(e,key));
+  const sections=Array.from({length:e.pageCount},(_,i)=>({p:i+1,view:{rotation:0}})),raster=e.owners.map(o=>o.box.slice()),named=e.owners.map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),inv={...e.inventory};
+  const doc={fileDigest:e.edition,sections,rasterAt:()=>raster,namedRasterOwnersAt:()=>named,graphicInventoryAt:()=>inv},args={doc,page:e.page,bytes:e.sourceBytes,current:()=>true,overridden:()=>false};
+  const q=readCompactReviewedWordmarkOriginalSource(args);assert.ok(q?.current());assert.deepEqual(q.section.lines,adjacentWordmarkRows.map(x=>x.source));assert.deepEqual(q.section.result,adjacentWordmarkRows.map(x=>x.translation));assert.equal(q.section.imageReview.unplaced,3);
+  assert.equal(readCompactReviewedWordmarkOriginalSource({...args,overridden:()=>true}),null);
+  named[0].operatorIndex++;assert.equal(q.current(),false);assert.equal(readCompactReviewedWordmarkOriginalSource(args),null);named[0].operatorIndex--;assert.equal(q.current(),false);
  }
 });

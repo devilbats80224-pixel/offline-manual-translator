@@ -1,3 +1,5 @@
+import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
+import {prepareAcceptedNativeBodyPage} from '../src/reviewed-accepted-page-associations.mjs';
 import {createHash} from 'node:crypto';
 import {printedLiteralPolicy} from '../src/printed-literal-policy.mjs';
 import {PDFDocument,PDFName,PDFDict,PDFRawStream,decodePDFRawStream} from 'pdf-lib';
@@ -97,6 +99,19 @@ export async function readCleanDerivedSourceExpectation({sha,bytes,pages,input})
 }
 // The same actual source-only page admission used by the full clean proof.
 // It cannot mint a mounted result or authorize Save.
+// A previous whole ID conjunction retained as English is not an
+// approved no-translation literal when the exact current publisher relation
+// and physically bound source owner authorize a translated conjunction.
+export function readCleanDerivedPublisherConjunctionBody({doc,section,body}){
+ if(!doc||!section||body.lines.length!==section.units.length||body.lines.some((s,i)=>s!==section.units[i].orig))return body;
+ const source=section.units.map(u=>u.orig),ordinals=source.flatMap((s,i)=>body.result[i]===s&&/^([A-Z]{2,}[0-9][A-Z0-9-]*) and ([A-Z]{2,}[0-9][A-Z0-9-]*)$/u.test(s)?[i]:[]);
+ if(!ordinals.length)return body;
+ const context={nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units,nativePageView:section.view,nativePageRotation:section.view?.rotation,documentDigest:doc.fileDigest,sourcePage:section.p,nativePageLines:source};
+ const approved=prepareAcceptedNativeBodyPage({doc,section,terms:new Map(),context,ordinals,current:()=>true,blocked:()=>false});
+ const result=body.result.slice();let changed=false;
+ for(const i of ordinals){const row=approved.get(section.units[i]);if(row?.closedSourceRelation==='publisher-part-conjunction'&&row.current()===true&&row.paintAuthority===false&&row.saveAuthority===false){result[i]=row.target;changed=true;}}
+ return changed?Object.freeze({...body,result:Object.freeze(result)}):body;
+}
 export async function readCleanDerivedPageSourceExpectation(p,body,pg,page){
  const v=pg.getViewport({scale:1}),raw=await pg.getTextContent(),list=await pg.getOperatorList(),{section}=await extractNativePdfPageText({pg,raw,view:v,p:page,OPS,operatorList:list}),source=section.units.map(u=>u.orig);
  const old=p.nativeSkeleton[page-1].units.map(u=>u.orig),variant=readCurrentRaisedMarkSourceVariant(p,section);
@@ -106,6 +121,9 @@ export async function readCleanDerivedPageSourceExpectation(p,body,pg,page){
  const sourceCurrent=norm(source.join(' '))===norm(old.join(' '))||norm(source.join(' '))===norm(body.lines.join(' '));
  if(variant){need(variant.sourceOnly===true&&variant.paintAuthority===false&&variant.saveAuthority===false&&variant.requiresFreshVisual===true&&same(variant.body.lines,source),'exact current raised source variant',{page});body=variant.body;}
  else need(sourceCurrent,'original native source roster differs from reviewed source',{page});
+ const sourceSections=Array.from({length:page},(_,i)=>i===page-1?section:null),sourceDoc={fileDigest:p.rawSHA,sections:sourceSections};
+ sourceDoc.nativeSourceItemAt=bindNativeItemOwnershipDocument(sourceSections,p.rawSHA);
+ body=readCleanDerivedPublisherConjunctionBody({doc:sourceDoc,section,body});
  const rasters=rasterBounds(list,OPS),q=readRetainedSearchablePage(p,page)??readRecoveredReviewedPreviewPage(p,page),record=q?.record;
  let tiledPartition=null;
  if(record?.tiledCoverReview){

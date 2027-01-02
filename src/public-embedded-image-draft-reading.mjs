@@ -1,3 +1,5 @@
+import compactWordmarkRoles from './compact-wordmark-original-role.json' with {type:'json'};
+import {readAcceptedPageAssociation,readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
 import orthogonalSourceReview from './fo04-orthogonal-original-source-review.json' with {type:'json'};
 import fo13PartialSource from './fo13-partial-original-photo-source.json' with {type:'json'};
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
@@ -136,6 +138,36 @@ function completeWordmarkSourceReview(doc,page,bytes,r,section,named,raster,curr
   }
   return mark===1&&clockCount===clocks.length&&current()===true&&doc.graphicInventoryAt(page)===inv&&namedCurrent()&&doc.rasterAt?.(page)===raster;
  }catch{return false;}
+}
+// Public derived runtime retains only positively reviewed original owner
+// identities and approved source/target digests. No former OCR rows, page
+// pixels or handbook drafts are required to rebind this exact source role.
+const compactWordmarkEntry= (edition,page)=>{
+ if(compactWordmarkRoles.schema!=='compact-approved-wordmark-original-role-v1'||compactWordmarkRoles.sourceOnly!==true||compactWordmarkRoles.paintAuthority!==false||compactWordmarkRoles.saveAuthority!==false||compactWordmarkRoles.automaticStore!==false)return null;
+ const entries=compactWordmarkRoles.entries.filter(e=>e.edition===edition&&e.page===page);
+ return entries.length===1?entries[0]:null;
+};
+export const hasCompactReviewedWordmarkSourcePage=(edition,page)=>!!compactWordmarkEntry(edition,page);
+export function readCompactReviewedWordmarkOriginalSource({doc,page,bytes,current,overridden}={}){
+ try{
+  const e=compactWordmarkEntry(doc?.fileDigest,page),native=doc?.sections?.[page-1],named=doc?.namedRasterOwnersAt?.(page),raster=doc?.rasterAt?.(page),inv=doc?.graphicInventoryAt?.(page);
+  if(!e||!native||native.view?.rotation!==0||typeof current!=='function'||typeof overridden!=='function'||current()!==true||
+    !verifiedCanonicalPublicSourceOrigin(doc.fileDigest,bytes,doc.sections.length)||!Array.isArray(named)||!Array.isArray(raster)||!inv||
+    ![e.sourceMetadataSHA,e.actualCaptureSHA,e.actualReceiptSHA].every(isSHA)||e.approved?.length!==adjacentWordmarkRows.length)return null;
+  const approved=()=>adjacentWordmarkRows.every((row,i)=>{
+   if(overridden(row.source))return false;
+   const a=readAcceptedPageAssociation({edition:e.edition,page,kind:'image',source:row.source}),p=readPositiveApprovedSense(row.source,{edition:e.edition,page,kind:'image'}),pin=e.approved[i];
+   return a?.sourceSHA===pin.sourceSHA&&a.targetSHA===pin.targetSHA&&a.evidenceSHA===pin.evidenceSHA&&a.translation===row.translation&&p?.scope==='exact-source-origin'&&p.targetSHA===pin.targetSHA;
+  });
+  if(!approved())return null;
+  const rows=adjacentWordmarkRows.map(r=>Object.freeze({source:r.source,target:r.translation,literal:false})),label='PDF 第 '+page+' 頁 · 圖片辨識';
+  const reading={label,lines:rows.map(r=>r.source),result:rows.map(r=>r.target),unresolved:rows.map(()=>false),review:false,caution:false,imageReview:{images:e.owners.length,labels:rows.length,uncertain:0,untranslated:0,unplaced:rows.length,graphicSourceUnknown:1}};
+  const ownerStamp=JSON.stringify([named,raster,inv]),check=()=>current()===true&&doc.sections[page-1]===native&&doc.fileDigest===e.edition&&doc.namedRasterOwnersAt?.(page)===named&&doc.rasterAt?.(page)===raster&&doc.graphicInventoryAt?.(page)===inv&&JSON.stringify([named,raster,inv])===ownerStamp&&approved();
+  if(!completeWordmarkSourceReview(doc,page,bytes,{wordmarkFullSourceReview:e,sourceOwners:e.sourceOwners,unmatched:0,rotation:0},reading,named,raster,check))return null;
+  const section={...reading,imageReview:{...reading.imageReview,graphicSourceUnknown:0}},sectionStamp=JSON.stringify(section);let valid=true;
+  const live=()=>{try{return valid=valid&&check()&&JSON.stringify(section)===sectionStamp;}catch{return valid=false;}};
+  return live()?Object.freeze({section,rows:Object.freeze(rows),reviewedCount:e.owners.length,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false}):null;
+ }catch{return null;}
 }
 const adjacentProjectionOrdinals=new WeakMap();
 // A separately visually reviewed, exact original wordmark variant may
