@@ -67,3 +67,19 @@ test('exact retained Fo12 literal with no replacement operation remains actual v
  const changed=structuredClone(body);changed.result[i]='wrong';assert.equal(captureCurrentPreservedLiteralPlacement({...args,body:changed}),null);
  held=true;assert.equal(proof.current(),false);assert.equal(captureCurrentPreservedLiteralPlacement(args),null);
 });
+
+test('current retained printed identifier no-op is restored only from its exact original source disjoint from translated footprints',async()=>{
+ const {boundedSourceSHA256:sha}=await import('../src/bounded-source-sha.mjs');
+ const {captureCurrentPreservedLiteralPlacement}=await import('../src/ordinary-source-literal-retention.mjs');
+ const code='HT4500-HARP1',unit={orig:code,text:code,tr:null},row={rowId:0,source:code,boxes:[[3,3,14,6]]},owner={role:'native-extraction-source-items-only',sourceSHA:sha(code),indices:[26]},body={lines:[code],result:[code],unresolved:[false]};
+ const original=new Uint8ClampedArray(132).fill(255);original.set([0,0,0,255],4);let pixels=new Uint8ClampedArray(132).fill(255),draw=0,active=true;
+ const before={width:20,height:10,getContext:()=>({getImageData:()=>({data:original.slice()})})},target={canvas:{width:20,height:10},getImageData:()=>({data:pixels.slice()}),drawImage:()=>{draw++;pixels=original.slice();}};
+ const args={units:[unit],rows:[row],owners:{rows:[owner]},before,target,protectedBoxes:[],body,current:()=>true,retainedReadingCurrent:()=>active};
+ assert.equal(preserveUntranslatedSourceTiles(args).restored,1);assert.equal(draw,1);
+ assert.ok(captureCurrentPreservedLiteralPlacement({unit,row,sourceOwner:owner,before,target,body,current:()=>true,retainedReadingCurrent:()=>active})?.current());
+ assert.equal(preserveUntranslatedSourceTiles(args).restored,0);assert.equal(draw,1);
+ pixels.fill(255);assert.equal(preserveUntranslatedSourceTiles({...args,protectedBoxes:[[4,3,5,6]]}).held,1);assert.equal(draw,1);
+ active=false;assert.equal(preserveUntranslatedSourceTiles(args).restored,0);active=true;
+ assert.equal(preserveUntranslatedSourceTiles({...args,body:{...body,unresolved:[true]}}).restored,0);
+ assert.equal(preserveUntranslatedSourceTiles({...args,owners:{rows:[{...owner,sourceSHA:sha('other')}]}}).restored,0);assert.equal(draw,1);
+});

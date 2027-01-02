@@ -6398,12 +6398,14 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const current=()=>pendingCurrent()&&!artwork.stopped()&&target?.canvas===directCanvases[1]&&nativeRegion.page===s.p&&sections[s.p-1]===s&&originalPage.pageNumber===s.p;
           const owners=nativeItemOwnershipForPage(s),raw=owners?.unboundNonblankItemCount>0?await readOriginalRaw():null;
           if(current()){
-            const literalRetention=preserveUntranslatedSourceTiles({units:s.units,rows:nativeRegion.rows,rawItems:raw?.items,owners,physical,before:directCanvases[0],target,protectedBoxes:[...nativeRegion.placements.flatMap(p=>p.boxes??[]),...nativeRegion.protectedPaint],current});
-            if(literalRetention.restored||literalRetention.held)layout.push({page:s.p,kind:'ordinary-source-literal-retention',state:'diagnostic',restored:literalRetention.restored,overlapHeld:literalRetention.held});
             const body=artworkControl.nativeRetainedOrdinaryBody?.[s.p-1]??earlyLabelCover?.body;
+            const ownerCurrent=(i,unit,prior)=>{const now=nativeItemOwnershipForPage(s)?.rows[i];return current()&&s.units[i]===unit&&!!now&&!!prior&&now.sourceSHA===prior.sourceSHA&&now.geometrySHA===prior.geometrySHA&&now.role===prior.role&&JSON.stringify(now.indices)===JSON.stringify(prior.indices);};
+            const retainedReadingCurrent=(i,unit,prior)=>ownerCurrent(i,unit,prior)&&artworkControl.nativeRetainedOrdinaryBody?.[s.p-1]===body&&artworkControl.nativeRetainedOrdinaryBlocked?.(s.p,i)===false;
+            const literalRetention=preserveUntranslatedSourceTiles({units:s.units,rows:nativeRegion.rows,rawItems:raw?.items,owners,physical,before:directCanvases[0],target,protectedBoxes:[...nativeRegion.placements.flatMap(p=>p.boxes??[]),...nativeRegion.protectedPaint],current,body,retainedReadingCurrent});
+            if(literalRetention.restored||literalRetention.held)layout.push({page:s.p,kind:'ordinary-source-literal-retention',state:'diagnostic',restored:literalRetention.restored,overlapHeld:literalRetention.held});
             for(const row of nativeRegion.rows){
               const i=row.rowId,unit=s.units[i];if(nativeRegion.placements.some(p=>p.rowId===i||p.memberOrdinals?.includes(i)))continue;
-              const proof=captureCurrentPreservedLiteralPlacement({unit,row,sourceOwner:owners?.rows?.[i],before:directCanvases[0],target,body,retainedReadingCurrent:()=>artworkControl.nativeRetainedOrdinaryBody?.[s.p-1]===body&&artworkControl.nativeRetainedOrdinaryBlocked?.(s.p,i)===false,onRefusal:r=>adaptiveNote('ordinary-literal-owner-'+i+'-'+r+'-held'),current:()=>{const now=nativeItemOwnershipForPage(s)?.rows[i],prior=owners?.rows?.[i];return current()&&s.units[i]===unit&&!!now&&!!prior&&now.sourceSHA===prior.sourceSHA&&now.geometrySHA===prior.geometrySHA&&now.role===prior.role&&JSON.stringify(now.indices)===JSON.stringify(prior.indices);}});
+              const proof=captureCurrentPreservedLiteralPlacement({unit,row,sourceOwner:owners?.rows?.[i],before:directCanvases[0],target,body,retainedReadingCurrent:()=>retainedReadingCurrent(i,unit,owners?.rows?.[i]),onRefusal:r=>adaptiveNote('ordinary-literal-owner-'+i+'-'+r+'-held'),current:()=>ownerCurrent(i,unit,owners?.rows?.[i])});
               if(proof?.current()){
                 procedureGuards.push(proof.current);
                 nativeRegion.placements.push({rowId:i,source:proof.source,translation:proof.translation,boxes:proof.boxes.map(q=>q.slice()),previewOnly:true,saveVerified:false});

@@ -1,9 +1,14 @@
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 import {printedLiteralPolicy} from './printed-literal-policy.mjs';
+const preservedIdentifier=source=>{const r=printedLiteralPolicy(source);return r.preserve&&['part-number-form','standalone-structured-identifier'].includes(r.role);};
+function exactRetainedIdentifier({unit,row,sourceOwner,body,current}){
+ const source=unit?.orig,i=row?.rowId;
+ return preservedIdentifier(source)&&unit.tr==null&&unit.text===source&&Number.isSafeInteger(i)&&i>=0&&row.source===source&&sourceOwner?.role==='native-extraction-source-items-only'&&sourceOwner.sourceSHA===sha(source)&&sourceOwner.indices?.length>0&&body?.lines?.[i]===source&&body.result?.[i]===source&&body.unresolved?.[i]===false&&current?.()===true;
+}
 // Keep the source content which is intentionally not replaced. The actual
 // original bitmap is already mounted; there is no new PDF render, OCR, or
 // translated-image pixel acceptance. Only disjoint original tiles may copy.
-export function preserveUntranslatedSourceTiles({units,rows,rawItems,owners,physical,before,target,protectedBoxes,current}={}){
+export function preserveUntranslatedSourceTiles({units,rows,rawItems,owners,physical,before,target,protectedBoxes,current,body,retainedReadingCurrent}={}){
  const outcome={restored:0,held:0};
  if(!current?.()||!before||!target?.canvas||before.width!==target.canvas.width||before.height!==target.canvas.height||
     !Array.isArray(units)||!Array.isArray(rows)||!Array.isArray(protectedBoxes))return outcome;
@@ -24,7 +29,7 @@ export function preserveUntranslatedSourceTiles({units,rows,rawItems,owners,phys
   target.drawImage(before,x,y,r-x,t-y,x,y,r-x,t-y);outcome.restored++;
  };
  for(const row of rows){
-  const u=units[row.rowId];if(!u||typeof u.orig!=='string'||!u.orig.trim()||row.source!==u.orig||u.tr!==u.orig)continue;
+  const u=units[row.rowId];if(!u||typeof u.orig!=='string'||!u.orig.trim()||row.source!==u.orig||u.tr!==u.orig&&!exactRetainedIdentifier({unit:u,row,sourceOwner:owners?.rows?.[row.rowId],body,current:()=>retainedReadingCurrent?.(row.rowId,u,owners?.rows?.[row.rowId])===true}))continue;
   for(const q of row.boxes??[])restore(q);
  }
  // A physically separated section number is a source literal, not a word
@@ -55,13 +60,13 @@ export function preserveUntranslatedSourceTiles({units,rows,rawItems,owners,phys
 export function captureCurrentPreservedLiteralPlacement({unit,row,sourceOwner,before,target,body,current,retainedReadingCurrent,onRefusal}={}){
  const hold=reason=>{try{onRefusal?.(reason);}catch{}return null;};
  try{
-  const ordinal=row?.rowId,source=unit?.orig,role=printedLiteralPolicy(source);
-  if(!role.preserve||!['part-number-form','standalone-structured-identifier'].includes(role.role))return null;
+  const ordinal=row?.rowId,source=unit?.orig;
+  if(!preservedIdentifier(source))return null;
   const owner=()=>current?.()===true&&Number.isSafeInteger(ordinal)&&ordinal>=0&&unit?.orig===source&&unit.text===source&&row.source===source&&sourceOwner?.role==='native-extraction-source-items-only'&&sourceOwner.sourceSHA===sha(source)&&sourceOwner.indices?.length>0;
   // A normal retained draft deliberately does not schedule a replacement for
   // an unchanged literal. Admit that no-op only from the exact current resolved
   // retained reading, not an unresolved null translation or a private override.
-  const reading=()=>body?.lines?.[ordinal]===source&&body.result?.[ordinal]===source&&body.unresolved?.[ordinal]!==true&&(unit.tr===source||unit.tr==null&&body.unresolved?.[ordinal]===false&&retainedReadingCurrent?.()===true);
+  const reading=()=>body?.lines?.[ordinal]===source&&body.result?.[ordinal]===source&&body.unresolved?.[ordinal]!==true&&(unit.tr===source||exactRetainedIdentifier({unit,row,sourceOwner,body,current:retainedReadingCurrent}));
   const canvas=()=>before?.width===target?.canvas?.width&&before?.height===target?.canvas?.height;
   const base=()=>owner()&&reading()&&canvas();
   if(!owner())return hold('owner-current');
