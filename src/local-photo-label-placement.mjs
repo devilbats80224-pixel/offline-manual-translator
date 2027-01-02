@@ -22,24 +22,30 @@ export function buildNearPhotoLabelPlan({pixels,width,height,protectedRects=[],g
   const {figure,lines}=g;if(g.memberKeys?.some(k=>covered.has(k)))continue;if(!validRect(figure,width,height)||!Array.isArray(lines)||!lines.length||lines.some(t=>typeof t!=='string'||!t.length))continue;
   let selected=null;const nominal=Number.isFinite(g.nominalFontSize)&&g.nominalFontSize>0?g.nominalFontSize:Number.isFinite(fontSize)&&fontSize>0?fontSize:14*Math.max(1,width/928),dimensions=new Set();
   for(const f of geometryFitSizes(nominal,{preferred:minFontSize,step:Math.max(1,nominal/64),coordinateExtent:Math.max(width,height)})){
-   const measured=lines.map(t=>measureText(t,f,g));if(measured.some(v=>!Number.isFinite(v)||v<=0))continue;
    const lh=Math.ceil(f*1.34),variants=[];
    const single=(rows,columns)=>{const slots=[],widths=rows.map(row=>Math.ceil(Math.max(...row.map(t=>measureText(t,f,g))))+2*padding),heights=rows.map(row=>lh*row.length),n=rows.length;
     let y=padding,w=0;for(let i=0;i<n;i+=columns){const count=Math.min(columns,n-i),height=Math.max(...heights.slice(i,i+count));let x=0;
      for(let j=i;j<i+count;j++){slots.push({box:[x,y,x+widths[j],y+heights[j]],textLines:rows[j]});x+=widths[j];}w=Math.max(w,x);y+=height;}
     return {w,h:y+padding,slots};};
+   const lineVariants=[{noteLines:lines,explicitSourceLinked:false}];
+   if(g.sourceFacingOnly===true&&g.compact&&lines.length===1&&typeof g.explicitSourceLinkLine==='string'&&g.explicitSourceLinkLine&&g.explicitSourceLinkLine!==lines[0])lineVariants.push({noteLines:[g.explicitSourceLinkLine],explicitSourceLinked:true});
+   for(const {noteLines,explicitSourceLinked} of lineVariants){
+   const measured=noteLines.map(t=>measureText(t,f,g));if(measured.some(v=>!Number.isFinite(v)||v<=0))continue;
+   const add=v=>variants.push({...v,noteLines,explicitSourceLinked});
    if(g.compact){
     // One contiguous source-bound note; vary rows/columns by measured text,
     // not a prescribed count. A long single source instruction may wrap
     // at real available owner/page widths while keeping its one receipt.
-    for(let cols=1;cols<=lines.length;cols++)variants.push(single(lines.map(t=>[t]),cols));
-    if(lines.length===1){const [l,t,r,b]=g.ownerBounds??figure,limits=[width-2*margin,r-l,l-margin,width-margin-r].filter(v=>v>2*padding);
-     const tokens=lines[0].match(/[\p{Script=Han}]|[^\s\p{Script=Han}]+|\s+/gu)??[];
-     for(const span of new Set(limits)){const parts=[];let line='';for(const token of tokens){const next=line+token;if(line.trim()&&measureText(next,f,g)>span-2*padding){parts.push(line.trimEnd());line=token.trimStart();}else line=next;}if(line.trim())parts.push(line.trimEnd());if(parts.length>1)variants.push(single([parts],1));}
+    for(let cols=1;cols<=noteLines.length;cols++)add(single(noteLines.map(t=>[t]),cols));
+    if(noteLines.length===1){const [l,t,r,b]=g.ownerBounds??figure,limits=[width-2*margin,r-l,l-margin,width-margin-r].filter(v=>v>2*padding);
+     const tokens=noteLines[0].match(/[\p{Script=Han}]|[^\s\p{Script=Han}]+|\s+/gu)??[];
+     for(const span of new Set(limits)){const parts=[];let line='';for(const token of tokens){const next=line+token;if(line.trim()&&measureText(next,f,g)>span-2*padding){parts.push(line.trimEnd());line=token.trimStart();}else line=next;}if(line.trim())parts.push(line.trimEnd());if(parts.length>1)add(single([parts],1));}
     }
-   }else variants.push({w:Math.ceil(Math.max(...measured))+2*padding,h:lh*lines.length+2*padding});
+   }else add({w:Math.ceil(Math.max(...measured))+2*padding,h:lh*noteLines.length+2*padding});
+   }
    let bestForFont=null;
-   for(const variant of variants){const {w,h,slots}=variant,key=w+':'+h+':'+JSON.stringify(slots?.map(x=>x.box)??[]);
+   for(const variant of variants){const {w,h,slots,noteLines,explicitSourceLinked}=variant,key=w+':'+h+':'+explicitSourceLinked+':'+JSON.stringify(slots?.map(x=>x.box)??[]);
+    if(explicitSourceLinked&&bestForFont&&!bestForFont.explicitSourceLinked)continue;
     if(dimensions.has(key))continue;dimensions.add(key);
     if(w>width-2*margin||h>height-2*margin)continue;
     const [l,t,r,b]=figure,cx=(l+r)/2,cy=(t+b)/2;let best=null;
@@ -58,9 +64,9 @@ export function buildNearPhotoLabelPlan({pixels,width,height,protectedRects=[],g
      const connected=corridors.filter(([q])=>q[0]===q[2]||q[1]===q[3]||validRect(q,width,height)&&!ink(q)&&!fixed.some(v=>overlap(q,v)));
      return connected.length?{facing:connected.some(([,d])=>d===nearest),edgeDistance:Math.min(...connected.map(([,d])=>d))}:null;
     };
-    const consider=(x,y)=>{const rr=[x,y,x+w,y+h];if(!safe(rr))return false;const attachment=sourceAttachment(rr),connected=!!attachment,facing=attachment?.facing===true;if(g.sourceFacingOnly===true&&!facing)return false;if(g.compact&&g.relaxedAttachment!==true&&validRect(g.ownerBounds,width,height)&&!connected)return false;const vertical=Math.max(0,Math.min(rr[3],b)-Math.max(rr[1],t)),horizontal=Math.max(0,Math.min(rr[2],r)-Math.max(rr[0],l));
+    const consider=(x,y)=>{const rr=[x,y,x+w,y+h];if(!safe(rr))return false;const attachment=sourceAttachment(rr),connected=!!attachment,facing=attachment?.facing===true;if(g.sourceFacingOnly===true&&!facing&&!explicitSourceLinked)return false;if(g.compact&&g.relaxedAttachment!==true&&validRect(g.ownerBounds,width,height)&&!connected&&!explicitSourceLinked)return false;const vertical=Math.max(0,Math.min(rr[3],b)-Math.max(rr[1],t)),horizontal=Math.max(0,Math.min(rr[2],r)-Math.max(rr[0],l));
      const dist=Math.hypot((x+w/2)-cx,(y+h/2)-cy),score=dist-.45*Math.max(vertical,horizontal);
-     if(!best||(preferSourceAttachment&&facing!==best.sourceFacing?facing:preferSourceAttachment&&connected!==best.sourceAttached?connected:score<best.score))best={id:g.id,box:rr,lines:lines.slice(),fontSize:f,lineHeight:lh,padding,score,owner:figure.slice(),sourceAttached:connected,sourceFacing:facing,...(g.nativeSourceStyle?{nativeSourceStyle:g.nativeSourceStyle}:{}),...(slots?{slots}: {})};return true;};
+     if(!best||(preferSourceAttachment&&facing!==best.sourceFacing?facing:preferSourceAttachment&&connected!==best.sourceAttached?connected:score<best.score))best={id:g.id,box:rr,lines:noteLines.slice(),fontSize:f,lineHeight:lh,padding,score,owner:figure.slice(),sourceAttached:connected,sourceFacing:facing,...(explicitSourceLinked?{explicitSourceLinked:true}:{}),...(g.nativeSourceStyle?{nativeSourceStyle:g.nativeSourceStyle}:{}),...(slots?{slots}: {})};return true;};
     // For compact source-bound controls start at the real outer owner
     // boundary; the direct source cell is often deep inside the figure.
     const [sl,st,sr,sb]=g.compact&&validRect(g.ownerBounds,width,height)?g.ownerBounds:figure;
@@ -79,7 +85,7 @@ export function buildNearPhotoLabelPlan({pixels,width,height,protectedRects=[],g
       if(best)break;
      }
     }
-    if(best&&(!bestForFont||(preferSourceAttachment&&best.sourceFacing!==bestForFont.sourceFacing?best.sourceFacing:preferSourceAttachment&&best.sourceAttached!==bestForFont.sourceAttached?best.sourceAttached:best.score<bestForFont.score)))bestForFont=best;
+    if(best&&(!bestForFont||(Boolean(best.explicitSourceLinked)!==Boolean(bestForFont.explicitSourceLinked)?!best.explicitSourceLinked:preferSourceAttachment&&best.sourceFacing!==bestForFont.sourceFacing?best.sourceFacing:preferSourceAttachment&&best.sourceAttached!==bestForFont.sourceAttached?best.sourceAttached:best.score<bestForFont.score)))bestForFont=best;
    }
    if(bestForFont){selected=bestForFont;break;}
   }

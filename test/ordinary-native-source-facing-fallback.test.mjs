@@ -35,3 +35,19 @@ test('a real selected ink clearance refusal preserves the approved adjacent note
  const changed=host.slice();changed.set([0,0,0,255],(anchor[1]*W+anchor[0])*4);assert.equal(m.prepareOrdinaryNativeSourceFacingFallback({...args,host:changed}),null);
  live=false;assert.equal(m.prepareOrdinaryNativeSourceFacingFallback(args),null);
 });
+
+test('an authenticated unique retained source cue chooses a larger safe note outside an obstructing authored callout instead of shrinking in the old frame',async()=>{
+ const m=await import('../src/ordinary-native-source-facing-fallback.mjs');
+ assert.equal(m.uniqueNativeSourceCue?.([{orig:'Chiller Fill'},{orig:'Line'}],[0],'Chiller Fill'),'Chiller Fill');
+ assert.equal(m.uniqueNativeSourceCue([{orig:'Chiller Fill'},{orig:'Chiller'}],[1],'Chiller'),null);
+ assert.equal(m.uniqueNativeSourceCue([{orig:'Other'}],[0],'Chiller Fill'),null);
+ const W=400,H=190,original=new Uint8ClampedArray(W*H*4).fill(255),anchor=[110,74,157,88],frame=[95,65,172,95],mark=(x,y)=>original.set([0,0,0,255],(y*W+x)*4);
+ for(let x=frame[0];x<frame[2];x++){mark(x,frame[1]);mark(x,frame[3]-1);}for(let y=frame[1];y<frame[3];y++){mark(frame[0],y);mark(frame[2]-1,y);}
+ for(let x=anchor[0];x<anchor[2];x++)for(let y=anchor[1];y<anchor[3];y++)mark(x,y);
+ const host=original.slice(),clean=original.slice(),note={id:15,source:'Chiller Fill',target:'冷卻機補水',anchor,nominal:16,style:{ink:'#000000',bold:false,italic:false},retained:true,deltas:[],current:()=>true,explicitSourceCue:m.uniqueNativeSourceCue([{orig:'Chiller Fill'},{orig:'Line'}],[0],'Chiller Fill')};
+ const args={original,host,clean,width:W,height:H,protectedRects:[anchor,frame],candidates:[note],createCanvas,current:()=>true};
+ const out=m.prepareOrdinaryNativeSourceFacingFallback(args);const p=out?.placements[0];assert.ok(p?.explicitSourceLinked);assert.equal(p.size,note.nominal);assert.match(p.shownText,/Chiller Fill/);assert.match(p.shownText,/冷卻機補水/);assert.ok(p.retained);
+ for(let y=frame[1];y<frame[3];y++)for(let x=frame[0];x<frame[2];x++){const k=(y*W+x)*4;assert.deepEqual(out.pixels.slice(k,k+4),original.slice(k,k+4));}
+ const ambiguous={...note,explicitSourceCue:m.uniqueNativeSourceCue([{orig:'Chiller Fill'},{orig:'Chiller Fill'}],[0],'Chiller Fill')};assert.equal(m.prepareOrdinaryNativeSourceFacingFallback({...args,candidates:[ambiguous]}),null);
+ const blocked=host.slice();for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(!(x>=frame[0]&&x<frame[2]&&y>=frame[1]&&y<frame[3]))blocked.set([0,0,0,255],(y*W+x)*4);assert.equal(m.prepareOrdinaryNativeSourceFacingFallback({...args,host:blocked}),null);
+});

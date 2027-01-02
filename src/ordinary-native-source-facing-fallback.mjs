@@ -33,17 +33,29 @@ export function actualNativeFacingGlyphsReadable({plan,mask,width:w,height:h,met
 export function retainedSourceFacingReasonAllowed(reason){
  return ['protected-native','protected-raster','protected-link','protected-caller','protected-unclassified','protected-source-backing','protected-source-fringe','protected-source-shared-owner','protected-source-ink'].includes(reason);
 }
+// Only an exact and unique visible native source cue can identify an
+// explicitly linked note away from its original contiguous paper corridor.
+export function uniqueNativeSourceCue(units,ordinals,source){
+ try{
+  const clean=s=>String(s??'').normalize('NFC').replace(/\s+/gu,' ').trim().toLocaleLowerCase('en-US');
+  if(!Array.isArray(units)||!Array.isArray(ordinals)||!ordinals.length||new Set(ordinals).size!==ordinals.length||ordinals.some(i=>!Number.isSafeInteger(i)||i<0||i>=units.length)||typeof source!=='string'||!source.trim())return null;
+  const wanted=clean(source),selected=clean(ordinals.map(i=>units[i].orig).join(' ')),whole=clean(units.map(u=>u.orig).join(' '));
+  if(!wanted||wanted!==selected)return null;const at=whole.indexOf(wanted);
+  if(at<0||whole.indexOf(wanted,at+1)>=0)return null;
+  return source.trim();
+ }catch{return null;}
+}
 export function prepareOrdinaryNativeSourceFacingFallback({original,host,clean,width:w,height:h,protectedRects=[],candidates=[],createCanvas,current}={}){
  let measure;try{
   if(typeof current!=='function'||!current()||typeof createCanvas!=='function'||!Number.isSafeInteger(w*h*4)||![original,host,clean].every(a=>a instanceof Uint8ClampedArray&&a.length===w*h*4)||!Array.isArray(protectedRects)||protectedRects.some(q=>!inBox(q,w,h))||!Array.isArray(candidates))return null;
   const eligible=candidates.filter(c=>c?.current?.()===true&&inBox(c.anchor,w,h)&&typeof c.source==='string'&&typeof c.target==='string'&&c.source!==c.target&&/\p{Script=Han}/u.test(c.target)&&Number.isFinite(c.nominal)&&c.nominal>0&&/^#[0-9a-f]{6}$/iu.test(c.style?.ink??'')&&typeof c.style.bold==='boolean'&&typeof c.style.italic==='boolean'&&Array.isArray(c.deltas)&&typeof c.retained==='boolean'&&(c.retained?c.deltas.length===0:c.deltas.length>0));
   if(!eligible.length||new Set(eligible.map(c=>c.id)).size!==eligible.length)return null;
   const occupancy=new Uint8ClampedArray(original.length);for(let i=0;i<occupancy.length;i++)occupancy[i]=Math.min(original[i],host[i]);
-  const groups=eligible.map(c=>({id:c.id,figure:c.anchor,ownerBounds:c.anchor,compact:true,sourceFacingOnly:true,nominalFontSize:c.nominal,nativeSourceStyle:c.style,lines:[c.retained?'譯：'+c.target:c.target]}));
+  const groups=eligible.map(c=>({id:c.id,figure:c.anchor,ownerBounds:c.anchor,compact:true,sourceFacingOnly:true,nominalFontSize:c.nominal,nativeSourceStyle:c.style,lines:[c.retained?'譯：'+c.target:c.target],...(c.retained&&c.explicitSourceCue===c.source.trim()?{explicitSourceLinkLine:'譯：'+c.explicitSourceCue+'＝'+c.target}:{})}));
   measure=createCanvas(1,1);const metrics=measure.getContext('2d'),measureText=(text,size,g)=>{metrics.font=nearPhotoLabelFont(size,g.nativeSourceStyle);return metrics.measureText(text).width;};
   const plan=buildNearPhotoLabelPlan({pixels:occupancy,width:w,height:h,protectedRects,groups,measureText,threshold:255,margin:0,padding:2,preferSourceAttachment:true});
   const byId=new Map(eligible.map(c=>[c.id,c])),pixels=host.slice(),placements=[];
-  for(const n of plan){const c=byId.get(n.id);if(!current()||!c?.current()||!n.sourceFacing||!n.sourceAttached||!inBox(n.box,w,h)||protectedRects.some(q=>overlap(q,n.box)))continue;
+  for(const n of plan){const c=byId.get(n.id);if(!current()||!c?.current()||(!(n.sourceFacing&&n.sourceAttached)&&!(n.explicitSourceLinked&&c.retained&&c.explicitSourceCue===c.source.trim()))||!inBox(n.box,w,h)||protectedRects.some(q=>overlap(q,n.box)))continue;
    const [l,t,r,b]=n.box,dw=r-l,dh=b-t,local=createCanvas(dw,dh);let changed=[];try{
     const ctx=local.getContext('2d',{willReadFrequently:true});if(!paintNearPhotoLabelPlan(ctx,[{...n,box:[0,0,dw,dh]}],()=>current()&&c.current()))continue;
     const mask=ctx.getImageData(0,0,dw,dh).data,box=[w,h,0,0];if(!actualNativeFacingGlyphsReadable({plan:n,mask,width:dw,height:dh,metrics,nominal:c.nominal}))continue;let bad=false;
@@ -54,7 +66,7 @@ export function prepareOrdinaryNativeSourceFacingFallback({original,host,clean,w
     if(bad||!current()||!c.current())continue;
     if(!c.retained)for(const [j,k]of c.deltas)pixels.set(clean.subarray(k,k+4),j);
     for(const [j,k]of changed){const a=mask[k+3];for(let v=0;v<3;v++)pixels[j+v]=Math.round((mask[k+v]*a+255*(255-a))/255);}
-    placements.push({id:c.id,source:c.source,target:c.target,shownText:groups.find(g=>g.id===c.id).lines[0],box,size:n.fontSize,targetPixels:changed.length,retained:c.retained});
+    placements.push({id:c.id,source:c.source,target:c.target,shownText:n.lines[0],box,size:n.fontSize,targetPixels:changed.length,retained:c.retained,explicitSourceLinked:n.explicitSourceLinked===true});
    }finally{local.width=local.height=0;}
   }
   return placements.length&&current()?{pixels,placements}:null;

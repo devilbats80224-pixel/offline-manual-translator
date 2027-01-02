@@ -4,7 +4,7 @@ import {acquireAdaptivePreviewSourcePage,currentOrdinaryVisualOperatorScene} fro
 import {readOrdinaryWhiteRenderedShowRoles} from './native-adaptive-authored-font.mjs';
 import approvedGeometry from './approved-native-target-geometry.json' with {type:'json'};
 import {readAcceptedNativeBodyOccurrence,readAcceptedPageAssociation,readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
-import {prepareOrdinaryNativeSourceFacingFallback,retainedSourceFacingReasonAllowed} from './ordinary-native-source-facing-fallback.mjs';
+import {prepareOrdinaryNativeSourceFacingFallback,retainedSourceFacingReasonAllowed,uniqueNativeSourceCue} from './ordinary-native-source-facing-fallback.mjs';
 import {ordinarySourceStage,isRetainedPhysicalStage,ordinaryPhysicalFirstRefusalStage} from './ordinary-source-stage-diagnostic.mjs';
 import {selectCurrentIntactOrdinaryReading} from './ordinary-current-intact-reading.mjs';
 // Ordinary draft-only placement for exact authenticated recovered readings.
@@ -539,7 +539,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
     if(!retainedSourceFacingReasonAllowed(refusals.reason(i)))return false;
     let visible=false;for(const q of r.supports){for(let y=Math.max(0,q[1]);y<Math.min(H,q[3])&&!visible;y++)for(let x=Math.max(0,q[0]);x<Math.min(W,q[2]);x++){const k=(y*W+x)*4;if(!eq(old.data.subarray(k,k+4),cleaned.subarray(k,k+4))){visible=true;break;}}if(visible)break;}if(!visible)return false;
    }else if(!deltas[i].length)return false;
-   sourceFacing.push({id:r.ordinal,source:r.reading.source,target:r.reading.text,anchor:union([r.scope,...r.supports]),style:{ink:style.ink,bold:style.bold,italic:style.italic},nominal:Math.min(...r.lines.map(l=>l.q[3]-l.q[1]))*.9,retained,deltas:retained?[]:deltas[i],current:()=>live()&&r.reading.current()});return true;
+   sourceFacing.push({id:r.ordinal,source:r.reading.source,target:r.reading.text,anchor:union([r.scope,...r.supports]),style:{ink:style.ink,bold:style.bold,italic:style.italic},nominal:Math.min(...r.lines.map(l=>l.q[3]-l.q[1]))*.9,retained,explicitSourceCue:retained?uniqueNativeSourceCue(section.units,r.ordinals,r.reading.source):null,deltas:retained?[]:deltas[i],current:()=>live()&&r.reading.current()});return true;
   };
   for(const [i,r]of rows.entries()){
    if(invalid.has(i)||!deltas[i].length){
@@ -583,7 +583,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
    const fallback=prepareOrdinaryNativeSourceFacingFallback({original:old.data,host:output.data,clean:cleaned,width:W,height:H,protectedRects:fixed,candidates:sourceFacing,createCanvas:make,current:live});
    if(fallback&&live()){
     output.data.set(fallback.pixels);
-    for(const p of fallback.placements){const r=rows.find(r=>r.ordinal===p.id),c=sourceFacing.find(c=>c.id===p.id);if(!r||!c)continue;committed.push(p.box);placements.push({ordinal:r.ordinal,ordinals:r.ordinals.slice(),source:p.source,target:p.target,boxes:[p.box],size:p.size/viewport.scale,sourcePixels:c.deltas.length,targetPixels:p.targetPixels,sourceSupports:r.supports.map(q=>q.slice()),adjacentSourceFacing:true,...(p.retained?{originalRetained:true}: {})});note(p.retained?'retained-approved-source-facing-note-current':'retained-approved-source-facing-reflow-current');}
+    for(const p of fallback.placements){const r=rows.find(r=>r.ordinal===p.id),c=sourceFacing.find(c=>c.id===p.id);if(!r||!c)continue;committed.push(p.box);placements.push({ordinal:r.ordinal,ordinals:r.ordinals.slice(),source:p.source,target:p.target,boxes:[p.box],size:p.size/viewport.scale,sourcePixels:c.deltas.length,targetPixels:p.targetPixels,sourceSupports:r.supports.map(q=>q.slice()),adjacentSourceFacing:true,...(p.retained?{originalRetained:true,...(p.explicitSourceLinked?{explicitSourceLinked:true}:{})}: {})});note(p.retained?'retained-approved-source-facing-note-current':'retained-approved-source-facing-reflow-current');}
    }
   }
   ordinarySourceStage('shared-target-end');
