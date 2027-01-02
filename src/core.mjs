@@ -959,8 +959,12 @@ async function renderClosedSafetyList(source,terms,call,context){
 // draft, not an approval, verified relation, or replacement authority.
 function readAuthoredOperationalRoles(source,terms){
  if(typeof source!=='string'||terms.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&k&&source.toLowerCase().includes(k.toLowerCase())))return null;
- const words={'motor':'馬達','pump':'幫浦','valve':'閥門','filter':'濾網','cable':'電纜','protective cover':'防護蓋','power supply':'電源供應器','mounting surface':'安裝面','contact surface':'接觸面','measured value':'量測值','pressure':'壓力','temperature':'溫度','voltage':'電壓','wear':'磨損','corrosion':'腐蝕','cracks':'裂痕','assembly':'組件','gap':'間隙'};
+ const words={'motor':'馬達','pump':'幫浦','valve':'閥門','filter':'濾網','cable':'電纜','protective cover':'防護蓋','power supply':'電源供應器','mounting surface':'安裝面','contact surface':'接觸面','measured value':'量測值','pressure':'壓力','temperature':'溫度','voltage':'電壓','wear':'磨損','corrosion':'腐蝕','cracks':'裂痕','assembly':'組件','gap':'間隙','film':'薄膜'};
  const noun=x=>{const k=x.toLowerCase(),expected=words[k];if(!expected)return null;const t=formatTerm(x,terms);return t===x?expected:t.split(/[（(]/u)[0]===expected?t:null;};
+ // Fully specified measured film thickness is a descriptive reading. Copy
+ // the actual printed length and unit, never infer or change a measurement.
+ const thickness=source.trim().match(/^(?:The|the) film is (\d+(?:\.\d+)? (?:nm|μm|µm|mm|cm)) thick[.]?$/u);
+ if(thickness){const n=noun('film');return n?n+'厚度為 '+thickness[1]+'。':null;}
  const object='(?:motor|pump|valve|filter|cable|protective cover)';
  const measured='(?:measured value|pressure|temperature|voltage)';
  const quantity='(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+) (?:kPa|Pa|MPa|V|mV|°C|°F)';

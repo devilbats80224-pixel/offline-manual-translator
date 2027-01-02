@@ -52,3 +52,12 @@ test('actual authored native paragraph temperature hold takes the exact complete
  const user=await renderText(hold,terms,async()=>{calls++;return '將泵浦維持在 40 °C，共 15 分鐘。';},context);
  assert.ok(calls>0);assert.notEqual(user.text,goodHold);
 });
+test('native whole-source thickness observation retains actual printed nm, not a wrong model unit or guessed qualifier',async()=>{
+ const context={authoredWholeSource:true,bodyPrintedRole:true};let calls=0;
+ const model=async()=>{calls++;return '薄膜厚度為 30 mm。';};
+ const result=await renderText('The film is 30 nm thick.',new Map(),model,context);
+ assert.equal(result.text,'薄膜厚度為 30 nm。');assert.equal(calls,0);assert.equal(result.verifiedProcedure,false);
+ assert.equal((await renderText('The film is 0.25 μm thick.',new Map(),model,context)).text,'薄膜厚度為 0.25 μm。');
+ const before=calls;const qualified=await renderText('The film is no more than 30 nm thick.',new Map(),model,context);assert.equal(qualified.untranslated,true);assert.ok(calls>before);
+ const terms=new Map([['film','膜層']]);terms.userKeys=new Set(['film']);const n=calls;await renderText('The film is 30 nm thick.',terms,model,context);assert.ok(calls>n);
+});
