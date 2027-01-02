@@ -415,6 +415,28 @@ export function ordinaryLocalCropAdmissible({area,pixelBounds,pageSize,shows,nat
  return shows.every(s=>Array.isArray(s?.bounds)&&s.bounds.length===4&&s.bounds.every(Number.isFinite)&&s.bounds[0]<s.bounds[2]&&s.bounds[1]<s.bounds[3]&&s.bounds[0]>=area[0]&&s.bounds[1]>=area[1]&&s.bounds[2]<=area[2]&&s.bounds[3]<=area[3]);
  }catch{return false;}
 }
+// Separate the first actual source/geometry/reading predicate. This is a
+// closed diagnostic of the existing admission, not a new acceptance rule.
+// A current approved reading can still lack a native source placement proof.
+export function ordinaryLocalAdmissionRefusal({unit,committedTarget=unit?.tr,source,page,edition,current,adjacent=null,context={maintenanceContext:true}}={}){
+ const orig=unit?.orig,translated=committedTarget,boxes=unit?.boxes;
+ if(!current())return 'admission-source-current';
+ if(page?.rotate!==0)return 'admission-source-rotation';
+ if(!source)return 'admission-source-input';
+ if(!/^[a-f0-9]{64}$/u.test(edition))return 'admission-source-edition';
+ if(typeof orig!=='string'||typeof translated!=='string'||orig===translated||!/[\p{Script=Han}]/u.test(translated))return 'admission-reading-shape';
+ if(!Array.isArray(boxes)||boxes.length<1)return 'admission-source-boxes';
+ for(const b of boxes){if(b.noOverlay)return 'admission-source-overlay';if(!b.text||!Number.isFinite(b.h)||b.h<=0)return 'admission-source-box-geometry';}
+ if(boxes.map(b=>b.text).join(' ')!==orig)return 'admission-source-box-identity';
+ if(!printedNumericInvariant(orig,translated).exact)return 'admission-reading-numeric';
+ if(translationIssues(orig,translated,context.maintenanceContext).length)return 'admission-reading-quality';
+ if(!admitsDomainSentence(orig,translated,context))return 'admission-reading-domain';
+ if(!conditionScreen(orig,translated,adjacent))return 'admission-reading-condition';
+ if(!exactBrandOrder(orig,translated))return 'admission-reading-brand-order';
+ if(!acceptsApprovedEtchText(orig,translated))return 'admission-reading-etch';
+ if(!acceptsApprovedBrandText(orig,translated,context))return 'admission-reading-brand';
+ return null;
+}
 export async function prepareNativeLocalMultilinePreview({unit,committedTarget=unit?.tr,source,sourceSession=null,sourceDocument=null,sourceSection=null,sourceOrdinal=null,edition,page,list,OPS,before,target,viewport,current,createCanvas,onStage,context={maintenanceContext:true},ordinaryVisual=false,ordinaryCleanToken=null,sourceRoleOnly=false,requireOrdinaryAuthoredInline=false,countedSiblingCurrent=null,onForeignOwnerPending}={}){
  let lastCheckpoint="begin";const made=[],note=p=>{if(ordinaryLocalExceptionCheckpoint(p))lastCheckpoint=p;try{onStage?.("local-multiline-"+p);}catch{}},ownerRefusal=p=>{if(requireOrdinaryAuthoredInline||ordinaryVisual===true){const stage=ordinaryAuthoredOwnerRefusalStage(sourceOrdinal,p);if(stage)try{onStage?.(stage);}catch{}}},hold=p=>{ownerRefusal(p);note(p+"-held");return null;};try{
   note("begin");
@@ -424,7 +446,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   const next=Number.isSafeInteger(sourceOrdinal)&&sourceSection?.units?.[sourceOrdinal]===unit?sourceSection.units[sourceOrdinal+1]:null;
   const adjacent=next?.orig===next?.text&&typeof next?.tr==='string'?{source:next.orig,target:next.tr}:null;
 
-  if(!current()||page.rotate!==0||!source||!/^[a-f0-9]{64}$/u.test(edition)||typeof orig!=='string'||typeof translated!=='string'||orig===translated||!/[\p{Script=Han}]/u.test(translated)||!Array.isArray(boxes)||boxes.length<1||boxes.some(b=>b.noOverlay||!b.text||!Number.isFinite(b.h)||b.h<=0)||boxes.map(b=>b.text).join(' ')!==orig||!printedNumericInvariant(orig,translated).exact||translationIssues(orig,translated,context.maintenanceContext).length||!admitsDomainSentence(orig,translated,context)||!conditionScreen(orig,translated,adjacent)||!exactBrandOrder(orig,translated)||!acceptsApprovedEtchText(orig,translated)||!acceptsApprovedBrandText(orig,translated,context))return hold("semantic");
+  const admissionRefusal=ordinaryLocalAdmissionRefusal({unit,committedTarget,source,page,edition,current,adjacent,context});if(admissionRefusal)return hold(admissionRefusal);
   // Ordinary complete uniform authored-color text, not heading, table,
   // diagram, overlapping original glyphs or arbitrary colored authored art.
   if(before===target.canvas||before.width!==target.canvas.width||before.height!==target.canvas.height||(!Number.isFinite(viewport.scale)||viewport.scale<=0)||viewport.rotation!==0)return hold("viewport");

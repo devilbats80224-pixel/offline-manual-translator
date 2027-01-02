@@ -323,7 +323,8 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
   const scene=sourceSession?await acquireAdaptivePreviewSourcePage(sourceSession,{doc,source:sourceBytes,page:section.p,edition:doc.fileDigest}):null;
   if(protectedApprovedOccurrences||sourceSession){if(!scene?.current()||scene.page!==page||!currentOrdinaryVisualOperatorScene(scene,{page,list:scene.list})||!same(scene.page.getViewport({scale:viewport.scale}).transform,viewport.transform))return hold('source-scene');list=scene.list;raw=scene.raw;}
   const owners=nativeItemOwnershipForPage(section),seal=scene?null:adjacentOperatorSnapshot(list,{retainCurrent:true}),opCurrent=scene?scene.current:seal&&captureAdjacentOperatorCurrent(list,seal),stamp=scene?null:JSON.stringify(raw.items),trace=scene?captureOrdinaryVisualLogicalSourceTranscript(page,list,OPS,scene):captureBoundedNativeLogicalStyleTranscript(page,list,OPS);
-  if(!owners||!opCurrent||!ordinaryVisualTracePaintModesAllowed(trace,opCurrent()===true))return hold('source-transcript');
+  const transcriptRefusal=!owners?'native-owners':!opCurrent?'operator-current':!trace?'logical-source':!ordinaryVisualTracePaintModesAllowed(trace,opCurrent()===true)?'paint-mode':null;
+  if(transcriptRefusal){note('retained-physical-source-transcript-'+transcriptRefusal+'-held');return hold('source-transcript');}
   const ownerRaw=scene?Object.freeze({raw:scene.raw,current:scene.current}):captureOrdinaryCurrentNativeOwnerRaw({section,raw,current,onStage:note});
   if(!ownerRaw){note('retained-physical-source-raw-graph-held');return hold('raw-owner');}
   const rows=[],used=new Set(),allRaw=new Set();
