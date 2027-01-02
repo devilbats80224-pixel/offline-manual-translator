@@ -1,6 +1,6 @@
 import {isCurrentFo13SeparateFigureLabelOwner,prepareCurrentFo13SeparateFigureLabels} from './current-fo13-figure-source.mjs';
 import {nativeCountedItemGroup,readNativeCountedItemBoundaries} from './pdf-legacy-counted-bom.mjs';
-import {ordinaryAuthoredOwnerRefusalStage,ordinaryPhysicalFirstRefusalStage} from './ordinary-source-stage-diagnostic.mjs';
+import {ordinaryAuthoredOwnerRefusalStage,ordinaryPhysicalFirstRefusalStage,ordinaryAuthoredOwnerExceptionStage,ordinaryLocalExceptionCheckpoint,ordinaryLocalExceptionKind} from './ordinary-source-stage-diagnostic.mjs';
 import {matchOwnedSharedShowLine,readNativeSharedShowOwnerSource} from './native-shared-show-owner-source.mjs';
 import {ordinaryAuthoredUnderlineCandidate,bindOrdinaryAuthoredUnderline,bindOrdinaryAuthoredUnderlineDisplay,ordinaryUnderlineTargetStyles,extendOrdinaryAuthoredUnderlineDeltaSupports,captureOrdinaryAuthoredShowFringe,readOrdinaryAuthoredShowFringe,verifyOrdinaryAuthoredUnderlineClean,proveOrdinarySharedAuthoredMarkDelta,renderOrdinarySharedAuthoredMarkPlane,readOrdinarySharedAuthoredMarkVacancy,readOrdinarySharedRetainedText} from './ordinary-authored-inline-underline.mjs';
 import {defaultRecipeReferenceSource} from './publisher-profilometer-ui-relations.mjs';
@@ -416,7 +416,7 @@ export function ordinaryLocalCropAdmissible({area,pixelBounds,pageSize,shows,nat
  }catch{return false;}
 }
 export async function prepareNativeLocalMultilinePreview({unit,committedTarget=unit?.tr,source,sourceSession=null,sourceDocument=null,sourceSection=null,sourceOrdinal=null,edition,page,list,OPS,before,target,viewport,current,createCanvas,onStage,context={maintenanceContext:true},ordinaryVisual=false,ordinaryCleanToken=null,sourceRoleOnly=false,requireOrdinaryAuthoredInline=false,countedSiblingCurrent=null,onForeignOwnerPending}={}){
- const made=[],note=p=>{try{onStage?.("local-multiline-"+p);}catch{}},ownerRefusal=p=>{if(requireOrdinaryAuthoredInline||ordinaryVisual===true){const stage=ordinaryAuthoredOwnerRefusalStage(sourceOrdinal,p);if(stage)try{onStage?.(stage);}catch{}}},hold=p=>{ownerRefusal(p);note(p+"-held");return null;};try{
+ let lastCheckpoint="begin";const made=[],note=p=>{if(ordinaryLocalExceptionCheckpoint(p))lastCheckpoint=p;try{onStage?.("local-multiline-"+p);}catch{}},ownerRefusal=p=>{if(requireOrdinaryAuthoredInline||ordinaryVisual===true){const stage=ordinaryAuthoredOwnerRefusalStage(sourceOrdinal,p);if(stage)try{onStage?.(stage);}catch{}}},hold=p=>{ownerRefusal(p);note(p+"-held");return null;};try{
   note("begin");
   const orig=unit?.orig;let translated=committedTarget,boxes=unit?.boxes;
   // Reuse the actual adjacent native owner's current translation. An open
@@ -776,7 +776,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    }
   }
   note('prepared');return {imageData,x:L,y:T,boxes:boxesOut,bounds,current,sourceLines:boxes.length,targetLines:lines.length,...(separateLabelTargets?{separateLabelTargets}:{}),...(urlSearchBox?{retainedLiteralSearchBox:urlSearchBox}: {})};
- }catch{return hold('exception');}finally{for(const c of made)c.width=c.height=0;}
+ }catch(error){if(requireOrdinaryAuthoredInline||ordinaryVisual===true){const stage=ordinaryAuthoredOwnerExceptionStage(sourceOrdinal,ordinaryLocalExceptionKind(error),lastCheckpoint);if(stage)try{onStage?.(stage);}catch{}}return hold('exception');}finally{for(const c of made)c.width=c.height=0;}
 }
 
 
