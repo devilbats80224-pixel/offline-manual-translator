@@ -84,16 +84,22 @@ async function waitLearn(p,edition){
   await new Promise(r=>setTimeout(r,200));
  }
 }
-try{
- stage='launch';browser=await chromium.launch({executablePath:process.env.CHROME_PATH});context=await browser.newContext({acceptDownloads:true,serviceWorkers:'block'});
+async function isolatedProfile(){
+ context=await browser.newContext({acceptDownloads:true,serviceWorkers:'block'});
  await context.route(/^https?:/u,r=>r.request().url()===url&&r.request().isNavigationRequest()?r.continue():(outbound++,r.abort()));
  await context.addInitScript(()=>{Object.defineProperty(navigator,'onLine',{get:()=>false,configurable:true});Object.defineProperty(globalThis,'__observeLocalModelRequests',{value:true,configurable:false});});
  page=await context.newPage();await load(page);
+}
+try{
+ stage='launch';browser=await chromium.launch({executablePath:process.env.CHROME_PATH});await isolatedProfile();
  stage='before-approval';assert.equal(await page.locator('#memory-enabled').isChecked(),true);await setTestWorkflowState(page,'memory-enabled',false);
  let a=await upload(page,one,'context-a.pdf',oldTarget),before=await probe(page,editions[0],a.ordinal),beforeStore=await readDigestState(page);
  assert.ok(!beforeStore.rows.some(r=>r.edition===editions[0]));assert.notEqual(before.worker?.kind,'local-approved-native');assert.ok(['complete','held'].includes(before.state));
  note(stage,{actualSHA,edition:editions[0],proof:before,durableRevision:beforeStore.raw.revision});
- stage='automatic-approved';await setTestWorkflowState(page,'memory-enabled',true);await page.waitForFunction(()=>!document.querySelector('#memory-enabled')?.disabled,null,{timeout:0});
+ // The prior memory-disabled browser legitimately still has history. It is
+ // not an approval and cannot become one simply by reopening. Run the
+ // fresh-learning acceptance in a genuinely clean browser profile.
+ stage='automatic-approved';await context.close();await isolatedProfile();assert.equal(await page.locator('#memory-enabled').isChecked(),true);assert.equal((await readDigestState(page)).rows.length,0);
  a=await upload(page,one,'context-a.pdf',oldTarget);const auto=await waitLearn(page,editions[0]),actualOld=await probe(page,editions[0],a.ordinal);assertLocal(actualOld,auto,oldTarget);note(stage,{durableRevision:auto.raw.revision,proof:actualOld});
  stage='unrelated-context-approved';const b=await upload(page,two,'context-b.pdf',oldTarget),other=await waitLearn(page,editions[1]),actualOther=await probe(page,editions[1],b.ordinal);assertLocal(actualOther,other,oldTarget);note(stage,{durableRevision:other.raw.revision,proof:actualOther});
  stage='explicit-current-correction';a=await upload(page,one,'context-a.pdf',oldTarget);

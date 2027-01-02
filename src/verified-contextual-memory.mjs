@@ -132,7 +132,17 @@ export async function prepareVerifiedContextualLearning(input,{entry,target,imme
      if(!live())return null;
      const proved=await verifyAutomaticRelation(r.source,target,input.terms,{...input.context,sourceOrdinal:r.ordinal});
      if(!live())return null;
-     if(proved===true)return null;
+     if(proved===true){
+      // The original durable generic target is already approved. Its
+      // independently re-proved current native occurrence belongs on that
+      // SAME row, not a second contextual key or a new proposed meaning.
+      const nativeAction=captureLocalNativeActionOwner({doc:input.doc,page:input.page,ordinals:[r.ordinal],source:r.source,profile:input.profile,terms:input.terms});
+      if(!nativeAction||!live())return null;
+      const already=row.nativeActions?.some(a=>JSON.stringify(a)===JSON.stringify(nativeAction));
+      if(already)return null;
+      const current=()=>lease.current()&&exact()&&lease.current();
+      if(!current())return null;const token=Object.freeze({});tokens.set(token,Object.freeze({key:lease.key,text:target,genericSource:r.source,nativeAction,existingGenericOnly:true,current}));return token;
+     }
     }
    }
   }

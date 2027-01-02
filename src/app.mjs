@@ -5902,6 +5902,9 @@ async function settleExactPendingAssociationBatch(tokens,action){
  const results=tokens.map(()=>false),groups=new Map();
  for(const [i,token] of tokens.entries()){
   const row=readVerifiedContextualLearning(token);if(!row)continue;
+  // Already durable generic actions are metadata-only CAS updates. Never
+  // persist a recovery proposal that could recreate a removed/blocked key.
+  if(row.existingGenericOnly){results[i]=true;continue;}
   let targets=groups.get(row.key);if(!targets){targets=new Map();groups.set(row.key,targets);}
   let group=targets.get(row.text);if(!group){group=[];targets.set(row.text,group);}
   group.push({i,token,row});

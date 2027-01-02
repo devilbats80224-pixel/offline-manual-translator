@@ -1,4 +1,4 @@
-import {cleanLocalNativeActions,mergeLocalNativeActions} from './local-native-action-format.mjs';
+import {cleanLocalNativeActions,mergeLocalNativeActions,localNativeActionKey} from './local-native-action-format.mjs';
 import {readNativeTypedOccurrence} from './native-typed-occurrence-memory.mjs';
 import {readNativeTypedRole} from './native-typed-role-source.mjs';
 import {readVerifiedContextualLearning} from './verified-contextual-memory.mjs';
@@ -257,7 +257,11 @@ export function learnNativeTypedOccurrenceTranslations(base,tokens,options={}){r
 export function learnVerifiedContextualTranslations(base,tokens,options={}){return learnExactOccurrenceTranslations(base,tokens,readVerifiedContextualLearning,options,true);}
 export function verifiedContextualAssociationResolved(memory,token){
  const r=readVerifiedContextualLearning(token);if(!r||!Array.isArray(memory))return false;
- const old=memory.find(x=>x.key===r.key);return !!old&&(old.blocked===true||old.translation===r.text||!!r.genericSource&&equivalentVerifiedRinseOutcome(r.genericSource,old.translation,r.text));
+ const old=memory.find(x=>x.key===r.key);
+ // A changed/deleted canonical row retires this metadata-only intent;
+ // it is not a pending translation that may restore an old choice.
+ if(r.existingGenericOnly)return !old||old.blocked===true||old.translation!==r.text||!!old.nativeActions?.some(a=>localNativeActionKey(a)===localNativeActionKey(r.nativeAction));
+ return !!old&&(old.blocked===true||old.translation===r.text||!!r.genericSource&&equivalentVerifiedRinseOutcome(r.genericSource,old.translation,r.text));
 }
 function learnExactOccurrenceTranslations(base,tokens,read,{allowed=()=>true,onReport}={},contextual=false){
  const report={input:tokens?.length??0,eligible:0,alreadyBound:0,duplicateOrHeld:0,reproofRejected:0,capacityHeld:0,newPairs:0,conflictBlocked:0};
@@ -266,7 +270,7 @@ function learnExactOccurrenceTranslations(base,tokens,read,{allowed=()=>true,onR
  const index=new Map(base.map((r,i)=>[r.key,i])),seen=new Map(),seenNative=new Set(),records=[];
  for(const token of tokens){
   const r=read(token);if(!r||!acceptable(r.text))return base;
-  const scoped=r.nativeAction?JSON.stringify([r.key,r.text,r.nativeAction]):null;
+  const scoped=r.nativeAction?JSON.stringify([r.key,r.text,r.nativeAction,!!r.existingGenericOnly]):null;
   if(seen.has(r.key)&&(!contextual||seen.get(r.key)===r.text)&&(!scoped||seenNative.has(scoped))){report.duplicateOrHeld++;continue;}
   if(scoped)seenNative.add(scoped);seen.set(r.key,r.text);records.push(r);
  }
@@ -276,6 +280,9 @@ function learnExactOccurrenceTranslations(base,tokens,read,{allowed=()=>true,onR
  for(const r of records){
   if(!contextual&&!live())return base;
   const position=index.get(r.key),old=position===undefined?null:memory[position];
+  // Metadata-only reproof can neither resurrect a revoked key nor alter
+  // a concurrently changed/blocked meaning.
+  if(contextual&&r.existingGenericOnly&&(!old||old.blocked||old.translation!==r.text)){report.duplicateOrHeld++;continue;}
   const nativeActions=mergeLocalNativeActions(old?.nativeActions??[],contextual&&r.nativeAction?[r.nativeAction]:[]);
   const pendingNativeActions=(old?.pendingNativeActions??[]).filter(a=>!nativeActions.some(b=>JSON.stringify(a)===JSON.stringify(b)));
   const metadata={...(nativeActions.length?{nativeActions}:{}),...(pendingNativeActions.length?{pendingNativeActions}:{})};
