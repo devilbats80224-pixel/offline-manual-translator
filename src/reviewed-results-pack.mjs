@@ -1,5 +1,5 @@
 import {currentAuthoredInlineFrameRevisions,currentAuthoredInlineSourceScope,retiredAuthoredInlineVisualFrame} from './current-authored-inline-frame-revision.mjs';
-import {isAuditOnlyIncompleteFo13FigureFrame} from './current-fo13-figure-source.mjs';
+import {isAuditOnlyIncompleteFo13FigureFrame,currentFo13Page4SourceOwnerMatches,currentFo13FigureBodyRepairs} from './current-fo13-figure-source.mjs';
 import {currentRitExitRevision,currentRitExitSourceOwnerMatches,retiredRitExitVisualFrame} from './current-rit-exit-semantic-revision.mjs';
 import {readCurrentUICInstitutionEditionPage,isAuditOnlyIncompleteUICInstitutionFrame} from './current-uic-institution-source.mjs';
 import {readCurrentRaisedMarkSourceVariant} from './current-raised-mark-source-variant.mjs';
@@ -323,6 +323,14 @@ function installedReadingResult(value,pack,packs,frames,currentSourceVariants=[]
     if(!body)throw Error('exact-rit-exit-source-correction-held');
     value.body[revision.page-1]=body;value.images[revision.page-1]=structuredClone(q.images);
     const proof=retainedBodyEvidence.get(value);proof.targets[revision.page-1]=Object.freeze([...body.result]);proof.flags[revision.page-1]=Object.freeze(body.unresolved.slice());
+   }
+   // Exact installed Fo13 ordinal 11 correction preserves all other source
+   // readings. Its old frame is audit-only and no paint authority is granted.
+   if(currentFo13Page4SourceOwnerMatches(pack)){
+    const body=value.body[3],repairs=currentFo13FigureBodyRepairs({edition:pack.rawSHA,page:4,lines:body.lines,targets:body.result});
+    if(repairs.length!==1||repairs[0].ordinals[0]!==11)throw Error('exact-fo13-step-reference-source-held');
+    body.result[11]=repairs[0].targets[0];
+    const proof=retainedBodyEvidence.get(value);proof.targets[3]=Object.freeze([...body.result]);proof.flags[3]=Object.freeze(body.unresolved?.slice()??body.lines.map(()=>false));
    }
    // Exact retired physical frames carry source-only approved reading, not
    // current bitmap authority. Preserve the independent retained projection

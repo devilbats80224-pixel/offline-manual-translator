@@ -21,3 +21,19 @@ test('restored historical body repairs the exact original adjacent caption and t
  assert.deepEqual(changes.map(r=>r.ordinal),[0,1,2]);assert.deepEqual(changes[0].atomicGroup,[0,1]);assert.deepEqual(changes[1].atomicGroup,[0,1]);assert.equal(changes[0].target+changes[1].target,rows[0].translation);assert.equal(changes[2].target,'電源線\n訊號線\n歧管');
  assert.ok(!ordinaryRequiredBodyRepairPlan({...args,page:4}).some(r=>r.atomicGroup));assert.ok(!ordinaryRequiredBodyRepairPlan({...args,blocked:(_s,n)=>n===1}).some(r=>r.atomicGroup));const custom=new Map();Object.defineProperty(custom,'userKeys',{value:new Set(['swab'])});assert.ok(!ordinaryRequiredBodyRepairPlan({...args,terms:custom}).some(r=>r.atomicGroup));
 });
+
+test('actual Fo13 p4 English step references are repaired in exact current source reading without altering numbered owners',async()=>{
+ const {ordinaryRequiredBodyRepairPlan}=await import('../src/ordinary-visual-completion.mjs'),{default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),p=packs.find(x=>x.rawSHA===fo13FigureEdition);
+ const body=structuredClone(p.body[3]),args={body,terms:new Map(),edition:fo13FigureEdition,page:4};
+ assert.equal(body.lines[6],'Step 5:');assert.equal(body.lines[8],'Step 6:');assert.equal(body.result[11],'清潔出口時，重複 Step 5 與 Step 6 的相同操作。');
+ const changes=ordinaryRequiredBodyRepairPlan(args),r=changes.find(q=>q.ordinal===11);
+ assert.equal(r?.target,'清潔出口時，重複步驟 5 與步驟 6 的相同操作。');
+ assert.ok(!ordinaryRequiredBodyRepairPlan({...args,page:5}).some(q=>q.ordinal===11));assert.ok(!ordinaryRequiredBodyRepairPlan({...args,blocked:(_s,i)=>i===11}).some(q=>q.ordinal===11));
+ const custom=new Map();Object.defineProperty(custom,'userKeys',{value:new Set(['Step'])});assert.ok(!ordinaryRequiredBodyRepairPlan({...args,terms:custom}).some(q=>q.ordinal===11));
+ const d=new URL('../src/',import.meta.url),name=readdirSync(d).find(n=>n.startsWith('public-draft-first-preview-plbdpk')),f=JSON.parse(readFileSync(new URL(name,d))).find(r=>r.page===4),hash=createHash('sha256').update(JSON.stringify(f)).digest('hex');
+ assert.ok(isAuditOnlyIncompleteFo13FigureFrame(f,hash));assert.equal(isAuditOnlyIncompleteFo13FigureFrame({...f,afterSHA:'a'.repeat(64)},hash),false);
+ const {readEarlyBundledDraft}=await import('../src/reviewed-results-pack.mjs'),{currentFo13Page4SourceOwnerMatches}=await import('../src/current-fo13-figure-source.mjs');
+ const draft=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});assert.equal(draft.body[3].result[11],r.target);assert.equal(draft.completedFramePages.includes(4),false);assert.ok(draft.completedFramePages.includes(6));
+ const changed=structuredClone(p);changed.nativeSkeleton[3].units[11].boxes[0].x+=1;assert.equal(currentFo13Page4SourceOwnerMatches(changed),false);
+
+});
