@@ -43,7 +43,7 @@ test('grouped actual operator callback executes all native operations and restor
  for(let i=0;i<5;i++){assert.equal(f.filter(i,list),true);assert.equal(ctx.globalAlpha,[1,3].includes(i)?0:1);}assert.equal(f.complete(),true);assert.equal(ctx.globalAlpha,1);
  assert.equal(bindAdaptiveGroupedAlphaPaintFilter([[1],[1]],5,42,ctx),null);
  const bad=bindAdaptiveGroupedAlphaPaintFilter(groups,5,42,ctx);assert.equal(bad.filter(1,{fnArray:[1,1,1,42,1]}),false);assert.equal(bad.complete(),false);
- assert.equal(bindAdaptiveAlphaPaintFilter(Array.from({length:25},(_,i)=>i),30,42,ctx),null);
+ const large=bindAdaptiveAlphaPaintFilter(Array.from({length:25},(_,i)=>i),30,42,ctx);assert.ok(large);const all={fnArray:Array(30).fill(42)};for(let i=0;i<30;i++)assert.equal(large.filter(i,all),true);assert.equal(large.complete(),true);assert.equal(bindAdaptiveAlphaPaintFilter([30],30,42,ctx),null);
 });
 
 test('actual tiny PDF.js recorded source, joint alpha suppression equals every independently rendered line',async()=>{

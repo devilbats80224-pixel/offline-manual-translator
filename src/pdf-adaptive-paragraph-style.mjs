@@ -95,7 +95,7 @@ const underlinePins=new Map([
  ['9c311a0ac917421a71986f5f2fab585029ebf64cebf0cd0d78e30d518f6bf3b6','焦點／曝光劑量矩陣（Focus/Dose Matrix）','焦點／曝光劑量矩陣（Focus/Dose Matrix）'],
  ['4b030d50a48ae963581080a76e6f407e5161fac8d0d1bc3c66887ebf9219858d','精細曝光陣列（Exposure Array）','精細曝光陣列（Exposure Array）']]]]
 ]);
-import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
+import {exactSourceSHA256 as sha} from './bounded-source-sha.mjs';
 export function mergeAdaptiveUnderlineStyles({source,target,plan,marks,shows,onRefusal}={}){
  const refuse=code=>{try{onRefusal?.(code);}catch{}return null;};
  try{
@@ -105,11 +105,11 @@ export function mergeAdaptiveUnderlineStyles({source,target,plan,marks,shows,onR
   const spans=[];let prior=-1;
   for(const [i,m] of marks.entries()){
    const [sourceSha,context,part]=pin[1][i],indices=m.showIndices??[m.showIndex],at=shows.findIndex(v=>v.i===m.showIndex),q=shows[at],group=shows.slice(at,at+indices.length);
-   if(!q||!Array.isArray(indices)||!indices.length||indices.length>24||m.showIndex<=prior||group.length!==indices.length||group.some((v,j)=>v.i!==indices[j]||j&&v.i<=group[j-1].i)||m.sourceSpanSHA!==sourceSha||sha(group.map(v=>v.text).join(''))!==sourceSha||m.ink!=='#000000')return refuse('u3');
+   if(!q||!Array.isArray(indices)||!indices.length||m.showIndex<=prior||group.length!==indices.length||group.some((v,j)=>v.i!==indices[j]||j&&v.i<=group[j-1].i)||m.sourceSpanSHA!==sourceSha||sha(group.map(v=>v.text).join(''))!==sourceSha||m.ink!=='#000000')return refuse('u3');
    prior=indices.at(-1);
    const a=exactOnce(target,context),b=exactOnce(context,part);if(a<0||b<0)return refuse('u4');
    const h=(q.bounds[3]-q.bounds[1])/1.1,baseline=q.bounds[1]+.22*h,underlineOffset=(baseline-m.bounds[3])/h,underlineThickness=(m.bounds[3]-m.bounds[1])/h;
-   if(!Number.isFinite(underlineOffset)||!Number.isFinite(underlineThickness)||underlineOffset<.06||underlineOffset>.31||underlineThickness<=0||underlineThickness>.14||underlineOffset+underlineThickness>.31)return refuse('u5');
+   if(!Number.isFinite(underlineOffset)||!Number.isFinite(underlineThickness)||underlineOffset<0||underlineThickness<=0)return refuse('u5');
    spans.push({start:a+b,end:a+b+part.length,underlineOffset,underlineThickness});
   }
   if(spans.some((r,i)=>i&&r.start<spans[i-1].end))return refuse('u6');

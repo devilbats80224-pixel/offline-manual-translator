@@ -246,9 +246,9 @@ export async function readRetainedAdaptiveAuthoredSourcePageAtScale(open,source,
 // PDF.js independently executes the original operator list, suppressing
 // only the proven line's selected showText indices. Every callback for a
 // selected operator must match the exact native opcode and occur once.
-function bindAdaptiveSourceOperationsFilterExact(indices,operatorCount,showOpCode,allowEmpty=false,limit=24){
+function bindAdaptiveSourceOperationsFilterExact(indices,operatorCount,showOpCode,allowEmpty=false){
  try{
-  if(!Array.isArray(indices)||!indices.length&&!allowEmpty||indices.length>limit||!Number.isSafeInteger(operatorCount)||operatorCount<1||operatorCount>6000||!Number.isSafeInteger(showOpCode)||indices.some((v,i)=>!Number.isSafeInteger(v)||v<0||v>=operatorCount||i&&v<=indices[i-1]))return null;
+  if(!Array.isArray(indices)||!indices.length&&!allowEmpty||!Number.isSafeInteger(operatorCount)||operatorCount<1||!Number.isSafeInteger(showOpCode)||indices.some((v,i)=>!Number.isSafeInteger(v)||v<0||v>=operatorCount||i&&v<=indices[i-1]))return null;
   const wanted=new Set(indices),seen=new Set(),seenAll=new Set();let valid=true;
   return Object.freeze({filter(i,list){
    if(!valid||!Number.isSafeInteger(i)||i<0||i>=operatorCount||!Array.isArray(list?.fnArray)||i>=list.fnArray.length){valid=false;return false;}
@@ -260,7 +260,7 @@ function bindAdaptiveSourceOperationsFilterExact(indices,operatorCount,showOpCod
 }
 
 export function bindAdaptiveSourceOperationsFilter(indices,operatorCount,showOpCode,allowEmpty=false){
- return bindAdaptiveSourceOperationsFilterExact(indices,operatorCount,showOpCode,allowEmpty,24);
+ return bindAdaptiveSourceOperationsFilterExact(indices,operatorCount,showOpCode,allowEmpty);
 }
 
 // Suppress selected native fill paint without skipping its showText
@@ -288,7 +288,7 @@ export function bindAdaptiveAlphaPaintFilter(indices,operatorCount,showOpCode,co
 // No separate 24-show line cap; every selected show and every operation
 // must still complete the exact private filter.
 export function bindAdaptiveRecoveredAlphaPaintFilter(indices,operatorCount,showOpCode,context){
- return bindAdaptiveAlphaFilter(bindAdaptiveSourceOperationsFilterExact(indices,operatorCount,showOpCode,false,332),indices,context);
+ return bindAdaptiveAlphaFilter(bindAdaptiveSourceOperationsFilterExact(indices,operatorCount,showOpCode,false),indices,context);
 }
 
 // Separate cohort route: every source group retains the original per-line
@@ -297,7 +297,7 @@ export function bindAdaptiveGroupedAlphaPaintFilter(groups,operatorCount,showOpC
  try{
   if(!Array.isArray(groups)||groups.length<2||groups.some(g=>!Array.isArray(g)||!g.length||g.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>=operatorCount||i&&n<=g[i-1])))return null;
   const flat=groups.flat(),indices=flat.slice().sort((a,b)=>a-b);if(new Set(indices).size!==indices.length)return null;
-  return bindAdaptiveAlphaFilter(bindAdaptiveSourceOperationsFilterExact(indices,operatorCount,showOpCode,false,24*24),indices,context);
+  return bindAdaptiveAlphaFilter(bindAdaptiveSourceOperationsFilterExact(indices,operatorCount,showOpCode,false),indices,context);
  }catch{return null;}
 }
 

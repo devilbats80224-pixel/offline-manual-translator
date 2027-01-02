@@ -377,7 +377,7 @@ export function createNativeGraphicOwnerReuse(){
  function remember(c,entries){
   clear();const generation=epoch;
   try{
-   if(!input(c)||!Array.isArray(entries)||!entries.length||entries.length>24)return false;
+   if(!input(c)||!Array.isArray(entries)||!entries.length)return false;
    const width=c.before.width,height=c.before.height,r={document:c.document,pageObject:c.pageObject,section:c.section,notes:c.notes,glossary:c.glossary,edition:c.edition,page:c.page,viewport:geometry(c.viewport),width,height,before:c.before,plane:c.plane,rows:new Map()};
    for(const e of entries){
     const p=priorVectorOwners.get(e?.token);

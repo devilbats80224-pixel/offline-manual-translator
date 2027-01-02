@@ -322,7 +322,7 @@ export function createReviewedSingletonPageCollection(){
   },
   captureOnly(doc,selected,current=()=>false,routingOnly=false){
    try{
-    if(!Array.isArray(selected)||Object.getPrototypeOf(selected)!==Array.prototype||!selected.length||selected.length>24||Reflect.ownKeys(selected).length!==selected.length+1||typeof current!=='function')return null;
+    if(!Array.isArray(selected)||Object.getPrototypeOf(selected)!==Array.prototype||!selected.length||Reflect.ownKeys(selected).length!==selected.length+1||typeof current!=='function')return null;
     const chosen=Array.from({length:selected.length},(_,i)=>Object.getOwnPropertyDescriptor(selected,String(i))?.value);
     if(chosen.some((page,i)=>!Number.isSafeInteger(page)||page<1||doc.sections[page-1]?.p!==page||i&&page<=chosen[i-1]))return null;
     // Capture absence as well as presence for every page in this operation.
@@ -377,7 +377,7 @@ export function reviewedCompleteGroupPhysicalTokenLocation(token,doc){
 export function createReviewedCompleteGroupPageCollection(){
  const pages=new Map(),accepted=new WeakSet();let revision=0;
  const selectedPages=(doc,selected)=>{
-  if(!Array.isArray(selected)||Object.getPrototypeOf(selected)!==Array.prototype||!selected.length||selected.length>24||Reflect.ownKeys(selected).length!==selected.length+1)return null;
+  if(!Array.isArray(selected)||Object.getPrototypeOf(selected)!==Array.prototype||!selected.length||Reflect.ownKeys(selected).length!==selected.length+1)return null;
   const chosen=Array.from({length:selected.length},(_,i)=>Object.getOwnPropertyDescriptor(selected,String(i))?.value);
   return chosen.some((p,i)=>!Number.isSafeInteger(p)||p<1||doc.sections[p-1]?.p!==p||i&&p<=chosen[i-1])?null:chosen;
  };

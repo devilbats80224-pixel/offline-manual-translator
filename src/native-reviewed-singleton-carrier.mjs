@@ -352,7 +352,7 @@ export function reviewedSingletonComposedPixels(x,y,protectedScopes,stamps,onRef
 // receipt or a host grant; ordinary Save remains unchanged.
 export async function proveReviewedMultiPageCarrier({inputs,source,clean,visible,final,open,createCanvas,prepareDefaultFonts,signal}={}){
  try{
-  if(!Array.isArray(inputs)||Object.getPrototypeOf(inputs)!==Array.prototype||inputs.length<2||inputs.length>24||Reflect.ownKeys(inputs).length!==inputs.length+1||typeof open!=='function'||typeof createCanvas!=='function'||typeof prepareDefaultFonts!=='function')return null;
+  if(!Array.isArray(inputs)||Object.getPrototypeOf(inputs)!==Array.prototype||inputs.length<2||Reflect.ownKeys(inputs).length!==inputs.length+1||typeof open!=='function'||typeof createCanvas!=='function'||typeof prepareDefaultFonts!=='function')return null;
   const readInputs=()=>Array.from({length:inputs.length},(_,i)=>Object.getOwnPropertyDescriptor(inputs,String(i))?.value),records=readInputs();
   if(records.some(x=>!x||reviewedSingletonCarrierSource(x)!==source))return null;
   const plans=records.map(input=>{const single=reviewedSingletonCarrierInputCurrent(input,source),plan=single?input.plan:input,groups=single?[{ordinal:plan.members[0],target:input.target,lines:plan.lines,scopes:plan.scopes,style:input.style}]:input.groups;return {input,plan,groups};});

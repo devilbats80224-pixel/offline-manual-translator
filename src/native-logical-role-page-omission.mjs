@@ -511,7 +511,7 @@ export function readReviewedDamagedCanvasRowAlpha(token,{rows,omissionPdf,omissi
 // including only immediately adjacent native whitespace advances.
 export function exactRetainedRawShowPartition(runs,owner,items){
  try{
-  if(!Array.isArray(runs)||!runs.length||runs.length>24||!Array.isArray(owner?.indices)||!owner.indices.length||owner.indices.length>24||!Array.isArray(items))return false;
+  if(!Array.isArray(runs)||!runs.length||!Array.isArray(owner?.indices)||!owner.indices.length||!Array.isArray(items))return false;
   let at=0,prev=-1,priorRight=-Infinity;for(const i of owner.indices){
    if(!Number.isSafeInteger(i)||i<=prev||i>=items.length)return false;prev=i;
    const item=items[i],t=item?.transform,needle=typeof item?.str==='string'?normal(item.str):'';

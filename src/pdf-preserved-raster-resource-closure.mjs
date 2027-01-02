@@ -38,7 +38,7 @@ async function closure(document,pageNumber,projected){
   if(!(r instanceof PDFDict)||!equal(keys(r),['/ExtGState','/Font','/ProcSet','/XObject']))return null;
   const objects=r.lookup(N('XObject')),states=r.lookup(N('ExtGState')),fonts=r.lookup(N('Font'));
   if(!(objects instanceof PDFDict)||!(states instanceof PDFDict)||!(fonts instanceof PDFDict)||
-     objects.keys().length<1||objects.keys().length>24||states.keys().length>8||fonts.keys().length>24)return null;
+     objects.keys().length<1)return null;
   const imageAliases=[],stateAliases=[],masks=new Set();
   for(const k of objects.keys()){
    const ref=objects.get(k),img=objects.lookup(k),shape=imageShape(img);

@@ -69,3 +69,10 @@ test('ordinary preview shares genuine display correspondence across distinct own
  assert.equal(ordinary(one),null);assert.equal(ordinary(two),null,'no second correspondence may silently reseal a restored live pair');
  const other=fixture();assert.ok(ordinary(other.args),'a genuine independent parser pair is not poisoned');
 });
+
+test('complete current source and display binding includes every selected group beyond old 24 limit, rejects actual foreign drift',async()=>{
+ const {bindOrdinaryPreviewDisplayShows}=await import('../src/native-recovered-display-binding.mjs');
+ const a={fnArray:Array(26).fill(ops.showText),argsArray:Array.from({length:26},(_,i)=>glyph(String.fromCharCode(65+i)))},b=structuredClone(a),groups=Array.from({length:26},(_,i)=>[i]),args={sourceList:a,displayList:b,ops,groups,hashes:hashes(a,ops,groups)};
+ for(const bindFn of [bind,bindOrdinaryPreviewDisplayShows]){const proof=bindFn(args);assert.ok(proof);assert.deepEqual(proof.groups,groups);assert.equal(proof.paintAuthority,false);}
+ b.argsArray[25][0][0].unicode='foreign';assert.equal(bind(args),null);assert.equal(bindOrdinaryPreviewDisplayShows(args),null);
+});

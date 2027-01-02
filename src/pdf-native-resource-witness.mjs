@@ -472,8 +472,8 @@ export function attestHorizontalFont(fonts,alias,rendered){
 // Renderer marks come from pdfVectorMarks; nativeShows from the independently
 // reopened raw operand probe. No source-specific coordinates or aliases.
 export async function deriveNativeUnderlineWitness({decodedBytes,provenance,marks,nativeShows}={}){
- if(!(decodedBytes instanceof Uint8Array)||!decodedBytes.length||decodedBytes.length>limit||
-    !Array.isArray(marks)||marks.length>256||!Array.isArray(nativeShows)||nativeShows.length>96||
+ if(!(decodedBytes instanceof Uint8Array)||!decodedBytes.length||
+    !Array.isArray(marks)||!Array.isArray(nativeShows)||
     !Array.isArray(provenance?.native)||!Array.isArray(provenance?.receipt?.spans)||
     provenance.native.length!==provenance.receipt.spans.length)return null;
  try{

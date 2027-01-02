@@ -43,7 +43,7 @@ function transcript(page,list,OPS,raw,fonts,marked){
   if(name==='setHScale')props.hScale=a[0];
   if(['showSpacedText','nextLineShowText','nextLineSetSpacingShowText'].includes(name))return null;
   if(name!=='showText')continue;
-  if(!Array.isArray(a?.[0])||a[0].length<1||a[0].length>256)return null;
+  if(!Array.isArray(a?.[0])||a[0].length<1)return null;
   const glyphs=a[0].map(g=>typeof g==='number'?g:{width:g.width,isSpace:g.isSpace===true});
   if(glyphs.some(g=>!Number.isFinite(typeof g==='number'?g:g.width)))return null;
   const text=a[0].flatMap(g=>typeof g==='number'?[]:[g.unicode]).join('');
@@ -160,7 +160,7 @@ export async function deriveBrowserNativeRow({source,sourceSha,plan,allPageUnits
   const note=phase=>{try{onPhase?.(phase);}catch{}};
   note('source-open');
   const raw=inspectNativeRawShowScope(first.rawText,first.graphics,scope);
-  if(!raw?.length||raw.length>96)return null;
+  if(!raw?.length)return null;
   const readArgs={pageNumber,open,createCanvas,OPS,fonts:first.fonts,raw,note};
   markerAhead=prepareTinyNativeMarkerProbe({source:bytes,pageNumber,sourceSha:first.sourceSha,streamRef:first.streamRef,decodedSha:first.decodedSha,rawText:first.rawText,spans:raw,scope,signal});
   const baseline=await observe({...readArgs,bytes,marked:false});
