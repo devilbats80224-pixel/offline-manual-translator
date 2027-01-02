@@ -406,7 +406,7 @@ export async function renderOrdinaryDisjointOwnerPage({doc,section,rows,terms,so
    if(matches.length!==1||foreignPixels.some(q=>has(q,x,y))||!opaqueWhite(clean,k)||(!colored?!neutral(rendered,k):rendered[k+3]!==255||opaqueWhite(rendered,k)))return hold('target-exterior');
    const c=targetCounts[matches[0]];c[0]++;if(colored?Math.min(rendered[k],rendered[k+1],rendered[k+2])<128:dark(rendered,k))c[1]++;
   }
-  if(targetCounts.some(([a,b])=>a<20||b<8)||!live()||!shared.current()||!binding.current()||!recorded.current())return hold('target-coverage');
+  if(targetCounts.some(([a])=>a<=0)||!live()||!shared.current()||!binding.current()||!recorded.current())return hold('target-coverage');
   note('target-ready');
   // Host comparison: preserve every pre-existing translated owner and image.
   // Only the exact original pixels actually changed can be replaced.

@@ -428,3 +428,12 @@ test('actual suffixed Fig 10b heading and before underline have precisely author
  const p=readOrdinaryTypedFigureStyles({source,target,roles,marks});assert.ok(p);assert.deepEqual(p.map(r=>[target.slice(r.start,r.end),r.bold,r.ink,!!r.underlineThickness]),[['圖 10b',true,'#000000',true],['前',false,'#000000',true]]);
  assert.equal(readOrdinaryTypedFigureStyles({source,target:target.replace('10b','10a'),roles,marks}),null);assert.equal(readOrdinaryTypedFigureStyles({source,target:target.replace('擦洗前','擦洗後'),roles,marks}),null);assert.equal(readOrdinaryTypedFigureStyles({source,target,roles,marks:[marks[0],{...marks[1],show:474}]}),null);assert.equal(readOrdinaryTypedFigureStyles({source,target,roles:[...roles,{index:490,text:'foreign',ink:'#000000',bold:false,italic:false}],marks}),null);
 });
+
+test('actual complete white paragraph source and target row witnesses are not rejected by pixel count or density',async()=>{
+ const {verifyOrdinaryWhiteParagraphPixels:verify}=await import('../src/pdf-local-multiline-preview.mjs'),w=5,h=5,white=()=>new Uint8ClampedArray(w*h*4).fill(255);
+ for(const count of [1,20]){
+  const original=white(),clean=white(),target=white();for(let k=0;k<count;k++){original.set([0,0,0,255],k*4);target.set([90,90,90,255],k*4);}
+  const box=[0,0,w,h],args={original,host:original.slice(),clean,width:w,height:h,sourceLines:[box],target,targetLines:[box]};
+  assert.ok(verify(args));assert.equal(verify({...args,protectedBoxes:[[0,0,1,1]]}),null);assert.equal(verify({...args,target:clean}),null);
+ }
+});

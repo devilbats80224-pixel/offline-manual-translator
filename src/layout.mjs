@@ -3576,7 +3576,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             if(draftBackdrop){
               const pixels=g.getImageData(0,0,c.width,c.height).data;
               let glyphInk=0;for(let i=0;i<pixels.length;i+=4)if(pixels[i+3]===255&&[0,1,2].some(k=>Math.abs(pixels[i+k]-draftBackdrop[i+k])>12))glyphInk++;
-              if(glyphInk<9||!draftCurrent()||!exactGraphicDraftDelta(draftBackdrop,pixels,c.width,c.height,[1,1,c.width-1,c.height-1]))return reject('flat-draft-target-held');
+              if(!glyphInk||!draftCurrent()||!exactGraphicDraftDelta(draftBackdrop,pixels,c.width,c.height,[1,1,c.width-1,c.height-1]))return reject('flat-draft-target-held');
             }
             if(expanded){
               const pixels=g.getImageData(0,0,c.width,c.height).data;
@@ -4132,13 +4132,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         async function replaceNativeWhiteIsland(t,rowId){
           const safetyInput={source:t.orig,reading:t.tr};
           const safetyOnly=isNativePaperSafetyLabel(t.orig,t.tr);
-          if(!whiteLabelBudget.canTry(safetyOnly)||t.boxes.length!==1||(!safetyOnly&&(t.tr.length<2||t.tr.length>8||
-              !/^\p{Script=Han}+$/u.test(t.tr)))||!/^[A-Za-z]{3,24}$/u.test(t.orig)||(originalPage.rotate??0)!==0)return false;
+          if(t.boxes.length!==1||(!safetyOnly&&!/^\p{Script=Han}+$/u.test(t.tr))||!/^[A-Za-z]+$/u.test(t.orig)||(originalPage.rotate??0)!==0)return false;
           const b=t.boxes[0];
           nativeLabelItems??=(await readOriginalRaw()).items;
           const only=nativeBlackLabelOp(t.orig,b,nativeLabelItems,opList,pdfjs.OPS,safetyInput);
           if(only===null)return false;
-          if(!whiteLabelBudget.take(safetyOnly))return false;
+          if(!whiteLabelBudget.take(only))return false;
           const pageProof=await getPageProof();if(!pageProof)return false;
           const {pv,proof,context}=pageProof;
           const [l,t0]=pv.convertToViewportPoint(b.x-.7,b.y+b.h);
@@ -4178,16 +4177,19 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             if(safetyOnly&&!compactSafety)return false;
             const visible=compactSafety??t.tr;
             ctx.putImageData(paper,0,0);
-            const px=Math.min(b.h*pv.scale,h-6);
-            if(px<8*pv.scale)return false;
-            ctx.font=px+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+            const nominal=Math.min(b.h*pv.scale,h);let fit=null;
             ctx.textBaseline='alphabetic';
-            const m=ctx.measureText(visible);
-            const baseline=pv.convertToViewportPoint(left,b.y)[1]-y;
-            if(![m.width,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent,baseline].every(Number.isFinite)||
-              m.width>w-5||baseline-m.actualBoundingBoxAscent<2||baseline+m.actualBoundingBoxDescent>h-2)return false;
-            ctx.fillStyle='#000000';
-            ctx.fillText(visible,2.5,baseline);
+            // Actual measured target geometry, not an English-width/font-size admission cap.
+            for(let px=nominal;px>0;px-=pv.scale*.5){
+              ctx.font=px+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+              const m=ctx.measureText(visible),preferred=pv.convertToViewportPoint(left,b.y)[1]-y;
+              if(![m.width,m.actualBoundingBoxLeft,m.actualBoundingBoxRight,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent,preferred].every(Number.isFinite))continue;
+              const x=Math.max(1,m.actualBoundingBoxLeft+1),baseline=Math.max(m.actualBoundingBoxAscent+1,Math.min(h-m.actualBoundingBoxDescent-1,preferred));
+              if(x+m.actualBoundingBoxRight>=w||baseline-m.actualBoundingBoxAscent<1||baseline+m.actualBoundingBoxDescent>=h)continue;
+              fit={x,baseline};break;
+            }
+            if(!fit)return false;
+            ctx.fillStyle='#000000';ctx.fillText(visible,fit.x,fit.baseline);
             if(!opaquePaperAfterGlyphRemoval(ctx.getImageData(0,0,w,h).data,paper.data,w,h))return false;
             const tiles=[];
             if(!await stamp(c,{x:left,y:bottom,width:right-left,height:top-bottom},tiles))return false;

@@ -651,7 +651,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    const markClean=verifyOrdinaryAuthoredUnderlineClean({marks:inline,shows:allShows.map(show=>({index:show.i,box:pixelRegions([show.bounds])[0],ink:authored.roles.find(r=>r.index===show.i)?.ink})),project:q=>pixelRegions([q])[0],mounted:snapshot.data,original:old,clean,host:host.data,merged:merged.pixels,width:w,height:h,blocked:(x,y)=>blocked(x,y)&&!sourceMarkVacant?.(x,y),current});
    if(markClean!=='current')return hold('inline-authored-'+markClean);
   }
-  if(!merged||merged.changed<30)return hold('mounted-source');
+  if(!merged||!merged.changed)return hold('mounted-source');
   note(eq(old,snapshot.data)?'source-exact':'mounted-source-current');
   let size=0,lines=null,glyphs=null,mixedTarget=null,separateLabelTargets=null;
   if(naturalOrdinary){
@@ -673,7 +673,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    mixedTarget=natural;lines=natural.lines;glyphs=true;note('natural-target-current');
   }else{
   const c=make(),g=c.getContext('2d');const font=(size,bold=role.bold)=>(role.italic?'italic ':'')+(bold?'bold ':'')+size+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
-  const fits=pixels=>{let count=0;for(let k=0;k<pixels.length;k+=4){if(!pixels[k+3])continue;const x=(k/4)%w,y=Math.floor(k/4/w);if(x<1||y<1||x>=w-1||y>=h-1||blocked(x,y)||!white(clean,k)||!white(merged.pixels,k))return false;count++;}return count>=30;};
+  const fits=pixels=>{let count=0;for(let k=0;k<pixels.length;k+=4){if(!pixels[k+3])continue;const x=(k/4)%w,y=Math.floor(k/4/w);if(x<1||y<1||x>=w-1||y>=h-1||blocked(x,y)||!white(clean,k)||!white(merged.pixels,k))return false;count++;}return count>0;};
   // Maintain one coherent font size, then tune to actual available room.
   // No source-relative floor; exact measured ink/foreign protection below.
   const nominal=Math.min(...boxes.map(b=>b.h))*viewport.scale;
@@ -688,7 +688,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
        if(text.trim())targetRoles.push({box:[Math.floor(tx-m.actualBoundingBoxLeft)-1,Math.floor(ty-m.actualBoundingBoxAscent)-1,Math.ceil(tx+m.actualBoundingBoxRight)+1,Math.ceil(ty+m.actualBoundingBoxDescent)+1],ink:ink.slice(1).match(/../g).map(v=>parseInt(v,16))});
       }
     }at+=line.length;}
-    const trial=g.getImageData(0,0,w,h).data;if(mixed){const candidate=composeOrdinaryLocalSkuGlyphs({glyphs:trial,clean,merged:merged.pixels,width:w,height:h,roles:targetRoles,blocked});if(candidate?.count>=30){mixedTarget=candidate;glyphs=trial;break;}}else if(fits(trial)){glyphs=trial;break;}
+    const trial=g.getImageData(0,0,w,h).data;if(mixed){const candidate=composeOrdinaryLocalSkuGlyphs({glyphs:trial,clean,merged:merged.pixels,width:w,height:h,roles:targetRoles,blocked});if(candidate?.count>0){mixedTarget=candidate;glyphs=trial;break;}}else if(fits(trial)){glyphs=trial;break;}
    }
    if(glyphs)break;
   }
@@ -808,7 +808,7 @@ export function verifyOrdinaryWhiteParagraphPixels({original,host,clean,width:w,
    const a=targetLines.flatMap((q,i)=>whiteContains(q,x,y)?[i]:[]);if(a.length!==1)return fail('target-scope');targetCounts[a[0]]++;targetInk++;if(target[k]<128)targetStrong++;
   }
  }
- return sourceCounts.every(n=>n>=12)&&targetCounts.every(n=>n>=12)&&targetInk>=20&&targetStrong>=8&&targetInk<=w*h*.65?{sourceInk,targetInk,targetStrong}:fail('counts');
+ return sourceCounts.every(n=>n>0)&&targetCounts.every(n=>n>0)&&targetInk>0?{sourceInk,targetInk,targetStrong}:fail('counts');
 }
 // Ordinary natural text crops may enclose untouched coloured/vector
 // backdrop outside the selected row. Restore only the actual source ink

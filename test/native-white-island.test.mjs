@@ -54,21 +54,18 @@ test('only an exact usable native caution row proposes paper-only placement',()=
  assert.equal(place(unit,'注意',{nativePdf:true,rejected:true}),false);
  assert.deepEqual(seen,[reading,'注意']);
 });
-test('a single safety-only paper proof remains available after five generic label probes',()=>{
- const budget=island.nativeWhiteIslandBudget?.();
- assert.ok(budget);
- for(let i=0;i<5;i++){assert.equal(budget.canTry(false),true);assert.equal(budget.take(false),true);}
- assert.equal(budget.canTry(false),false);
- assert.equal(budget.take(false),false);
- assert.equal(budget.canTry(true),true);
- assert.equal(budget.take(true),true);
- // A spent proof is not restored by failure; a second proposal is held.
- assert.equal(budget.canTry(true),false);
- assert.equal(budget.take(true),false);
- const second=island.nativeWhiteIslandBudget();
- assert.equal(second.take(true),true);
- for(let i=0;i<5;i++)assert.equal(second.take(false),true);
- assert.equal(second.take(false),false);
+test('every unique current native paper owner can be attempted, without per-page quotas',()=>{
+ const budget=island.nativeWhiteIslandBudget();
+ for(let i=0;i<40;i++){assert.equal(budget.canTry(i),true);assert.equal(budget.take(i),true);assert.equal(budget.take(i),false);}
+ assert.equal(budget.take(-1),false);assert.equal(budget.take('foreign'),false);
+});
+test('independently bound actual native ink can be sparse or dense without a ratio threshold',()=>{
+ const w=20,h=20,bg=new Uint8ClampedArray(w*h*4).fill(255),sparse=bg.slice(),dense=bg.slice();
+ sparse.set([0,0,0,255],(w+1)*4);
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++)dense.set([0,0,0,255],(y*w+x)*4);
+ assert.ok(island.opaquePaperAfterGlyphRemoval(sparse,bg,w,h));
+ assert.ok(island.opaquePaperAfterGlyphRemoval(dense,bg,w,h));
+ const truncated=sparse.slice();truncated[0]=0;truncated[1]=0;truncated[2]=0;assert.equal(island.opaquePaperAfterGlyphRemoval(truncated,bg,w,h),false);
 });
 test('only a safety heading can bind a proved single black Artifact show with a unit font matrix',()=>{
  const ops={...OPS,beginMarkedContentProps:21,endMarkedContent:22,dependency:23,setCharSpacing:24,save:25,restore:26,transform:27,paintFormXObjectBegin:28,paintFormXObjectEnd:29};
