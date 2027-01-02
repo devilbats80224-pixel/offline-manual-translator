@@ -160,3 +160,17 @@ test('current Fo22 required Grit and exact Utah approved title supersede only ob
   for(const bad of [{...args,source:source+'changed'},{...args,page:page+1},{...args,edition:'f'.repeat(64)},{...args,expected:'任意'},{...args,actual:actual.replace('280','360').replace('SOP','錯誤')},{...args,actual:'錯誤'}])assert.equal(cleanCurrentApprovedBodyTargetEquivalent(bad),false);
  }
 });
+
+test('complete native Fo11 identity follows the exact current prepared artifact, not former descriptor pixel masks or target point size',async()=>{
+ const {preparedFo11MountedIdentity,exactFo11PreservedLiteralOccurrences,isCompletePreparedFo11Expectation}=await import('./clean-derived-current-source-proof.mjs');
+ const edition=packs.find(x=>x.id==='foamtec-11').rawSHA,flags={page:'1',ready:'true',imagesReady:'true',updating:'false',preparedNativeSHA:'a'.repeat(64),fontScale:'0.8',width:'517'};
+ assert.equal(preparedFo11MountedIdentity(1,flags),true);
+ assert.equal(preparedFo11MountedIdentity(1,{...flags,fontScale:'1.7',width:'1001'}),true);
+ for(const bad of [{...flags,preparedNativeSHA:''},{...flags,updating:'true'},{...flags,page:'2'},{...flags,imagesReady:'false'}])assert.equal(preparedFo11MountedIdentity(1,bad),false);
+ assert.equal(isCompletePreparedFo11Expectation({sha:edition,pages:1},edition),false,'cloned expectation has no registered original source custody');
+ const literal=['HT4536DS-10','HT4540S-10','5-10 ea.'],source='HT4536DS-10  5-10 ea. HT4540S-10 5-10 ea.';
+ assert.equal(exactFo11PreservedLiteralOccurrences(source,'HT4540S-10 5-10 ea. 中文 HT4536DS-10 5-10 ea.',literal),true);
+ assert.equal(exactFo11PreservedLiteralOccurrences(source,'HT4540S-10 5-10 ea. 中文 HT4536DS-10',literal),false);
+ assert.equal(exactFo11PreservedLiteralOccurrences(source,'HT4540S-10 5-10 ea. 中文 HT4536DS-10 5-10 ea. HT4536DS-10',literal),false);
+ if(process.env.FOAMTEC11_ORIGINAL){const input=await readFile(process.env.FOAMTEC11_ORIGINAL),a=await readCleanDerivedSourceExpectation({sha:edition,bytes:input.length,pages:1,input});assert.equal(isCompletePreparedFo11Expectation(a,edition),true);assert.equal(isCompletePreparedFo11Expectation({...a},edition),false);assert.equal(isCompletePreparedFo11Expectation(a,'b'.repeat(64)),false);}
+});

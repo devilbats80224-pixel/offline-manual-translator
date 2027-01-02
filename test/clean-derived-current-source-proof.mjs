@@ -124,6 +124,24 @@ function sourceOnlyOwners(p,page,record,view,rasters,tiledPartition=null,stripPa
  return {owners,positivelyInvisible:(named??[]).filter(o=>o.disposition==='fully-transparent-source-annotation-asset-no-visible-paint'&&o.opaque===false&&o.nonOpaquePixels===o.width*o.height).map(o=>o.box)};
 }
 const registered=new WeakMap();
+// The exact Fo11 current prepared artifact translates the complete native
+// page, not just the two former descriptor masks. Other legacy BOM lanes
+// retain their independent specialized test until their current source
+// proof warrants a different scope.
+export function isCompletePreparedFo11Expectation(a,edition){
+ return edition==='055856c92056b76851d49f2ca0d54e52104967bdfb3f41f4062098bb4cd91e39'&&a?.sha===edition&&a.pages===1&&registered.has(a);
+}
+export function preparedFo11MountedIdentity(page,flags){
+ return page===1&&flags?.page==='1'&&flags.ready==='true'&&flags.imagesReady==='true'&&flags.updating!=='true'&&/^[a-f0-9]{64}$/u.test(flags.preparedNativeSHA??'');
+}
+// Native literal role preservation is independent of translated font size,
+// coordinates, wrap, and the old two-cell mask. Each exact source literal
+// actually visible in the original must still occur in the reopened text
+// at least as many times as in the original.
+export function exactFo11PreservedLiteralOccurrences(original,saved,literals){
+ const a=norm(original),b=norm(saved),count=(text,needle)=>text.split(needle).length-1;
+ return Array.isArray(literals)&&literals.length>0&&literals.every(x=>{const q=norm(x);return !!q&&count(a,q)>0&&count(a,q)===count(b,q);});
+}
 export async function readCleanDerivedSourceExpectation({sha,bytes,pages,input}){
  const p=packs.find(x=>x.rawSHA===sha);need(p?.rawBytes===bytes&&p.pages===pages&&input?.length===bytes&&H(input)===sha,'exact clean original fixture identity');
  const prior=readEarlyBundledDraft({sha,bytes,recipe:p.recipe});need(prior&&prior.body.length===pages&&prior.images.length===pages&&prior.paintAuthority===false,'source-only current independently pinned readings');
@@ -345,6 +363,7 @@ export async function verifyCleanDerivedMountedFrame(a,actual,page,evidence){
  else need(evidence?.page===page&&evidence.rendered===true&&!evidence.partial,'clean mounted current frame lease',{page});
  const beforeBytes=Buffer.from(actual.before,'base64'),afterBytes=Buffer.from(actual.after,'base64'),before=await pixels(beforeBytes),after=await pixels(afterBytes);
  if(!native)need(H(beforeBytes)===evidence.originalPNGSHA&&H(afterBytes)===evidence.pngSHA,'actual mounted frame differs from committed current source result',{page});
+ if(isCompletePreparedFo11Expectation(a,a.sha))need(native&&preparedFo11MountedIdentity(page,evidence.flags),'current complete Fo11 prepared native identity',{page});
  const protectedRows=compareProtected(before,after,old.owners,page);v.mounted.set(page,{before,after,evidence});return {rows:a.body[page-1].lines.length+a.images[page-1].lines.length,protectedRows};
 }
 function targetReading(r,joint){return r.result.filter(t=>typeof t==='string'&&norm(t)&&!/^本頁|^已核對原照片/u.test(t)).every(t=>joint.includes(norm(t)));}
@@ -352,6 +371,11 @@ export async function verifyCleanDerivedOutput(a,input,output){
  const v=registered.get(a);need(v&&H(input)===v.inputSHA&&v.mounted.size===a.pages,'clean independent current mount roster');const pdf=await PDFDocument.load(output,{updateMetadata:false}),raw=open(output);let originalTask=null,rows=0,protectedRows=0;
  try{const d=await raw.promise;need(pdf.getPageCount()===a.pages&&d.numPages===a.pages,'clean reopened exact page count');for(const info of a.native){const page=info.page,m=v.mounted.get(page),pg=await d.getPage(page),p=pdf.getPage(page-1);if(m.evidence.flags?.preparedNativeSHA)need(H(output)===m.evidence.flags.preparedNativeSHA,'Save differs from actual prepared native artifact',{page});need(same([pg.view,pg.rotate,pg.userUnit??1],[info.view,info.rotation,info.userUnit]),'clean reopened original source geometry',{page});need(same(annotationIdentity(await pg.getAnnotations({intent:'any'})),info.annotations),'clean reopened original annotation destinations',{page});
   const tc=(await pg.getTextContent()).items.filter(x=>typeof x.str==='string'),joint=norm(tc.map(x=>x.str).join(' '));need(targetReading(v.verifiedBodyReading.get(page)??a.body[page-1],joint)&&targetReading(a.images[page-1],joint),'clean reopened all confirmed target readings searchable',{page});
+  if(isCompletePreparedFo11Expectation(a,a.sha)){
+   const body=v.verifiedBodyReading.get(page)??a.body[page-1],literals=body.lines.filter((source,i)=>source===body.result[i]&&printedLiteralPolicy(source,{documentDigest:a.sha,sourcePage:page,sourceOrdinal:i,nativePageLines:body.lines})?.approved===true);
+   originalTask??=open(input);const sourcePage=await (await originalTask.promise).getPage(page),sourceText=(await sourcePage.getTextContent()).items.map(i=>i.str??'').join(' ');
+   need(exactFo11PreservedLiteralOccurrences(sourceText,joint,literals),'clean exact Fo11 protected original printed literal occurrences',{page,literalCount:literals.length});sourcePage.cleanup();
+  }
   const originalViewport=pg.getViewport({scale:m.after.w/pg.getViewport({scale:1}).width}),targetBoxes=[];
   const items=tc.map(i=>({i,text:norm(i.str)}));let text='',segments=[];for(const v of items){segments.push([text.length,text.length+v.text.length,v.i]);text+=v.text;}
   for(const target of a.images[page-1].result){const s=norm(target);if(!s||! /\p{Script=Han}/u.test(s))continue;let at=text.indexOf(s);while(at>=0){for(const [l,r,i]of segments){if(l>=at+s.length||r<=at||!Array.isArray(i.transform)||!Number.isFinite(i.width)||!Number.isFinite(i.height))continue;const x=i.transform[4],y=i.transform[5],q=originalViewport.convertToViewportRectangle([x,y,x+i.width,y+i.height]);targetBoxes.push([Math.floor(Math.min(q[0],q[2])),Math.floor(Math.min(q[1],q[3])),Math.ceil(Math.max(q[0],q[2])),Math.ceil(Math.max(q[1],q[3]))]);}at=text.indexOf(s,at+s.length);}}
