@@ -2729,7 +2729,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           return true;
         }
         const reusableOrdinaryScene=direct&&!explicitSave&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&!genericPageToken&&!scoped.length&&!displayRows.length&&sourcePlaneInputCurrent();
-        const retainedPageScene=reusableOrdinaryScene?readRetainedAdaptiveUploadPageScene({directLease:directOriginalLease,source:uploadBytes,edition:inventoryEdition,page:originalPage,section:s}):null;
+        const retainedPageScene=reusableOrdinaryScene?readRetainedAdaptiveUploadPageScene({directLease:directOriginalLease,source:uploadBytes,edition:inventoryEdition,page:originalPage,section:s,onStage:adaptiveNote}):null;
         const retainedRawScene=!retainedPageScene&&reusableOrdinaryScene?await readRetainedAdaptiveCurrentUploadPageRaw({directLease:directOriginalLease,source:uploadBytes,edition:inventoryEdition,page:originalPage,section:s,onStage:adaptiveNote}):null;
         if(direct&&!explicitSave&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&!reusableOrdinaryScene)adaptiveNote(!directOriginalLease?'retained-raw-cache-route-lease-held':genericPageToken?'retained-raw-cache-route-generic-held':scoped.length||displayRows.length?'retained-raw-cache-route-native-held':'retained-raw-cache-route-source-held');
         ordinaryRetainedSceneCurrent=retainedPageScene?.current??retainedRawScene?.current??null;

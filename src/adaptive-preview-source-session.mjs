@@ -9,7 +9,7 @@ import {extractNativePdfPageText} from './native-page-text.mjs';
 import {nativeItemOwnershipForPage,captureNativeRawGraphLease} from './native-item-ownership.mjs';
 import {readPdfDirectOriginalLease,readPdfDirectOriginalLeaseSourceScope} from './pdf-preview-session.mjs';
 import {createOrdinaryVisualBoundaryCheck} from './ordinary-visual-boundary.mjs';
-const sessions=new WeakMap(),uploadPages=new WeakMap(),uploadRawPages=new WeakMap(),uploadSessionRawPages=new WeakMap();
+const sessions=new WeakMap(),uploadPages=new WeakMap(),uploadRawPages=new WeakMap(),uploadSessionRawPages=new WeakMap(),uploadSceneRefusals=new WeakMap();
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
 const own=(o,k)=>Object.getOwnPropertyDescriptor(o??{},k)?.value;
@@ -132,12 +132,22 @@ export async function readAdaptiveUploadSourcePage({directLease,source,edition,p
   let annotations=null;try{annotations=await pg.getAnnotations({intent:'any'});}catch{/* Unsupported annotation state keeps old selected route. */}
   if(!current())return null;
   let retained=false;
-  if(pg.rotate===0&&rawCurrent?.()===true&&Array.isArray(raw?.items)&&Array.isArray(annotations)&&Array.isArray(list?.fnArray)){
+  let refusals=uploadSceneRefusals.get(pdf);if(!refusals){refusals=new Map();uploadSceneRefusals.set(pdf,refusals);}
+  const refuse=reason=>{if(!refusals.has(page))refusals.set(page,reason);return false;};
+  const inputRefusal=pg.rotate!==0?'rotation':rawCurrent?.()!==true?'raw-graph':!Array.isArray(raw?.items)?'raw-items':!Array.isArray(annotations)?'annotations':!Array.isArray(list?.fnArray)?'operator-array':null;
+  if(inputRefusal)refuse(inputRefusal);
+  else{
    const operator=list.fnArray.length<=6000?adjacentOperatorSnapshot(list,{retainCurrent:true}):null,strictOperatorCurrent=operator&&captureAdjacentOperatorCurrent(list,operator),ordinaryScene=strictOperatorCurrent?null:captureOrdinaryChunkedOperatorScene(list,OPS),rawOperatorCurrent=strictOperatorCurrent??ordinaryScene?.current,proofRows=nativeItemOwnershipForPage(independent)?.rows;
    const items=raw.items,viewBox=view.viewBox,transform=view.transform,listFn=own(list,'fnArray'),listArgs=own(list,'argsArray'),viewportFields=['rotation','scale','userUnit','offsetX','offsetY','width','height'].map(k=>[k,own(view,k)]),metadata=ownSourceGraphCurrent([viewBox,transform]),strictLinkProof=capturePassivePreviewLinkScopes(annotations,viewBox),linkProof=strictLinkProof??captureOrdinarySourceLinkScopes(annotations,viewBox,items),extractedCurrent=proofRows&&uploadNativeSectionCurrent(independent,view,proofRows,page);
-   if(rawOperatorCurrent&&metadata&&linkProof?.current()&&extractedCurrent&&proofRows.some(r=>r?.role==='native-extraction-source-items-only'&&r.indices?.length)){
-    let valid=true;const structural=()=>{if(!valid)return false;try{return valid=pg.pageNumber===page&&pg.rotate===0&&own(raw,'items')===items&&own(view,'viewBox')===viewBox&&own(view,'transform')===transform&&viewportFields.every(([k,v])=>Object.is(own(view,k),v))&&rawCurrent()&&metadata()&&linkProof.current()&&own(list,'fnArray')===listFn&&own(list,'argsArray')===listArgs&&rawOperatorCurrent()&&extractedCurrent();}catch{return valid=false;}};
-    if(current()&&structural()){
+   const proofRefusal=!rawOperatorCurrent?'operator-proof':!metadata?'viewport-proof':!linkProof?.current()?'link-proof':!extractedCurrent?'extracted-proof':!proofRows.some(r=>r?.role==='native-extraction-source-items-only'&&r.indices?.length)?'native-role':null;
+   if(proofRefusal)refuse(proofRefusal);
+   else{
+    let valid=true;const structural=()=>{if(!valid)return false;try{
+     const reason=pg.pageNumber!==page||pg.rotate!==0?'structural-page':own(raw,'items')!==items||own(view,'viewBox')!==viewBox||own(view,'transform')!==transform||!viewportFields.every(([k,v])=>Object.is(own(view,k),v))?'structural-fields':!rawCurrent()?'structural-raw':!metadata()?'structural-viewport':!linkProof.current()?'structural-link':own(list,'fnArray')!==listFn||own(list,'argsArray')!==listArgs?'structural-operator-array':!rawOperatorCurrent()?'structural-operator-proof':!extractedCurrent()?'structural-extracted':null;
+     return reason?(valid=refuse(reason)):true;
+    }catch{return valid=refuse('structural-exception');}};
+    if(!current())refuse('lease');
+    else if(structural()){
      const data=Object.freeze({task:null,pdf,page:pg,raw,list,view,annotations,independent,proofRows,operatorSeal:operator?.seal??null,ordinarySceneOnly:!!ordinaryScene||!strictLinkProof,operatorChunkCount:ordinaryScene?.chunkCount??1});
      pages.set(page,Object.freeze({edition,sections,data,structural}));retained=true;
     }
@@ -155,12 +165,15 @@ export function retainedAdaptiveUploadPage({directLease,source,edition,page,sect
 // Borrow only the already parsed, exact page values for same-page ordinary
 // geometry/visual consumers. No new parser, no new target proof, and the
 // immutable source graph is checked again at the composition boundary.
-export function readRetainedAdaptiveUploadPageScene({directLease,source,edition,page,section}={}){
+export function readRetainedAdaptiveUploadPageScene({directLease,source,edition,page,section,onStage}={}){
+ const held=reason=>{try{onStage?.('retained-physical-initial-scene-'+reason+'-held');}catch{}return null;};
  try{
-  const pdf=readPdfDirectOriginalLease(directLease,{source,edition}),saved=pdf&&uploadPages.get(pdf)?.get(page?.pageNumber);
-  if(!saved||saved.edition!==edition||saved.data.page!==page||saved.data.independent!==section||!saved.structural())return null;
+  const pdf=readPdfDirectOriginalLease(directLease,{source,edition}),saved=pdf&&uploadPages.get(pdf)?.get(page?.pageNumber),refusals=pdf&&uploadSceneRefusals.get(pdf);
+  if(!saved)return held(refusals?.get(page?.pageNumber)??'unavailable');
+  if(saved.edition!==edition||saved.data.page!==page||saved.data.independent!==section)return held('owner-identity');
+  if(!saved.structural())return held(refusals?.get(page?.pageNumber)??'structural-exception');
   let valid=true;const current=()=>{try{return valid=valid&&saved.structural()&&readPdfDirectOriginalLease(directLease,{source,edition})===pdf;}catch{return valid=false;}};
-  if(!current())return null;
+  if(!current())return held(refusals?.get(page?.pageNumber)??'lease');
   // The initial registry already sealed the complete native owner and
   // operator scene under this exact original upload parser. Ordinary
   // preview consumers may use that same graph before opening any owner
