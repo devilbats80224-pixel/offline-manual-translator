@@ -6,6 +6,7 @@ import {readAdaptiveUploadSourcePage,createAdaptivePreviewSourceSession,acquireA
 import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
 import {ordinaryVisualTracePaintModesAllowed,ordinaryVisualSelectedModeZeroShowsDisjoint,captureOrdinaryVisualLogicalSourceTranscript,captureBoundedNativeLogicalOmissionTranscript} from '../src/pdf-native-scoped-omission.mjs';
 import {resolveLocalNativeLineMembership} from '../src/pdf-local-multiline-preview.mjs';
+import {prepareOrdinaryExactRecoveredVisual} from '../src/ordinary-exact-recovered-visual.mjs';
 import {readOrdinaryWhiteRenderedShowRoles,readOrdinaryExactSkuInkSpans} from '../src/native-adaptive-authored-font.mjs';
 test('actual synthetic native source has one complete colored SKU and a large authored title',async()=>{
  const d=await PDFDocument.create({updateMetadata:false}),p=d.addPage([480,300]),ctx=d.context,N=PDFName.of;
@@ -94,6 +95,20 @@ test('actual synthetic native source has one complete colored SKU and a large au
    assert.equal(ordinaryVisualTracePaintModesAllowed({...t},true),false,'clone cannot authenticate invisible source');
    for(const mode of [3,4,5,6,7,8,-1])assert.equal(ordinaryVisualTracePaintModesAllowed({...t,modes:[[foreign.i,mode]]},true),false);
 
+   // The retained ordinary batch must reuse this exact privately leased
+   // parser, rather than re-reading a strict style-only transcript. The
+   // prepared selected scope remains empty so no physical render can occur.
+   assert.ok(selected.style?.ink===' #000000'.trim(),'authenticated source trace retains the actual selected authored style');
+   const viewport=page.getViewport({scale:1}),before={width:viewport.width,height:viewport.height},host={canvas:{width:before.width,height:before.height}},section=doc.sections[1];
+   const common={doc,section,page,raw:a.raw,list:a.list,OPS,byUnit:new Map(),terms:new Map(),selectedOrdinals:[],viewport,before,host,createCanvas:()=>assert.fail('empty source-only fixture must not render'),blocked:()=>true,current:()=>true};
+   const strict=[],leased=[],stale=[];
+   await prepareOrdinaryExactRecoveredVisual({...common,onStage:x=>strict.push(x)});
+   assert.ok(strict.includes('retained-physical-source-transcript-held'),'strict nonzero/invisible mode source path refuses');
+   await prepareOrdinaryExactRecoveredVisual({...common,sourceSession:session,source,onStage:x=>leased.push(x)});
+   assert.ok(leased.includes('retained-physical-no-source-owners-held'),'exact leased source reaches selected owner gate without altering foreign paint');
+   assert.equal(leased.includes('retained-physical-source-transcript-held'),false);
+   await prepareOrdinaryExactRecoveredVisual({...common,sourceSession:{...session},source,onStage:x=>stale.push(x)});
+   assert.ok(stale.includes('source-scene'));assert.equal(stale.includes('retained-physical-no-source-owners-held'),false);
    assert.equal(captureOrdinaryVisualLogicalSourceTranscript(page,a.list,OPS,{...a}),null,'caller clone never admits ordinary source');
   }finally{await closeAdaptivePreviewSourceSession(session);}
  });

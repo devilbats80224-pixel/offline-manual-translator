@@ -278,7 +278,7 @@ export function captureOrdinaryVisualLogicalSourceTranscript(page,list,OPS,scene
   // Only a privately leased complete exact original scene reaches this call.
   // Its dense source graph already owns every actual SHOW; no arbitrary
   // per-SHOW length/advance threshold can veto unrelated valid source.
-  const transcript=capture(page,list,OPS,0,false,false,false,false,true,true,onRefusal);if(!transcript)return null;
+  const transcript=capture(page,list,OPS,0,false,true,false,false,true,true,onRefusal);if(!transcript)return null;
   if(!currentOrdinaryVisualOperatorScene(scene,{page,list}))return refuse("source-current");
   const freeze=v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v)){Object.values(v).forEach(freeze);Object.freeze(v);}return v;};freeze(transcript);
   ordinaryVisualTranscripts.set(scene,{OPS,transcript});ordinaryPrivateTranscripts.set(transcript,scene);return transcript;

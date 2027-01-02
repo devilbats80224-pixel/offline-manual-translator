@@ -50,3 +50,26 @@ test('RIT p5 current archived exact split variant is eligible only to repair the
  for(const bad of [{...args,edition:'f'.repeat(64)},{...args,page:6},{...args,source:source+' gently'},{...args,targets:['錯誤',targets[1]]},{...args,targets:[targets[0],g.priorTargets[1]+'無關']},{...args,targets:[g.priorTargets[0],targets[1]]}])assert.equal(readExactApprovedLocalDraftVector(g,bad),false);
  assert.equal(readExactApprovedLocalDraftVector({...g,currentDraftMemberTargetSHA:g.currentDraftMemberTargetSHA?.map((x,i)=>i?x:'f'.repeat(64))},args),false);
 });
+
+test('actual RIT whole approved native reading enters existing independent shared-neighbour pixel proof only while exact',async()=>{
+ const p=packs.find(x=>x.id==='rit-asml'),g=catalogue.groups.find(x=>x.id==='reticle-contiguous-numbered-step-9'),b=p.body[4],source=g.source.join(' '),targets=g.ordinals.map(n=>b.result[n]),approved=readAcceptedPageAssociation({edition:p.rawSHA,page:5,kind:'body-group',source});
+ const args={edition:p.rawSHA,page:5,source,targets,terms:new Map()};
+ assert.ok(readExactApprovedLocalDraftVector(g,args));
+ const code=await readFile(new URL('../src/ordinary-complete-supplement-source.mjs',import.meta.url),'utf8');
+ const found=code.match(/approvedWholePixelTargetSHA:([^,]+),current:live/),final=code.match(/exactApprovedNativeVisual:([^,]+),distinctTargetLines/);
+ assert.ok(found&&final,'selected native visual proof must carry only the independently accepted exact target');
+ const prepare=new Function('exactCurrentDraft','sha','target','g','return '+found[1]);
+ const physical=new Function('group','localProof','sha','target','return '+final[1]);
+ const issued=prepare(readExactApprovedLocalDraftVector(g,args),sourceSHA,approved.translation,g);
+ assert.equal(issued,approved.targetSHA);assert.equal(prepare(false,sourceSHA,approved.translation,g),null);
+ const proof={approvedWholePixelTargetSHA:issued,current:()=>true};
+ assert.equal(physical([],proof,sourceSHA,approved.translation),true);
+ assert.equal(physical([],{...proof,current:()=>false},sourceSHA,approved.translation),false);
+ assert.equal(physical([],proof,sourceSHA,approved.translation+'錯'),false);
+ assert.equal(physical([],null,sourceSHA,approved.translation),false);
+ // No direct foreign-pixel bypass: existing exact independent selected ink
+ // counterfactual still requires foreign-only backing white.
+ const {exactApprovedNativeSharedPixel}=await import('../src/ordinary-selected-source-delta.mjs');
+ const src=[225,225,225,255],white=[255,255,255,255],v={original:src,host:src.slice(),clean:white,foreignOnly:white.slice(),ink:[0,0,0]};
+ assert.equal(exactApprovedNativeSharedPixel(v),true);assert.equal(exactApprovedNativeSharedPixel({...v,foreignOnly:src}),false);
+});
