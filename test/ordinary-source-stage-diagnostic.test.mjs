@@ -95,7 +95,7 @@ test('final ordinary source failure split survives the production logger and evi
  const {ordinarySourceStage,isRetainedPhysicalStage}=await import('../src/ordinary-source-stage-diagnostic.mjs');
  const {ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence}=await import('../src/ordinary-visual-completion.mjs');
  const flag='__paperflowSourceStageDiagnostics',orig=Object.getOwnPropertyDescriptor(globalThis,flag),info=console.info,seen=[],entries=[];
- const cases=['ordinary-final-source-session-terminal-held','ordinary-final-source-retained-scene-held'];
+ const cases=['ordinary-final-source-session-terminal-held','ordinary-final-source-retained-scene-held',...['revoked','closed','signal','document-graph','section','source-bytes','direct-lease','retained-structural','fresh-source-graph','fresh-extracted','acquire','exception','unclassified'].map(reason=>'ordinary-final-source-session-'+reason+'-held')];
  try{Object.defineProperty(globalThis,flag,{value:true,configurable:true});console.info=(...a)=>seen.push(a);
   for(const stage of cases){assert.ok(isRetainedPhysicalStage(stage));ordinarySourceStage(stage);appendOrdinaryVisualStageEvidence(entries,ordinaryVisualStageEvidence({stage},24));}
   assert.deepEqual(seen,cases.map(stage=>['paperflow-source-stage',stage]));assert.deepEqual(entries,cases.map(stage=>({stage,elapsedMs:24})));

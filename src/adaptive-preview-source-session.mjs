@@ -226,8 +226,21 @@ export function createAdaptivePreviewSourceSession({doc,source,page,edition,open
   const sealed=ordinaryVisual&&borrowed?source:copyReviewedFixedBytes(source);
   if(directLease&&(!borrowed||!borrowedPage||borrowedPage.pageNumber!==page))return null;
   const token=Object.freeze({}),r={doc,source,sealed,page,edition,open,OPS,signal,section,sections,borrowed,borrowedPage,directLease,valid:true,closed:false,task:null,pending:null,artifact:null,ordinaryVisual:ordinaryVisual===true&&!!borrowed};
-  const structure=()=>{try{return r.valid=r.valid&&!r.closed&&!signal?.aborted&&doc.fileDigest===edition&&doc.sections===sections&&sections[page-1]===section&&section.p===page;}catch{return r.valid=false;}};
-  r.exact=()=>{try{return r.valid=r.valid&&structure()&&equalReviewedFixedBytes(source,sealed)&&(!borrowed||readPdfDirectOriginalLease(directLease,{source,edition})===borrowed);}catch{return r.valid=false;}};
+  r.refuse=reason=>{r.refusal??=reason;return r.valid=false;};
+  const structure=()=>{try{
+   if(!r.valid)return r.refuse('revoked');
+   if(r.closed)return r.refuse('closed');
+   if(signal?.aborted)return r.refuse('signal');
+   if(doc.fileDigest!==edition||doc.sections!==sections)return r.refuse('document-graph');
+   if(sections[page-1]!==section||section.p!==page)return r.refuse('section');
+   return true;
+  }catch{return r.refuse('exception');}};
+  r.exact=()=>{try{
+   if(!structure())return false;
+   if(!equalReviewedFixedBytes(source,sealed))return r.refuse('source-bytes');
+   if(borrowed&&readPdfDirectOriginalLease(directLease,{source,edition})!==borrowed)return r.refuse('direct-lease');
+   return true;
+  }catch{return r.refuse('exception');}};
   const boundary=r.ordinaryVisual?createOrdinaryVisualBoundaryCheck({cheap:structure,exact:r.exact}):null;r.current=boundary?.current??r.exact;
   if(!r.current())return null;sessions.set(token,r);return token;
  }catch{return null;}
@@ -254,7 +267,7 @@ export async function acquireAdaptivePreviewSourcePage(token,{source,page,editio
     // under the same original task. A genuinely absent/unsupported page
     // retains the independent existing source route below.
     if(initial.edition!==edition||initial.sections!==r.sections||initial.data.page!==pg||initial.data.independent!==r.section||initial.data.ordinarySceneOnly&&!r.ordinaryVisual||!initial.structural()||!r.current())return null;
-    const terminal=()=>{try{return r.valid=r.valid&&r.exact()&&initial.structural();}catch{return r.valid=false;}};
+    const terminal=()=>{try{if(!r.exact())return false;return initial.structural()||r.refuse('retained-structural');}catch{return r.refuse('exception');}};
     const boundary=r.ordinaryVisual?createOrdinaryVisualBoundaryCheck({cheap:r.current,exact:terminal}):null;
     const artifact=Object.freeze({...initial.data,leaseCurrent:r.current,current:boundary?.current??terminal,terminal});if(r.ordinaryVisual)ordinaryOperatorScenes.add(artifact);
     return artifact.current()?artifact:null;
@@ -269,15 +282,15 @@ export async function acquireAdaptivePreviewSourcePage(token,{source,page,editio
    const units=own(independent,'units'),independentView=own(independent,'view'),sectionMetadata=ownSourceGraphCurrent([units,proofRows],{retainFunctions:true});
    if(independentView!==view||!sectionMetadata)return null;
    const extractedCurrent=()=>own(independent,'p')===page&&own(independent,'view')===independentView&&own(independent,'units')===units&&sectionMetadata();
-   const terminal=()=>{try{return r.valid=r.valid&&r.exact()&&exact()&&extractedCurrent();}catch{return r.valid=false;}};
+   const terminal=()=>{try{if(!r.exact())return false;if(!exact())return r.refuse('fresh-source-graph');return extractedCurrent()||r.refuse('fresh-extracted');}catch{return r.refuse('exception');}};
    const boundary=r.ordinaryVisual?createOrdinaryVisualBoundaryCheck({cheap:r.current,exact:terminal}):null;
    const artifact=Object.freeze({task,pdf,page:pg,raw,list,view,annotations,independent,proofRows,operatorSeal:operator?.seal??null,ordinarySceneOnly:!!ordinaryScene,operatorChunkCount:ordinaryScene?.chunkCount??1,leaseCurrent:r.current,current:boundary?.current??terminal,terminal});if(r.ordinaryVisual)ordinaryOperatorScenes.add(artifact);
    return artifact.current()?artifact:null;
   })().catch(()=>null);
   const artifact=await r.pending;
-  if(!matches(r,source,page,edition,doc)||!(r.ordinaryVisual?artifact?.terminal():artifact?.current())){r.valid=false;return null;}
+  if(!matches(r,source,page,edition,doc)||!(r.ordinaryVisual?artifact?.terminal():artifact?.current())){r.refuse('acquire');return null;}
   r.artifact=artifact;return artifact;
- }catch{if(r)r.valid=false;return null;}
+ }catch{if(r)r.refuse('exception');return null;}
 }
 // A retained renderer uses the already independently checked actual parser,
 // raw text/operator list and exact source identity, not a second getPage or
@@ -285,7 +298,7 @@ export async function acquireAdaptivePreviewSourcePage(token,{source,page,editio
 export async function readAdaptivePreviewSourceForRender(token,{source,page,edition}={}){
  const r=sessions.get(token);if(!r?.artifact||!matches(r,source,page,edition)||!r.artifact.current())return null;return r.artifact;
 }
-export async function closeAdaptivePreviewSourceSession(token){
- const r=sessions.get(token);if(!r||r.closed)return;const terminal=r.ordinaryVisual&&r.artifact?r.artifact.terminal():true;r.closed=true;r.valid=false;sessions.delete(token);
+export async function closeAdaptivePreviewSourceSession(token,{onStage}={}){
+ const r=sessions.get(token);if(!r||r.closed)return;const terminal=r.ordinaryVisual&&r.artifact?r.artifact.terminal():true;if(terminal===false)try{onStage?.('ordinary-final-source-session-'+(r.refusal??'unclassified')+'-held');}catch{}r.closed=true;r.valid=false;sessions.delete(token);
  try{await r.pending;}catch{}finally{const task=r.task;r.task=null;r.artifact=null;await task?.destroy().catch(()=>{});}return terminal;
 }

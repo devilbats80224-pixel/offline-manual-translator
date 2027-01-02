@@ -176,6 +176,8 @@ test('actual synthetic SOP atomic host gets its distinct sealed original source 
    const pg=await pdf.getPage(1),raw=await pg.getTextContent(),section=(await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:1,OPS})).section,doc={sections:[section],fileDigest:edition};
    const token2=createAdaptivePreviewSourceSession({doc,source:proof.source,page:1,edition,open,OPS,directLease:proof.lease,borrowedPage:pg,ordinaryVisual:true});assert.ok(token2);
    const artifact=await acquireAdaptivePreviewSourcePage(token2,{doc,source:proof.source,page:1,edition});assert.ok(artifact?.current());assert.equal(artifact.page,pg);assert.equal(artifact.proofRows[0].sourceSHA,H(section.units[0].orig));assert.equal(await closeAdaptivePreviewSourceSession(token2),true);
+   const staleToken=createAdaptivePreviewSourceSession({doc,source:proof.source,page:1,edition,open,OPS,directLease:proof.lease,borrowedPage:pg,ordinaryVisual:true});assert.ok(staleToken);assert.ok((await acquireAdaptivePreviewSourcePage(staleToken,{doc,source:proof.source,page:1,edition}))?.current());
+   const reasons=[],oldSections=doc.sections;doc.sections=[section];assert.equal(await closeAdaptivePreviewSourceSession(staleToken,{onStage:s=>reasons.push(s)}),false);assert.deepEqual(reasons,['ordinary-final-source-session-document-graph-held']);doc.sections=oldSections;
    current=false;assert.equal(readAtomicHostOriginalProof(token,{doc:pdf,edition}),null);current=true;assert.equal(readAtomicHostOriginalProof(token,{doc:pdf,edition}),null);return true;
   }),null);
   assert.equal(readAtomicHostOriginalProof(saved,{doc:{},edition}),null);assert.equal(opens,1);
