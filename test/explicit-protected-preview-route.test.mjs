@@ -51,7 +51,7 @@ test('actual SOP automatic selected native Preview yields to accepted Save; expl
   const prior=open(job,{automatic});prior.catch(()=>{});await entered.promise;
   const reserve=reservePdfPreviewForSave(job,captureDocumentRenderGeneration(job,j=>j.revision),()=>true);assert.ok(reserve);let settled=false;
   const drain=reserve.ready().finally(()=>{settled=true;});
-  try{assert.equal(route.explicitSelection,true);assert.equal(route.background,automatic);assert.equal(aborted,automatic);await Promise.resolve();assert.equal(settled,false,'must wait for real resource release');released.resolve();if(automatic)await assert.rejects(prior,StaleRenderGenerationError);else await prior;assert.equal(await drain,true);}
+  try{assert.equal(route.explicitSelection,true);assert.equal(route.background,automatic);assert.equal(aborted,automatic);await Promise.resolve();assert.equal(settled,false,'must wait for real resource release');released.resolve();let frame;if(automatic)await assert.rejects(prior,StaleRenderGenerationError);else frame=await prior;assert.equal(await drain,true);assert.equal(reserve.visibleFrame(),automatic?null:frame,'Save retains only the exact existing current visible frame after actual final readback');}
   finally{released.resolve();await prior.catch(()=>{});await drain;reserve.release();}
  }
 });

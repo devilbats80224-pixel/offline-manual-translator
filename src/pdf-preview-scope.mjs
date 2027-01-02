@@ -1,3 +1,4 @@
+import {readProtectedNativePreparedArtifact,readLogicalProtectedNativePreparedArtifact} from './protected-native-prepared-artifact.mjs';
 import {readCurrentRetainedOrdinaryGroups} from './retained-reading-alignment.mjs';
 import {readReviewedSingletonFinalPreview} from './native-reviewed-singleton-carrier.mjs';
 import {captureOrdinarySupplementVisualBody,currentApprovedSeparateWholeVisualReading} from './ordinary-complete-supplement-source.mjs';
@@ -168,16 +169,29 @@ async function runPdfPreviewExport(job,generation,stopped,mayYield,work,external
  }:null;
  try{if(uiCheckpoint)await uiCheckpoint(true);const result=await work(cancellation.signal,uiCheckpoint);if(cancellation.signal.aborted)throw new StaleRenderGenerationError();return result;}catch(e){if(cancellation.signal.aborted){visible?.observe('ui-preview-export-cancelled');throw new StaleRenderGenerationError();}throw e;}finally{externalSignal?.removeEventListener('abort',abort);activePreviewExports.delete(active);finish();notifyRecognitionPriority();}
 }
-// The accepted click owns at most one wait, bounded by the existing native
-// worker's 9s limit. This does not extend either worker's deadline. If
-// the earlier preview cannot settle in that window, Save is held; no second
-// worker is dispatched. The reservation remains held through actual export.
+// Wait for the real earlier owner to release. Native workers retain their own
+// terminal error/cancellation behavior; the entire current Preview is not
+// subject to a second arbitrary wall-clock deadline. A revoked source or
+// selection stops this wait without dispatching another native worker.
+export function waitCurrentPreviewResource(done,{current,signal}={}){
+ if(typeof current!=='function'||current()!==true||signal?.aborted)return Promise.resolve(false);
+ return new Promise(resolve=>{
+  let settled=false;const finish=ok=>{if(settled)return;settled=true;clearInterval(watch);signal?.removeEventListener('abort',abort);resolve(ok);},abort=()=>finish(false);
+  const watch=setInterval(()=>{try{if(current()!==true||signal?.aborted)finish(false);}catch{finish(false);}},25);
+  signal?.addEventListener('abort',abort,{once:true});
+  if(signal?.aborted)return abort();
+  Promise.resolve(done).then(()=>{try{finish(current()===true&&!signal?.aborted);}catch{finish(false);}},()=>finish(false));
+ });
+}
 export function reservePdfPreviewForSave(job,generation,writeCurrent,signal){
  try{
   if(savePreviewReservation||signal?.aborted||typeof writeCurrent!=='function'||generation?.current()!==true||writeCurrent()!==true)return null;
   const doc=job.doc,active=[...activePreviewExports];
   if(active.length>1||active.some(a=>a.job!==job||a.doc!==doc)||savePreviewReservation||activePreviewExports.size!==active.length||active.some(a=>!activePreviewExports.has(a)))return null;
   const visualDrain=cancelBackgroundPdfVisualPages();
+  const selected=active[0]?.visible,state=selected?directFrames.get(job):null,entry=state?.cache.get(selected?.page);
+  const existingVisible=entry&&entry.visible===selected&&entry.generation.current()===true&&selected.current()===true?entry:null;
+  let retainedVisible=null;
   const reservation={job,doc};savePreviewReservation=reservation;let valid=true,waited=false,drained=false,heldStage='preview-drain-current-held';
   const current=()=>{try{return valid=valid&&savePreviewReservation===reservation&&!signal?.aborted&&job.doc===doc&&generation.current()===true&&writeCurrent()===true;}catch{return valid=false;}};
   const release=()=>{
@@ -186,18 +200,25 @@ export function reservePdfPreviewForSave(job,generation,writeCurrent,signal){
    const deferred=reservation.deferred;reservation.deferred=null;
    if(deferred)queueMicrotask(()=>{try{if(!savePreviewReservation&&deferred.current()===true)deferred.render();}catch{}});
   };
-  const lease=Object.freeze({current,release,heldStage:()=>heldStage,async ready(){
+  const lease=Object.freeze({current,release,heldStage:()=>heldStage,visibleFrame:()=>current()&&retainedVisible?.generation.current()===true?retainedVisible:null,async ready(){
    if(waited||!current())return false;waited=true;
-   if(visualDrain){let timer;try{if(!await Promise.race([visualDrain.then(()=>true),new Promise(r=>{timer=setTimeout(()=>r(false),9000);})])){heldStage='preview-drain-timeout-held';return false;}}finally{clearTimeout(timer);}}
+   if(visualDrain&&!await waitCurrentPreviewResource(visualDrain,{current,signal}))return false;
    if(!active.length)return drained=activePreviewExports.size===0&&!backgroundVisualPageWork&&current();
-   const earlier=active[0];let timer,abort;
+   const earlier=active[0];
    earlier.stopForSave();
-   try{
-    const settled=await Promise.race([earlier.done.then(()=>true),new Promise(resolve=>{timer=setTimeout(()=>{heldStage='preview-drain-timeout-held';resolve(false);},9000);abort=()=>{heldStage='preview-drain-current-held';resolve(false);};signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();})]);
-    // Completion is a resource release, not a proof about the old frame.
-    const live=current();if(!live)heldStage='preview-drain-current-held';
-    return drained=settled&&live&&earlier.job===job&&earlier.doc===doc&&activePreviewExports.size===0;
-   }finally{clearTimeout(timer);if(abort)signal?.removeEventListener('abort',abort);}
+   const settled=await waitCurrentPreviewResource(earlier.done,{current,signal});
+   // An active renderer releases its worker before the existing direct
+   // frame promise has completed its final physical/source readback. Await
+   // that exact selected promise too; no extra paint is dispatched.
+   if(settled&&existingVisible&&existingVisible.visible===selected&&selected.current()===true&&directFrames.get(job)===state&&state.cache.get(selected.page)===existingVisible){
+    let frame;const terminal=existingVisible.promise.then(r=>{frame=r;},()=>{});
+    const complete=await waitCurrentPreviewResource(terminal,{current,signal});
+    if(!complete)return false;
+    if(frame?.generation.current()===true&&selected.current()===true&&directFrames.get(job)===state&&state.cache.get(selected.page)===existingVisible)retainedVisible=frame;
+   }
+   // Completion is a resource release, not a proof about the old frame.
+   const live=current();if(!live)heldStage='preview-drain-current-held';
+   return drained=settled&&live&&earlier.job===job&&earlier.doc===doc&&activePreviewExports.size===0;
   }});draftSaveLeases.set(lease,{job,doc,reservation,current,drained:()=>drained});return lease;
  }catch{return null;}
 }
@@ -629,7 +650,7 @@ export function cachedForegroundSupplementalOwnersMounted({cover,page,nativeRegi
 // subsequent same-page, same-generation caller receives that actual
 // history and future phases, not the stale comparison ticket's callback.
 // Unknown/dynamic phase data is never retained or replayed.
-const adaptiveReplayStages=new Set('adaptive-filtered-source-bound adaptive-filtered-source-cohort-held adaptive-filtered-source-crop-baseline adaptive-filtered-source-crop-current adaptive-filtered-source-current adaptive-filtered-source-full-baseline adaptive-filtered-source-full-current adaptive-filtered-source-full-raw-exterior-held adaptive-filtered-source-open adaptive-filtered-source-render adaptive-filtered-source-retained-full-current adaptive-filtered-source-whole-owner-render-held adaptive-group-carrier-held adaptive-group-hook-enter adaptive-group-source-binding-held adaptive-group-source-current adaptive-group-source-held adaptive-group-source-member-held adaptive-group-source-multiline-held adaptive-group-source-native-owner-held adaptive-group-source-owner-held adaptive-group-source-union-held adaptive-hook-carrier-enter adaptive-hook-carrier-held adaptive-hook-current-held adaptive-hook-enter adaptive-hook-precondition-held adaptive-hook-source-enter adaptive-hook-source-held adaptive-hook-unit-held adaptive-host-cleanup-held adaptive-host-clip-held adaptive-host-context-held adaptive-host-current-held adaptive-host-exception-held adaptive-host-frame-proof-held adaptive-host-input-held adaptive-host-outside-owner-held adaptive-host-prior-delta-held adaptive-host-prior-base-delta-held adaptive-host-prior-protected-delta-held adaptive-host-prior-empty-delta-held adaptive-host-neighbor-delta-held adaptive-host-vector-delta-held adaptive-host-prior-protected-held adaptive-host-retained-frame-current adaptive-host-scale-held adaptive-host-scope-held adaptive-host-scratch-held adaptive-host-terminal-held adaptive-host-viewport-held adaptive-host-write-held adaptive-owner-accepted adaptive-owner-already-placed adaptive-owner-body-carry-current adaptive-owner-body-carry-prior-token-held adaptive-owner-compose-current adaptive-owner-compose-held adaptive-owner-loop-enter adaptive-owner-prepare-current adaptive-owner-prepare-held adaptive-preview-direct-current adaptive-preview-direct-glyph-layer adaptive-preview-direct-glyph-layer-current adaptive-preview-direct-glyph-rows adaptive-preview-direct-physical adaptive-preview-direct-source-claimed-held adaptive-preview-isolated-source adaptive-preview-isolated-target adaptive-preview-optical-graph adaptive-preview-optical-graph-current adaptive-preview-optical-image-copy adaptive-preview-optical-image-copy-current adaptive-preview-physical adaptive-preview-reopen adaptive-preview-resource-current adaptive-preview-source-clip adaptive-preview-source-clip-current adaptive-preview-source-paint-support-current adaptive-preview-source-paint-support-held adaptive-read-clean adaptive-read-original adaptive-save-resource-proof adaptive-save-selectable-carrier adaptive-save-selectable-readback adaptive-source-filter-exterior-retained adaptive-source-readback adaptive-target-fit adaptive-target-fit-current adaptive-target-fit-held adaptive-target-line-contract-held adaptive-target-visible body-only-figure-source-held body-only-verified-no-figure-paint direct-adaptive-cover-current-held direct-adaptive-cover-delivered direct-adaptive-cover-rebound direct-cache-hit direct-export-enter direct-export-no-frame direct-owner-composition-boundary ordinary-primary-authored-font-boundary ordinary-primary-combined-omission ordinary-primary-current-target ordinary-primary-isolated-omission ordinary-primary-omission-hash ordinary-primary-resource-graph-authored-ref-count-held ordinary-primary-resource-graph-candidate-binding-held ordinary-primary-resource-graph-current ordinary-primary-resource-graph-current-held ordinary-primary-resource-graph-held ordinary-primary-source-font-membership-held ordinary-primary-source-font-role-held ordinary-primary-source-line-membership-held ordinary-primary-source-line-show-missing ordinary-primary-source-paint-operators-held ordinary-primary-source-protected-inventory-held ordinary-primary-source-protected-overlap-held ordinary-primary-source-rebind-held ordinary-primary-source-selected-items-held ordinary-primary-source-session-held ordinary-primary-source-style ordinary-primary-source-style-semantic-held ordinary-primary-source-transcript-held'.split(' '));
+const adaptiveReplayStages=new Set('adaptive-filtered-source-bound adaptive-filtered-source-cohort-held adaptive-filtered-source-crop-baseline adaptive-filtered-source-crop-current adaptive-filtered-source-current adaptive-filtered-source-full-baseline adaptive-filtered-source-full-current adaptive-filtered-source-full-raw-exterior-held adaptive-filtered-source-open adaptive-filtered-source-render adaptive-filtered-source-retained-full-current adaptive-filtered-source-whole-owner-render-held adaptive-group-carrier-held adaptive-group-hook-enter adaptive-group-source-binding-held adaptive-group-source-current adaptive-group-source-held adaptive-group-source-member-held adaptive-group-source-multiline-held adaptive-group-source-native-owner-held adaptive-group-source-owner-held adaptive-group-source-union-held adaptive-hook-carrier-enter adaptive-hook-carrier-held adaptive-hook-current-held adaptive-hook-enter adaptive-hook-precondition-held adaptive-hook-source-enter adaptive-hook-source-held adaptive-hook-unit-held adaptive-host-cleanup-held adaptive-host-clip-held adaptive-host-context-held adaptive-host-current-held adaptive-host-exception-held adaptive-host-frame-proof-held adaptive-host-input-held adaptive-host-outside-owner-held adaptive-host-prior-delta-held adaptive-host-prior-base-delta-held adaptive-host-prior-protected-delta-held adaptive-host-prior-empty-delta-held adaptive-host-neighbor-delta-held adaptive-host-vector-delta-held adaptive-host-prior-protected-held adaptive-host-retained-frame-current adaptive-host-scale-held adaptive-host-scope-held adaptive-host-scratch-held adaptive-host-terminal-held adaptive-host-viewport-held adaptive-host-write-held adaptive-owner-accepted adaptive-owner-already-placed adaptive-owner-body-carry-current adaptive-owner-body-carry-prior-token-held adaptive-owner-compose-current adaptive-owner-compose-held adaptive-owner-loop-enter adaptive-owner-prepare-current adaptive-owner-prepare-held adaptive-preview-direct-current adaptive-preview-direct-glyph-layer adaptive-preview-direct-glyph-layer-current adaptive-preview-direct-glyph-rows adaptive-preview-direct-physical adaptive-preview-direct-source-claimed-held adaptive-preview-isolated-source adaptive-preview-isolated-target adaptive-preview-optical-graph adaptive-preview-optical-graph-current adaptive-preview-optical-image-copy adaptive-preview-optical-image-copy-current adaptive-preview-physical adaptive-preview-reopen adaptive-preview-resource-current adaptive-preview-source-clip adaptive-preview-source-clip-current adaptive-preview-source-neighbor-start adaptive-preview-source-neighbor-original-reused adaptive-preview-source-neighbor-end adaptive-preview-source-vector-start adaptive-preview-source-vector-original-reused adaptive-preview-source-vector-end adaptive-preview-source-recorded-envelope-start adaptive-preview-source-recorded-envelope-end adaptive-preview-source-filter-start adaptive-preview-source-filter-end adaptive-preview-source-measured-start adaptive-preview-source-measured-end adaptive-preview-source-paint-support-current adaptive-preview-source-paint-support-held adaptive-read-clean adaptive-read-original adaptive-save-resource-proof adaptive-save-selectable-carrier adaptive-save-selectable-readback adaptive-source-filter-exterior-retained adaptive-source-readback adaptive-target-fit adaptive-target-fit-current adaptive-target-fit-held adaptive-target-line-contract-held adaptive-target-visible body-only-figure-source-held body-only-verified-no-figure-paint direct-adaptive-cover-current-held direct-adaptive-cover-delivered direct-adaptive-cover-rebound direct-cache-hit direct-export-enter direct-export-no-frame direct-owner-composition-boundary ordinary-primary-authored-font-boundary ordinary-primary-combined-omission ordinary-primary-current-target ordinary-primary-isolated-omission ordinary-primary-omission-hash ordinary-primary-resource-graph-authored-ref-count-held ordinary-primary-resource-graph-candidate-binding-held ordinary-primary-resource-graph-current ordinary-primary-resource-graph-current-held ordinary-primary-resource-graph-held ordinary-primary-source-font-membership-held ordinary-primary-source-font-role-held ordinary-primary-source-line-membership-held ordinary-primary-source-line-show-missing ordinary-primary-source-paint-operators-held ordinary-primary-source-protected-inventory-held ordinary-primary-source-protected-overlap-held ordinary-primary-source-rebind-held ordinary-primary-source-selected-items-held ordinary-primary-source-session-held ordinary-primary-source-style ordinary-primary-source-style-semantic-held ordinary-primary-source-transcript-held'.split(' '));
 function createCachedAdaptiveObservation(observer){
  const history=[];let active=observer;
  const vectorCounts=phase=>{if(typeof phase!=='string')return false;const q=/^avm-(?:a((?:-(?:0|[1-9][0-9]{0,6})){7})|b((?:-(?:0|[1-9][0-9]{0,6})){5}))$/u.exec(phase);return !!q&&(q[1]??q[2]).slice(1).split('-').every(x=>Number(x)<=1440000);};
@@ -682,7 +703,9 @@ const completedNativePreviewFiles=new WeakMap();
 function retainCompletedNativePreviewFile(job,pdf,fullGeneration,figureRevision){
  try{
   const doc=job.doc;
-  if(!fullGeneration?.current()||fullGeneration.doc!==doc||!pdf?.nativeFinalSingletonPreview||doc.sections.length!==1)return false;
+  if(!fullGeneration?.current()||fullGeneration.doc!==doc||doc.sections.length!==1)return false;
+  if(pdf?.nativePreparedApprovedArtifact){const p=readProtectedNativePreparedArtifact(pdf.nativePreparedApprovedArtifact,doc);if(!p||!fullGeneration.current())return false;completedNativePreviewFiles.set(job,{doc,fullGeneration,prepared:true,token:pdf.nativePreparedApprovedArtifact});return true;}
+  if(!pdf?.nativeFinalSingletonPreview)return false;
   const out=readReviewedSingletonFinalPreview(pdf.nativeFinalSingletonPreview,doc),body=job.sections[0],image=job.imageSections[0];
   if(!out||!body||!Array.isArray(body.result)||body.result.length!==body.lines?.length||!Array.isArray(body.unresolved)||body.unresolved.length!==body.result.length||body.unresolved.some(Boolean)||!Array.isArray(job.repairs)||job.repairs.length)return false;
   const inventory=doc.graphicInventoryAt?.(1),emptyFigure=(!image||Array.isArray(image.lines)&&image.lines.length===0)&&inventory?.needsQuickScan===false&&inventory.rasterCount===0&&inventory.annotation===false&&inventory.unboundRaster===false;
@@ -694,10 +717,26 @@ function retainCompletedNativePreviewFile(job,pdf,fullGeneration,figureRevision)
   completedNativePreviewFiles.set(job,{doc,fullGeneration,token:pdf.nativeFinalSingletonPreview});return true;
  }catch{return false;}
 }
+// Current completed source artifact can satisfy background placement work
+// only after the real current UI mounted it. Never suppress a changed
+// body/figure revision, newly loaded page, unmounted or forged token.
+export function noteMountedPreparedNativePreviewFile(job,token,digest,fullGeneration){
+ const doc=job?.doc,p=readLogicalProtectedNativePreparedArtifact(token,doc);
+ if(!p||p.digest!==digest||doc.sections.length!==1||fullGeneration?.doc!==doc||fullGeneration.current()!==true)return false;
+ // Seal the actual post-mount document/figure revision, not a generation
+ // captured before native layout and UI publication. The same immutable
+ // artifact token remains the required physical proof.
+ completedNativePreviewFiles.set(job,{doc,fullGeneration,prepared:true,token,mountedDigest:digest});return true;
+}
+export function currentMountedPreparedNativePreviewFile(job){
+ try{const r=completedNativePreviewFiles.get(job),doc=job?.doc;if(!r?.prepared||r.doc!==doc||doc.sections.length!==1||!r.mountedDigest||!r.fullGeneration.current())return false;
+ const p=readLogicalProtectedNativePreparedArtifact(r.token,doc);return !!p&&p.digest===r.mountedDigest;}catch{return false;}
+}
 export function readCompletedNativePreviewFile(job,generation){
  try{
   const r=completedNativePreviewFiles.get(job),doc=job.doc;
   if(!r||r.doc!==doc||generation?.doc!==doc||!generation.current()||!r.fullGeneration.current()){if(r)completedNativePreviewFiles.delete(job);return null;}
+  if(r.prepared){const p=readProtectedNativePreparedArtifact(r.token,doc);return p&&generation.current()&&r.fullGeneration.current()?{blob:p.blob,layout:structuredClone(p.layout),overflow:[],laidOutPages:1,preparedNativeCurrent:true,preparedNativeSHA:p.digest,protectedSupplementRows:p.protectedSupplementRows}:null;}
   const out=readReviewedSingletonFinalPreview(r.token,doc);
   return out&&generation.current()&&r.fullGeneration.current()?{blob:out.blob,layout:structuredClone(out.layout),overflow:[],laidOutPages:1}:null;
  }catch{return null;}

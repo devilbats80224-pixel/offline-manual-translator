@@ -53,7 +53,7 @@ test('production exact-recovered intact branch picks genuine current wording bef
  const {printedNumericInvariant}=await import('../src/printed-literal-policy.mjs'),{admitsDomainSentence}=await import('../src/domain-candidate-admission.mjs'),{conditionScreen,exactBrandOrder}=await import('../src/whole-source-operational-screen.mjs');
  const run=(x,historical)=>{
   const {doc,section,body,direct,terms,current,blocked}=x,added=[],held=[];
-  const f=new Function('doc','section','body','terms','current','blocked','grouped','selectedOrdinals','byUnit','prepareExactRecoveredRetainedBodyReading','prepareExactRetainedIntactReading','retained','ordinary','selectCurrentIntactOrdinaryReading','printedNumericInvariant','admitsDomainSentence','conditionScreen','exactBrandOrder','held','add','gather','ownerHeld',src.slice(start,end)+'return null;');
+  const f=new Function('doc','section','body','terms','current','blocked','grouped','selectedOrdinals','byUnit','prepareExactRecoveredRetainedBodyReading','prepareExactRetainedIntactReading','retained','ordinary','selectCurrentIntactOrdinaryReading','printedNumericInvariant','admitsDomainSentence','conditionScreen','exactBrandOrder','held','add','gather','ownerHeld','const protectedApprovedOccurrences=null;'+src.slice(start,end)+'return null;');
   f(doc,section,[body],terms,current,blocked,new Set(),null,new Map(),()=>null,()=>({source:body.lines[0],text:historical,current:()=>true}),[],direct?[direct]:[],selectCurrentIntactOrdinaryReading,printedNumericInvariant,admitsDomainSentence,conditionScreen,exactBrandOrder,held,(o,reading)=>added.push(reading.text),()=>({}),(ordinal,stage,ordinals)=>held.push({ordinal,stage,...(ordinals?{ordinals}:{})}));
   return {added,held};
  };
@@ -77,4 +77,15 @@ test('production recovered-group fallback preserves previous neighboring host pa
  for(const role of ['foreign','stale']){const held=await run(false,'none',true,role);assert.equal(held.value.held,'foreign-source-pixel');assert.equal(held.repeatedRoleReads,0);}
  const edge=await run(false,'valid');assert.equal(edge.value.removed,3);assert.deepEqual(edge.a.read(edge.base,4,1),[255,255,255,255]);
  for(const kind of ['protected','wrong-color']){const badEdge=await run(false,kind);assert.ok(badEdge.value.held);assert.deepEqual(badEdge.a.read(badEdge.base,4,1),badEdge.a.read(badEdge.prior.data,4,1));}
+});
+
+test('actual native overlap receipt: protected neighbor is not waived; only confirmed owner ink with matching foreign-retaining white backing can be removed',()=>{
+ for(const shade of [248,225,225,225,249]){
+  const original=[shade,shade,shade,255],white=[255,255,255,255],args={original,host:original.slice(),clean:white,foreignOnly:white.slice(),ink:[0,0,0]};
+  assert.equal(visual.exactApprovedNativeSharedPixel(args),true);
+  assert.equal(visual.exactApprovedNativeSharedPixel({...args,foreignOnly:[shade,shade,shade,255]}),false);
+  assert.equal(visual.exactApprovedNativeSharedPixel({...args,host:[1,2,3,255]}),false);
+  assert.equal(visual.exactApprovedNativeSharedPixel({...args,foreignOnly:[255,255,255,0]}),false);
+  assert.equal(visual.exactApprovedNativeSharedPixel({...args,ink:[250,0,0]}),false);
+ }
 });

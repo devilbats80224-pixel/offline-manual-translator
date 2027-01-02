@@ -7,7 +7,7 @@ import {nativeWorkerHostGraphicFence} from '../scripts/native-worker-host-graphi
 import * as unavailable from '../src/native-worker-host-graphic-unavailable.mjs';
 test('native worker excludes the host graphic producer and its source-only data, preserving exact fingerprint and no authority',async()=>{
  const recipe=await readFile(new URL('../build.mjs',import.meta.url),'utf8'),wf=recipe.indexOf('const nativeWorkerFiles='),wl=recipe.indexOf('if(new Set(nativeWorkerFiles)',wf);
- const exact=runInNewContext(recipe.slice(wf,wl)+'\n nativeWorkerFiles;');
+ const exact=runInNewContext(recipe.slice(wf,wl)+'\n nativeWorkerFiles;',{trainedPublic:false});
  const options={entryPoints:['src/pdf-native-worker.mjs'],bundle:true,write:false,minify:true,format:'iife',platform:'browser',metafile:true,loader:{'.wasm':'binary'},define:{__NATIVE_PDF_WORKER_VERSION__:'"test"',__NATIVE_PDF_OPAQUE_REVIEW__:'true','import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'};
  const old=await build(options),current=await build({...options,plugins:[nativeWorkerHostGraphicFence()]});
  const host='src/fresh-reviewed-graphic-source.mjs',catalogues=['src/current-photo-source-reading-a1.json','src/current-photo-source-reading-a1-second.json','src/current-photo-source-reading-a1-third.json','src/public-local-direct-image-labels.json','src/public-reviewed-ui-text-backing.json','src/public-reviewed-ui-legend-layout.json','src/public-reviewed-ui-blank-panels.json'];

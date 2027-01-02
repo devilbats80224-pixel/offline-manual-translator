@@ -1,9 +1,13 @@
+import {currentRitExitRevision,currentRitExitSourceOwnerMatches,retiredRitExitVisualFrame} from '../src/current-rit-exit-semantic-revision.mjs';
+import {readCurrentRaisedMarkSourceVariant} from '../src/current-raised-mark-source-variant.mjs';
+import {readCurrentUICInstitutionEditionPage,isAuditOnlyIncompleteUICInstitutionFrame} from '../src/current-uic-institution-source.mjs';
+import {isAuditOnlyIncompleteFo13FigureFrame} from '../src/current-fo13-figure-source.mjs';
 import {hasExactAuthoredTailVariant,readExactAuthoredTailVariant,exactAuthoredTailPages} from '../src/exact-authored-tail-variant.mjs';
 import {projectCurrentSourceScreenToolbar} from '../src/current-source-screen-toolbar.mjs';
 import {readRetainedGraphicSearchRows} from '../src/retained-graphic-search.mjs';
 import {readRetainedSearchablePage,retainedSearchableFrameMatches,readRetainedSearchableFrameProof} from '../src/retained-searchable-archive.mjs';
 import {readRetainedOxsCombinedPage,retainedOxsCombinedFrameMatches,readRetainedOxsCombinedFrameProof} from '../src/retained-oxs-combined-archive.mjs';
-import {readOrdinaryArchiveProjectedGroups,ordinaryArchiveFrameRowMatches,cloneCurrentOrdinaryArchiveProjection} from '../src/ordinary-archive-body.mjs';
+import {readOrdinaryArchiveProjectedGroups,ordinaryArchiveFrameRowMatches,cloneCurrentOrdinaryArchiveProjection,cloneCurrentOrdinaryArchiveProjectionWithSingletonEdits} from '../src/ordinary-archive-body.mjs';
 import {equalReviewedFixedBytes} from '../src/native-reviewed-fixed-bytes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -108,7 +112,7 @@ async function fixtureReader(installedFrames){
  const source=await readFile(new URL('../src/reviewed-results-pack.mjs',import.meta.url),'utf8');
  const installed=source.slice(source.indexOf('const retainedImageEvidence='),source.indexOf('export function retainedInstalledBodySource')).replace(/\bexport (?=(?:async )?function)/gu,'');
  const code=source.slice(source.indexOf('const installedFrameLists='),source.indexOf("import {verifiedCanonicalPublicSourceOrigin}")).replace(/\bexport (?=(?:async )?function)/gu,'')+'\n'+source.slice(source.indexOf("const completedSchema=")).replace(/\bexport (?=(?:async )?function)/gu,'');
- return new Function('installedDraftPacks','installedDraftFrames','readReceipt','exportImageReceipt','projectRetainedDraftAlignment','matchesCanonicalPublicRawOrigin','verifiedCanonicalPublicSourceOrigin','publishedReviewedResults','digest','equalReviewedFixedBytes','validateInstalledImageReadingCorrections','validateInstalledBodyReadingAmendments','validateInstalledVisualSourceReview','validateInstalledPartialVisualSourceReview','validateInstalledWordmarkCaptionReview','readRetainedOxsCombinedPage','retainedOxsCombinedFrameMatches','readRetainedSearchablePage','retainedSearchableFrameMatches','readRetainedSearchableFrameProof','readRetainedOxsCombinedFrameProof','readOrdinaryArchiveProjectedGroups','ordinaryArchiveFrameRowMatches','cloneCurrentOrdinaryArchiveProjection','readRetainedGraphicSearchRows','hasExactAuthoredTailVariant','readExactAuthoredTailVariant','exactAuthoredTailPages','projectCurrentSourceScreenToolbar',installed+'\n'+code+'\nreturn {readEarlyBundledDraft,readBundledCompletedVisualFrame,captureInstalledCompletedVisualFrame};')(fixturePacks,installedFrames,readReceipt,exportImageReceipt,projectRetainedDraftAlignment,matchesCanonicalPublicRawOrigin,verifiedCanonicalPublicSourceOrigin,[],/^[a-f0-9]{64}$/u,equalReviewedFixedBytes,validateInstalledImageReadingCorrections,validateInstalledBodyReadingAmendments,validateInstalledVisualSourceReview,validateInstalledPartialVisualSourceReview,validateInstalledWordmarkCaptionReview,readRetainedOxsCombinedPage,retainedOxsCombinedFrameMatches,readRetainedSearchablePage,retainedSearchableFrameMatches,readRetainedSearchableFrameProof,readRetainedOxsCombinedFrameProof,readOrdinaryArchiveProjectedGroups,ordinaryArchiveFrameRowMatches,cloneCurrentOrdinaryArchiveProjection,readRetainedGraphicSearchRows,hasExactAuthoredTailVariant,readExactAuthoredTailVariant,exactAuthoredTailPages,projectCurrentSourceScreenToolbar);
+ return new Function('installedDraftPacks','installedDraftFrames','readReceipt','exportImageReceipt','projectRetainedDraftAlignment','matchesCanonicalPublicRawOrigin','verifiedCanonicalPublicSourceOrigin','publishedReviewedResults','digest','equalReviewedFixedBytes','validateInstalledImageReadingCorrections','validateInstalledBodyReadingAmendments','validateInstalledVisualSourceReview','validateInstalledPartialVisualSourceReview','validateInstalledWordmarkCaptionReview','readRetainedOxsCombinedPage','retainedOxsCombinedFrameMatches','readRetainedSearchablePage','retainedSearchableFrameMatches','readRetainedSearchableFrameProof','readRetainedOxsCombinedFrameProof','readOrdinaryArchiveProjectedGroups','ordinaryArchiveFrameRowMatches','cloneCurrentOrdinaryArchiveProjection','readRetainedGraphicSearchRows','hasExactAuthoredTailVariant','readExactAuthoredTailVariant','exactAuthoredTailPages','projectCurrentSourceScreenToolbar','isAuditOnlyIncompleteUICInstitutionFrame','isAuditOnlyIncompleteFo13FigureFrame','readCurrentUICInstitutionEditionPage','currentRitExitRevision','currentRitExitSourceOwnerMatches','retiredRitExitVisualFrame','cloneCurrentOrdinaryArchiveProjectionWithSingletonEdits','readCurrentRaisedMarkSourceVariant',installed+'\n'+code+'\nreturn {readEarlyBundledDraft,readBundledCompletedVisualFrame,captureInstalledCompletedVisualFrame};')(fixturePacks,installedFrames,readReceipt,exportImageReceipt,projectRetainedDraftAlignment,matchesCanonicalPublicRawOrigin,verifiedCanonicalPublicSourceOrigin,[],/^[a-f0-9]{64}$/u,equalReviewedFixedBytes,validateInstalledImageReadingCorrections,validateInstalledBodyReadingAmendments,validateInstalledVisualSourceReview,validateInstalledPartialVisualSourceReview,validateInstalledWordmarkCaptionReview,readRetainedOxsCombinedPage,retainedOxsCombinedFrameMatches,readRetainedSearchablePage,retainedSearchableFrameMatches,readRetainedSearchableFrameProof,readRetainedOxsCombinedFrameProof,readOrdinaryArchiveProjectedGroups,ordinaryArchiveFrameRowMatches,cloneCurrentOrdinaryArchiveProjection,readRetainedGraphicSearchRows,hasExactAuthoredTailVariant,readExactAuthoredTailVariant,exactAuthoredTailPages,projectCurrentSourceScreenToolbar,isAuditOnlyIncompleteUICInstitutionFrame,isAuditOnlyIncompleteFo13FigureFrame,readCurrentUICInstitutionEditionPage,currentRitExitRevision,currentRitExitSourceOwnerMatches,retiredRitExitVisualFrame,cloneCurrentOrdinaryArchiveProjectionWithSingletonEdits,readCurrentRaisedMarkSourceVariant);
 }
 test('private installed reader refuses forged prior/caller supplied frames; exact current runtime decoded receipt invalidates on modified inputs',async()=>{
  assert.equal(await readBundledCompletedVisualFrame({completedFramePages:[page]},page,{current:()=>true}),null);
@@ -161,9 +165,10 @@ test('normal Save can reuse one exact installed completed page without granting 
  const second=await get(opts);assert.ok(second?.current());second.png[10]^=1;assert.equal(second.current(),false);
 });
 
-test('Fo13 complete six visual-only pages retain actual current source readings, independent original page and repaired searchable output provenance',async()=>{
+test('Fo13 five current visual-only pages retain actual source readings, exact stale figure page refuses active reuse',async()=>{
  const pack=packs.find(p=>p.id==='foamtec-13'),prior=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe});
- assert.deepEqual([...prior.completedFramePages].sort((a,b)=>a-b),[1,2,3,4,5,6]);
+ assert.deepEqual([...prior.completedFramePages].sort((a,b)=>a-b),[1,2,4,5,6]);
+ assert.equal(await readBundledCompletedVisualFrame(prior,3,{current:()=>true}),null);const retired=frames.find(f=>f.edition===pack.rawSHA&&f.page===3&&isAuditOnlyIncompleteFo13FigureFrame(f));assert.ok(retired);assert.ok(isAuditOnlyIncompleteFo13FigureFrame(retired,H(JSON.stringify(retired))));assert.equal(isAuditOnlyIncompleteFo13FigureFrame({...retired,page:4},H(JSON.stringify(retired))),false);
  const page=5,frame=frames.find(f=>f.schema==='public-draft-page-frame-v1'&&f.edition===pack.rawSHA&&f.page===page);
  assert.ok(frame);const v=validateCompletedVisualFrameRecord(frame,pack);
  assert.equal(v.rows.length,22);assert.equal(v.rows[8].translation,'最後使用 N2 氮氣槍對 RPS 單元的入口與出口吹氣約 3-5 分鐘，確保徹底乾燥。');
@@ -171,16 +176,16 @@ test('Fo13 complete six visual-only pages retain actual current source readings,
  const record=JSON.parse(frame.layout.find(x=>x.kind==='actual-output-readback-local-repair').reason);
  assert.equal(record.nativeGeometryRecovered,false);assert.equal(record.changedOutsideOwnedUnion,0);assert.equal(record.literalInkPixelsUnchanged,159);assert.equal(record.searchRows,22);
  assert.equal(record.correctedAfterSHA,H(v.after));assert.equal(record.originalBeforeSHA,H(v.before));assert.equal(record.originalSourceSHA,pack.rawSHA);
- for(let page=1;page<=6;page++){const f=await readBundledCompletedVisualFrame(prior,page,{current:()=>true});assert.ok(f?.current());assert.ok(f.rows.every(r=>r.translation.trim()));assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);}
+ for(const page of [1,2,4,5,6]){const f=await readBundledCompletedVisualFrame(prior,page,{current:()=>true});assert.ok(f?.current());assert.ok(f.rows.every(r=>r.translation.trim()));assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);}
 });
 
-test('six installed real Fo13 page snapshots compose once per current page, preserving all PDF page bytes and searchable text',async()=>{
+test('six installed real Fo08 page snapshots compose once per current page, preserving all PDF page bytes and searchable text',async()=>{
  const {captureBundledVisualDraftFrameForSave,reservePdfPreviewForSave,isCapturedVisualDraftFrame}=await import('../src/pdf-preview-scope.mjs');
  const {captureDocumentRenderGeneration}=await import('../src/current-render-generation.mjs');
  const {composeCurrentVisualDraftPdf}=await import('../src/visual-draft-pdf.mjs');
  const {PDFDocument,PDFName}=await import('pdf-lib');
  const {getDocument,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs');
- const pack=packs.find(p=>p.id==='foamtec-13'),prior=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe});
+ const pack=packs.find(p=>p.id==='foamtec-08'),prior=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe});
  const doc={fileDigest:pack.rawSHA,renderComparison(){throw Error('completed snapshots must not render');},sections:structuredClone(pack.nativeSkeleton)},job={doc,file:{size:pack.rawBytes},sections:structuredClone(prior.body),imageSections:structuredClone(prior.images),bundledDraftPrior:prior,bundledDraftRevision:prior.revision,reviewedPackCheck:'draft',repairs:[],glossary:'terms'};
  const generation=captureDocumentRenderGeneration(job,()=>['terms']);assert.ok(generation);let checks=0,active=true;const workCurrent=()=>{checks++;return active&&generation.current();};
  const reservation=reservePdfPreviewForSave(job,{current:workCurrent},workCurrent);assert.ok(reservation);assert.equal(await reservation.ready(),true);

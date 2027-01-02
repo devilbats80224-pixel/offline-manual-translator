@@ -1,3 +1,4 @@
+import {issueAdjacentWordmarkCustody} from './ordinary-adjacent-wordmark-custody.mjs';
 // Ordinary source-oriented preview only. Authenticate the exact existing raw artwork
 // independently of display orientation; a caption never replaces its pixels.
 import {readAcceptedPageAssociation} from './reviewed-accepted-page-associations.mjs';
@@ -44,7 +45,7 @@ export function composeAdjacentArtworkInk({prior,original,mask,out,width:w,heigh
 }
 export const isOrdinaryAdjacentArtworkStage=stage=>typeof stage==='string'&&/^adjacent-(?:wordmark|product)-(?:current-held|source-owner-held|source-artwork-held|source-artwork-current|source-geometry-held|source-geometry-current|target-fit-start|target-fit-held|target-fit-current|target-geometry-held|target-backing-held|target-clip-held|target-ink-held|exception-held|prepared|reading-held|commit-held|committed)$/u.test(stage);
 
-export function prepareOrdinaryAdjacentWordmarkVisual(args){return prepareOrdinaryAdjacentArtworkVisual(args,{name:'wordmark',dimensions:adjacentWordmarkDimensions,bind:bindAdjacentWordmarkArtwork});}
+export async function prepareOrdinaryAdjacentWordmarkVisual(args){const out=await prepareOrdinaryAdjacentArtworkVisual(args,{name:'wordmark',dimensions:adjacentWordmarkDimensions,bind:bindAdjacentWordmarkArtwork});return out?issueAdjacentWordmarkCustody(out,out.readCommittedInkDelta):out;}
 export function prepareOrdinaryAdjacentProductVisual(args){return prepareOrdinaryAdjacentArtworkVisual(args,{name:'product',dimensions:(w,h)=>adjacentProductLabelDimensions(w,h,args?.reading),bind:proof=>bindAdjacentProductLabelArtwork({...proof,reading:args?.reading})});}
 // A source-owned package note can use the original verified artwork just
 // like an adjacent wordmark. The actual immutable PDF and referenced image
@@ -236,7 +237,8 @@ async function prepareOrdinaryAdjacentArtworkVisual({source,page,list,OPS,viewpo
   if(counts.some(n=>policy.freshSourceNotes?n<=0:n<20)||!proof.current())return hold('target-ink');
   let committed=false;const expected=out.data.slice(),live=()=>proof.current()&&same(orig.getImageData(q[0],q[1],w,h).data,original.data)&&same(host.getImageData(q[0],q[1],w,h).data,committed?expected:prior.data);
   const commit=()=>{if(committed||!live())return false;host.putImageData(out,q[0],q[1]);committed=true;if(!live()){host.putImageData(prior,q[0],q[1]);return false;}return true;};
-  note('prepared');return {box:q,sourceAnchor:project(proof.anchor,viewport),rows:fit.rows,counts,commit,current:live,sourceOnly:true,previewOnly:true,saveAuthority:false};
+  const readCommittedInkDelta=()=>{if(!committed||!live())return null;const delta=new Uint8ClampedArray(expected.length);for(let k=0;k<expected.length;k+=4){if([0,1,2,3].some(c=>expected[k+c]!==prior.data[k+c]))delta.set(expected.subarray(k,k+4),k);}return live()?Object.freeze({width:w,height:h,delta}):null;};
+  note('prepared');return {box:q,sourceAnchor:project(proof.anchor,viewport),rows:fit.rows,counts,commit,current:live,readCommittedInkDelta,sourceOnly:true,previewOnly:true,saveAuthority:false};
  }catch{return hold('exception');}finally{if(local)local.width=local.height=0;if(measure)measure.width=measure.height=0;}
 }
 

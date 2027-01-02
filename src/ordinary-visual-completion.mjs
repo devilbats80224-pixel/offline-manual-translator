@@ -1,3 +1,4 @@
+import {currentFo13FigureBodyRepairs} from './current-fo13-figure-source.mjs';
 import {currentRequiredReadingEquivalent} from './current-required-reading-equivalence.mjs';
 export {currentRequiredReadingEquivalent} from './current-required-reading-equivalence.mjs';
 import {readFreshReviewedUISourceCells,hasCurrentFreshReviewedGraphicLiteral} from './fresh-reviewed-graphic-source.mjs';
@@ -71,6 +72,14 @@ function ordinaryRequiredBodyUnresolved(body){
 export function ordinaryRequiredBodyRepairPlan({body,terms,blocked=()=>false,edition=null,page=null}={}){
  try{if(!(terms instanceof Map)||!Array.isArray(body?.lines)||!Array.isArray(body.result)||body.lines.length!==body.result.length)return [];const unresolved=ordinaryRequiredBodyUnresolved(body);if(!unresolved)return [];
   const changes=[],grouped=new Set();
+  for(const r of currentFo13FigureBodyRepairs({edition,page,lines:body.lines,targets:body.result})){
+   if(r.ordinals.some(n=>unresolved.read(n)!==false||blocked(body.lines[n],n)))continue;
+   const source=r.ordinals.map(n=>body.lines[n]).join(' '),target=r.targets.join('');
+   const relevant=set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&k.trim()&&source.toLowerCase().includes(k.trim().toLowerCase()));
+   if(relevant(terms.userKeys)||relevant(terms.conflicts)||!printedNumericInvariant(source,target).exact||translationIssues(source,target,true).length||!conditionScreen(source,target))continue;
+   const atomicGroup=r.ordinals.length>1?Object.freeze(r.ordinals.slice()):null;
+   for(const [part,n] of r.ordinals.entries()){grouped.add(n);changes.push(Object.freeze({ordinal:n,source:body.lines[n],oldTarget:body.result[n],target:r.targets[part],...(atomicGroup?{atomicGroup}:{})}));}
+  }
   for(const r of readApprovedArchivedUiRoleRepairs({edition,page,lines:body.lines,targets:body.result,terms})){
    if(blocked(r.source,r.memberOrdinals[0])||r.memberOrdinals.some(n=>grouped.has(n)||unresolved.read(n)!==false||blocked(body.lines[n],n)))continue;
    const atomicGroup=Object.freeze(r.memberOrdinals.slice());for(const [part,n] of atomicGroup.entries()){grouped.add(n);changes.push(Object.freeze({ordinal:n,source:body.lines[n],oldTarget:body.result[n],target:r.memberTargets[part],atomicGroup}));}
@@ -520,7 +529,7 @@ export function ordinaryVisualStageEvidence(event,elapsedMs){
  const bom=/^ui-layout-ordinary-bom-(?:group-eligible|fit-current|fit-held|held-(?:source|link|geometry|separator|anchor|blocker|right|dimensions|white|fit|target|stamp|exception))$/u;
  const multiline=/^local-multiline-(?:shared-show-slice-current|shared-selected-clean-current|source-lines-current|natural-target-current|numbered-procedure-role-current|flexible-authored-current|selected-omission-(?:source-current|(?:local-outside|opacity|protected-backing|host-selected-current|source-coverage)-held)|(?:semantic|viewport|trace|source-height|raw-line|show-match|show-identity|shared-show-clean|source-current|marks|foreign-geometry|authored-roles|authored-alias|crop-geometry|local-original|local-clean|recorded-source-current|mounted-source|target-fit|target-current|target-backing|host-current|prior-overlap|host-protection|exception)-held|committed)$/u;
  const fast=/^ordinary-fast-(?:(?:input|owner|owner-current|source-page|source-compatible-cohort|source-trace|source-owner|source-line|source-show|source-order|source-link-overlap|source-marks|source-graphics|source-protection|source-roles|source-ink|target-fit)-held|source-ready|target-ready|committed)$/u;
- const category=ordinaryLocalTargetFitHoldStages.includes(stage)||isRetainedPhysicalStage(stage)||isOrdinaryAdjacentArtworkStage(stage)||known.test(stage)||local.test(stage)||group.test(stage)||wholeRoute.test(stage)||ownerAttempt.test(stage)||bom.test(stage)||multiline.test(stage)||fast.test(stage)?stage:stage==='compose-start'||stage==='compose-end'?stage:/(?:source|owner)-(?:held|prepare|ready|current|start|end)/u.test(stage)?'source-owner':/(?:target|fit)-(?:held|ready|current|start|end)/u.test(stage)?'target-fit':/(?:commit|compose|paint)-(?:held|ready|current|start|end)/u.test(stage)?'paint-commit':null;
+ const category=/^protected-ordinary-batch-(?:start|held|receipt-held|committed)$/u.test(stage)||ordinaryLocalTargetFitHoldStages.includes(stage)||isRetainedPhysicalStage(stage)||isOrdinaryAdjacentArtworkStage(stage)||known.test(stage)||local.test(stage)||group.test(stage)||wholeRoute.test(stage)||ownerAttempt.test(stage)||bom.test(stage)||multiline.test(stage)||fast.test(stage)?stage:stage==='compose-start'||stage==='compose-end'?stage:/(?:source|owner)-(?:held|prepare|ready|current|start|end)/u.test(stage)?'source-owner':/(?:target|fit)-(?:held|ready|current|start|end)/u.test(stage)?'target-fit':/(?:commit|compose|paint)-(?:held|ready|current|start|end)/u.test(stage)?'paint-commit':null;
  return category?{stage:category,elapsedMs:Math.max(0,Math.round(elapsedMs))}:null;
 }
 
@@ -528,7 +537,7 @@ export function ordinaryVisualStageEvidence(event,elapsedMs){
 // placement emits more than the bounded page evidence capacity.
 export function appendOrdinaryVisualStageEvidence(stages,entry){
  if(!entry)return;
- const essential=x=>ordinaryLocalTargetFitHoldStages.includes(x)||isOrdinaryAdjacentArtworkStage(x)||isRetainedPhysicalStage(x)||/^complete-supplement-(?:route-|owner-held|attempted|.*-held|committed$)/u.test(x);
+ const essential=x=>/^protected-ordinary-batch-(?:start|held|receipt-held|committed)$/u.test(x)||ordinaryLocalTargetFitHoldStages.includes(x)||isOrdinaryAdjacentArtworkStage(x)||isRetainedPhysicalStage(x)||/^complete-supplement-(?:route-|owner-held|attempted|.*-held|committed$)/u.test(x);
  if(essential(entry.stage)&&stages.some(x=>x.stage===entry.stage))return;
  if(stages.length>=48){let victim=stages.findIndex((x,i)=>i>=32&&!essential(x.stage));if(victim<0)victim=stages.findIndex(x=>!essential(x.stage));if(victim<0)return;stages.splice(victim,1);}
  stages.push(entry);

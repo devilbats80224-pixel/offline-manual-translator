@@ -1,8 +1,8 @@
 import {bindOrdinarySelectedProductUnderlines,bindOrdinarySelectedProductUnderlineDisplay,mergeOrdinarySelectedProductUnderlineStyles,clearOrdinarySelectedProductUnderline} from './ordinary-selected-product-underline.mjs';
 import {ordinaryInlineEmphasisRequired,bindOrdinaryInlineEmphasis,bindOrdinaryInlineEmphasisDisplay,clearOrdinaryInlineEmphasis} from './ordinary-inline-emphasis-source.mjs';
 import {ordinarySourceStage} from './ordinary-source-stage-diagnostic.mjs';
-import {ordinaryLocalVacantArea,reflowOrdinaryLocalTarget,reflowOrdinaryMixedBackdropTarget} from './ordinary-local-target-reflow.mjs';
-import {reconcileRetainedSelectedSourceCrop,quantizedOrdinaryAuthoredInk} from './ordinary-selected-source-delta.mjs';
+import {ordinaryLocalVacantArea,ordinarySourceGroupCrop,reflowOrdinaryLocalTarget,reflowOrdinaryMixedBackdropTarget} from './ordinary-local-target-reflow.mjs';
+import {reconcileRetainedSelectedSourceCrop,quantizedOrdinaryAuthoredInk,exactApprovedNativeSharedPixel} from './ordinary-selected-source-delta.mjs';
 import {readOrdinaryWhiteRenderedShowRoles} from './native-adaptive-authored-font.mjs';
 import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
 // Visual draft only. Exact recovered run-in source membership plus one
@@ -37,6 +37,13 @@ export function runCurrentOrdinaryTargetPlan({live,cheap,plan}={}){
  }catch{return null;}
 }
 export async function prepareOrdinaryRecoveredGroupPreview(args={}){return prepareMeasuredWholeGroup(args,false);}
+// This is mounted visual custody only. No source painting or native Save
+// authority is issued. All temporary role proof must have passed at seal.
+export function sealMountedOrdinaryGroupCurrent({supplement,current,logicalCurrent,roleCurrent,roleVerified,sourceCurrent,pixelsCurrent}={}){
+ if(roleVerified!==true||typeof current!=='function'||typeof sourceCurrent!=='function'||typeof pixelsCurrent!=='function'||supplement&&typeof logicalCurrent!=='function')return null;
+ let mounted=true;
+ return ()=>{try{return mounted=Boolean(mounted&&current()===true&&(!supplement?!roleCurrent||roleCurrent()===true:logicalCurrent()===true)&&sourceCurrent()===true&&pixelsCurrent()===true);}catch{return mounted=false;}};
+}
 export async function prepareOrdinaryCompleteSupplementPreview(args={}){return prepareMeasuredWholeGroup(args,true);}
 async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,target,terms,preparedReading=null,source,edition,sourceSession,OPS,viewport,before,host,protectedBoxes=[],createCanvas,current,onStage,onBoundary}={},supplement=false){
  const boundary=stage=>{ordinarySourceStage(stage);try{onBoundary?.(stage);}catch{/* Closed observer cannot alter placement. */}};
@@ -66,13 +73,15 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   const protectedScopes=[...native.filter(r=>r.kind!=='vector').map(r=>r.scope),...rasters,...links.scopes,...protect.map(toPDF)],hard=protectedScopes.map(project),blocked=(x,y)=>hard.some(q=>contains(q,x,y));
   boundary('whole-scene-end');
   boundary('whole-vacancy-enter');
-  let crop=minimal;
+  let expanded=null;
   // A whole proved logical owner may reflow into genuinely vacant paper;
   // independent printed-role rows retain their separate source anchors.
-  if(!proof.distinctTargetLines){const area=ordinaryLocalVacantArea({area:toPDF(minimal),sourceScopes:scopes,viewport,before,host,foreign:protectedScopes,nominalSize:Math.min(...proof.rows.map(r=>r.h)),allowAuthoredColorVacancy:true});if(area&&links.disjoint([area]))crop=project(area);}
+  // The exact projected source pixel crop never roundtrips PDF floats.
+  if(!proof.distinctTargetLines){const area=ordinaryLocalVacantArea({area:minimal,sourceScopes:scopes,viewport,before,host,foreign:protectedScopes,nominalSize:Math.min(...proof.rows.map(r=>r.h)),allowAuthoredColorVacancy:true,projectedPixels:true});if(area&&links.disjoint([toPDF(area)]))expanded=area;}
+  const crop=ordinarySourceGroupCrop({minimal,expanded,rasters:rasters.map(project),pageSize:[before.width,before.height]});
   boundary('whole-vacancy-end');
+  if(!crop||!links.disjoint(scopes))return hold('crop');
   const [L,T,R,B]=crop,w=R-L,h=B-T;
-  if(L<0||T<0||R>before.width||B>before.height||!Number.isSafeInteger(w*h*4)||!links.disjoint(scopes)||rasters.some(r=>overlap(project(r),crop)))return hold('crop');
   const original=before.getContext('2d').getImageData(L,T,w,h),prior=host.getImageData(L,T,w,h),base=new Uint8ClampedArray(prior.data);
   const make=()=>{const c=createCanvas(w,h);if(c===before||c===host.canvas||made.includes(c)||c.width!==w||c.height!==h)throw Error('canvas');made.push(c);return c;};
   const clean=make(),g=clean.getContext('2d',{willReadFrequently:true});let binding=null,alpha=null,display=null,failed=false,inlineDisplay=null,inlineOmitted=false,productDisplay=null,productOmitted=new Set();
@@ -94,6 +103,34 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   const savedRoles=()=>{const p=proof.sourceRoleProof;return p?.current()&&p.roles.length===proof.selectedShows.length&&p.roles.every((r,i)=>r.index===proof.selectedShows[i])?p:null;};
   const readFallbackRoles=()=>supplement?savedRoles():readOrdinaryWhiteRenderedShowRoles({source,pageNumber:section.p,page:a.page,list:a.list,OPS,indices:proof.selectedShows,edition,sourceSession,current:live,ordinaryAuthoredInk:true});
   let retainedForeign=0,foreignHeld=false,fallbackRoles=null,edgeDeltas=[];
+  // Current approved original source group: conservative raw neighbor bounds
+  // can overlap actual selected native glyphs by a few pixels. No tolerance
+  // and no foreign paint grant: copy only the exact selected ink for which a
+  // separate minimal crop retaining ALL unselected operations proves white.
+  // Preserve the actual original/host for every foreign exterior difference.
+  const sharedApproved=new Set();
+  if(proof.exactApprovedNativeVisual===true){
+   const foreignNative=native.filter(r=>r.kind==='native').map(r=>project(r.scope)),nonNative=[...native.filter(r=>r.kind!=='native').map(r=>project(r.scope)),...rasters.map(project),...links.scopes.map(project),...protect],chosen=new Set(proof.selectedShows),unselected=trace.out.filter(r=>!chosen.has(r.i)&&rect(r.bounds)).map(r=>({r,scope:project(r.bounds)})),shared=[];
+   for(let k=0;k<cleaned.length;k+=4){if(inlineOffsets.has(k)||white(original.data,k)||eq(original.data.subarray(k,k+4),cleaned.subarray(k,k+4)))continue;const x=L+k/4%w,y=T+Math.floor(k/4/w);if(!blocked(x,y)||!supports.some(q=>contains(q,x,y)))continue;
+    if(!foreignNative.some(q=>contains(q,x,y))||nonNative.some(q=>contains(q,x,y))||!unselected.some(q=>q.r.eligible&&contains(q.scope,x,y))||unselected.some(q=>!q.r.eligible&&contains(q.scope,x,y)))continue;
+    const ids=shows.filter((r,i)=>contains(supports[i],x,y)).map(r=>r.i),roles=savedRoles(),inks=ids.map(id=>roles?.roles.find(r=>r.index===id)?.ink);if(!ids.length||!inks[0]||inks.some(v=>v!==inks[0])||!/^#[0-9a-f]{6}$/iu.test(inks[0]))continue;
+    shared.push({k,x,y,ink:inks[0].slice(1).match(/../gu).map(v=>parseInt(v,16))});
+   }
+   if(shared.length){
+    const b=union(shared.map(({x,y})=>[x,y,x+1,y+1])),selected=shows.filter((r,i)=>overlap(supports[i],b)).map(r=>r.i),groups0=groups.map(g=>g.filter(id=>selected.includes(id))).filter(g=>g.length),hash0=reviewedSingletonSelectedRawSHAs(a.list,OPS,groups0);
+    if(!hash0||!live())return hold('shared-native-source');
+    const [l,t,r,bottom]=b,c=createCanvas(r-l,bottom-t),ctx=c.getContext('2d',{willReadFrequently:true}),v=a.page.getViewport({scale:viewport.scale,offsetX:-l,offsetY:-t});if(c===before||c===host.canvas||made.includes(c)||c.width!==r-l||c.height!==bottom-t)return hold('shared-native-crop');made.push(c);
+    let bind=null,mask=null,list0=null,failed0=false,job;const f=(i,list)=>{if(failed0)return false;if(!bind){list0=list;bind=bindOrdinaryPreviewDisplayShows({sourceList:a.list,displayList:list,ops:OPS,groups:groups0,hashes:hash0});mask=bind&&(bind.groups.length===1?bindAdaptiveAlphaPaintFilter(bind.groups[0],bind.count,OPS.showText,ctx):bindAdaptiveGroupedAlphaPaintFilter(bind.groups,bind.count,OPS.showText,ctx));}if(!bind?.sameList(list)||!mask){failed0=true;return false;}return mask.filter(i,list);};
+    boundary('whole-shared-native-counterfactual-enter');
+    try{job=a.page.render({canvas:c,viewport:v,background:'white',operationsFilter:f});job.onContinue=resume=>{const wait=()=>{if(!cheap()){failed0=true;job.cancel();return;}if(job._internalRenderTask?.operatorList?.lastChunk===true){resume();return;}setTimeout(wait,0);};wait();};await job.promise;}finally{mask?.restore();}
+    boundary('whole-shared-native-counterfactual-end');
+    if(failed0||!mask?.complete()||!bind?.current()||!recoveredNativeDisplayTaskFinished(job,a.page,c,v,f,list0)||!live())return hold('shared-native-renderer');
+    const foreign=ctx.getImageData(0,0,c.width,c.height).data;
+    for(const {k,x,y,ink} of shared){const j=((y-t)*c.width+x-l)*4;if(exactApprovedNativeSharedPixel({original:original.data.subarray(k,k+4),host:prior.data.subarray(k,k+4),clean:cleaned.subarray(k,k+4),foreignOnly:foreign.subarray(j,j+4),ink}))sharedApproved.add(k);}
+    if(sharedApproved.size)note('shared-native-selected-ink-current');
+   }
+  }
+
   for(let k=0;k<cleaned.length;k+=4){
    if(inlineOffsets.has(k)||eq(cleaned.subarray(k,k+4),original.data.subarray(k,k+4)))continue;
    const x=L+k/4%w,y=T+Math.floor(k/4/w),inSupport=supports.some(q=>contains(q,x,y)),foreign=blocked(x,y);
@@ -101,7 +138,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
    // neighbour even when crop rasterization differed there. It is outside
    // every selected SHOW, protected by current independent scene geometry,
    // and the host is not modified. In overlap, only a known unchanged white original pixel can be retained; never remove an original protected ink pixel.
-   if(proof.exactLocalVisual&&foreign&&(!inSupport||white(original.data,k)&&eq(original.data.subarray(k,k+4),prior.data.subarray(k,k+4)))){retainedForeign++;continue;}
+   if((proof.exactLocalVisual||proof.exactApprovedNativeVisual)&&foreign&&(!inSupport||white(original.data,k)&&eq(original.data.subarray(k,k+4),prior.data.subarray(k,k+4)))){retainedForeign++;continue;}
    if(!inSupport&&white(cleaned,k)){
     const adjacent=shows.filter((r,i)=>{const q=supports[i];return x>=q[0]-1&&x<=q[2]&&y>=q[1]-1&&y<=q[3]&&proof.rows.some(row=>row.shows.includes(r.i)&&contains(project(row.scope),x,y));});
     if(adjacent.length){
@@ -109,7 +146,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
      edgeDeltas.push({k,x,y,ids:adjacent.map(r=>r.i)});continue;
     }
    }
-   if(!inSupport||foreign||!eq(original.data.subarray(k,k+4),prior.data.subarray(k,k+4))||cleaned[k+3]!==255){foreignHeld=true;break;}
+   if(!inSupport||foreign&&!sharedApproved.has(k)||!eq(original.data.subarray(k,k+4),prior.data.subarray(k,k+4))||cleaned[k+3]!==255){foreignHeld=true;break;}
    base.set(cleaned.subarray(k,k+4),k);removed++;
   }
   if(!foreignHeld&&edgeDeltas.length){
@@ -231,10 +268,15 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   const placements=supplement?[Object.freeze({ordinal:proof.members[0],ordinals:proof.members,source:proof.source,target:proof.target,boxes:Object.freeze(members[0].map(q=>Object.freeze(q.slice()))),size:plan.size})]:proof.members.map((o,i)=>Object.freeze({ordinal:o,source:sources[i],target:targets[i],boxes:Object.freeze(members[i].map(q=>Object.freeze(q.slice()))),size:plan.size}));
   const owned=[];for(let k=0;k<stamp.length;k+=4)if(inkAt(k)||!eq(priorStamp.subarray(k,k+4),stamp.subarray(k,k+4)))owned.push([k,stamp[k],stamp[k+1],stamp[k+2],stamp[k+3]]);
   let sealed=false;const sealMounted=()=>{if(sealed||!readbackCurrent())return null;sealed=true;
-   const old=new Uint8ClampedArray(original.data);let mounted=true;const mountedCurrent=()=>{try{if(!mounted||current()!==true||fallbackRoles&&!edgeDeltas.length&&!fallbackRoles.current()||supplement&&proof.mountedLogicalCurrent?.()!==true||section!==doc.sections[section.p-1]||!units.every((u,i)=>section.units[proof.members[i]]===u&&u.orig===sources[i]&&u.tr===originalTranslations[i])||!eq(before.getContext('2d').getImageData(L,T,w,h).data,old))return mounted=false;const now=host.getImageData(L,T,w,h).data;return mounted=owned.every(([k,r,g,b,a])=>now[k]===r&&now[k+1]===g&&now[k+2]===b&&now[k+3]===a);}catch{return mounted=false;}};
-   return mountedCurrent()?Object.freeze({current:mountedCurrent,placements:Object.freeze(placements),visualDraftOnly:true,saveAuthority:false}):null;
+   const old=new Uint8ClampedArray(original.data);
+   // A fallback role receipt reads a live parser font and operator lease. It
+   // is already checked by readbackCurrent before the seal. For a complete
+   // supplement the immutable accepted source/SHOW reading and exact mounted
+   // pixels continue to be checked, not the now-closed parser capability.
+   const mountedCurrent=sealMountedOrdinaryGroupCurrent({supplement,current,logicalCurrent:proof.mountedLogicalCurrent,roleCurrent:fallbackRoles&&!edgeDeltas.length?()=>fallbackRoles.current():null,roleVerified:!fallbackRoles||fallbackRoles.current(),sourceCurrent:()=>section===doc.sections[section.p-1]&&units.every((u,i)=>section.units[proof.members[i]]===u&&u.orig===sources[i]&&u.tr===originalTranslations[i])&&eq(before.getContext('2d').getImageData(L,T,w,h).data,old),pixelsCurrent:()=>{const now=host.getImageData(L,T,w,h).data;return owned.every(([k,r,g,b,a])=>now[k]===r&&now[k+1]===g&&now[k+2]===b&&now[k+3]===a);}});
+   return mountedCurrent?.()?Object.freeze({current:mountedCurrent,placements:Object.freeze(placements),visualDraftOnly:true,saveAuthority:false}):null;
   };
   boundary('whole-output-proof-end');
-  note('prepared');return Object.freeze({x:L,y:T,imageData:output,placements:Object.freeze(placements),boxes:Object.freeze([...supports,...members.flat()]),current:preparedCurrent,readbackCurrent,sealMounted,visualDraftOnly:true,paintAuthority:false,saveAuthority:false,removed,retainedForeign,plan});
+  note('prepared');return Object.freeze({protectedSourceRows:supplement?proof.rows.map(r=>Object.freeze({ordinal:r.ordinal,scope:r.scope,original:r.original,shows:r.shows})):null,x:L,y:T,imageData:output,placements:Object.freeze(placements),boxes:Object.freeze([...supports,...members.flat()]),current:preparedCurrent,readbackCurrent,sealMounted,visualDraftOnly:true,paintAuthority:false,saveAuthority:false,removed,retainedForeign,plan});
  }catch{return hold('exception');}finally{for(const c of made)c.width=c.height=1;}
 }

@@ -113,35 +113,37 @@ export function withApprovedDomainTerms(source,terms,lines){
  }
  return next;
 }
+const positiveRelationTrace=Symbol('internal-positive-relation-trace');
 export function readApprovedDomainRelation(source,lines,context={}){
  if(typeof source!=='string')return null;
+ const positive=(family,target)=>{context[positiveRelationTrace]?.(family);return target;};
  const incomplete=readRetainedIncompletePrintedSource(source,lines,context);if(incomplete!==null)return incomplete;
- const heading=renderRetainedEnduraMaintenanceTitle(source,lines);if(heading!==null)return heading;
+ const heading=renderRetainedEnduraMaintenanceTitle(source,lines);if(heading!==null)return positive('verified-maintenance-heading',heading);
  const home=renderRobotAxisHomeClearance(source);
  if(home)return context.documentScope==='fab:amat-p5000-chamber-a-teos'?home:null;
- const crossPage=readPublisherCrossPage(source,lines,context);if(crossPage!==null)return crossPage;
- const literalTable=readPublisherLiteralTable(source,lines);if(literalTable!==null)return literalTable;
+ const crossPage=readPublisherCrossPage(source,lines,context);if(crossPage!==null)return positive('cross-page',crossPage);
+ const literalTable=readPublisherLiteralTable(source,lines);if(literalTable!==null)return positive('literal-table',literalTable);
  if(context.nativeSectionRef?.units===context.nativePageUnits&&context.nativeSectionRef?.p===context.sourcePage&&Array.isArray(lines)&&lines.length===context.nativePageUnits?.length&&context.nativePageUnits.every((u,i)=>u.orig===lines[i]&&u.text===u.orig)){
   const ordinal=Number.isSafeInteger(context.sourceOrdinal)?context.sourceOrdinal:lines.filter(x=>x===source).length===1?lines.indexOf(source):-1;
   const range=readPublisherRangeResolutionLiteral(source,context.nativePageUnits,ordinal)??readPublisherProfileTypeLiteral(source,context.nativePageUnits,ordinal);if(range!==null)return range;
  }
  const transferDescription=verifiedWaferCassetteDescription(source,lines);
- if(transferDescription!==null)return transferDescription;
+ if(transferDescription!==null)return positive('wafer-cassette-transfer',transferDescription);
  const t=norm(source),ctx=rowContext(t,lines);
- const comparison=readPublisherCleanComparisonRole(source,lines);if(comparison!==null)return comparison;
+ const comparison=readPublisherCleanComparisonRole(source,lines);if(comparison!==null)return positive('short-labels',comparison);
  const duration=source.trim().match(/^(\d{1,3})\+\s+hours? using (ScotchBrite®?)\s*&\s*DI water$/iu);
  if(duration&&ctx?.prev==='Old Procedure:'&&/^Recovery time:/u.test(ctx.next??'')&&readPrintedScotchDuration(source)!==null)return readPrintedScotchDuration(source);
 
- const domeBelt=readCompletedDomeBeltPreparation(t);if(domeBelt!==null)return domeBelt;
- const complete=readPublisherClosedMaintenanceProcedure(source);if(complete!==null)return complete;
+ const domeBelt=readCompletedDomeBeltPreparation(t);if(domeBelt!==null)return positive('dome-belt-preparation',domeBelt);
+ const complete=readPublisherClosedMaintenanceProcedure(source);if(complete!==null)return positive('equipment-ui',complete);
  if(/^SiC scrubbing pads and wipes$/u.test(source.trim()))return '碳化矽（SiC）研磨墊及擦拭布';
- const supplier=readReviewedSupplierMaintenanceRole(source,lines);if(supplier!==null)return supplier;
+ const supplier=readReviewedSupplierMaintenanceRole(source,lines);if(supplier!==null)return positive('verified-supplier-maintenance',supplier);
  const raisedSection=context.nativeSectionRef;
  if(raisedSection&&Array.isArray(lines)&&(source==='o'||/^C[.,;:]?$/u.test(source))){
   const i=Number.isSafeInteger(context.sourceOrdinal)?context.sourceOrdinal:lines.filter(x=>x===source).length===1?lines.indexOf(source):-1;
   const unit=currentNativeRaisedCelsiusLiteral(source,raisedSection,i,lines);if(unit!==null)return unit;
  }
- const protectedOperation=readProtectedOperationalRelation(source,lines,context);if(protectedOperation!==null)return protectedOperation;
+ const protectedOperation=readProtectedOperationalRelation(source,lines,context);if(protectedOperation!==null)return positive('protected-operational',protectedOperation);
  // This printed maintenance temperature grammar has an independently
  // confirmed raised 'o' between the numeric value and C, not an item label.
  const cleaningDegree=(rows,i)=>rows[i]==='o'&&/^based ScrubPAD with an UltraSOLV® HT[0-9A-Z-]+ SIC-based, slitted ScrubPAD to clean the lid, lip and walls of the chamber[.] Since the chamber is normally cleaned at [0-9]+$/u.test(rows[i-1]??'')&&
@@ -160,101 +162,101 @@ export function readApprovedDomainRelation(source,lines,context={}){
   return null;
  }
  const materialCaption=readApprovedMaterialCaptionRelation(t,ctx);
- if(materialCaption!==null)return materialCaption;
+ if(materialCaption!==null)return positive('approved-material-caption',materialCaption);
  const nativeCaption=readApprovedNativeCaptionRelation(t,ctx);
- if(nativeCaption!==null)return nativeCaption;
+ if(nativeCaption!==null)return positive('approved-native-caption',nativeCaption);
  // The whole, context-bound final-wipe role must precede the
  // independent short repeat rule, which can otherwise mistake the
  // first physical row of a proved continuation for a whole sentence.
- const dependentWipe=readPublisherFinalWipeRelation(t,ctx,{dependentOnly:true});if(dependentWipe!==null)return dependentWipe;
+ const dependentWipe=readPublisherFinalWipeRelation(t,ctx,{dependentOnly:true});if(dependentWipe!==null)return positive('final-wipe',dependentWipe);
  const repeated=readRepeatedMaintenanceRelation(t,ctx);
- if(repeated!==null)return repeated;
- const publisher=readPublisherPmSummaryRelation(t,ctx);if(publisher!==null)return publisher;
- const prep=readPublisherPrepRelation(t,ctx);if(prep!==null)return prep;
- const wipeSummary=readPublisherFinalWipeRelation(t,ctx);if(wipeSummary!==null)return wipeSummary;
- const repeat=readPublisherRepeatRelation(t,ctx);if(repeat!==null)return repeat;
- const wipeOperation=readPublisherWipeOperationRelation(t,ctx);if(wipeOperation!==null)return wipeOperation;
- const shortLabel=readPublisherShortLabelRelation(t,ctx);if(shortLabel!==null)return shortLabel;
- const liquidWarning=readPublisherLiquidWarningRelation(t,ctx);if(liquidWarning!==null)return liquidWarning;
- const structure=readPublisherStructuralRelation(t,ctx);if(structure!==null)return structure;
- const residueTool=readPublisherResidueToolRelation(t,ctx);if(residueTool!==null)return residueTool;
- const figure=readPublisherFigureRelation(t,ctx);if(figure!==null)return figure;
+ if(repeated!==null)return positive('repeated-maintenance',repeated);
+ const publisher=readPublisherPmSummaryRelation(t,ctx);if(publisher!==null)return positive('pm-summary',publisher);
+ const prep=readPublisherPrepRelation(t,ctx);if(prep!==null)return positive('prep',prep);
+ const wipeSummary=readPublisherFinalWipeRelation(t,ctx);if(wipeSummary!==null)return positive('final-wipe',wipeSummary);
+ const repeat=readPublisherRepeatRelation(t,ctx);if(repeat!==null)return positive('repeat',repeat);
+ const wipeOperation=readPublisherWipeOperationRelation(t,ctx);if(wipeOperation!==null)return positive('wipe-operation',wipeOperation);
+ const shortLabel=readPublisherShortLabelRelation(t,ctx);if(shortLabel!==null)return positive('short-labels',shortLabel);
+ const liquidWarning=readPublisherLiquidWarningRelation(t,ctx);if(liquidWarning!==null)return positive('liquid-warning',liquidWarning);
+ const structure=readPublisherStructuralRelation(t,ctx);if(structure!==null)return positive('structural',structure);
+ const residueTool=readPublisherResidueToolRelation(t,ctx);if(residueTool!==null)return positive('residue-tool',residueTool);
+ const figure=readPublisherFigureRelation(t,ctx);if(figure!==null)return positive('figure-caption',figure);
  const role=cassetteRelation(t,lines);
  let m;
  // Linked fragments preserve the original row boundary and acquire scope
  // only from an adjacent source row; never borrow a detail not printed there.
  if((m=t.match(/^(\d+(?:\.\d+)+) Lift the cover to the loader and place the cassette of wafers on the stage\. Make sure$/iu))&&matches(ctx?.next,/^that the cassette is properly seated\. The loader and receiver stations will be labeled and may occasionally vary\.$/iu))
-  return m[1]+' 掀開裝載器的蓋子，將裝有晶圓的晶圓盒放到載台上，並確認';
+  return positive('cassette-transfer-inline',m[1]+' 掀開裝載器的蓋子，將裝有晶圓的晶圓盒放到載台上，並確認');
  if(/^that the cassette is properly seated\. The loader and receiver stations will be labeled and may occasionally vary\.$/iu.test(t)&&matches(ctx?.prev,/^\d+(?:\.\d+)+ Lift the cover to the loader and place the cassette of wafers on the stage\. Make sure$/iu))
-  return '晶圓盒已正確就位。裝載站與接收站會標示名稱，位置有時會有所不同。';
+  return positive('cassette-transfer-inline','晶圓盒已正確就位。裝載站與接收站會標示名稱，位置有時會有所不同。');
  if((m=t.match(/^(\d+(?:\.\d+)+) Place an empty cassette on the receiver\. All (\d+) stations must have a cassette\.$/iu))&&role===waferBox)
-  return m[1]+' 將空晶圓盒放在接收站上。所有 '+m[2]+' 個站位都必須放有晶圓盒。';
+  return positive('cassette-transfer-inline',m[1]+' 將空晶圓盒放在接收站上。所有 '+m[2]+' 個站位都必須放有晶圓盒。');
  if((m=t.match(/^(\d+(?:\.\d+)+) The Control Mode may be set to (W) or (C)\. A setting of (C) will expose all of the wafers in the cassette\. A setting of (W) will only expose the number of wafers that you specify\.$/iu)))
-  return m[1]+' 控制模式（Control Mode）可設為 '+m[2]+' 或 '+m[3]+'。設為 '+m[4]+' 時，會曝光晶圓盒內的所有晶圓；設為 '+m[5]+' 時，只會曝光指定數量的晶圓。';
+  return positive('cassette-transfer-inline',m[1]+' 控制模式（Control Mode）可設為 '+m[2]+' 或 '+m[3]+'。設為 '+m[4]+' 時，會曝光晶圓盒內的所有晶圓；設為 '+m[5]+' 時，只會曝光指定數量的晶圓。');
  if((m=t.match(/^(\d+(?:\.\d+)+) The Batch Size is the number of wafers or cassettes that you want to expose\.$/iu)))
-  return m[1]+' 批次大小（Batch Size）是要曝光的晶圓片數或晶圓盒數。';
+  return positive('cassette-transfer-inline',m[1]+' 批次大小（Batch Size）是要曝光的晶圓片數或晶圓盒數。');
  if((m=t.match(/^(\d+(?:\.\d+)+) Lift the cover on the output cassette and remove the wafers\. Do not remove a carrier$/iu))&&matches(ctx?.next,/^that is not fully raised\.$/iu))
-  return m[1]+' 掀開出料晶圓盒的蓋子並取出晶圓。不得取出';
+  return positive('cassette-transfer-inline',m[1]+' 掀開出料晶圓盒的蓋子並取出晶圓。不得取出');
  if(/^that is not fully raised\.$/iu.test(t)&&matches(ctx?.prev,/^\d+(?:\.\d+)+ Lift the cover on the output cassette and remove the wafers\. Do not remove a carrier$/iu))
-  return '尚未完全升起的載具。';
+  return positive('cassette-transfer-inline','尚未完全升起的載具。');
  if((m=t.match(/^(\d+(?:\.\d+)+) Place the empty cassette back on the tool\. All (\d+) stations should have a cassette\.$/iu))&&(role===waferBox||matches(ctx?.prev,/^that is not fully raised\.$/iu)&&matches(ctx?.prev2,/^\d+(?:\.\d+)+ Lift the cover on the output cassette and remove the wafers\. Do not remove a carrier$/iu)))
-  return m[1]+' 將空晶圓盒放回機台。所有 '+m[2]+' 個站位都應放有晶圓盒。';
+  return positive('cassette-transfer-inline',m[1]+' 將空晶圓盒放回機台。所有 '+m[2]+' 個站位都應放有晶圓盒。');
  if((m=t.match(/^(\d+(?:\.\d+)+) To load the reticle box, lower it straight down without tilting it\. The open side of the internal cassette should be towards the stepper\.$/iu)))
-  return m[1]+' 裝入光罩盒時，垂直向下放置，不要傾斜。內部光罩匣的開口應朝向步進式曝光機。';
+  return positive('cassette-transfer-inline',m[1]+' 裝入光罩盒時，垂直向下放置，不要傾斜。內部光罩匣的開口應朝向步進式曝光機。');
  if(/^The open side of the internal cassette should be towards the stepper\. The reticle box should be stored on the stepper when finished\.$/iu.test(t))
-  return '內部光罩匣的開口應朝向步進式曝光機。完成後應將光罩盒存放在步進式曝光機上。';
+  return positive('cassette-transfer-inline','內部光罩匣的開口應朝向步進式曝光機。完成後應將光罩盒存放在步進式曝光機上。');
  if((m=t.match(/^(\d+[.]) In Wafer\s*>\s*Control Handler select Return all wafers to cassette[.]?$/iu)))
-  return m[1]+' 在 Wafer > Control Handler（晶圓 > 搬送控制）中，選擇 Return all wafers to cassette（將所有晶圓移回晶圓盒）。';
+  return positive('cassette-transfer-inline',m[1]+' 在 Wafer > Control Handler（晶圓 > 搬送控制）中，選擇 Return all wafers to cassette（將所有晶圓移回晶圓盒）。');
  if((m=t.match(/^\(\s*(#\d+) is at the bottom of the cassette near the (H-Bar)\s*\) and then Source for Move\.$/iu))&&matches(ctx?.prev,/^\d+(?:\.\d+)+ Select Wafer, Monitor Wafers\. On the lower left of the screen select your wafer,$/iu))
-  return '（'+m[1]+' 位於晶圓盒底部靠近 '+m[2]+' 的位置），接著選擇 Source for Move（移動來源）。';
+  return positive('cassette-transfer-inline','（'+m[1]+' 位於晶圓盒底部靠近 '+m[2]+' 的位置），接著選擇 Source for Move（移動來源）。');
  if(/^wafer slit door and cassette mechanics\.$/iu.test(t)&&matches(ctx?.prev,/\bpinch hazards exist near wafer handling\b.*Keep clear of outer door,$/iu))
-  return '晶圓狹縫門和晶圓盒機構。';
+  return positive('cassette-transfer-inline','晶圓狹縫門和晶圓盒機構。');
  if((m=t.match(/^(\d+(?:\.\d+)+) Load a single wafer with the flats up in the cassette, near the (H-bar)\. Make sure not to cross-slot the wafers and make sure that the cassette is well seated\. Place cassette in tool on (A) side\.$/iu)))
-  return m[1]+' 將單片晶圓裝入晶圓盒，平邊朝上、靠近 '+m[2]+'。確認晶圓沒有跨槽放置且晶圓盒已正確就位。將晶圓盒放在機台 '+m[3]+' 側。';
+  return positive('cassette-transfer-inline',m[1]+' 將單片晶圓裝入晶圓盒，平邊朝上、靠近 '+m[2]+'。確認晶圓沒有跨槽放置且晶圓盒已正確就位。將晶圓盒放在機台 '+m[3]+' 側。');
  if((m=t.match(/^(\d+(?:\.\d+)+) At the bottom of the screen select Close Door\. Select Release next to Cassette,$/iu))&&role===waferBox&&matches(ctx?.next,/^choose Clamp and then confirm on the darker blue box above\.$/iu))
-  return m[1]+' 在畫面底部選擇 Close Door（關門）。接著選擇 Cassette（晶圓盒）旁的 Release（釋放），';
+  return positive('cassette-transfer-inline',m[1]+' 在畫面底部選擇 Close Door（關門）。接著選擇 Cassette（晶圓盒）旁的 Release（釋放），');
  if(/^choose Source for Move\. On the lower left of the screen select the empty slot where the wafer started and choose Destination for Move\. Wait for the wafer to move out to the cassette\.$/iu.test(t))
-  return '選擇 Source for Move（移動來源）。在畫面左下方選擇晶圓原先所在的空槽位，再選擇 Destination for Move（移動目的地）。等待晶圓移回晶圓盒。';
+  return positive('cassette-transfer-inline','選擇 Source for Move（移動來源）。在畫面左下方選擇晶圓原先所在的空槽位，再選擇 Destination for Move（移動目的地）。等待晶圓移回晶圓盒。');
  if((m=t.match(/^([a-z][.]) After system is initialized, the transfer arm picks the wafer from the load cassette and transports it to$/iu))&&matches(ctx?.next,/^the optical sensor for flat orientation\.$/iu))
-  return m[1]+' 系統初始化後，傳送手臂從進料晶圓盒取出晶圓，並將其送至';
+  return positive('cassette-transfer-inline',m[1]+' 系統初始化後，傳送手臂從進料晶圓盒取出晶圓，並將其送至');
  if(/^the optical sensor for flat orientation\.$/iu.test(t)&&matches(ctx?.prev,/^[a-z][.] After system is initialized, the transfer arm picks the wafer from the load cassette and transports it to$/iu))
-  return '用於平邊定位的光學感測器。';
+  return positive('cassette-transfer-inline','用於平邊定位的光學感測器。');
  if(/^spin-dried, and then placed into the exit storage cassette\.$/iu.test(t)&&matches(ctx?.prev,/^[a-z][.] The wafer is transported out of the exit \(plasma\) load lock to a rinse station for a wet passivation,$/iu))
-  return '旋轉乾燥後，再放入出料晶圓盒。';
+  return positive('cassette-transfer-inline','旋轉乾燥後，再放入出料晶圓盒。');
  if((m=t.match(/^(\d+[.]) For (\d+[- ]inch) wafer processing: simply place the wafers in the cassette, no pre load wafer orientation is$/iu))&&matches(ctx?.next,/^required\.$/iu))
-  return m[1]+' 處理 '+m[2]+' 晶圓時，只需將晶圓放進晶圓盒，裝載前';
+  return positive('cassette-transfer-inline',m[1]+' 處理 '+m[2]+' 晶圓時，只需將晶圓放進晶圓盒，裝載前');
  if(/^required\.$/iu.test(t)&&matches(ctx?.prev,/^\d+[.] For \d+[- ]inch wafer processing: simply place the wafers in the cassette, no pre load wafer orientation is$/iu))
-  return '不需要先對準方向。';
+  return positive('cassette-transfer-inline','不需要先對準方向。');
  if((m=t.match(/^(\d+[.]) Place the cassette onto the entrance elevator\. The wafers do not have to be oriented prior to loading,$/iu))&&matches(ctx?.next,/^the system will orient them automatically\.$/iu))
-  return m[1]+' 將晶圓盒放到入口升降台。晶圓在裝載前不必先對準方向，';
+  return positive('cassette-transfer-inline',m[1]+' 將晶圓盒放到入口升降台。晶圓在裝載前不必先對準方向，');
  if(/^the system will orient them automatically\.$/iu.test(t)&&matches(ctx?.prev,/^\d+[.] Place the cassette onto the entrance elevator\. The wafers do not have to be oriented prior to loading,$/iu))
-  return '系統會自動定位晶圓。';
+  return positive('cassette-transfer-inline','系統會自動定位晶圓。');
  if((m=t.match(/^(\d+[.]) Remove your wafers from the cassette and strip the photo resist\. The cassettes must be placed back$/iu))&&matches(ctx?.next,/^onto the elevators\. DO NOT take the cassettes from the system\.$/iu))
-  return m[1]+' 將晶圓從晶圓盒取出並去除光阻。晶圓盒必須放回';
+  return positive('cassette-transfer-inline',m[1]+' 將晶圓從晶圓盒取出並去除光阻。晶圓盒必須放回');
  if(/^onto the elevators\. DO NOT take the cassettes from the system\.$/iu.test(t)&&matches(ctx?.prev,/^\d+[.] Remove your wafers from the cassette and strip the photo resist\. The cassettes must be placed back$/iu))
-  return '升降台。不得將晶圓盒帶離設備。';
+  return positive('cassette-transfer-inline','升降台。不得將晶圓盒帶離設備。');
  if(/^Ensure to inspect all areas throughout Cleantrack Coater to remove any visible dry photo\s*resist flakes[.]?$/iu.test(t))
-  return '確實檢查 Cleantrack Coater（塗佈機）的各處，清除所有肉眼可見的乾燥光阻碎屑。';
+  return positive('inline-equipment-maintenance','確實檢查 Cleantrack Coater（塗佈機）的各處，清除所有肉眼可見的乾燥光阻碎屑。');
  if((m=t.match(/^(LAM)(?:\s+(\d{3,5}))?\s+(METAL|OXIDE|PLASMA|DRY|WET) ETCHER$/iu)))
-  return m[1]+(m[2]?' '+m[2]:'')+' '+({metal:'金屬',oxide:'氧化物',plasma:'電漿',dry:'乾式',wet:'濕式'}[m[3].toLowerCase()])+'蝕刻機';
+  return positive('inline-equipment-type',m[1]+(m[2]?' '+m[2]:'')+' '+({metal:'金屬',oxide:'氧化物',plasma:'電漿',dry:'乾式',wet:'濕式'}[m[3].toLowerCase()])+'蝕刻機');
  if((m=t.match(/^(?:Fig(?:ure)?\.? (\d+[a-z]?): )?Complete initial scrub of (Degas Heater) and chamber with \((\d+)\) (\d+ Grit) (Diamond ScrubPAD[®™]?)$/iu)))
-  return (m[1]?'圖 '+m[1]+'：':'')+'使用 '+m[3]+' 片 '+m[4]+' 鑽石研磨墊（'+m[5]+'），完成 '+m[2]+' 與 Chamber 的初次刷洗。';
+  return positive('inline-equipment-caption',(m[1]?'圖 '+m[1]+'：':'')+'使用 '+m[3]+' 片 '+m[4]+' 鑽石研磨墊（'+m[5]+'），完成 '+m[2]+' 與 Chamber 的初次刷洗。');
  if((m=t.match(/^(?:Fig(?:ure)?\.? (\d+[a-z]?): )?\((\d+\+)\) years of process build[ -]?up on (?:the )?lift ring$/iu)))
-  return (m[1]?'圖 '+m[1]+'：':'')+'升降環上累積 '+m[2]+' 年的製程沉積物。';
+  return positive('inline-equipment-caption',(m[1]?'圖 '+m[1]+'：':'')+'升降環上累積 '+m[2]+' 年的製程沉積物。');
  if((m=t.match(/^the microfiber characteristic of (?:the )?(MiraWIPE[®™]?) will appear not to absorb DI water\. DI water must be worked into the tight microfiber in order to saturate it\. this characteristic is what makes (?:the )?(MiraWIPE[®™]?) more effective in removing particles$/iu)))
-  return m[1]+' 高纖無塵布的超細纖維很密，一開始看起來不太吸去離子水。要讓去離子水滲進纖維，直到整塊布完全浸透。也因為纖維這麼密，'+m[2]+' 高纖無塵布去除微粒的效果較好。';
- const equipmentUI=readPublisherEquipmentUiRelation(t,ctx);if(equipmentUI!==null)return equipmentUI;
- const practice=readPublisherCleanroomPractice(t,ctx);if(practice!==null)return practice;
- const toolbarRecipe=readCurrentProfilometerToolbarRecipe(source,lines,{edition:context.documentDigest,page:context.sourcePage});if(toolbarRecipe)return toolbarRecipe.target;
- const recipeReference=readCurrentProfilometerDefaultRecipeReference(source,lines,{edition:context.documentDigest,page:context.sourcePage});if(recipeReference)return recipeReference.target;
- const profiler=readPublisherProfilometerUi(t,ctx);if(profiler!==null)return profiler;
- const abrasiveOps=readPublisherAbrasiveOperations(t,ctx);if(abrasiveOps!==null)return abrasiveOps;
- const lithoSafety=readPublisherLithographySafety(t,ctx);if(lithoSafety!==null)return lithoSafety;
- const vatRoles=readPublisherVatMaintenance(t,ctx);if(vatRoles!==null)return vatRoles;
- const extended=readPublisherExtendedCleaning(t,ctx);if(extended!==null)return extended;
- const pads=readPublisherPadCleaning(t,ctx);if(pads!==null)return pads;
- const coater=readPublisherCoaterCleaning(t,ctx);if(coater!==null)return coater;
- const counted=readInterleavedSupplyRole(t);if(counted!==null)return counted;
+  return positive('inline-material-role',m[1]+' 高纖無塵布的超細纖維很密，一開始看起來不太吸去離子水。要讓去離子水滲進纖維，直到整塊布完全浸透。也因為纖維這麼密，'+m[2]+' 高纖無塵布去除微粒的效果較好。');
+ const equipmentUI=readPublisherEquipmentUiRelation(t,ctx);if(equipmentUI!==null)return positive('equipment-ui',equipmentUI);
+ const practice=readPublisherCleanroomPractice(t,ctx);if(practice!==null)return positive('cleanroom-practice',practice);
+ const toolbarRecipe=readCurrentProfilometerToolbarRecipe(source,lines,{edition:context.documentDigest,page:context.sourcePage});if(toolbarRecipe)return positive('profilometer-ui',toolbarRecipe.target);
+ const recipeReference=readCurrentProfilometerDefaultRecipeReference(source,lines,{edition:context.documentDigest,page:context.sourcePage});if(recipeReference)return positive('profilometer-ui',recipeReference.target);
+ const profiler=readPublisherProfilometerUi(t,ctx);if(profiler!==null)return positive('profilometer-ui',profiler);
+ const abrasiveOps=readPublisherAbrasiveOperations(t,ctx);if(abrasiveOps!==null)return positive('abrasive-operation',abrasiveOps);
+ const lithoSafety=readPublisherLithographySafety(t,ctx);if(lithoSafety!==null)return positive('lithography-safety',lithoSafety);
+ const vatRoles=readPublisherVatMaintenance(t,ctx);if(vatRoles!==null)return positive('vat-maintenance',vatRoles);
+ const extended=readPublisherExtendedCleaning(t,ctx);if(extended!==null)return positive('extended-cleaning',extended);
+ const pads=readPublisherPadCleaning(t,ctx);if(pads!==null)return positive('pad-cleaning',pads);
+ const coater=readPublisherCoaterCleaning(t,ctx);if(coater!==null)return positive('coater-cleaning',coater);
+ const counted=readInterleavedSupplyRole(t);if(counted!==null)return /\p{Script=Han}/u.test(counted)?positive('interleaved-supply-role',counted):counted;
  return null;
 }
 
@@ -290,4 +292,15 @@ export function requiresIndependentApprovedSourceRole(source){
  if(typeof source!=='string')return true;
  const t=source.trim(),r=firstUserCycleRoles;
  return r.first.test(t)||[r.reason,r.menu,r.commands].includes(t)||/^DEFECTS FROM\b/iu.test(t);
+}
+
+// Expose the exact *winning* closed positive relation from existing
+// application precedence. This does not add a new source pattern, noun
+// default or translation. Each family is an atomic typed relation owner;
+// preserve a complete source witness even for approved split/cross-page rows.
+export function readApprovedPublisherRelationIR(source,lines,context={}){
+ if(typeof source!=='string'||!Array.isArray(lines)||!lines.every(x=>typeof x==='string')||lines.filter(x=>x===source).length!==1)return null;
+ let family=null;const target=readApprovedDomainRelation(source,lines,{...context,[positiveRelationTrace]:x=>{family=x;}});
+ if(!family||typeof target!=='string'||!target.trim()||family==='protected-operational')return null;
+ return {schema:'positive-publisher-relation-v1',kind:family,source,target,nodes:[{role:'closed-publisher-source-relation',family,source}],edges:[]};
 }

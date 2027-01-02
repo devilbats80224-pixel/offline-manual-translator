@@ -137,10 +137,11 @@ jobs:
           LITE_SOURCE_DIR: ${{ github.workspace }}/.retained-lite-source
         run: |
           bash scripts/fetch-model.sh
-          npm run build
+          node scripts/fetch-trained-mozilla-public.mjs
+          npm run build -- --trained-mozilla-public --public-release-dist
           npm run build -- --lite
           npm run build -- --ci-test-fixture
-          (cd dist && sha256sum *.html sop-contextual-session-v1.mjs retained-lite-source.json > SHA256SUMS)
+          (cd dist && sha256sum *.html sop-contextual-session-v1.mjs retained-lite-source.json approved-derived-model-release.json > SHA256SUMS)
           node scripts/verify-dist.mjs
           wc -c dist/*.html
           printf 'publisher-manifest-sha=%s\n' "$(sha256sum dist/SHA256SUMS | awk '{print $1}')" >> "$GITHUB_OUTPUT"
@@ -2099,14 +2100,16 @@ jobs:
         env:
           LANE: ${{ matrix.lane }}
         run: node test/partial-owner-ocr-packaged-browser.mjs "$LANE" gap
-      - name: Actual ordinary cold Fo13 six-page archive, exact draft pixels and searchable rows
+      - name: Actual cold Fo13 six-page local source, current approved native preview and searchable Save
         if: matrix.lane == 'native-fo13-ordinary'
         timeout-minutes: 4
         run: |
           set -euo pipefail
           node scripts/verify-dist.mjs
-          node test/fo13-cold-completed-archive-browser.mjs fixed-public-fixtures 'dist/維修手冊_離線翻譯.html'
-      - name: Verify shared Pages frame exact known-source loading, startup recovery and SOP privacy on desktop/mobile
+          node test/clean-public-fo13-source-browser.mjs fixed-public-fixtures 'dist/維修手冊_離線翻譯.html'
+          node test/protected-supplement-fo11-source.mjs fixed-public-fixtures/fixtures/foamtec-11.pdf
+          node test/clean-public-fo11-source-save-browser.mjs fixed-public-fixtures 'dist/維修手冊_離線翻譯.html'
+      - name: Verify public Pages local known-source loading, startup recovery and SOP privacy on desktop/mobile
         if: matrix.lane == 'native-fo13-ordinary'
         timeout-minutes: 5
         run: |

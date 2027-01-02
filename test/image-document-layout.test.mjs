@@ -114,3 +114,22 @@ test('actual packaged PNG OCR word roster narrows its inflated line envelope wit
  for(const bad of [[{...line.words[0],text:'Wa'}],[{...line.words[0],bbox:{x0:10,y0:50,x1:496,y1:184}}],[...line.words,{text:'extra',bbox:{x0:600,y0:200,x1:632,y1:232}}]])assert.equal(completeImageOcrWordOwner(line.text,[16,56,632,232],bad,640,240),null);
  const incomplete=await imageDocumentLayout(bytes,'png',{allowOcr:true,makeCanvas:make,decode:blob=>decodeLocalImageFrames(blob,{makeCanvas:make,Decoder:null,bitmap:decodeBitmap}),openRecognizer:async()=>({recognize:async()=>[{...line,words:[{...line.words[0],text:'Wa'}]}],close:async()=>{}})});incomplete.sections[0].units[0].put('晶圓');assert.equal(incomplete.renderOfficeComparison({before:node('s'),after:node('t')}).translatedVisible,0,'partial word roster must not authorize erasure');
 });
+
+test('standard BMP intake and native BMP Save reopen require no browser image decoder',async()=>{
+ const {encodeBmp}=await import('../src/local-image-encode.mjs');
+ const frame={width:3,height:2,rgba:new Uint8ClampedArray([255,0,0,255,0,255,0,255,0,0,255,255,10,20,30,255,40,50,60,255,70,80,90,255])};
+ const encoded=encodeBmp(frame),opts={makeCanvas:make,Decoder:null,bitmap:async()=>{throw Error('BMP codec unavailable');}};
+ const read=async bytes=>{const d=await decodeLocalImageFrames(new Blob([bytes],{type:'image/bmp'}),opts);assert.equal(d.completeFrames,true);assert.equal(d.animated,false);assert.equal(d.frames.length,1);const c=d.frames[0];assert.equal(c.width,3);assert.equal(c.height,2);return [...c.getContext('2d').getImageData(0,0,3,2).data];};
+ assert.deepEqual(await read(encoded),[...frame.rgba]);
+ const top=encoded.slice(),v=new DataView(top.buffer,top.byteOffset,top.byteLength),offset=v.getUint32(10,true),row=12;v.setInt32(22,2,true);top.set(encoded.subarray(offset+row,offset+2*row),offset);top.set(encoded.subarray(offset,offset+row),offset+row);
+ assert.deepEqual(await read(top),[...frame.rgba]);
+ const rgb=new Uint8Array(54+24),rv=new DataView(rgb.buffer);rgb.set([66,77]);rv.setUint32(2,rgb.length,true);rv.setUint32(10,54,true);rv.setUint32(14,40,true);rv.setInt32(18,3,true);rv.setInt32(22,2,true);rv.setUint16(26,1,true);rv.setUint16(28,24,true);for(let y=0;y<2;y++)for(let x=0;x<3;x++){const i=((1-y)*3+x)*4;rgb.set([frame.rgba[i+2],frame.rgba[i+1],frame.rgba[i]],54+y*12+x*3);}
+ assert.deepEqual(await read(rgb),[...frame.rgba]);
+ const {decodeBaselineBmp}=await import('../src/local-bmp-image.mjs'),alpha={...frame,rgba:frame.rgba.slice()};alpha.rgba[3]=128;assert.deepEqual([...decodeBaselineBmp(encodeBmp(alpha)).rgba],[...alpha.rgba]);
+ const badMask=encoded.slice();new DataView(badMask.buffer,badMask.byteOffset,badMask.byteLength).setUint32(58,0x00ff0000,true);assert.equal(decodeBaselineBmp(badMask),null);
+
+ await assert.rejects(read(encoded.slice(0,-1)),/無法解碼/);
+ const invalid=encoded.slice();new DataView(invalid.buffer,invalid.byteOffset,invalid.byteLength).setUint32(10,20,true);await assert.rejects(read(invalid),/無法解碼/);
+ const canvas=image(),bytes=encodeBmp({width:canvas.width,height:canvas.height,rgba:canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data});
+ let ocr=0;const d=await imageDocumentLayout(bytes,'bmp',{allowOcr:true,makeCanvas:make,decode:blob=>decodeLocalImageFrames(blob,opts),openRecognizer:async()=>({recognize:async()=>{ocr++;return fakeRows;},close:async()=>{}})});d.sections[0].units[0].put('使用');d.prepareImagePreviewPage(0);const saved=await d.export();assert.equal(saved.blob.type,'image/bmp');assert.equal(saved.imagePreviewReused,true);assert.equal(saved.imagePixelsExact,true);assert.equal(ocr,1);
+});

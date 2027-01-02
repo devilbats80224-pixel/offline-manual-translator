@@ -1,3 +1,9 @@
+import {readNativeRunInCelsiusPhysicalRows} from './native-run-in-celsius-source.mjs';
+import {resolveOrdinaryWholeShowLine} from './ordinary-rendered-page-preview.mjs';
+import {acquireAdaptivePreviewSourcePage,currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
+import {readOrdinaryWhiteRenderedShowRoles} from './native-adaptive-authored-font.mjs';
+import approvedGeometry from './approved-native-target-geometry.json' with {type:'json'};
+import {readAcceptedNativeBodyOccurrence} from './reviewed-accepted-page-associations.mjs';
 import {ordinarySourceStage,isRetainedPhysicalStage} from './ordinary-source-stage-diagnostic.mjs';
 import {selectCurrentIntactOrdinaryReading} from './ordinary-current-intact-reading.mjs';
 // Ordinary draft-only placement for exact authenticated recovered readings.
@@ -12,11 +18,11 @@ import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 import {readSplitClipNativeInput} from './native-split-clip-runtime.mjs';
-import {nativeItemOwnershipForPage,nativeOwnedLineIndicesForPage,captureOrdinaryCurrentNativeOwnerRaw} from './native-item-ownership.mjs';
-import {ordinaryVisualTracePaintModesAllowed,ordinaryVisualSelectedModeZeroShowsDisjoint,captureBoundedNativeLogicalStyleTranscript,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
-import {matchBoundedNativeLineShows} from './native-recovered-line-matching.mjs';
+import {nativeItemOwnershipForPage,nativeOwnedLineIndicesForPage,nativeOwnedPrimaryLineIndicesForDocument,captureOrdinaryCurrentNativeOwnerRaw} from './native-item-ownership.mjs';
+import {ordinaryVisualTracePaintModesAllowed,ordinaryVisualSelectedModeZeroShowsDisjoint,captureBoundedNativeLogicalStyleTranscript,captureOrdinaryVisualLogicalSourceTranscript,ordinarySelectedShowHashes,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
+import {matchBoundedNativeLineShows,matchRecoveredPhysicalLineShows} from './native-recovered-line-matching.mjs';
 import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayTaskFinished} from './native-recovered-display-binding.mjs';
-import {bindAdaptiveGroupedAlphaPaintFilter,bindAdaptiveAlphaPaintFilter} from './pdf-native-display-replacement.mjs';
+import {bindAdaptiveGroupedAlphaPaintFilter,bindAdaptiveAlphaPaintFilter,bindAdaptiveRecoveredAlphaPaintFilter} from './pdf-native-display-replacement.mjs';
 import {adjacentOperatorSnapshot,captureAdjacentOperatorCurrent} from './rotated-native-frame.mjs';
 import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.mjs';
 import {rasterBounds} from './pdf-image-bounds.mjs';
@@ -28,6 +34,24 @@ const scope=b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88];
 export function exactOrdinaryReadingLineTokens(text){
  if(typeof text!=='string')return [];
  return text.match(/[\p{Script=Latin}\d][\p{Script=Latin}\d®™._+\/-]*|[^]/gu)??[];
+}
+// Mixed source inks are meaningful for unchanged printed identifiers. Only
+// exact consecutive authored SHOW text may carry a non-prose ink to a unique
+// occurrence of that literal in the approved target. No color inference from
+// translated words, ambiguous duplicate literals, or neighboring source.
+export function exactApprovedTargetInkPlan(lines,target){
+ if(!Array.isArray(lines)||!lines.length||typeof target!=='string'||!target)return null;
+ const rows=lines.flat(),valid=r=>typeof r?.text==='string'&&/^#[0-9a-f]{6}$/iu.test(r.ink??'');
+ if(!rows.length||!rows.every(valid))return null;
+ const inks=new Set(rows.map(r=>r.ink));if(inks.size===1)return {base:rows[0].ink,spans:[]};
+ const runs=lines.flatMap(line=>{const out=[];for(const r of line){const last=out.at(-1);if(last?.ink===r.ink)last.text+=r.text;else out.push({...r});}return out;});
+ const literal=s=>/^[A-Z][A-Z0-9._+/-]*[0-9][A-Z0-9._+/-]*$/u.test(s);
+ const prose=new Set(runs.filter(r=>!literal(r.text)).map(r=>r.ink));if(prose.size!==1)return null;
+ const base=[...prose][0],spans=[];
+ for(const r of runs){if(r.ink===base)continue;if(!literal(r.text))return null;const start=target.indexOf(r.text);
+  if(start<0||target.indexOf(r.text,start+1)>=0||spans.some(s=>s.start<start+r.text.length&&start<s.end))return null;
+  spans.push({start,end:start+r.text.length,ink:r.ink});}
+ return {base,spans:spans.sort((a,b)=>a.start-b.start)};
 }
 // Native text extraction can expand Latin presentation ligatures while
 // the actual SHOW transcript preserves their Unicode glyph names. This
@@ -118,17 +142,29 @@ export function inspectAtomicOrdinaryProtectedBoundary(args){
   return Object.freeze({protectedCurrent,remainder:protectedCurrent?atomicOrdinaryRemainder(args):null});
  }catch{return Object.freeze({protectedCurrent:false,remainder:null});}
 }
+// A non-atomic native display can coexist with exact disjoint ordinary
+// source owners. Same independently verified actual protected pixels,
+// selected source session, and current display rows; no native-owner waiver.
+export function currentProtectedOrdinaryRemainder({section,displayRows,protectedBoxes,verifyProtectedOwners,current,width,height}={}){
+ try{
+  if(!Array.isArray(section?.units)||!Array.isArray(displayRows)||!displayRows.length||typeof current!=='function'||typeof verifyProtectedOwners!=='function'||!current()||!verifyProtectedOwners()||!Array.isArray(protectedBoxes)||!protectedBoxes.length||protectedBoxes.some(q=>!rect(q)||!q.every(Number.isSafeInteger)||q[0]<0||q[1]<0||q[2]>width||q[3]>height))return null;
+  const rows=displayRows.slice(),units=section.units,owned=new Set(rows.map(r=>r.unit));if(owned.has(undefined)||[...owned].some(u=>!units.includes(u))||rows.some(r=>r.current?.()!==true))return null;
+  const boxes=Object.freeze(protectedBoxes.map(q=>Object.freeze(q.slice())));let active=true;const live=()=>{try{return active=active&&current()===true&&section.units===units&&rows.length===displayRows.length&&rows.every((r,i)=>displayRows[i]===r&&units.includes(r.unit)&&r.current()===true);}catch{return active=false;}};
+  const postCommit=(candidate)=>{try{return active=active&&live()&&verifyProtectedOwners(candidate)===true;}catch{return active=false;}};
+  return live()?Object.freeze({protectedBoxes:boxes,owns:u=>owned.has(u),current:live,postCommit}):null;
+ }catch{return null;}
+}
 // Only live complete source groups disjoint from the actual protected atomic
 // owner can be offered. Existing placement of ANY member refuses the group.
 // Same exact local whole-source route for ordinary foreground and background
 // preview. Closed stage names are useful when a prepared semantic group was
 // not offered to the physical source renderer. Never expose source content.
-export function ordinarySupplementRoute({ordinary,atomic,displayRows,direct,save,base,exactOwner,generic,scoped,sourceLease,section,region,rotation,edition,cover}={}){
+export function ordinarySupplementRoute({ordinary,atomic,displayRows,protectedDisplayCurrent,direct,save,base,exactOwner,generic,scoped,sourceLease,section,region,rotation,edition,cover}={}){
  try{
   if(!Array.isArray(cover?.supplementalGroups)||!cover.supplementalGroups.length)return 'absent';
   if(!cover.current())return 'cover-held';
   if(!direct||save||base||exactOwner||generic)return 'surface-held';
-  if(!(ordinary&&displayRows===0||atomic)||scoped!==0)return 'competing-held';
+  if(!(ordinary&&(displayRows===0||typeof protectedDisplayCurrent==='function'&&protectedDisplayCurrent()===true)||atomic)||scoped!==0)return 'competing-held';
   if(!sourceLease||!region||rotation!==0||!edition||typeof section!=='object')return 'source-session-held';
   return 'current';
  }catch{return 'cover-held';}
@@ -136,19 +172,69 @@ export function ordinarySupplementRoute({ordinary,atomic,displayRows,direct,save
 export function ordinarySupplementOffer(reading,{section,placements,atomicRemainder=null}={}){
  try{return reading?.current()===true&&Array.isArray(reading.ordinals)&&reading.ordinals.length>0&&reading.ordinals.every(i=>Number.isSafeInteger(i)&&section.units[i]&&!placements.some(p=>p.rowId===i||p.memberOrdinals?.includes(i)))&&(!atomicRemainder||atomicRemainder.current()===true&&reading.requiredWholeReading===true&&reading.ordinals.every(i=>!atomicRemainder.owns(section.units[i])));}catch{return false;}
 }
-export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,list,OPS,byUnit,terms,body=null,selectedOrdinals=null,readPlacedTail=null,readPrimary=()=>null,approvedReadings=[],viewport,before,host,createCanvas,annotations=[],protectedBoxes=[],postCommit=()=>true,font='Noto Sans CJK TC',blocked,current,onStage}={}){
+// Derived geometry is a preferred target envelope only. Bind the exact
+// current approved source+target+edition+physical owner and viewport. It
+// grants neither original pixel replay nor permission to paint a neighbor.
+// Independently authenticated native source occurrence. PDF.js font
+// aliases are task-local, not printed source identity; actual source SHOW
+// style must still be read in the current renderer before any paint.
+export function matchesProtectedApprovedSceneOccurrence(expected,independent,physical=null){
+ try{return !!expected&&!!independent&&expected.sourceSHA===independent.sourceSHA&&same(expected.indices,independent.indices)&&(physical?independent.current()===true&&physical.current()===true&&expected.geometrySHA===independent.anchorSHA&&same(physical.rows,independent.rows):expected.geometrySHA===independent.geometrySHA&&expected.role===independent.role);}catch{return false;}
+}
+export function currentApprovedNativeTargetPdfGeometry(entry,{doc,section,viewport}={}){
+ try{const a=readAcceptedNativeBodyOccurrence(entry,{doc,section});if(!a||!viewport||viewport.rotation!==0)return null;
+  const hits=approvedGeometry.rows.filter(r=>r.edition===doc.fileDigest&&r.page===section.p&&r.ordinal===a.ordinal&&r.sourceSHA===a.sourceSHA&&r.targetSHA===a.targetSHA&&r.evidenceSHA===a.evidenceSHA&&same(r.geometry.viewBox,viewport.viewBox)&&r.geometry.rotation===viewport.rotation&&r.geometry.userUnit===(viewport.userUnit??1));
+  return hits.length===1&&hits[0].boxes.every(rect)?Object.freeze(hits[0].boxes.map(q=>Object.freeze(q.slice()))):null;
+ }catch{return null;}
+}
+export function currentApprovedNativeGroupTargetPdfGeometry(owner,{doc,section,viewport}={}){
+ try{if(!owner?.current()||!viewport||viewport.rotation!==0||!Array.isArray(owner.ordinals)||owner.ordinals.length<2)return null;
+ const hits=(approvedGeometry.groups??[]).filter(r=>r.edition===doc.fileDigest&&r.page===section.p&&same(r.ordinals,owner.ordinals)&&r.sourceSHA===sha(owner.source)&&r.targetSHA===sha(owner.target)&&same(r.geometry.viewBox,viewport.viewBox)&&r.geometry.rotation===viewport.rotation&&r.geometry.userUnit===(viewport.userUnit??1));
+ return hits.length===1&&hits[0].boxes.every(rect)?Object.freeze(hits[0].boxes.map(q=>Object.freeze(q.slice()))):null;}catch{return null;}
+}
+export function currentApprovedNativeTargetGeometry(entry,args={}){
+ const boxes=currentApprovedNativeTargetPdfGeometry(entry,args);return boxes&&Object.freeze(boxes.map(q=>Object.freeze(project(q,args.viewport))));
+}
+const protectedOrdinaryDeltas=new WeakMap();
+export function readProtectedOrdinaryBatchPixelDelta(token){try{const r=protectedOrdinaryDeltas.get(token);return r?.current()===true?r:null;}catch{return null;}}
+function issueProtectedOrdinaryBatchPixelDelta({before,after,width,height,placements,current}={}){
+ try{if(!current()||before.length!==after.length||before.length!==width*height*4||!placements.length)return null;const cells=new Map();
+  for(let k=0;k<after.length;k+=4){if(eq(before.subarray(k,k+4),after.subarray(k,k+4)))continue;const x=k/4%width,y=Math.floor(k/4/width),owners=placements.filter(p=>[...p.sourceSupports,...p.boxes].some(q=>contains(q,x,y)));if(owners.length!==1||!owners[0].protectedApprovedAuthority)return null;cells.set(k/4,{before:Array.from(before.subarray(k,k+4)),after:Array.from(after.subarray(k,k+4))});}
+  if(!cells.size)return null;const token=Object.freeze({}),allows=(x,y,from,to)=>{const p=cells.get(y*width+x);return !!p&&eq(p.before,from)&&eq(p.after,to);};protectedOrdinaryDeltas.set(token,Object.freeze({current,allows}));return token;
+ }catch{return null;}
+}
+export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,list,OPS,byUnit,terms,body=null,selectedOrdinals=null,readPlacedTail=null,readPrimary=()=>null,approvedReadings=[],protectedApprovedOccurrences=null,mountedCurrent=null,sourceSession=null,source:sourceBytes=null,viewport,before,host,createCanvas,annotations=[],protectedBoxes=[],postCommit=()=>true,font='Noto Sans CJK TC',blocked,current,onStage}={}){
  const note=x=>{try{onStage?.(x);}catch{}},hold=x=>{const stage='retained-physical-'+(x.startsWith('source-exterior-pixel-')?'source-exterior':x)+'-held';if(isRetainedPhysicalStage(stage))note(stage);note(x);return null;},held=[],made=[],ownerHeld=(ordinal,stage,ordinals)=>{held.push({ordinal,stage,...(ordinals?{ordinals}:{})});note('retained-physical-owner-'+ordinal+'-'+stage+'-held');};
  try{
   if(!current?.()||typeof blocked!=='function'||typeof postCommit!=='function'||!Array.isArray(protectedBoxes)||protectedBoxes.some(q=>!rect(q)||!q.every(Number.isSafeInteger)||q[0]<0||q[1]<0||q[2]>before.width||q[3]>before.height)||!(byUnit instanceof Map)||doc.sections[section.p-1]!==section||page.pageNumber!==section.p||page.rotate!==0||!same(page.getViewport({scale:viewport.scale}).transform,viewport.transform)||before===host.canvas||before.width!==host.canvas.width||before.height!==host.canvas.height||before.width!==Math.ceil(viewport.width)||before.height!==Math.ceil(viewport.height))return hold('scene');
   ordinarySourceStage('shared-source-enter');
-  const owners=nativeItemOwnershipForPage(section),seal=adjacentOperatorSnapshot(list,{retainCurrent:true}),opCurrent=seal&&captureAdjacentOperatorCurrent(list,seal),stamp=JSON.stringify(raw.items),trace=captureBoundedNativeLogicalStyleTranscript(page,list,OPS);
+  const scene=protectedApprovedOccurrences?await acquireAdaptivePreviewSourcePage(sourceSession,{doc,source:sourceBytes,page:section.p,edition:doc.fileDigest}):null;
+  if(protectedApprovedOccurrences){if(!scene?.current()||scene.page!==page||!currentOrdinaryVisualOperatorScene(scene,{page,list:scene.list})||!same(scene.page.getViewport({scale:viewport.scale}).transform,viewport.transform))return hold('source-scene');list=scene.list;raw=scene.raw;}
+  const owners=nativeItemOwnershipForPage(section),seal=scene?null:adjacentOperatorSnapshot(list,{retainCurrent:true}),opCurrent=scene?scene.current:seal&&captureAdjacentOperatorCurrent(list,seal),stamp=scene?null:JSON.stringify(raw.items),trace=scene?captureOrdinaryVisualLogicalSourceTranscript(page,list,OPS,scene):captureBoundedNativeLogicalStyleTranscript(page,list,OPS);
   if(!owners||!opCurrent||!ordinaryVisualTracePaintModesAllowed(trace,opCurrent()===true))return hold('source-transcript');
-  const ownerRaw=captureOrdinaryCurrentNativeOwnerRaw({section,raw,current,onStage:note});
+  const ownerRaw=scene?Object.freeze({raw:scene.raw,current:scene.current}):captureOrdinaryCurrentNativeOwnerRaw({section,raw,current,onStage:note});
   if(!ownerRaw){note('retained-physical-source-raw-graph-held');return hold('raw-owner');}
   const rows=[],used=new Set(),allRaw=new Set();
   const retained=body?readCurrentRetainedOrdinaryGroups({doc,page:section.p,body,current,blocked:(p,i)=>blocked(section.units[i],section.units[i].orig)}):[];
   const ordinary=body?captureCurrentLocalMultilineReadings({section,body:body[section.p-1],current,blocked:u=>blocked(u,u.orig),readPrimary,approvedReadings}):[];
   const gather=(i,u,requireDamaged)=>{
+   if(protectedApprovedOccurrences){
+    const a=readAcceptedNativeBodyOccurrence(protectedApprovedOccurrences.get(u),{doc,section});if(!a||a.ordinal!==i)return {hold:'raw-owner'};
+    const physical=a.nativePhysical,m=physical??nativeOwnedPrimaryLineIndicesForDocument(doc,section.p,i),sourceLines=physical?physical.rows:u.boxes;
+    // The actual retained original scene may use another task-local font
+    // handle. Its current native owner proof and same-scene authored font
+    // roles are direct evidence; a string equality of parser font aliases
+    // is not source identity. Exact logical/raw geometry and order still bind.
+    const independently=physical?readNativeRunInCelsiusPhysicalRows(scene.independent,i):scene.proofRows[i];
+    if(!m?.current()||!sourceLines?.length||scene.independent.units[i]?.orig!==a.source||!matchesProtectedApprovedSceneOccurrence(a.nativeOwner,independently,physical))return {hold:'raw-owner'};
+    const lines=[];for(const [k,b]of sourceLines.entries()){
+     let q,actual;if(physical){q=b.scope;const matches=matchRecoveredPhysicalLineShows(trace.out,q,b.text,{microIdentity:true});actual=matches?.length===1?matches[0].map(n=>trace.out[n]):null;}
+     else{const originalScope=scope(b),match=resolveOrdinaryWholeShowLine({rows:trace.out,scope:originalScope,line:b,raw:raw.items,indices:m.lines[k].indices,view:viewport.viewBox});q=match?.scope;actual=match?.shows;}
+     if(!actual?.length||!rect(q)||actual.some(r=>!r?.eligible||!rect(r.bounds)||used.has(r.i)))return {hold:'show-owner'};
+     lines.push({ids:actual.map(r=>r.i),supports:actual.map(r=>project(r.bounds,viewport)),pdfScope:q,ordinal:i,q:project(q,viewport),text:b.text});
+    }
+    return {lines,raw:a.nativeOwner.indices};
+   }
    const token=byUnit.get(u),proof=readSplitClipNativeInput(token,doc,section.p,u),owner=owners.rows[i],membership=nativeOwnedLineIndicesForPage(section,i,ownerRaw.raw);
    if(requireDamaged&&!proof){note('retained-physical-source-token-held');return {hold:'raw-owner'};}
    if(owner?.role!=='native-extraction-source-items-only'){note('retained-physical-source-role-held');return {hold:'raw-owner'};}
@@ -158,7 +244,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
     if(!actual?.length||!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,actual.map(r=>r.i))||compact(membership[j].map(k=>raw.items[k].str).join(''))!==compact(b.text)||actual.some(r=>!rect(r.bounds)||!r.eligible||used.has(r.i)))break;
     if(actual.some(r=>!r.style))return {hold:'show-style'};
     const inks=new Set(actual.map(r=>r.style.ink));if(inks.size!==1||!/^#[0-9a-f]{6}$/iu.test(actual[0].style.ink))return {hold:'show-style'};
-    const ids=actual.map(r=>r.i),supports=actual.map(r=>project(r.bounds,viewport));lines.push({ids,supports,q:project(q,viewport),style:actual[0].style,styles:actual.map(r=>r.style),text:b.text});
+    const ids=actual.map(r=>r.i),supports=actual.map(r=>project(r.bounds,viewport));lines.push({ids,supports,pdfScope:q,ordinal:i,q:project(q,viewport),style:actual[0].style,styles:actual.map(r=>r.style),text:b.text});
    }
    if(lines.length!==u.boxes.length||requireDamaged&&(!proof.operators.every(n=>lines.some(r=>r.ids.includes(n)))||proof.rawIndices.some(n=>!owner.indices.includes(n))))return {hold:'show-owner'};
    return {lines,raw:owner.indices};
@@ -170,7 +256,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
    ids.forEach(n=>used.add(n));raw.forEach(n=>allRaw.add(n));rows.push({ordinal,ordinals,reading,lines,supports,ids,raw,scope:union(lines.map(r=>r.q))});return true;
   };
   const grouped=new Set();
-  for(const r of prepareExactRecoveredRetainedGroups({doc,section,byUnit,terms,current,blocked})){
+  for(const r of protectedApprovedOccurrences?[]:prepareExactRecoveredRetainedGroups({doc,section,byUnit,terms,current,blocked})){
    // A whole paragraph cannot remove just its remaining fragment or claim
    // an already placed neighbour. Existing owner pixels remain unchanged.
    if(selectedOrdinals&&!r.ordinals.every(i=>selectedOrdinals.includes(i))){
@@ -192,6 +278,11 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
   }
   for(const [i,u]of section.units.entries()){
    if(grouped.has(i)||selectedOrdinals&&!selectedOrdinals.includes(i))continue;
+   if(protectedApprovedOccurrences){
+    const accepted=readAcceptedNativeBodyOccurrence(protectedApprovedOccurrences.get(u),{doc,section}),b=body?.[section.p-1],sameCurrent=(check=current)=>!!accepted&&accepted.current()&&check()===true&&section.units[i]===u&&u.orig===accepted.source&&u.text===accepted.source&&b?.lines[i]===accepted.source&&b.result[i]===accepted.target&&b.unresolved?.[i]!==true&&(u.tr==null||u.tr===accepted.target)&&!blocked(u,u.orig);
+    if(!sameCurrent()){ownerHeld(i,'current-reading-held');continue;}
+    add([i],{source:accepted.source,text:accepted.target,current:sameCurrent,mountedCurrent:()=>sameCurrent(mountedCurrent??current),authority:accepted},[gather(i,u,false)]);continue;
+   }
    const token=byUnit.get(u),recovered=prepareExactRecoveredRetainedBodyReading({token,doc,page:section.p,unit:u,terms,current,blocked});
    const old=retained.find(r=>r.indices.length===1&&r.indices[0]===i&&r.disposition==='reading-complete'),direct=ordinary.find(r=>r.ordinal===i),candidate=old?{source:old.source,text:old.target,current:old.current}:direct?{source:direct.source,text:direct.target,current:direct.current}:null;
    const selected=!token?selectCurrentIntactOrdinaryReading({doc,section,ordinal:i,unit:u,body:body?.[section.p-1],direct,terms,current,blocked}):null;
@@ -204,7 +295,9 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
    if(!reading){if(selectedOrdinals?.includes(i)&&u.orig.includes('\ufffd'))ownerHeld(i,'no-reading');continue;}add([i],reading,[gather(i,u,!!recovered)]);
   }
   if(!rows.length){const first=held[0]?.stage,stage='retained-physical-'+first+'-held';if(isRetainedPhysicalStage(stage))note(stage);return hold('no-source-owners');}
-  const groups=rows.flatMap(r=>r.lines.map(l=>l.ids)).sort((a,b)=>a[0]-b[0]),hashes=reviewedSingletonSelectedRawSHAs(list,OPS,groups);
+  let actualRoles=null;
+  if(protectedApprovedOccurrences){const ids=rows.flatMap(r=>r.ids).sort((a,b)=>a-b);actualRoles=await readOrdinaryWhiteRenderedShowRoles({source:sourceBytes,pageNumber:section.p,page,list,OPS,indices:ids,edition:doc.fileDigest,sourceSession,current,ordinaryAuthoredInk:true});if(!actualRoles?.current())return hold('selected-source-roles');const table=new Map(actualRoles.roles.map(r=>[r.index,r]));for(const r of rows)for(const l of r.lines){l.styles=l.ids.map(i=>table.get(i));if(l.styles.some(v=>!v))return hold('selected-source-style');l.style=l.styles[0];}for(const r of rows){r.targetInk=exactApprovedTargetInkPlan(r.lines.map(l=>l.ids.map((id,k)=>({text:trace.out.find(q=>q.i===id)?.text,ink:l.styles[k].ink}))),r.reading.text);if(!r.targetInk)return hold('selected-source-style');}}
+  const ownerGroups=rows.flatMap(r=>r.lines.map(l=>l.ids)).sort((a,b)=>a[0]-b[0]),groups=protectedApprovedOccurrences?[ownerGroups.flat().sort((a,b)=>a-b)]:ownerGroups,hashes=scene?ordinarySelectedShowHashes(scene,{page,list,OPS,groups}):reviewedSingletonSelectedRawSHAs(list,OPS,groups);
   if(!hashes)return hold('show-hash');
   const geometry=atomicSourceProtectedGeometry(raw,allRaw,list,viewport.viewBox,OPS,{fillGeometry:true,records:true,retainOrthogonalVectorText:true}),raster=rasterBounds(list,OPS);
   if(!geometry||!Array.isArray(raster)||raster.some(r=>!rect(r))||annotations.some(a=>!rect(a.rect)))return hold('protected-inventory');
@@ -214,14 +307,14 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
   // painted ink on independently white target pixels.
   const hard=[...geometry.filter(r=>r.kind!=='vector').map(r=>r.scope),...raster,...annotations.map(a=>a.rect)].map(q=>project(q,viewport)).concat(protectedBoxes),protectedAt=(x,y)=>hard.some(q=>contains(q,x,y));
   const W=before.width,H=before.height,old=before.getContext('2d').getImageData(0,0,W,H),prior=host.getImageData(0,0,W,H),make=(w,h)=>{const c=createCanvas(w,h);if(!c||c===before||c===host.canvas||made.includes(c)||c.width!==w||c.height!==h)throw Error('canvas');made.push(c);return c;};let active=true;
-  const live=()=>{try{return active=active&&current()&&ownerRaw.current()&&opCurrent()&&JSON.stringify(raw.items)===stamp&&rows.every(r=>r.reading.current());}catch{return active=false;}};
+  const live=()=>{try{return active=active&&current()&&ownerRaw.current()&&opCurrent()&&(scene?scene.current()&&actualRoles?.current():JSON.stringify(raw.items)===stamp)&&rows.every(r=>r.reading.current());}catch{return active=false;}};
   // One shared selected-only clean plane at the exact retained display
   // viewport (zero original redraws). Offset crops can change raster
   // sampling and therefore cannot certify unchanged foreign pixels.
   const crop=[0,0,W,H],[L,T,R,B]=crop,w=R-L,h=B-T;if(L<0||T<0||R>W||B>H)return hold('crop');
   ordinarySourceStage('shared-source-end');
   const clean=make(w,h),g=clean.getContext('2d',{willReadFrequently:true}),lv=viewport;let binding,alpha,display,failed=false,task;
-  const filter=(i,actual)=>{if(failed)return false;if(!binding){display=actual;binding=bindOrdinaryPreviewDisplayShows({sourceList:list,displayList:actual,ops:OPS,groups,hashes});alpha=binding&&(binding.groups.length===1?bindAdaptiveAlphaPaintFilter(binding.groups[0],binding.count,OPS.showText,g):bindAdaptiveGroupedAlphaPaintFilter(binding.groups,binding.count,OPS.showText,g));}if(!binding?.sameList(actual)||!alpha){failed=true;return false;}return alpha.filter(i,actual);};
+  const filter=(i,actual)=>{if(failed)return false;if(!binding){display=actual;binding=bindOrdinaryPreviewDisplayShows({sourceList:list,displayList:actual,ops:OPS,groups,hashes});alpha=binding&&(protectedApprovedOccurrences?bindAdaptiveRecoveredAlphaPaintFilter(binding.groups.flat(),binding.count,OPS.showText,g):binding.groups.length===1?bindAdaptiveAlphaPaintFilter(binding.groups[0],binding.count,OPS.showText,g):bindAdaptiveGroupedAlphaPaintFilter(binding.groups,binding.count,OPS.showText,g));}if(!binding?.sameList(actual)||!alpha){failed=true;return false;}return alpha.filter(i,actual);};
   ordinarySourceStage('shared-selected-render-enter');
   try{task=page.render({canvas:clean,viewport:lv,background:'white',operationsFilter:filter});task.onContinue=resume=>{const deadline=Date.now()+3000;const wait=()=>{if(task._internalRenderTask?.operatorList?.lastChunk===true){resume();return;}if(Date.now()>deadline){failed=true;task.cancel();return;}setTimeout(wait,0);};wait();};await task.promise;}finally{alpha?.restore();}
   ordinarySourceStage('shared-selected-render-end');
@@ -239,7 +332,7 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
    // Foreign geometry remains hard, and every actual changed source pixel
    // must be an opaque grayscale-antialiased blend of source ink/backing.
    const blend=retainedSourceInkBlend;
-   invalid.clear();for(const [i,r]of rows.entries()){deltas[i].length=0;const q=union(r.supports),others=rows.filter(x=>x!==r).flatMap(x=>x.supports),inkHex=r.lines[0].style.ink;if(r.lines.some(l=>l.style.ink!==inkHex)||others.some(s=>r.supports.some(x=>overlap(s,x)))){invalid.add(i);continue;}const ink=inkHex.slice(1).match(/../g).map(x=>parseInt(x,16));let backing=null,bad=false,count=0;
+   invalid.clear();for(const [i,r]of rows.entries()){deltas[i].length=0;const q=union(r.supports),others=rows.filter(x=>x!==r).flatMap(x=>x.supports),inkHex=r.lines[0].style.ink;if(r.targetInk?.spans.length||r.lines.some(l=>l.style.ink!==inkHex)||others.some(s=>r.supports.some(x=>overlap(s,x)))){invalid.add(i);continue;}const ink=inkHex.slice(1).match(/../g).map(x=>parseInt(x,16));let backing=null,bad=false,count=0;
     for(let y=Math.max(0,q[1]);y<Math.min(H,q[3])&&!bad;y++)for(let x=Math.max(0,q[0]);x<Math.min(W,q[2]);x++){if(!r.supports.some(s=>contains(s,x,y)))continue;const k=(y*W+x)*4,p=old.data.subarray(k,k+4),b=cleaned.subarray(k,k+4),h=prior.data.subarray(k,k+4);if(b[3]!==255||backing&&!eq(backing,b)){bad=true;break;}if(!backing)backing=Array.from(b);if(eq(p,b))continue;if(protectedAt(x,y)||!blend(p,b,ink)||!eq(h,p)&&!eq(h,b)){bad=true;break;}deltas[i].push([k,k]);count++;}
     // All actual old ink in the source scope must belong to this exact
     // selected support, or to an independently protected foreign item.
@@ -270,36 +363,38 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
     ownerHeld(r.ordinal,'protected-source');continue;
    }
    const base=output.data.slice();for(const [j,k]of deltas[i])base.set(cleaned.subarray(k,k+4),j);
-   const initial=r.scope,sample=[...cleaned.subarray(deltas[i][0][1],deltas[i][0][1]+4)],flat=sample[3]===255&&deltas[i].every(([,k])=>eq(cleaned.subarray(k,k+4),sample)),shortCaption=r.lines.length===1&&r.ordinals.length===1&&Array.from(r.reading.source).length<=16&&Array.from(r.reading.text).length<=10&&flat;
+   const derived=protectedApprovedOccurrences?currentApprovedNativeTargetGeometry(r.reading.authority,{doc,section,viewport}):null,initial=derived?union([r.scope,...derived]):r.scope,sample=[...cleaned.subarray(deltas[i][0][1],deltas[i][0][1]+4)],flat=sample[3]===255&&deltas[i].every(([,k])=>eq(cleaned.subarray(k,k+4),sample)),shortCaption=r.lines.length===1&&r.ordinals.length===1&&Array.from(r.reading.source).length<=16&&Array.from(r.reading.text).length<=10&&flat;
    // Small labels may use adjacent independently blank solid backing.
    // Source support remains fixed. Every target pixel still must equal
    // the actual independently selected backing and avoid protected ink.
-   const pad=shortCaption?Math.ceil(8*viewport.scale):0,q=[Math.max(0,initial[0]-pad),Math.max(0,initial[1]-pad),Math.min(W,initial[2]+pad),Math.min(H,initial[3]+pad)],[l,t,rr,b]=q,ww=rr-l,hh=b-t,layer=make(ww,hh),ctx=layer.getContext('2d',{willReadFrequently:true});const color=r.lines[0].style.ink;if(r.lines.some(l=>l.style.ink!==color)){ownerHeld(r.ordinal,'mixed-color');continue;}const rgb=color.slice(1).match(/../g).map(s=>parseInt(s,16));
+   const pad=shortCaption?Math.ceil(8*viewport.scale):0,q=[Math.max(0,initial[0]-pad),Math.max(0,initial[1]-pad),Math.min(W,initial[2]+pad),Math.min(H,initial[3]+pad)],[l,t,rr,b]=q,ww=rr-l,hh=b-t,layer=make(ww,hh),ctx=layer.getContext('2d',{willReadFrequently:true});const color=r.targetInk?.base??r.lines[0].style.ink;if(!r.targetInk&&r.lines.some(l=>l.style.ink!==color)){ownerHeld(r.ordinal,'mixed-color');continue;}const rgb=color.slice(1).match(/../g).map(s=>parseInt(s,16));
    const min=8*viewport.scale,origNominal=Math.min(...r.lines.map(l=>l.q[3]-l.q[1]))*.9,nominal=shortCaption?Math.max(min,origNominal):origNominal,other=rows.filter(x=>x!==r).flatMap(x=>x.supports);let target;
    if(shortCaption)note('short-caption-current');
    ctx.fillStyle=color;ctx.textBaseline='alphabetic';
    for(let size=nominal;size>=min;size-=viewport.scale*.5){ctx.font=(r.lines.every(l=>l.styles.every(s=>s.bold))?'bold ':'')+size+'px "'+font+'"';const lines=[];let line='';for(const ch of exactOrdinaryReadingLineTokens(r.reading.text)){if(line&&ctx.measureText(line+ch).width>ww-2){lines.push(line);line=ch;}else line+=ch;}if(line)lines.push(line);const lh=Math.ceil(size*1.2),height=lh*lines.length;if(!lines.length||height>hh||lines.join('')!==r.reading.text||lines.some(s=>ctx.measureText(s).width>ww-2||/^[\p{P}\s]+$/u.test(s)))continue;
-    ctx.clearRect(0,0,ww,hh);const boxes=[];for(const [n,s]of lines.entries()){const m=ctx.measureText(s),x=shortCaption?Math.floor((ww-m.width)/2):1,y=Math.floor((hh-height)/2+size+lh*n);ctx.fillText(s,x,y);boxes.push([l+Math.floor(x-m.actualBoundingBoxLeft),t+Math.floor(y-m.actualBoundingBoxAscent),l+Math.ceil(x+m.actualBoundingBoxRight),t+Math.ceil(y+m.actualBoundingBoxDescent)]);}
-    const mask=ctx.getImageData(0,0,ww,hh).data,ink=[];let bad=false;for(let k=0;k<mask.length;k+=4){if(!mask[k+3])continue;const x=l+k/4%ww,y=t+Math.floor(k/4/ww),j=(y*W+x)*4;if(protectedAt(x,y)||other.some(q=>contains(q,x,y))||committed.some(q=>contains(q,x,y))||!(shortCaption?eq(base.subarray(j,j+4),sample):white(base,j))||!boxes.some(q=>contains(q,x,y))){bad=true;break;}ink.push([j,mask[k+3]]);}
-    if(!bad&&ink.length>=30&&boxes.every(rect)){target={ink,boxes,size};break;}
+    ctx.clearRect(0,0,ww,hh);const boxes=[];let offset=0;for(const [n,s]of lines.entries()){const m=ctx.measureText(s),x=shortCaption?Math.floor((ww-m.width)/2):1,y=Math.floor((hh-height)/2+size+lh*n);if(r.targetInk?.spans.length){const cuts=[0,s.length,...r.targetInk.spans.flatMap(v=>[v.start-offset,v.end-offset]).filter(v=>v>0&&v<s.length)].sort((a,b)=>a-b);for(let i=1;i<cuts.length;i++){const k=cuts[i-1],end=cuts[i];ctx.fillStyle=r.targetInk.spans.find(v=>v.start<=offset+k&&offset+k<v.end)?.ink??color;ctx.fillText(s.slice(k,end),x+ctx.measureText(s.slice(0,k)).width,y);}}else{ctx.fillStyle=color;ctx.fillText(s,x,y);}offset+=s.length;boxes.push([l+Math.floor(x-m.actualBoundingBoxLeft),t+Math.floor(y-m.actualBoundingBoxAscent),l+Math.ceil(x+m.actualBoundingBoxRight),t+Math.ceil(y+m.actualBoundingBoxDescent)]);}
+    const mask=ctx.getImageData(0,0,ww,hh).data,ink=[];let bad=false;for(let k=0;k<mask.length;k+=4){if(!mask[k+3])continue;const x=l+k/4%ww,y=t+Math.floor(k/4/ww),j=(y*W+x)*4;if(protectedAt(x,y)||other.some(q=>contains(q,x,y))||committed.some(q=>contains(q,x,y))||!(shortCaption?eq(base.subarray(j,j+4),sample):white(base,j))||!boxes.some(q=>contains(q,x,y))){bad=true;break;}ink.push([j,mask[k+3],...(r.targetInk?.spans.length?[mask[k],mask[k+1],mask[k+2]]:rgb)]);}
+    if(!bad&&ink.length>=30&&boxes.every(rect)){target={ink,boxes,size,lines:lines.map((text,i)=>({text,box:boxes[i]}))};break;}
    }
    if(!target){ownerHeld(r.ordinal,'target-fit');continue;}
-   for(const [k,a]of target.ink){for(let c=0;c<3;c++)base[k+c]=Math.round((rgb[c]*a+(shortCaption?sample[c]:255)*(255-a))/255);}
-   output.data.set(base);committed.push(...target.boxes);placements.push({ordinal:r.ordinal,ordinals:r.ordinals.slice(),source:r.reading.source,target:r.reading.text,boxes:target.boxes,size:target.size/viewport.scale,sourcePixels:deltas[i].length,targetPixels:target.ink.length,sourceSupports:r.supports.map(q=>q.slice())});
+   for(const [k,a,...rgb]of target.ink){for(let c=0;c<3;c++)base[k+c]=Math.round((rgb[c]*a+(shortCaption?sample[c]:255)*(255-a))/255);}
+   output.data.set(base);committed.push(...target.boxes);placements.push({ordinal:r.ordinal,ordinals:r.ordinals.slice(),source:r.reading.source,target:r.reading.text,boxes:target.boxes,size:target.size/viewport.scale,sourcePixels:deltas[i].length,targetPixels:target.ink.length,sourceSupports:r.supports.map(q=>q.slice()),...(protectedApprovedOccurrences?{protectedApprovedAuthority:r.reading.authority,protectedSourceRows:r.lines.map(l=>({ordinal:l.ordinal,scope:l.pdfScope,original:l.text,shows:l.ids})),protectedTargetLines:target.lines.map(l=>({text:l.text,box:l.box}))}:{})});
   }
   ordinarySourceStage('shared-target-end');
   ordinarySourceStage('shared-output-proof-enter');
   if(!placements.length)note('no-placements-'+JSON.stringify(held));
   if(!placements.length||!live()||!eq(host.getImageData(0,0,W,H).data,prior.data)||!eq(before.getContext('2d').getImageData(0,0,W,H).data,old.data))return hold('target-current');
-  const final=output.data.slice(),source=old.data.slice();let committedOnce=false,mounted=null;const sourceCurrent=()=>live()&&eq(before.getContext('2d').getImageData(0,0,W,H).data,source);const stillCurrent=()=>committedOnce?mounted?.current()===true:sourceCurrent()&&eq(host.getImageData(0,0,W,H).data,prior.data);
+  const final=output.data.slice(),source=old.data.slice();let committedOnce=false,mounted=null;
+  const logical=()=>typeof mountedCurrent==='function'&&mountedCurrent()===true&&rows.filter(r=>placements.some(p=>p.ordinal===r.ordinal)).every(r=>r.reading.mountedCurrent?.()===true),protectedDelta=protectedApprovedOccurrences?issueProtectedOrdinaryBatchPixelDelta({before:prior.data,after:final,width:W,height:H,placements,current:logical}):null;
+  if(protectedApprovedOccurrences&&!protectedDelta)return hold('protected-batch-owner-delta');const sourceCurrent=()=>live()&&eq(before.getContext('2d').getImageData(0,0,W,H).data,source);const stillCurrent=()=>committedOnce?mounted?.current()===true:sourceCurrent()&&eq(host.getImageData(0,0,W,H).data,prior.data);
   const commit=()=>{if(committedOnce||!stillCurrent()||!eq(output.data,final))return false;host.putImageData(output,0,0);committedOnce=true;
    // Whole-host equality remains mandatory at the atomic commit boundary.
    // Subsequent independent ordinary paints are checked only against each
    // actual mounted owner's exact source/target union, not the whole host.
-   let protectedCurrent=false;try{protectedCurrent=postCommit()===true;}catch{}
+   let protectedCurrent=false;try{protectedCurrent=postCommit(protectedDelta??undefined)===true;}catch{}
    if(!sourceCurrent()||!eq(host.getImageData(0,0,W,H).data,final)||!protectedCurrent){host.putImageData(prior,0,0);return false;}
-   mounted=captureOrdinaryMountedOwnerScopes({host,final,before,original:source,placements,current:live});if(!mounted?.current()){host.putImageData(prior,0,0);return false;}return true;};
+   mounted=captureOrdinaryMountedOwnerScopes({host,final,before,original:source,placements,current:protectedApprovedOccurrences&&typeof mountedCurrent==='function'?()=>logical()&&postCommit(protectedDelta)===true:live});if(!mounted?.current()){host.putImageData(prior,0,0);return false;}return true;};
   ordinarySourceStage('shared-output-proof-end');
-  return {placements,held,current:stillCurrent,mountedOwnerCurrent:ordinal=>committedOnce&&mounted?.ownerCurrent(ordinal)===true,commit,visualDraftOnly:true,saveAuthority:false,sourceRenders:0,cleanRenders:1,protectedExteriorDelta:0};
+  return {placements,held,...(protectedApprovedOccurrences?{protectedBatchImageData:output,protectedBatchPrior:prior,protectedDelta}:{}),current:stillCurrent,mountedOwnerCurrent:ordinal=>committedOnce&&mounted?.ownerCurrent(ordinal)===true,commit,visualDraftOnly:true,saveAuthority:false,sourceRenders:0,cleanRenders:1,protectedExteriorDelta:0};
  }catch{return hold('exception');}finally{for(const c of made){c.width=0;c.height=0;}}
 }

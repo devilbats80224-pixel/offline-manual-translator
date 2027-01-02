@@ -1,3 +1,5 @@
+import {isAuditOnlyIncompleteFo13FigureFrame} from './current-fo13-figure-source.mjs';
+import {currentRitExitRevision,currentRitExitSourceOwnerMatches,retiredRitExitVisualFrame} from './current-rit-exit-semantic-revision.mjs';
 import {readCurrentUICInstitutionEditionPage,isAuditOnlyIncompleteUICInstitutionFrame} from './current-uic-institution-source.mjs';
 import {readCurrentRaisedMarkSourceVariant} from './current-raised-mark-source-variant.mjs';
 import {projectCurrentSourceScreenToolbar} from './current-source-screen-toolbar.mjs';
@@ -10,7 +12,7 @@ import {publicTechnicalImageClaims} from './public-technical-image-claim.mjs';
 import {publicCompositedSourceGroups} from './public-composited-source-claims.mjs';
 import currentPhotoSources from './current-photo-source-reading-a1-third.json' with {type:'json'};
 
-import {readOrdinaryArchiveProjectedGroups,ordinaryArchiveFrameRowMatches,cloneCurrentOrdinaryArchiveProjection} from './ordinary-archive-body.mjs';
+import {readOrdinaryArchiveProjectedGroups,ordinaryArchiveFrameRowMatches,cloneCurrentOrdinaryArchiveProjection,cloneCurrentOrdinaryArchiveProjectionWithSingletonEdits} from './ordinary-archive-body.mjs';
 import {equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {projectRetainedDraftAlignment} from './retained-reading-alignment.mjs';
@@ -311,7 +313,18 @@ function installedReadingResult(value,pack,packs,frames,currentSourceVariants=[]
     value.body[page-1]=body;value.images[page-1]=image;
     const proof=retainedBodyEvidence.get(value);proof.targets[page-1]=Object.freeze([...body.result]);proof.flags[page-1]=Object.freeze(body.unresolved?.slice()??body.lines.map(()=>false));
    }
-   registerCompletedVisualFrames(value,pack,variants.size?installed.filter(f=>!variants.has(f.page)||!variants.get(f.page)?.requiresFreshVisual&&completedFrameHeader(f,pack)&&readSourceDerivedPage(pack,f.page,f)?.effectiveSourceVariant):installed);
+   // The exact old RIT instruction omitted the Exit action. Preserve
+   // other already-proved reading members, replace only its singleton
+   // semantic target and deny the old bitmap current preview/Save authority.
+   const revision=currentRitExitRevision;
+   if(currentRitExitSourceOwnerMatches(pack)){
+    const q=readRetainedSearchablePage(pack,revision.page),body=q?.proofSHA===revision.retainedProofSHA&&q.record.beforeSHA===revision.beforeSHA&&q.record.afterSHA===revision.afterSHA?cloneCurrentOrdinaryArchiveProjectionWithSingletonEdits(q.body,[{ordinal:revision.ordinal,source:revision.source,oldTarget:revision.oldTarget,target:revision.translation}]):null;
+    if(!body)throw Error('exact-rit-exit-source-correction-held');
+    value.body[revision.page-1]=body;value.images[revision.page-1]=structuredClone(q.images);
+    const proof=retainedBodyEvidence.get(value);proof.targets[revision.page-1]=Object.freeze([...body.result]);proof.flags[revision.page-1]=Object.freeze(body.unresolved.slice());
+   }
+   const active=installed.filter(f=>!retiredRitExitVisualFrame(f,pack));
+   registerCompletedVisualFrames(value,pack,variants.size?active.filter(f=>!variants.has(f.page)||!variants.get(f.page)?.requiresFreshVisual&&completedFrameHeader(f,pack)&&readSourceDerivedPage(pack,f.page,f)?.effectiveSourceVariant):active);
   }
   // Source-derived installed graphic readings can intentionally refine the
   // old OCR target. Bind the exact active immutable projection for future
@@ -399,7 +412,7 @@ export async function preloadCanonicalInstalledDraftFrames({sha,bytes,recipe}={}
 function readInstalledDraftFrames(edition){
  if(!installedFrameLists.has(edition)){
   const raw=typeof installedDraftFrames==='function'?installedDraftFrames(edition):installedDraftFrames;
-  const frames=(Array.isArray(raw)?raw:[]).filter(f=>f.edition===edition&&!isAuditOnlyIncompleteUICInstitutionFrame(f)).map(f=>{const copy=frozenTree(Object.fromEntries(Object.entries(f).map(([k,v])=>[k,v&&typeof v==='object'?structuredClone(v):v])));privateInstalledFrames.add(copy);return copy;});
+  const frames=(Array.isArray(raw)?raw:[]).filter(f=>f.edition===edition&&!isAuditOnlyIncompleteUICInstitutionFrame(f)&&!isAuditOnlyIncompleteFo13FigureFrame(f)).map(f=>{const copy=frozenTree(Object.fromEntries(Object.entries(f).map(([k,v])=>[k,v&&typeof v==='object'?structuredClone(v):v])));privateInstalledFrames.add(copy);return copy;});
   installedFrameLists.set(edition,Object.freeze(frames));
  }
  return installedFrameLists.get(edition);

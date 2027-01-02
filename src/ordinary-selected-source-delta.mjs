@@ -56,3 +56,10 @@ export function reconcileRetainedSelectedSourceCrop({original,clean,width:w,heig
   return changed===counts.reduce((a,b)=>a+b,0)?{pixels,changed,counts,ignoredExteriorPixels,sourceOnly:true,paintAuthority:false,saveAuthority:false}:null;
  }catch{return null;}
 }
+
+// Only a current exact foreign-retaining counterfactual can establish that a
+// protected geometric overlap has no actual foreign paint. A changed host,
+// colored/nonopaque backing or differently rendered foreign pixel remains held.
+export function exactApprovedNativeSharedPixel({original,host,clean,foreignOnly,ink}={}){
+ return [original,host,clean,foreignOnly].every(p=>p?.length===4)&&original.every((v,i)=>v===host[i])&&clean.every((v,i)=>v===255&&v===foreignOnly[i])&&original.some((v,i)=>i<3&&v!==255)&&quantizedOrdinaryAuthoredInk(original,clean,ink);
+}

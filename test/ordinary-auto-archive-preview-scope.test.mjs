@@ -9,7 +9,8 @@ test('normal byte-different text cache keeps direct selected-page layout; automa
  assert.equal(isAutomaticRetainedArchivePreview({bundledDraftPrior:prior}),false);
  assert.equal(isAutomaticRetainedArchivePreview({ordinaryAutomaticArchivePrior:prior,bundledDraftPrior:prior}),true);
  assert.equal(isAutomaticRetainedArchivePreview({ordinaryAutomaticArchivePrior:prior,bundledDraftPrior:{}}),false);
- assert.match(app,/if\(j===current&&isAutomaticRetainedArchivePreview\(j\)&&!j.previewWasOpened/);
+ assert.match(app,/archive=isAutomaticRetainedArchivePreview\(j\)&&q.complete.has\(preferred\)/);
+ assert.match(app,/readCompletedOrdinaryAutoMount\(\{job:j,queue:q,preferred,allowFresh:/);
  assert.match(app,/if\(automatic&&background&&isAutomaticRetainedArchivePreview\(j\)&&ordinaryVisualCompletionEligible/);
  assert.match(app,/if\(background&&entry.current\(\)\)j.ordinaryAutomaticArchivePrior=j.bundledDraftPrior\?\?j.lazyDraftPrior/);
 });

@@ -1,3 +1,4 @@
+import {borrowRetainedAdaptiveAuthoredOriginalBaseline} from './pdf-native-display-replacement.mjs';
 import {readOwnedTightGraphicComposition} from './ocr-flat-label-layout.mjs';
 import {readCommittedProtectedOwnerCrop} from './pdf-native-scoped-layout.mjs';
 // Source/optical control only. A genuine fill or stroke remains in the
@@ -277,7 +278,7 @@ function finishedVectorRenderTask(task,page,canvas,viewport,filter,list){
 // independently. Both actual full baselines must match the readbacks used
 // by the physical carrier before a single vector counterfactual is admitted.
 // This helper never publishes PDF bytes or grants a physical placement.
-export async function prepareNativeVectorRenderedSupport({plan,source,cleanPdf,sourceSha,cleanSha,pageNumber,expectedOriginal,expectedClean,open,createCanvas,scale,current,signal,onRefusal}={}){
+export async function prepareNativeVectorRenderedSupport({plan,source,cleanPdf,sourceSha,cleanSha,pageNumber,expectedOriginal,expectedClean,open,createCanvas,scale,current,signal,onRefusal,onStage}={}){
  let task,firstRefusal=null,phase='entry-held';const held=reason=>{firstRefusal??=reason;return null;};
  try{
   const p=plans.get(plan),hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
@@ -289,13 +290,20 @@ export async function prepareNativeVectorRenderedSupport({plan,source,cleanPdf,s
   const original=copyReviewedFixedBytes(aPixels,true),clean=copyReviewedFixedBytes(bPixels,true),width=a.w,height=a.h,stamp=JSON.stringify([expectedOriginal.items,expectedClean.items,expectedOriginal.view,expectedClean.view,a.viewportTransform,b.viewportTransform,expectedOriginal.pages,expectedClean.pages]);
   const fixed=()=>equalReviewedFixedBytes(source,sourceBytes)&&equalReviewedFixedBytes(cleanPdf,cleanBytes)&&expectedOriginal.renders===aRenders&&expectedClean.renders===bRenders&&aRenders.length===1&&bRenders.length===1&&aRenders[0]===a&&bRenders[0]===b&&a.pixels===aPixels&&b.pixels===bPixels&&a.w===width&&a.h===height&&b.w===width&&b.h===height&&reviewedFixedBytes(a.pixels,true)&&reviewedFixedBytes(b.pixels,true)&&equalReviewedFixedBytes(new Uint8Array(a.pixels.buffer,a.pixels.byteOffset,a.pixels.byteLength),original)&&equalReviewedFixedBytes(new Uint8Array(b.pixels.buffer,b.pixels.byteOffset,b.pixels.byteLength),clean)&&JSON.stringify([expectedOriginal.items,expectedClean.items,expectedOriginal.view,expectedClean.view,a.viewportTransform,b.viewportTransform,expectedOriginal.pages,expectedClean.pages])===stamp&&p.structural();
   let valid=true;const live=()=>{try{return valid=valid&&!signal?.aborted&&fixed()&&current()===true&&fixed()&&!signal?.aborted;}catch{return valid=false;}};
-  if(!live()||await hash(sourceBytes)!==sourceSha||await hash(cleanBytes)!==cleanSha||!live())return held('hash-current-held');
+  // The retained original parser has already independently hashed the
+  // exact same byte identity. Its sticky current fence checks those bytes
+  // at every actual boundary; only an absent retained proof hashes here.
+  const originalBorrow=borrowRetainedAdaptiveAuthoredOriginalBaseline(expectedOriginal,{source,sourceSha,pageNumber,scale,current});
+  if(!live()||(originalBorrow?!originalBorrow.current():await hash(sourceBytes)!==sourceSha)||await hash(cleanBytes)!==cleanSha||!live())return held('hash-current-held');
   const originalProbes=[],cleanProbes=[],seen=new WeakSet();let viewport=null;
   for(const [mode,bytes,readback,baseline] of [['original',sourceBytes,expectedOriginal,original],['clean',cleanBytes,expectedClean,clean]]){
    phase=mode==='original'?'original-readback-held':'clean-readback-held';
-   task=open(copyReviewedFixedBytes(bytes));const doc=await task.promise,pg=await doc.getPage(pageNumber),vp=pg.getViewport({scale}),text=await pg.getTextContent(),list=await pg.getOperatorList();
+   const borrowed=mode==='original'?originalBorrow:null;
+   let pg,vp,text,list,docPages;
+   if(borrowed){pg=borrowed.page;vp=borrowed.vp;text=borrowed.raw;list=borrowed.list;docPages=readback.pages;try{onStage?.('original-baseline-reused');}catch{}}
+   else{task=open(copyReviewedFixedBytes(bytes));const doc=await task.promise;pg=await doc.getPage(pageNumber);vp=pg.getViewport({scale});text=await pg.getTextContent();list=await pg.getOperatorList();docPages=doc.numPages;}
    const items=text.items.filter(i=>typeof i.str==='string'&&i.str.trim()).map(i=>[i.str,i.transform,i.width,i.height]);
-   if(!live()||pg.pageNumber!==pageNumber||pg.rotate!==0||doc.numPages!==readback.pages||!same(pg.view,readback.view)||!same(items,readback.items)||!same(vp.transform,a.viewportTransform)||Math.ceil(vp.width)!==width||Math.ceil(vp.height)!==height)return held(mode==='original'?'original-readback-held':'clean-readback-held');
+   if(!live()||borrowed&&!borrowed.current()||pg.pageNumber!==pageNumber||pg.rotate!==0||docPages!==readback.pages||!same(pg.view,readback.view)||!same(items,readback.items)||!same(vp.transform,a.viewportTransform)||Math.ceil(vp.width)!==width||Math.ceil(vp.height)!==height)return held(mode==='original'?'original-readback-held':'clean-readback-held');
    viewport??=vp;
    const render=async(token,expectedDisplay=null)=>{let canvas;try{
     canvas=createCanvas(width,height);if(!canvas||seen.has(canvas))return null;seen.add(canvas);
@@ -312,7 +320,8 @@ export async function prepareNativeVectorRenderedSupport({plan,source,cleanPdf,s
     return completed()?{pixels,list:display,seal:displaySeal}:null;
    }finally{if(canvas)canvas.width=canvas.height=1;}};
    phase=mode==='original'?'original-baseline-held':'clean-baseline-held';
-   const normal=await render(null);if(!normal||!equalReviewedFixedBytes(normal.pixels,baseline)||!live())return held(mode==='original'?'original-baseline-held':'clean-baseline-held');
+   const normal=borrowed?{pixels:new Uint8Array(borrowed.pixels.buffer,borrowed.pixels.byteOffset,borrowed.pixels.byteLength),list:borrowed.display,seal:adjacentOperatorSnapshot(borrowed.display)?.seal}:await render(null);
+   if(!normal?.seal||!equalReviewedFixedBytes(normal.pixels,baseline)||!live()||borrowed&&!borrowed.current())return held(mode==='original'?'original-baseline-held':'clean-baseline-held');
    for(let ordinal=0;ordinal<p.chosen.length;ordinal++){
     phase=mode==='original'?'original-path-held':'clean-path-held';
     const diagnostic=reason=>held(mode==='original'?'original-'+reason:'clean-'+reason);
@@ -326,11 +335,11 @@ export async function prepareNativeVectorRenderedSupport({plan,source,cleanPdf,s
     const token=bindNativeVectorCounterfactual(plan,{list:normal.list,view:vp.viewBox,ordinal,mode,current:live,onRefusal:diagnostic,requireSameList:true,sourceSelectionToken:sourceSelection});
     if(!token)return held(mode==='original'?'original-path-held':'clean-path-held');
     phase=mode==='original'?'original-filter-held':'clean-filter-held';
-    const filtered=await render(token,normal);if(!filtered||!live())return held(probes.get(token)?.listMismatch()?(mode==='original'?'original-filter-list-held':'clean-filter-list-held'):(mode==='original'?'original-filter-held':'clean-filter-held'));
+    const filtered=await render(token,normal);if(!filtered||!live()||borrowed&&!borrowed.current())return held(probes.get(token)?.listMismatch()?(mode==='original'?'original-filter-list-held':'clean-filter-list-held'):(mode==='original'?'original-filter-held':'clean-filter-held'));
     (mode==='original'?originalProbes:cleanProbes).push(Object.freeze({token,pixels:filtered.pixels}));
    }
    phase='support-current-held';
-   await task.destroy();task=null;if(!live())return held('support-current-held');
+   if(task){await task.destroy();task=null;}if(!live()||borrowed&&!borrowed.current())return held('support-current-held');
   }
   phase='support-exception-held';
   return proveNativeVectorOpticalSupport({plan,original,clean,originalProbes,cleanProbes,width,height,viewport,current:live,onRefusal:held});

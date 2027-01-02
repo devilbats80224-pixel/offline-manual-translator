@@ -5,7 +5,7 @@ const attrKey=a=>Object.entries(a).map(([k,v])=>v===''?k:k+'="'+v+'"').join(' ')
 // Reconstruct from already verified shared wire bytes and the exact small
 // unmatched original syntax. No second full HTML is staged with frame assets.
 export function buildSharedOfflineRecipe(original,frames,runtime){
- if(!Buffer.isBuffer(original)||!frames?.assets||!runtime?.assets)throw Error('Expected current shared offline source');
+ if(!Buffer.isBuffer(original)||!(frames?.entries instanceof Map)||!runtime?.assets)throw Error('Expected current shared offline source');
  const intervals=[],records=new Map();
  for(const rows of Object.values(runtime.groups))for(const r of rows){const key=attrKey(r.attrs);if(records.has(key))throw Error('Duplicate runtime role');records.set(key,r);}
  const prefix='<script type="application/octet-stream" ',close='</script>';let pos=0;

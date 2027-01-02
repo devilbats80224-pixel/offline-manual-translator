@@ -1,4 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 import {readEarlyBundledDraft,readBundledCompletedVisualFrame} from '../src/reviewed-results-pack.mjs';
 import * as routes from '../src/ordinary-archive-mount-route.mjs';
@@ -36,6 +37,32 @@ test('fresh privately captured fully positioned ordinary preview mounts before u
  assert.equal(routes.resolveOrdinaryArchiveMountRoute(args),'source-derived-captured');
  const queue={generation:{current:()=>live},frames:new Map([[page,frame]]),attempted:new Set([page]),complete:new Set(),pageEvidence:new Map([[page,evidence]])};
  assert.equal(routes.canMountCurrentCapturedOrdinaryBeforeNativeHydration({...args,queue,current:()=>live}),true);
+ // A real current fresh captured frame must not wait for a whole document or
+ // an archive scheduler bit. This is display only, not the Save reservation.
+ const autoQueue={...queue,doc,complete:new Set([page])},autoInput={job,queue:autoQueue,preferred:2,allowFresh:true,includes:()=>true,current:()=>live};
+ const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('function publishOrdinaryVisualCompletion('),end=app.indexOf('let sharedOrdinaryVisualRun=',start);assert.ok(start>=0&&end>start);
+ const run=new Function('job','q','readCompletedOrdinaryAutoMount','options',`let current=job,compareJob=options.foreignJob?{}:null,compareTicket=0;job.previewWasOpened=!!options.manualClosed;
+ const ordinaryVisualCompletionStates=new WeakMap([[job,q]]),sharedOrdinaryVisualRun=null,fullSopOffline=false,syntheticPublic=false,__LITE__=false,cancelled=false,ordinarySaveHandoffPending=false,ordinarySaveWaitingJob=options.saveWaiting?job:null,activeNativeUiRenderTicket=options.nativeRender?1:null;
+ const node={hidden:true,textContent:''},stage={dataset:{}},select={value:'',replaceChildren(){}},panel={hidden:true},count={dataset:{}},range={value:''};
+ const $=id=>({'ordinary-visual-progress':node,'queue':{querySelectorAll:()=>[]},'pdf-compare':panel,'pdf-compare-page':select,'pdf-compare-range':range,'pdf-compare-stage':stage,'count':count,'page-step':{checked:false}}[id]);
+ const retainedPreviewFirst=()=>2,retainedPreviewIncludes=()=>true,isAutomaticRetainedArchivePreview=()=>false,pdfPreviewSaveReserved=()=>!!options.save,applySplit=()=>{},ordinaryVisualTerminalSummary=()=>({}),hasSourceReviewedRaster=()=>false,previewReadyCount=()=>1,Option=class{};
+ let mounted=null;const mountOrdinaryVisualCompletionFrame=async(j,p,s,live)=>{mounted={same:j===job,p,live:live()};return true;};
+ ${app.slice(start,end)}
+ publishOrdinaryVisualCompletion(job,q);return {mounted,selected:select.value,open:!panel.hidden};`);
+ autoQueue.started=performance.now();autoQueue.peak=1;
+ assert.deepEqual(run(job,autoQueue,routes.readCompletedOrdinaryAutoMount,{}),{mounted:{same:true,p:1,live:true},selected:'1',open:true},'actual publisher must immediately mount current fresh completed page, not require archive scheduler or preferred page2');
+ for(const options of [{manualClosed:true},{foreignJob:true},{nativeRender:true},{save:true},{saveWaiting:true}])assert.deepEqual(run(job,autoQueue,routes.readCompletedOrdinaryAutoMount,options),{mounted:null,selected:'',open:false});
+ const first=routes.readCompletedOrdinaryAutoMount(autoInput);
+ assert.equal(first?.page,page);assert.equal(first?.frame,frame);assert.equal(first?.current(),true);
+ assert.equal(routes.readCompletedOrdinaryAutoMount({...autoInput,allowFresh:false}),null);
+ assert.equal(routes.readCompletedOrdinaryAutoMount({...autoInput,queue:{...autoQueue,complete:new Set()}}),null);
+ assert.equal(routes.readCompletedOrdinaryAutoMount({...autoInput,queue:{...autoQueue,frames:new Map([[page,{...frame}]])}}),null);
+ assert.equal(routes.readCompletedOrdinaryAutoMount({...autoInput,queue:{...autoQueue,doc:{...doc}}}),null);
+ assert.equal(routes.readCompletedOrdinaryAutoMount({...autoInput,queue:{...autoQueue,pageEvidence:new Map([[page,{...evidence,partial:true}]])}}),null);
+ assert.equal(routes.readCompletedOrdinaryAutoMount({...autoInput,includes:()=>false}),null);
+ assert.equal(routes.readCompletedOrdinaryAutoMount({...autoInput,current:()=>false}),null);
+ autoQueue.frames.set(page,{...frame});assert.equal(first.current(),false);autoQueue.frames.set(page,frame);
+
  assert.equal(routes.canMountCurrentCapturedOrdinaryBeforeNativeHydration({...args,queue,protectedSource:true,current:()=>live}),false);
  assert.equal(routes.canMountCurrentCapturedOrdinaryBeforeNativeHydration({...args,queue:{...queue,attempted:new Set()},current:()=>live}),false);
 

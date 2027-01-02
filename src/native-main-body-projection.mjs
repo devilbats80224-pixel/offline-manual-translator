@@ -3,6 +3,8 @@ import {printedLiteralPolicy,printedNumericInvariant} from './printed-literal-po
 import {reconstructedPrintedRoleScreen} from './reconstructed-printed-role.mjs';
 import {screenReading} from "./upload-coverage.mjs";
 import {admitsDomainSentence} from "./domain-candidate-admission.mjs";
+import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
+import {readAcceptedPageAssociation} from './reviewed-accepted-page-associations.mjs';
 import {readPublicReconstructedNativeOwnerGroups,readPublicReconstructedFullRawGroups} from './public-reconstructed-body-reading.mjs';
 import {captureReviewedReconstructedTermIntent} from './reconstructed-history-reading.mjs';
 import {defaultTerms} from './glossary.mjs';
@@ -60,7 +62,9 @@ export async function prepareReconstructedBodyOwnerDrafts({doc,section,terms,pro
 // owner set is necessary even when its earlier logical slices omitted glyphs.
 const fullRawDraftTokens=new WeakMap(),fullRawDraftBodies=new WeakMap(),usedFullRawDrafts=new WeakSet(),pendingCanonicalViews=new WeakMap();
 function currentClosedRecipeTerms(g,terms,profile,source){
+ if(g?.approvedCurrentGroup===true){const relevant=k=>typeof k!=='string'||!k.trim()||source.toLowerCase().includes(k.toLowerCase());return ![...(terms.userKeys??[]),...(terms.conflicts??[])].some(relevant)&&projectRequiredTerminology(g.source,g.expectedTarget,terms)===g.expectedTarget;}
  if(g?.currentClosedSemantic!==true)return compatibleReviewedParagraphTerms(terms,profile,source);
+ if(g.plainTermsRole==='fo13-figure-caption')return compatibleReviewedParagraphTerms(terms,profile,source);
  if(g.plainTermsRole!=='nitride-residue-explanation')return false;
  const baseline=parseGlossary(defaultTerms(profile)),checked=new Map(terms);
  for(const [key,value] of [['nitride passivation layer','氮化物鈍化層'],['wet wipe','濕擦']])if(checked.get(key)===value){if(baseline.has(key))checked.set(key,baseline.get(key));else checked.delete(key);}
@@ -118,16 +122,19 @@ export async function prepareReconstructedFullRawDrafts({doc,section,terms,profi
    if(!live())continue;
    let independent=false;
    for(const u of members){
-    if(!live())break;const fixed=await established(u);if(!live())break;if(fixed!==false){independent=true;break;}
+    if(!live())break;const independentlyApproved=g.approvedCurrentGroup===true&&readAcceptedPageAssociation({edition:doc.fileDigest,page,kind:'body',source:u.orig});
+    const fixed=g.approvedCurrentGroup===true?Boolean(independentlyApproved):await established(u);if(!live())break;if(fixed!==false){independent=true;break;}
     const prior=await automatic(u);if(!live())break;if(prior!==false){independent=true;break;}
    }
    if(independent||!live())continue;
    let draft,readingSource=g.source;
    if(canonical){draft={text:prior.target};readingSource=prior.source;}
+   else if(g.approvedCurrentGroup===true){draft={text:g.expectedTarget,verifiedProcedure:true,review:false};}
    else try{
     const priorWhole=g.exactSupplementalWhole&&typeof lookupWhole==='function'?await lookupWhole(g,sourceLive):null;
     if(!live())continue;
     if(priorWhole){if(!priorWhole.current())continue;lookupLease=priorWhole;draft={text:priorWhole.text,verifiedProcedure:true};}
+    else if(g.currentClosedSemantic===true&&g.plainTermsRole==='fo13-figure-caption')draft={text:g.expectedTarget,verifiedProcedure:true};
     else draft=await translate(g.source,live,g);
    }catch{continue;}
    const exactLiteral=canonical&&literal&&literalCurrent()&&draft?.text===readingSource&&screenReading(readingSource,draft.text,{maintenance:true}).state==='exact-printed-literal';

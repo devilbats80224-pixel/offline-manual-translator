@@ -1,3 +1,5 @@
+import {isAuditOnlyIncompleteFo13FigureFrame} from '../src/current-fo13-figure-source.mjs';
+import {retiredRitExitVisualFrame} from '../src/current-rit-exit-semantic-revision.mjs';
 // Lossless full-product transport for actual source-only draft data. JSON
 // source files remain the evidence authority. This does not change public
 // Lite, confirmed targets, or any reading/paint/Save gate.
@@ -45,7 +47,9 @@ export function bindCoreDraftRecipe({packs,frames,manifest,recipe}){
   if(f.schema==='public-draft-page-frame-v1'){
    const v=p&&validateCompletedVisualFrameRecord(f,p);
    if(!v&&isAuditOnlyRetiredSemanticFrame(f,p))return [];
+   if(retiredRitExitVisualFrame(f,p)){need(v&&hash(v.bodyStamp)===f.bodySHA&&hash(v.imageStamp)===f.imageSHA&&hash(v.before)===f.beforeSHA&&hash(v.after)===f.afterSHA,'exact retired RIT semantic frame custody');return [];}
    need(v&&hash(v.bodyStamp)===f.bodySHA&&hash(v.imageStamp)===f.imageSHA&&hash(v.before)===f.beforeSHA&&hash(v.after)===f.afterSHA,'complete frame exact source/target/geometry/PNG');
+   if(isAuditOnlyIncompleteFo13FigureFrame(f)){need(isAuditOnlyIncompleteFo13FigureFrame(f,hash(JSON.stringify(f))),'exact incomplete Fo13 figure source frame custody');return [];}
    if(isAuditOnlyIncompleteUICInstitutionFrame(f)){need(isAuditOnlyIncompleteUICInstitutionFrame(f,hash(JSON.stringify(f))),'exact incomplete institution source frame custody');return [];}
    if(f.retainedCombinedProofSHA!==undefined||f.retainedSearchableProofSHA!==undefined)archiveOrigins[p.rawSHA]=p.recipe;
    return [{...f,recipe}];

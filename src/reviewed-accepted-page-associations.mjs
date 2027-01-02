@@ -1,3 +1,7 @@
+import {readPublisherShortLabelRelation} from './publisher-short-labels-relations.mjs';
+import {readNativeRunInCelsiusPhysicalRows} from './native-run-in-celsius-source.mjs';
+import {isRetiredFo13FragmentAssociation} from './current-fo13-figure-source.mjs';
+import {currentRitExitRevision} from './current-rit-exit-semantic-revision.mjs';
 // Exact source-qualified lookup, derived from independently accepted page
 // snapshots. One bilingual pair, many source origins. No paint, save, or
 // automatic cross-document approval; an unseen context is not a match.
@@ -53,9 +57,15 @@ const semanticCorrectionRows=Object.freeze([Object.freeze({
  sourceSHA:'6622d32743b046fcf9087555e80ee6ca84ad0f6f0a12ab5d264635a2fd2aa748',priorTargetSHA:'858444cdfd7d66534dbc78b17d6e859e74424f899815c8b58ac3941b2d9ad124',priorEvidenceSHA:'53fc7e27a9c2c3dbc3a14e465f87f23b7fce174239858d4df49c01b3f1be4003',
  targetSHA:'d0fd091aba7d3e2753587015b935c9a454c066a9877dc6ffc5aaf83b3c6a4366',translation:'圖 7：準備用稍微沾濕的 UltraSOLV® 無塵清潔海綿擦拭腔室內襯。',
  role:'chamber-liner-native-caption',evidenceSHA:'580758e665f98a5b706b698d21e16009395c21cba697961165d3eda2eb14d256'
-})]);
+}),Object.freeze({
+ edition:'fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899',page:3,kind:'body',
+ sourceSHA:'3dd432d31bc41886cde56bedf5acdc522b7691331ce5dd3955d01fa5664610a9',priorTargetSHA:'2ed191e4250ea5e6995f8649ae9db6029e67afe72782a02f4537bcf021730b61',priorEvidenceSHA:'ca6d1cfee3d40f59e3a8801ebaa4663d3aedf418d6ed69fcf1406407ff1cb08f',
+ targetSHA:'10b8ee495be80f16460a3207640a45ab0ba37fcdbb1406f07a9ad00a60e9cf11',translation:'電源線\n訊號線\n歧管',
+ role:'fo13-native-three-figure-labels',evidenceSHA:'a7267ea4e9a5bc4d53a49f78fb7f396b085e1824ee3eddd8d7bb58f761ac6235'
+}),currentRitExitRevision]);
 const semanticCorrections=new Map(semanticCorrectionRows.map(r=>[pairKey(r.sourceSHA,r.priorTargetSHA),r]));
 function effectivePair(p,o=null,source=null){
+ if(isRetiredFo13FragmentAssociation(p))return null;
  const c=semanticCorrections.get(pairKey(p.sourceSHA,p.targetSHA));if(!c)return p;
  const origins=p.origins;
  if(!targetCurrent(p)||origins.length!==1||!origins.some(r=>r.edition===c.edition&&r.page===c.page&&r.kind===c.kind&&r.evidenceSHA===c.priorEvidenceSHA)||
@@ -80,7 +90,7 @@ export function acceptedBodyGroupTargetsForPage(edition,page){
  catch{return [];}
 }
 export function acceptedReviewedContextualSeedsForPage(edition,page){
- const i=index();return (i.seeds.get(pageKey(edition,page))??[]).flatMap(s=>{const p=i.pairs.get(pairKey(s.unitSha,s.targetSha));return targetCurrent(p)&&!semanticCorrections.has(pairKey(p.sourceSHA,p.targetSHA))?[Object.freeze({...s,translation:p.translation})]:[];});
+ const i=index();return (i.seeds.get(pageKey(edition,page))??[]).flatMap(s=>{const p=i.pairs.get(pairKey(s.unitSha,s.targetSha));return targetCurrent(p)&&!isRetiredFo13FragmentAssociation(p)&&!semanticCorrections.has(pairKey(p.sourceSHA,p.targetSHA))?[Object.freeze({...s,translation:p.translation})]:[];});
 }
 
 // Closed positive references are compiled from the existing independently
@@ -123,6 +133,21 @@ export function readPositiveApprovedSense(source,{edition,page,kind}={}){
 // the approved *text* without borrowing the old translated bitmap or any
 // inferred prior-snapshot position. This source-only route must run before
 // splitting a full caption or yielding to a historical alignment group.
+// A closed publisher label joining two printed part identifiers is a
+// source semantic relation, not an unchanged printed literal. Retain both
+// identifiers exactly, and admit only an existing publisher-table target;
+// never infer a new SKU relation from its shape alone.
+function closedPublisherPartConjunction(source,context,ordinal,edition,page){
+ const m=typeof source==='string'&&source.match(/^([A-Z]{2,}[0-9][A-Z0-9-]*) and ([A-Z]{2,}[0-9][A-Z0-9-]*)$/u);if(!m||m[1]===m[2])return null;
+ const lines=context.nativePageLines,translation=readPublisherShortLabelRelation(source,{...context,sourceOrdinal:ordinal,prev:lines[ordinal-1],prev2:lines[ordinal-2],next:lines[ordinal+1],next2:lines[ordinal+2]});
+ if(translation!==m[1]+' 及 '+m[2])return null;
+ const sourceSHA=boundedSourceSHA256(source),targetSHA=boundedSourceSHA256(translation);if(!sourceSHA||!targetSHA)return null;
+ return Object.freeze({sourceSHA,targetSHA,translation,edition,page,kind:'body',closedSourceRelation:'publisher-part-conjunction',relationProofSHA:boundedSourceSHA256(JSON.stringify(['publisher-part-conjunction',sourceSHA,targetSHA,edition,page])),sourceOnly:true,paintAuthority:false,saveAuthority:false,automaticStore:false});
+}
+const issuedAcceptedNativeOccurrences=new WeakMap();
+export function readAcceptedNativeBodyOccurrence(entry,{doc,section}={}){
+ try{const r=issuedAcceptedNativeOccurrences.get(entry);return r&&(!doc||r.doc===doc)&&(!section||r.section===section)&&entry.current()===true?entry:null;}catch{return null;}
+}
 export function prepareAcceptedNativeBodyPage({doc,section,terms,context,current=()=>false,blocked=()=>true,ordinals=null}={}){
  const out=new Map();try{
   const edition=doc?.fileDigest,page=section?.p,units=section?.units,lines=context?.nativePageLines;
@@ -135,28 +160,63 @@ export function prepareAcceptedNativeBodyPage({doc,section,terms,context,current
   let valid=true;const live=()=>{try{return valid=valid&&current()===true&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units===units&&context.nativePageLines===lineRef&&
     units.length===refs.length&&lines.length===source.length&&refs.every((u,i)=>units[i]===u&&u.orig===source[i]&&u.text===source[i]&&lines[i]===source[i])&&
     JSON.stringify([...Map.prototype.entries.call(terms)])===termsStamp&&policyStamp()===initialPolicy;}catch{return valid=false;}};
-  const selected=ordinals??source.map((_,i)=>i),candidates=[],counts=new Map();for(const s of source)counts.set(s,(counts.get(s)??0)+1);
+  const selected=ordinals??source.map((_,i)=>i),candidates=[],occurrences=new Map();for(const [i,s] of source.entries()){const ns=occurrences.get(s)??[];ns.push(i);occurrences.set(s,ns);}
   if(!Array.isArray(selected)||new Set(selected).size!==selected.length||!selected.every(i=>Number.isSafeInteger(i)&&i>=0&&i<source.length)||!live())return out;
   for(const i of selected){
-   const s=source[i],u=units[i];if(counts.get(s)!==1||requiresIndependentApprovedSourceRole(s))continue;
+   const s=source[i],u=units[i];if(requiresIndependentApprovedSourceRole(s))continue;
    const relevant=k=>typeof k!=='string'||!k.trim()||new RegExp('(?<![A-Za-z0-9])'+k.replace(/[.*+?^\x24{}()|[\]\\]/gu,'\\$&')+'(?![A-Za-z0-9])','iu').test(s);
    if([...(terms.userKeys??[]),...(terms.conflicts??[])].some(relevant))continue;
-   const r=readAcceptedPageAssociation({edition,page,kind:'body',source:s}),positive=r&&readPositiveApprovedSense(s,{edition,page,kind:'body'}),t=r?.translation;
-   if(!r||positive?.scope!=='exact-source-origin'||positive.targetSHA!==r.targetSHA||blocked(u,r)||!live()||!/[\p{Script=Han}]/u.test(t)||s===t||
+   const approved=readAcceptedPageAssociation({edition,page,kind:'body',source:s}),positive=readPositiveApprovedSense(s,{edition,page,kind:'body'}),r=approved??(!positive||positive.status!=='approved-sense'?closedPublisherPartConjunction(s,context,i,edition,page):null),t=r?.translation;
+   if(!r||(!r.closedSourceRelation&&(positive?.scope!=='exact-source-origin'||positive.targetSHA!==r.targetSHA))||blocked(u,r)||!live()||!/[\p{Script=Han}]/u.test(t)||s===t||
     !printedNumericInvariant(s,t).exact||translationIssues(s,t,true).length||!admitsDomainSentence(s,t)||!conditionScreen(s,t)||!exactBrandOrder(s,t)||
     !acceptsApprovedEtchText(s,t)||!acceptsApprovedBrandText(s,t)||projectRequiredTerminology(s,t,terms)!==t)continue;
    candidates.push([i,r]);
   }
   if(!candidates.length||!live())return out;
-  const positions=candidates.map(([i])=>i),owners=captureNativeItemOwnershipRowsForDocument(doc,page,positions);
-  const missing=positions.filter(i=>!owners?.has(i)),tiled=missing.length?captureFo10TiledCoverSourceOwners(doc,page,missing):null;
+  const positions=[...new Set(candidates.flatMap(([i])=>occurrences.get(source[i])))],owners=captureNativeItemOwnershipRowsForDocument(doc,page,positions);
+  const missing=positions.filter(i=>!owners?.has(i)&&occurrences.get(source[i]).length===1),tiled=missing.length?captureFo10TiledCoverSourceOwners(doc,page,missing):null;
   if(!owners&&!tiled||!live())return out;
+  // Identical approved source words may genuinely appear at multiple
+  // positions. Exact scoped meaning is shared, physical ownership is not:
+  // require every repeated occurrence to have an independently current
+  // exclusive native item/geometry roster. No tiled or inferred duplicate.
+  const repeated=new Map();
   for(const [i,r] of candidates){
-   const u=units[i],owner=owners?.get(i)??tiled?.get(i);if(!owner||owner.owner.sourceSHA!==r.sourceSHA||!owner.owner.indices?.length)continue;
+   const indices=occurrences.get(source[i]);if(indices.length<2||repeated.has(source[i]))continue;
+   const proofs=indices.map(n=>owners?.get(n)),used=new Set(),geometries=new Set();
+   const exact=proofs.every(p=>{const o=p?.owner;if(!o||o.role!=='native-extraction-source-items-only'||o.sourceSHA!==r.sourceSHA||!o.indices?.length||!hex(o.geometrySHA)||geometries.has(o.geometrySHA)||o.indices.some(n=>!Number.isSafeInteger(n)||used.has(n))||!p.current())return false;geometries.add(o.geometrySHA);o.indices.forEach(n=>used.add(n));return true;});
+   let witness=exact;const current=()=>{try{return witness=witness&&live()&&proofs.every(p=>p.current());}catch{return witness=false;}};
+   repeated.set(source[i],current);
+  }
+  for(const [i,r] of candidates){
+   const u=units[i],repeat=occurrences.get(source[i]).length>1,repeatCurrent=repeated.get(source[i]);
+   let owner=owners?.get(i)??(!repeat?tiled?.get(i):null),nativePhysical=null;
+   // Recovered run-in Celsius source is a separate genuine source role,
+   // not an ordinary native line. Use its existing individually owned
+   // physical raw rows (including raised printed glyphs) without inferring
+   // generic geometry or changing the approved semantic source.
+   if(!owner&&!repeat){const p=readNativeRunInCelsiusPhysicalRows(section,i);
+    if(p?.current()&&p.ordinal===i&&p.members.length===1&&p.sourceSHA===r.sourceSHA&&p.source===u.orig&&p.indices?.length){nativePhysical=p;owner=Object.freeze({owner:Object.freeze({ordinal:i,sourceSHA:p.sourceSHA,geometrySHA:p.anchorSHA,indices:p.indices,role:'native-run-in-celsius-physical-source-only'}),current:p.current});}}
+   if(!owner||owner.owner.sourceSHA!==r.sourceSHA||!owner.owner.indices?.length||repeat&&!repeatCurrent?.())continue;
    const exactTiled=owner.owner.role==='native-tiled-cover-source-items-only',targetCurrent=()=>{if(!exactTiled)return true;const d=Object.getOwnPropertyDescriptor(u,'tr');return !!d&&Object.hasOwn(d,'value')&&(d.value===null||d.value===r.translation);};
-   let rowValid=true;const rowCurrent=()=>{try{return rowValid=rowValid&&targetCurrent()&&live()&&owner.current()&&!blocked(u,r)&&live()&&owner.current()&&targetCurrent();}catch{return rowValid=false;}};
-   if(rowCurrent())out.set(u,Object.freeze({...r,text:r.translation,current:rowCurrent,sourceOnly:true,automaticStore:false,paintAuthority:false,saveAuthority:false}));
+   let rowValid=true;const rowCurrent=()=>{try{return rowValid=rowValid&&targetCurrent()&&live()&&owner.current()&&(!repeat||repeatCurrent())&&(!r.closedSourceRelation||closedPublisherPartConjunction(source[i],context,i,edition,page)?.targetSHA===r.targetSHA)&&!blocked(u,r)&&live()&&owner.current()&&(!repeat||repeatCurrent())&&targetCurrent();}catch{return rowValid=false;}};
+   if(rowCurrent()){const entry=Object.freeze({...r,ordinal:i,unit:u,source:source[i],target:r.translation,text:r.translation,nativeOwner:owner.owner,...(nativePhysical?{nativePhysical}:{}),current:rowCurrent,sourceOnly:true,automaticStore:false,paintAuthority:false,saveAuthority:false});issuedAcceptedNativeOccurrences.set(entry,{doc,section});out.set(u,entry);}
   }
   return live()?out:new Map();
  }catch{return new Map();}
+}
+
+// Native model references reuse the current effective target, never a second
+// bilingual pack. A stale ordinal/hash cannot restore a superseded target.
+export function readTrainedNativeCanonicalTarget({pairOrdinal,sourceSHA,targetSHA}={}){
+ if(!positiveIndex()||!eligible(pairOrdinal))return null;
+ const row=pack.pairs[pairOrdinal];if(!row||row.sourceSHA!==sourceSHA)return null;
+ const effective=effectivePair(row);return effective&&targetCurrent(effective)&&effective.targetSHA===targetSHA?effective.translation:null;
+}
+
+// Source hashes are exact and the current approved origin must bind the same pair.
+export function readTrainedNativeCanonicalOrigin({pairOrdinal,sourceSHA,targetSHA,edition,page,role,evidenceSHA}={}){
+ if(!readTrainedNativeCanonicalTarget({pairOrdinal,sourceSHA,targetSHA}))return null;
+ const row=pack.pairs[pairOrdinal],p=effectivePair(row);
+ return row.origins.some(o=>o.edition===edition&&o.page===page&&o.kind===role&&(p.semanticCorrection?.evidenceSHA??o.evidenceSHA)===evidenceSHA)?p.translation:null;
 }

@@ -10,6 +10,7 @@ import {extractNativePdfPageText} from './native-page-text.mjs';
 import {nativeSourceGraph} from './source-graphic-inventory.mjs';
 import {nativeAssociationGraphOwn,captureDocumentSourceContext,captureImageCoverageContext,pageSourceContextCurrent,ownPageSourceContextCurrent,screenReading} from './upload-coverage.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
+import {bindNativeRecoveredTranslationAuthority} from './native-recovered-translation-authority.mjs';
 import {createOptionalPdfArtworkWait} from './pdf-optional-artwork.mjs';
 import {parseGlossary,renderText} from './core.mjs';
 import {defaultTerms} from './glossary.mjs';
@@ -445,6 +446,7 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
   allowSentenceRetry:false,allowInstructionRetry:false,verifiedFailedAnchorRetry:null,contextualRetry:null};
  let valid=true,requests=0,providerFailed=false,retryHeld=false;
  const live=()=>{if(!valid)return false;try{valid=(catalogueReading?catalogueReading.current():current()&&!!readSplitClipNativeInput(token,doc,page,unit))&&(!archiveReading||archiveReading.current())&&(!comparisonRelation||comparisonRelation.current())&&(!relation?.mergedOwnerVariant||relation.current())&&JSON.stringify([...terms])===termStamp&&contextStamp()===contextBytes;}catch{valid=false;}return valid;};
+ bindNativeRecoveredTranslationAuthority(logicalContext,{edition:doc.fileDigest,page,role:'body',original:unit.orig,originalSHA:proof.originalSourceSHA,logical:source,logicalSHA:proof.sourceSHA,live});
  const record={live,terms,context,ordinaryRetainedReading,requiredRetainedReading,target:null,promise:null};logicalDrafts.set(token,record);
  // This is already a sticky exact source, terms and context guard.
  attempt.live=live;
@@ -634,6 +636,8 @@ export async function translateAdjacentLogicalReading(token,doc,{terms,context,t
   const deterministic=retained??((context.maintenanceContext||context.documentMaintenanceContext)?recoveredMaintenanceReading(source):null);
   const options={maintenanceContext:context.maintenanceContext,documentMaintenanceContext:context.documentMaintenanceContext,documentScope:context.documentScope,chamberScope:context.chamberScope,cassetteFeedContext:context.cassetteFeedContext,documentDigest:doc.fileDigest,sourcePage:r.page,sourceOrdinal:r.first,nativePageLines:Object.freeze(logicalLines),nativeDocumentLines:logicalDocumentLines?Object.freeze(logicalDocumentLines):null,nativeAdjacentPageLines:context.nativeAdjacentPageLines,allowSentenceRetry:false,allowInstructionRetry:false,verifiedFailedAnchorRetry:null,contextualRetry:null};
   let valid=true,calls=0;const live=()=>{try{return valid=valid&&(catalogueReading?catalogueReading.current():current()===true&&!!readAdjacentLogicalReading(token,doc))&&(!retained||retained.current())&&JSON.stringify([...terms])===termStamp&&contextStamp()===stamp;}catch{return valid=false;}};
+  const original=r.section.units.slice(r.first,r.first+r.count).map(u=>u.orig).join(' ');
+  bindNativeRecoveredTranslationAuthority(options,{edition:doc.fileDigest,page:r.page,role:'body-group',original,originalSHA:boundedSourceSHA256(original),logical:source,logicalSHA:token.sourceSHA,live});
   const record={terms,context,ordinaryRetainedReading,live,promise:null,target:null};adjacentLogicalDrafts.set(token,record);
   record.promise=(async()=>{try{
    if(!live())return null;

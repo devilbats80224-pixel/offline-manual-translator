@@ -45,3 +45,23 @@ export function canMountCurrentCapturedOrdinaryBeforeNativeHydration({queue,page
   return resolveOrdinaryArchiveMountRoute({frame:queue.frames?.get(page),page,body,image,section,edition,evidence:queue.pageEvidence?.get(page),protectedSource})==='source-derived-captured';
  }catch{return false;}
 }
+
+// A completed freshly captured page can be presented as soon as its exact
+// current source-owned frame has completed. This is the existing visual
+// presentation only, not native output or Save permission. Prefer the
+// selected plan's first page if ready; otherwise use the first completed
+// actual frame without waiting for unrelated held pages.
+export function readCompletedOrdinaryAutoMount({job,queue,preferred,allowFresh=false,includes=()=>true,current=()=>false}={}){
+ try{
+  if(allowFresh!==true||!job?.doc||queue?.doc!==job.doc||queue.generation?.current()!==true||current()!==true)return null;
+  const doc=job.doc,edition=doc.fileDigest;
+  for(const page of new Set([preferred,...queue.complete])){
+   if(!Number.isSafeInteger(page)||page<1||doc.sections[page-1]?.p!==page||includes(page)!==true||!queue.complete.has(page))continue;
+   const frame=queue.frames.get(page),evidence=queue.pageEvidence.get(page),section=doc.sections[page-1],body=job.sections[page-1],image=job.imageSections[page-1];
+   if(!isCapturedVisualDraftFrame(frame)||frame.reusedArchive===true||frame.page!==page||frame.sourceSHA!==edition||frame.sourceOnly!==true||frame.saveVerified!==false||frame.partial===true||frame.current()!==true||!body||!evidence||evidence.page!==page||evidence.rendered!==true||evidence.partial===true||evidence.pngSHA!==frame.pngSHA||evidence.originalPNGSHA!==frame.originalPNGSHA||evidence.imageReviewHeld!==false||!Array.isArray(evidence.holds)||evidence.holds.length)continue;
+   let valid=true;const live=()=>{try{return valid=valid&&current()===true&&job.doc===doc&&doc.sections[page-1]===section&&job.sections[page-1]===body&&job.imageSections[page-1]===image&&queue.doc===doc&&queue.generation.current()===true&&queue.complete.has(page)&&queue.frames.get(page)===frame&&queue.pageEvidence.get(page)===evidence&&frame.current()===true&&includes(page)===true;}catch{return valid=false;}};
+   if(live())return Object.freeze({page,frame,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false});
+  }
+ }catch{}
+ return null;
+}

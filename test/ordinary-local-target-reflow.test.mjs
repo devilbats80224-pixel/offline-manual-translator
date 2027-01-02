@@ -210,3 +210,29 @@ test('synchronous complete-group target fit retains exact native proof at bounda
  let ownerCurrent=true;assert.equal(runCurrentOrdinaryTargetPlan({live:()=>ownerCurrent,cheap:()=>ownerCurrent,plan:current=>reflowOrdinaryLocalTarget({...args,current,onBoundary:p=>{if(p==='local-plan-enter')ownerCurrent=false;}})}),null);
  assert.equal(runCurrentOrdinaryTargetPlan({live:()=>false,cheap:()=>true,plan:()=>{assert.fail('stale exact source must not plan');}}),null);
 });
+
+test('actual UIC whole instruction keeps exact projected source crop adjacent to protected screen (no floating roundtrip)',async()=>{
+ const {ordinarySourceGroupCrop}=await import('../src/ordinary-local-target-reflow.mjs');
+ // Actual UIC p3 source geometry, independent original metadata receipt
+ // 79560dba...: selected owner rows y598.30/578.14 and an upper source
+ // screenshot ending at projected pixel y277. The original source crop
+ // is adjacent, never overlapping; PDF→pixel roundtrip expands by one.
+ const scale=1200/792,viewport={scale,convertToViewportPoint:(x,y)=>[x*scale,(792-y)*scale],convertToPdfPoint:(x,y)=>[x/scale,792-y/scale]};
+ const project=q=>[Math.floor(q[0]*scale),Math.floor((792-q[3])*scale),Math.ceil(q[2]*scale),Math.ceil((792-q[1])*scale)];
+ const unproject=q=>[q[0]/scale,792-q[3]/scale,q[2]/scale,792-q[1]/scale];
+ const scopes=[[90.024,595.8712,515.5792,608.0152],[108.02,575.7112,535.65136,587.8552]];
+ const foreign=[[108,609.8,236.25,720],[243.71,609.8,411.51,716.60],[419.17,609.8,529.41,661.5],[108,271.51,335.24,553.96],[345.2,271.51,499.69,553.96]];
+ const minimal=[135,277,813,329],rasters=foreign.map(project);
+ const canvas=createCanvas(928,1200),host=canvas.getContext('2d');host.fillStyle='white';host.fillRect(0,0,928,1200);
+ host.fillStyle='#606060';for(const [l,t,r,b] of rasters)host.fillRect(l,t,r-l,b-t);
+ const args={sourceScopes:scopes,viewport,before:canvas,host,foreign,nominalSize:11.04,allowAuthoredColorVacancy:true};
+ const old=project(ordinaryLocalVacantArea({...args,area:unproject(minimal)}));
+ assert.ok(old[1]<minimal[1]&&rasters.some(r=>r[0]<old[2]&&old[0]<r[2]&&r[1]<old[3]&&old[1]<r[3]));
+ const expanded=ordinaryLocalVacantArea({...args,area:minimal,projectedPixels:true});
+ assert.equal(expanded[1],minimal[1]);
+ const got=ordinarySourceGroupCrop({minimal,expanded,rasters,pageSize:[928,1200]});
+ assert.ok(got);assert.equal(got[1],277);assert.ok(got[2]>=minimal[2]&&got[3]>=minimal[3]);assert.ok(!rasters.some(r=>r[0]<got[2]&&got[0]<r[2]&&r[1]<got[3]&&got[1]<r[3]));
+ assert.deepEqual(ordinarySourceGroupCrop({minimal,expanded:old,rasters,pageSize:[928,1200]}),minimal,'optional invalid expanded geometry must not veto unchanged source-owned crop');
+ assert.equal(ordinarySourceGroupCrop({minimal:[135,276,813,329],expanded,rasters,pageSize:[928,1200]}),null,'actual source crop touching original screenshot stays held');
+ const expandedIntoForeign=[135,277,900,380];assert.deepEqual(ordinarySourceGroupCrop({minimal,expanded:expandedIntoForeign,rasters,pageSize:[928,1200]}),minimal);
+});

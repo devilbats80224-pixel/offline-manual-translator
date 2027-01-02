@@ -325,11 +325,11 @@ function selectedAdaptiveShowStates(list,OPS,indices,ordinaryScene=null){
 // authority is implied. All original operator/lease guards still apply.
 export async function readOrdinaryWhiteRenderedShowRoles({source,pageNumber,page,list,OPS,indices,edition,sourceSession,current,typedCallout=false,ordinaryAuthoredInk=false,sharedShowSources=[]}={}){
  try{
-  if(!sourceSession||!Array.isArray(indices)||!indices.length||indices.length>192||!indices.every(Number.isSafeInteger)||new Set(indices).size!==indices.length||typeof current!=='function'||!current())return null;
+  if(!sourceSession||!Array.isArray(indices)||!indices.length||!indices.every(Number.isSafeInteger)||new Set(indices).size!==indices.length||typeof current!=='function'||!current())return null;
   const lease=await readAdaptivePreviewSourceForRender(sourceSession,{source,page:pageNumber,edition});
   if(!lease?.current()||lease.page!==page||lease.list!==list||page.rotate!==0||!current())return null;
   const chosen=indices.slice(),ordinaryScene=currentOrdinaryVisualOperatorScene(lease,{page,list}),snapshot=ordinaryScene?null:adjacentOperatorSnapshot(list,{retainCurrent:true}),operatorCurrent=ordinaryScene?lease.current:snapshot&&captureAdjacentOperatorCurrent(list,snapshot);
-  if(!operatorCurrent?.())return null;
+  if(!operatorCurrent?.()||!ordinaryScene&&chosen.length>192||chosen.length>list.fnArray.length)return null;
   const actual=ordinaryScene?list:snapshot.list;
   const trace=ordinaryScene?captureOrdinaryVisualLogicalSourceTranscript(page,actual,OPS,lease):captureBoundedNativeLogicalOmissionTranscript(page,actual,OPS),states=selectedAdaptiveShowStates(actual,OPS,chosen,ordinaryScene);
   if(!ordinaryVisualTracePaintModesAllowed(trace,!!ordinaryScene)||!states||!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,chosen))return null;

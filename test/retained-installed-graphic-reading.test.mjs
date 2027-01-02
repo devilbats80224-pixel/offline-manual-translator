@@ -1,3 +1,6 @@
+import {isAuditOnlyIncompleteUICInstitutionFrame} from '../src/current-uic-institution-source.mjs';
+import {isAuditOnlyIncompleteFo13FigureFrame} from '../src/current-fo13-figure-source.mjs';
+import {retiredRitExitVisualFrame} from '../src/current-rit-exit-semantic-revision.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -18,6 +21,10 @@ test('actual retained exact image claims survive current physical source proof w
  const currentArchiveClaim=(p,c,old,prior)=>{
   const q=readRetainedSearchablePage(p,c.page),graphics=q?.record.graphics?.filter(g=>g.source===c.source&&g.ownerRGBA===c.rgbaSHA);if(!graphics?.length)return false;
   const frame=frames.find(x=>x.edition===p.rawSHA&&x.page===c.page&&x.complete===true);
+  // A proven native/graphic source claim can survive retirement of an
+  // independently wrong page image. Never treat that historical image as
+  // current placement: the existing source-only fallback must reprove.
+  if(frame&&(isAuditOnlyIncompleteUICInstitutionFrame(frame)||isAuditOnlyIncompleteFo13FigureFrame(frame)||retiredRitExitVisualFrame(frame,p))){assert.ok(!prior.completedFramePages.includes(c.page));return false;}
   assert.ok(frame&&prior.completedFramePages.includes(c.page)&&retainedSearchableFrameMatches(frame,p)&&validateCompletedVisualFrameRecord(frame,p));
   assert.deepEqual(old,q.images);assert.equal(prior.paintAuthority,false);assert.equal(prior.automaticStore,false);
   // Current independently read visual placement is the authority for its own

@@ -183,3 +183,27 @@ test('actual partial source cohort two exact rows and one independently excluded
   try{const held=await prepareAdaptiveAuthoredSourceFilterSession({...args,expected:third,expectedClean:clean.renders[0],onStage:x=>heldStages.push(x)});assert.ok(held);try{assert.equal(await held.read(0),null);assert.equal(await held.read(2),null);}finally{await held.close();}assert.equal(heldStages.filter(x=>x==='filtered-source-partial-owner-render').length,1);assert.equal(heldStages.filter(x=>x==='filtered-source-render').length,0);}finally{cleanPixels[changed]=255;}
  }finally{await task.destroy();}
 });
+
+test('actual same recovered display list jointly isolates disjoint rows including fragmented native shows',async()=>{
+ const {PDFDocument,StandardFonts}=await import('pdf-lib'),{getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{createCanvas}=await import('@napi-rs/canvas'),{createHash}=await import('node:crypto');
+ const {readRetainedAdaptiveAuthoredSourcePageAtScale,readReviewedVisiblePreviewPageAtScale,prepareAdaptiveAuthoredSourceFilterSession}=await import('../src/pdf-native-display-replacement.mjs');
+ const {reviewedSingletonSelectedRawSHAs}=await import('../src/pdf-native-scoped-omission.mjs');
+ const counts=[28,3,3],H=p=>createHash('sha256').update(p).digest('hex');
+ const make=async(write)=>{const d=await PDFDocument.create(),p=d.addPage([340,120]);p.drawRectangle({x:315,y:10,width:10,height:100});if(write){const font=await d.embedFont(StandardFonts.Helvetica);for(let i=0;i<counts.length;i++)for(let k=0;k<counts[i];k++)p.drawText('Aa',{x:6+k*10,y:20+i*34,size:7,font});}return d.save({useObjectStreams:false});};
+ const source=new Uint8Array(await make(true)),cleanBytes=new Uint8Array(await make(false)),open=data=>getDocument({data:new Uint8Array(data),disableFontFace:true,fontExtraProperties:true,useSystemFonts:true,verbosity:VerbosityLevel.ERRORS}),session=open(source);
+ try{
+  const pg=await (await session.promise).getPage(1),list=await pg.getOperatorList(),all=list.fnArray.flatMap((n,i)=>n===OPS.showText?[i]:[]);assert.equal(all.length,34);
+  let at=0;const groups=counts.map(n=>{const g=all.slice(at,at+n);at+=n;return g;}),hashes=reviewedSingletonSelectedRawSHAs(list,OPS,groups),current=()=>true,scale=1;
+  const proof={ownerRole:'native-run-in-celsius-complete-source',sourceSha:H(source),sourceShowGroups:groups,sourceShowHashes:hashes,sourceOperatorCount:list.fnArray.length,sourceShowOpCode:OPS.showText,sourceDisplayDependencyOpCode:OPS.dependency,sourceRasterOps:OPS,sourceUnderlineGroups:groups.map(()=>[]),protectedScopes:[[315,10,325,110]]};
+  const prepare=()=>readRetainedAdaptiveAuthoredSourcePageAtScale(open,source,1,createCanvas,null,scale,proof,current);
+  const first=await prepare();assert.ok(first);const scopes=first.renders[0].sourcePaintSupport.map(g=>[Math.min(...g.map(q=>q[0]))-1,Math.min(...g.map(q=>q[1]))-1,Math.max(...g.map(q=>q[2]))+1,Math.max(...g.map(q=>q[3]))+1]);
+  const clean=await readReviewedVisiblePreviewPageAtScale(open,cleanBytes,1,createCanvas,null,scale);assert.ok(clean);
+  const args={open,source,pageNumber:1,createCanvas,signal:null,scale,proof,sourceScopes:scopes,current},oldStages=[],old=await prepareAdaptiveAuthoredSourceFilterSession({...args,expected:first,onStage:x=>oldStages.push(x)});assert.ok(old);
+  const isolated=[];try{for(let i=0;i<groups.length;i++){const f=await old.read(i);assert.ok(f);isolated.push(H(f.pixels));}}finally{await old.close();}
+  const second=await prepare();assert.ok(second);const stages=[],joint=await prepareAdaptiveAuthoredSourceFilterSession({...args,expected:second,expectedClean:clean.renders[0],onStage:x=>stages.push(x)});assert.ok(joint);
+  try{for(let i=0;i<groups.length;i++){const f=await joint.read(i);assert.ok(f);assert.equal(H(f.pixels),isolated[i]);}}finally{await joint.close();}
+  assert.equal(oldStages.filter(x=>x==='filtered-source-render').length,groups.length);
+  assert.equal(stages.filter(x=>x==='filtered-source-cohort-render').length,1);assert.equal(stages.filter(x=>x==='filtered-source-render').length,0);
+  console.log(JSON.stringify({actualRecoveredRows:groups.length,selectedShows:all.length,individualRenders:groups.length,jointRenders:1,exactIsolatedPixels:groups.length}));
+ }finally{await session.destroy();}
+});

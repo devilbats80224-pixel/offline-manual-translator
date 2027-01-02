@@ -5,7 +5,7 @@ import {bindRecoveredNativeDisplayShows,recoveredNativeDisplayTaskFinished,captu
 import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.mjs';
 import {captureBoundedNativeLogicalOmissionTranscript,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
 import {adjacentOperatorSnapshot} from './rotated-native-frame.mjs';
-import {bindAdaptiveRecoveredAlphaPaintFilter,prepareReviewedSingletonHostRasterContext} from './pdf-native-display-replacement.mjs';
+import {borrowRetainedAdaptiveAuthoredOriginalBaseline,bindAdaptiveRecoveredAlphaPaintFilter,prepareReviewedSingletonHostRasterContext} from './pdf-native-display-replacement.mjs';
 import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 const plans=new WeakMap(),supports=new WeakMap();
 const same=(a,b)=>{
@@ -136,7 +136,7 @@ function rebind(plan,{page,raw,list,mode,ordinal,context,current,display,recordP
 // selected foreign glyph group is alpha-suppressed on its own actual page,
 // every changed pixel must lie in the same retained native item envelope.
 // Counterfactual frames stay private and are released after computing masks.
-export async function prepareNativeProtectedNeighborSupport({plan,source,cleanPdf,sourceSha,cleanSha,pageNumber,expectedOriginal,expectedClean,open,createCanvas,scale,current,signal,onRefusal}={}){
+export async function prepareNativeProtectedNeighborSupport({plan,source,cleanPdf,sourceSha,cleanSha,pageNumber,expectedOriginal,expectedClean,open,createCanvas,scale,current,signal,onRefusal,onStage}={}){
  let task,first=null,modeLabel='entry';const held=reason=>{first??=Object.freeze({mode:modeLabel,reason});return null;};
  try{
   const p=plans.get(plan);
@@ -147,12 +147,19 @@ export async function prepareNativeProtectedNeighborSupport({plan,source,cleanPd
   const refs=[expectedOriginal.items,expectedClean.items,expectedOriginal.view,expectedClean.view,expectedOriginal.pages,expectedClean.pages],stamp=sealData(...refs);if(!stamp)return held('frame-seal');
   const fixed=()=>p.structural()&&equalReviewedFixedBytes(source,sourceBytes)&&equalReviewedFixedBytes(cleanPdf,cleanBytes)&&expectedOriginal.renders===ar&&expectedClean.renders===br&&ar.length===1&&br.length===1&&ar[0]===a&&br[0]===b&&original.fixed()&&clean.fixed()&&stamp()&&refs.every((r,i)=>Object.is(r,[expectedOriginal.items,expectedClean.items,expectedOriginal.view,expectedClean.view,expectedOriginal.pages,expectedClean.pages][i]));
   let valid=true;const live=()=>{try{return valid=valid&&!signal?.aborted&&fixed()&&p.live()&&fixed()&&current()===true&&fixed()&&!signal?.aborted;}catch{return valid=false;}};
-  if(!live()||await hash(sourceBytes)!==sourceSha||await hash(cleanBytes)!==cleanSha||!live())return held('hash-current');
+  // The retained original parser has already independently hashed the
+  // exact same byte identity. Its sticky current fence checks those bytes
+  // at every actual boundary; only an absent retained proof hashes here.
+  const originalBorrow=borrowRetainedAdaptiveAuthoredOriginalBaseline(expectedOriginal,{source,sourceSha,pageNumber,scale,current});
+  if(!live()||(originalBorrow?!originalBorrow.current():await hash(sourceBytes)!==sourceSha)||await hash(cleanBytes)!==cleanSha||!live())return held('hash-current');
   const {w,h}=original,mask=new Uint8Array(w*h),neighborBounds=p.neighbors.map(()=>null),seen=new WeakSet();
   for(const [mode,bytes,expected,baseline] of [['original',sourceBytes,expectedOriginal,original],['clean',cleanBytes,expectedClean,clean]]){
    modeLabel=mode;
-   task=open(copyReviewedFixedBytes(bytes));const doc=await task.promise,page=await doc.getPage(pageNumber),vp=page.getViewport({scale}),raw=await page.getTextContent(),list=await page.getOperatorList();
-   if(!live()||page.pageNumber!==pageNumber||page.rotate!==0||doc.numPages!==expected.pages||!same(page.view,p.view)||!same(nativeItems(raw),expected.items)||!same(vp.transform,original.transform)||Math.ceil(vp.width)!==w||Math.ceil(vp.height)!==h)return held('source-reopen');
+   const borrowed=mode==='original'?originalBorrow:null;
+   let page,vp,raw,list,docPages;
+   if(borrowed){({page,vp,raw,list}=borrowed);docPages=expected.pages;try{onStage?.('original-baseline-reused');}catch{}}
+   else{task=open(copyReviewedFixedBytes(bytes));const doc=await task.promise;page=await doc.getPage(pageNumber);vp=page.getViewport({scale});raw=await page.getTextContent();list=await page.getOperatorList();docPages=doc.numPages;}
+   if(!live()||borrowed&&!borrowed.current()||page.pageNumber!==pageNumber||page.rotate!==0||docPages!==expected.pages||!same(page.view,p.view)||!same(nativeItems(raw),expected.items)||!same(vp.transform,original.transform)||Math.ceil(vp.width)!==w||Math.ceil(vp.height)!==h)return held('source-reopen');
    const render=async (ordinal,display=null,recordProof=null)=>{let canvas,probe;
     try{
      canvas=createCanvas(w,h);if(!canvas||seen.has(canvas)||canvas.width!==w||canvas.height!==h)return held('canvas');seen.add(canvas);
@@ -171,13 +178,14 @@ export async function prepareNativeProtectedNeighborSupport({plan,source,cleanPd
      return {pixels,list:actual,recordProof:actualProof,support:probe?.support??null};
     }finally{probe?.restore();if(canvas)canvas.width=canvas.height=1;}
    };
-   const normal=await render(null);if(!normal||!equalReviewedFixedBytes(normal.pixels,baseline.copy)||!live())return held('baseline-bytes');
+   const normal=borrowed?{pixels:viewBytes(borrowed.pixels),list:borrowed.display,recordProof:borrowed.recordProof}:await render(null);
+   if(!normal||!equalReviewedFixedBytes(normal.pixels,baseline.copy)||!live()||borrowed&&!borrowed.current())return held('baseline-bytes');
    for(let i=0;i<p.neighbors.length;i++){
     const q=p.neighbors[i].scope,points=[[q[0],q[1]],[q[2],q[3]]].map(v=>vp.convertToViewportPoint(...v));
     if(points.some(v=>!Array.isArray(v)||v.length!==2||!v.every(Number.isFinite)))return held('projection');
     const [l,t,r,z]=[Math.floor(Math.min(points[0][0],points[1][0])),Math.floor(Math.min(points[0][1],points[1][1])),Math.ceil(Math.max(points[0][0],points[1][0])),Math.ceil(Math.max(points[0][1],points[1][1]))];
     if(l<0||t<0||r>w||z>h||l>=r||t>=z||!live())return held('projection-bounds');
-    const readback=await render(i,normal.list,normal.recordProof),filtered=readback?.pixels;if(!filtered||!readback.support||readback.support.some(q=>!intersects(q,[l,t,r,z]))||!live())return held('filtered-readback');
+    const readback=await render(i,normal.list,normal.recordProof),filtered=readback?.pixels;if(!filtered||!readback.support||readback.support.some(q=>!intersects(q,[l,t,r,z]))||!live()||borrowed&&!borrowed.current())return held('filtered-readback');
     let n=0;
     for(let j=0;j<mask.length;j++){
      const k=j*4;if(baseline.copy[k+3]!==255||filtered[k+3]!==255)return held('alpha');
@@ -190,7 +198,7 @@ export async function prepareNativeProtectedNeighborSupport({plan,source,cleanPd
     // A visible nonblank foreign item must have independently visible ink.
     if(!n||!live())return held('empty-ink');
    }
-   await task.destroy();task=null;if(!live())return held('cleanup-current');
+   if(task){await task.destroy();task=null;}if(!live()||borrowed&&!borrowed.current())return held('cleanup-current');
   }
   for(let j=0;j<mask.length;j++)if(mask[j]&&!eq(original.copy,clean.copy,j*4))return held('original-clean-ink');
   if(!live())return held('terminal-current');

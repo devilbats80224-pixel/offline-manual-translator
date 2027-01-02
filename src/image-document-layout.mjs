@@ -5,6 +5,7 @@ import {proveOwnedTightGraphicMask,composeOwnedTightGraphicTarget,readOwnedTight
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {translationIssues} from './translation-quality.mjs';
 import {decodeBaselineTiff} from './local-tiff-image.mjs';
+import {decodeBaselineBmp} from './local-bmp-image.mjs';
 import {encodeBmp,encodeTiff,encodeGif} from './local-image-encode.mjs';
 
 export const imageDocumentTypes=Object.freeze(['png','jpg','jpeg','webp','bmp','gif','tif','tiff']);
@@ -51,6 +52,10 @@ const nativeEncode=async(c,type)=>{
 };
 export async function decodeLocalImageFrames(blob,{makeCanvas=canvas,Decoder=globalThis.ImageDecoder,bitmap=globalThis.createImageBitmap}={}){
  const frames=[];let completeFrames=true;const encoded=new Uint8Array(await blob.arrayBuffer()),gif=blob.type==='image/gif'?gifSourceInfo(encoded):null;
+ if(blob.type==='image/bmp'){
+  const page=decodeBaselineBmp(encoded);
+  if(page){const c=requiredCanvas(makeCanvas,page.width,page.height),g=c.getContext('2d'),pixels=g.createImageData(page.width,page.height);pixels.data.set(page.rgba);g.putImageData(pixels,0,0);return {frames:[c],completeFrames:true,animated:false};}
+ }
  if(blob.type==='image/tiff')try{
   for(const page of decodeBaselineTiff(encoded)){
    const c=requiredCanvas(makeCanvas,page.width,page.height);c.getContext('2d').putImageData(new ImageData(page.rgba,page.width,page.height),0,0);frames.push(c);

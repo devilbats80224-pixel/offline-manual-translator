@@ -32,10 +32,10 @@ const toPDF=(q,viewport)=>{const a=viewport.convertToPdfPoint(q[0],q[3]),b=viewp
 // Expand into a contiguous vacant strip only; never move starting anchor
 // to another paragraph/column or past an original mark, picture, or prior
 // committed text. Reads existing original/host pixels once per strip.
-export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,foreign=[],nominalSize,allowAuthoredColorVacancy=false}={}){
+export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,foreign=[],nominalSize,allowAuthoredColorVacancy=false,projectedPixels=false}={}){
  try{
-  if(!rect(area)||!sourceScopes?.length||!sourceScopes.every(rect)||!before?.getContext||!host?.getImageData||!finite(nominalSize)||nominalSize<=0)return area;
-  const [L,T,R,B]=physical(area,viewport),[sl,st,sr,sb]=[
+  if(!rect(area)||projectedPixels===true&&!area.every(Number.isSafeInteger)||!sourceScopes?.length||!sourceScopes.every(rect)||!before?.getContext||!host?.getImageData||!finite(nominalSize)||nominalSize<=0)return area;
+  const [L,T,R,B]=projectedPixels===true?area:physical(area,viewport),[sl,st,sr,sb]=[
     Math.min(...sourceScopes.map(q=>physical(q,viewport)[0])),Math.min(...sourceScopes.map(q=>physical(q,viewport)[1])),
     Math.max(...sourceScopes.map(q=>physical(q,viewport)[2])),Math.max(...sourceScopes.map(q=>physical(q,viewport)[3]))];
   const W=before.width,H=before.height,original=before.getContext('2d');
@@ -70,8 +70,22 @@ export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,
    }
   }
   if(!Number.isSafeInteger((right-L)*(bottom-T)*4))return area;
-  const extended=toPDF([L,T,right,bottom],viewport);return rect(extended)?extended:area;
+  const extended=projectedPixels===true?[L,T,right,bottom]:toPDF([L,T,right,bottom],viewport);return rect(extended)?extended:area;
  }catch{return area;}
+}
+// Already projected integer source crop is the minimum authenticated
+// coverage. Optional vacancy can enlarge it only without intersecting an
+// original raster or leaving the current page. Do not roundtrip the exact
+// source pixels through PDF floating point coordinates (e.g. 277→276).
+export function ordinarySourceGroupCrop({minimal,expanded,rasters,pageSize}={}){
+ try{
+  const valid=q=>rect(q)&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[2]<=pageSize[0]&&q[3]<=pageSize[1]&&Number.isSafeInteger((q[2]-q[0])*(q[3]-q[1]));
+  if(!Array.isArray(pageSize)||pageSize.length!==2||!pageSize.every(x=>Number.isSafeInteger(x)&&x>0)||!Array.isArray(rasters)||rasters.some(r=>!rect(r))||!valid(minimal))return null;
+  const intersects=q=>rasters.some(r=>q[0]<r[2]&&r[0]<q[2]&&q[1]<r[3]&&r[1]<q[3]);
+  if(intersects(minimal))return null;
+  const contains=q=>q[0]<=minimal[0]&&q[1]<=minimal[1]&&q[2]>=minimal[2]&&q[3]>=minimal[3];
+  return valid(expanded)&&contains(expanded)&&!intersects(expanded)?expanded.slice():minimal.slice();
+ }catch{return null;}
 }
 // Local coordinates: source supports and crop are y-down pixel rectangles.
 // Existing paragraph planner works in y-up coordinates. It measures real

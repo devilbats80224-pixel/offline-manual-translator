@@ -33,7 +33,7 @@ export async function stagePages(bundle,dest,commit,{assetRoot=sharedFrameRoot}=
  const original=await readFile(bundle);
  // Preserve the established local-only SOP validation before inspecting new root-only metadata.
  const split=splitSharedFrames(original,{assetRoot}),common=splitSharedRuntime(split.html,{assetRoot:assetRoot.replace(/core-frames\/$/u,'runtime/')}),runtime=common.html,sharedRoot=[split.assetRoot,common.assetRoot].filter(Boolean).join(' ')||null;
- const assembled=split.assets&&common.assets?buildSharedOfflineRecipe(original,split,common):null;
+ const assembled=common.assets?buildSharedOfflineRecipe(original,split,common):null;
  const offline=common.assets?assembled?'<p><a id="paperflow-offline-download" href="#paperflow-offline-progress" download>下載完整離線單檔</a> <span id="paperflow-offline-progress" role="status"></span></p><script type="application/json" id="paperflow-offline-recipe">'+JSON.stringify(assembled)+'</script><script>'+hostedOfflineDownloadBootstrap()+'</script>':'<p><a href="offline.html" download>下載完整離線單檔</a></p>':'';
  const rootRuntime=offline?runtime.replace('</main>',offline+'</main>'):runtime;
  if(offline&&rootRuntime===runtime)throw Error('Exact offline download placement unavailable');

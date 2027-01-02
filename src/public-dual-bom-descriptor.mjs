@@ -124,7 +124,7 @@ export function prepareDualBomMarkerPlan({edition,section,read}={}){
 // the two exact descriptor masks, with a one-point protective margin.
 // This is only an additional veto region, never an expanded paint scope.
 export const dualBomProtectedBand=()=>[162.68,219.109978,472.542409765625,250.4201];
-export function dualBomProtectedPreview(before,after,viewport){
+export function dualBomProtectedPreview(before,after,viewport,approvedDelta=null){
  try{
   if(!before||!after||before.width!==after.width||before.height!==after.height||typeof viewport?.convertToViewportPoint!=='function')return false;
   const project=q=>{
@@ -139,7 +139,8 @@ export function dualBomProtectedPreview(before,after,viewport){
   for(let y=T;y<B;y++)for(let x=L;x<R;x++){
    if(masks.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]))continue;
    const i=((y-T)*w+x-L)*4;
-   for(let c=0;c<4;c++)if(a[i+c]!==b[i+c])return false;
+   if(a[i]===b[i]&&a[i+1]===b[i+1]&&a[i+2]===b[i+2]&&a[i+3]===b[i+3])continue;
+   if(typeof approvedDelta!=='function'||approvedDelta(x,y,a.subarray(i,i+4),b.subarray(i,i+4))!==true)return false;
   }
   return true;
  }catch{return false;}

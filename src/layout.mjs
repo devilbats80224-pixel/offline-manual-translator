@@ -1,3 +1,8 @@
+import {printedLiteralPolicy} from './printed-literal-policy.mjs';
+import {prepareProtectedNativeArtifact,completePreparedNativePlacements,capturePreparedNativeGraphicLayer} from './protected-native-prepared-artifact.mjs';
+import {prepareProtectedNativeApprovedSourcePlan} from './protected-native-approved-source-plan.mjs';
+import {prepareAcceptedNativeBodyPage} from './reviewed-accepted-page-associations.mjs';
+import {captureProtectedSupplementPreview,captureProtectedOrdinaryBatchPreview,combineProtectedSupplementReceipts,applyProtectedSupplementPreview} from './protected-supplement-preview-save.mjs';
 import {createFo13NativePreviewCustody,currentFo13NativeSaveOwners} from './fo13-native-preview-custody.mjs';
 import {imageDocumentLayout,imageDocumentTypes} from './image-document-layout.mjs';
 import {epubDocumentLayout} from './epub-document-layout.mjs';
@@ -16,7 +21,7 @@ import {prepareOrdinaryReviewedUIVisual,currentReviewedUIDisplayOwners,supersede
 import {prepareOrdinaryAdjacentWordmarkVisual,prepareOrdinaryAdjacentProductVisual,prepareOrdinaryFreshSourceNotesVisual,isOrdinaryAdjacentArtworkStage,actualAdjacentArtworkPdfRect,bindCurrentNativeAdjacentCaption} from './ordinary-adjacent-wordmark-visual.mjs';
 import {adjacentProductLabelDimensions} from './reviewed-adjacent-product-label.mjs';
 import {deferOrdinaryOptionalNativeFallback} from './ordinary-native-fallback-policy.mjs';
-import {prepareOrdinaryExactRecoveredVisual,inspectAtomicOrdinaryProtectedBoundary,ordinarySupplementOffer,ordinarySupplementRoute} from './ordinary-exact-recovered-visual.mjs';
+import {prepareOrdinaryExactRecoveredVisual,inspectAtomicOrdinaryProtectedBoundary,currentProtectedOrdinaryRemainder,readProtectedOrdinaryBatchPixelDelta,ordinarySupplementOffer,ordinarySupplementRoute} from './ordinary-exact-recovered-visual.mjs';
 import {hasReviewedVectorWordmark,reviewedVectorWordmarkReadingCurrent,prepareReviewedVectorWordmarkCaption} from './reviewed-vector-wordmark-caption.mjs';
 import {exactPhotoNoteEvidence,buildNearPhotoLabelPlan,paintNearPhotoLabelPlan,placeVerifiedAdjacentPhotoReadings} from './local-photo-label-placement.mjs';
 import localPhotoLabels from './public-local-photo-labels.json' with {type:'json'};
@@ -437,6 +442,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
   const splitClipSourcePages=new Map();
   const ordinaryCrossReadPages=new Set();let ordinaryCrossReadPending=null;
   const reviewedCrossPageProofs=new Map(),reconstructedBodyProofs=new Map(),klaBoldRevisions=new WeakMap(),fo13Revisions=new WeakMap(),contextualStyleRevisions=new WeakMap();
+  const protectedSupplementPreviews=new Map();
   const fo13PreviewCustody=createFo13NativePreviewCustody({revision:u=>fo13Revisions.get(u)??0});
   // A retained skeleton is not the original source graph. Sealing a primary
   // token against the archived page references would permanently retire it
@@ -2003,7 +2009,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       if(visualLane&&(['ui-layout-enter','ui-layout-host-admitted','ui-layout-legacy-start','ui-layout-legacy-end','ui-layout-native-deferred','ui-layout-admission-end','ui-layout-compose-start','ui-layout-original-ready','ui-layout-ordinary-start','ui-layout-ordinary-remainder-start','ui-layout-ordinary-remainder-end','ui-layout-ordinary-initial-groups-start','ui-layout-ordinary-initial-groups-end','ui-layout-ordinary-row-loop-start','ui-layout-ordinary-row-loop-end','ui-layout-ordinary-end','ui-layout-compose-end','ui-layout-damaged-prepare-start','ui-layout-damaged-prepare-end','ui-layout-damaged-merge-start','ui-layout-damaged-merge-end'].includes(phase)||/^ui-layout-ordinary-bom-(?:group-eligible|fit-current|fit-held|held-(?:source|link|geometry|separator|anchor|blocker|right|dimensions|white|fit|target|stamp|exception))$/u.test(phase)))artworkControl.nativeVisualDraftObserve?.(Object.freeze({phase:'layout-stage',page:previewPage,stage:phase}));
       }catch{/* passive only */}};
     if(uiCheckpoint)await uiCheckpoint();uiLayoutPhase('ui-layout-enter');
-    const adaptiveUiPhases=new Set([...ordinaryFastHoldStages,'retained-literal-start','retained-literal-end','local-multiline-start','local-multiline-end','white-paragraph-start','white-paragraph-end','ordinary-fast-begin','ordinary-fast-original-frame-current','ordinary-fast-source-ready','ordinary-fast-target-ready','ordinary-fast-committed','ordinary-fast-layout-current','adaptive-owner-loop-enter','adaptive-source-readback','adaptive-read-original','adaptive-read-clean','adaptive-preview-source-clip-current','adaptive-target-fit','adaptive-target-fit-current','adaptive-target-visible','adaptive-preview-optical-graph','adaptive-preview-direct-glyph-rows','adaptive-preview-direct-glyph-layer','adaptive-preview-direct-glyph-layer-current','adaptive-preview-direct-physical','adaptive-preview-direct-current','adaptive-preview-direct-source-claimed-held','adaptive-preview-optical-graph-current','adaptive-preview-optical-image-copy-current','adaptive-preview-reopen','adaptive-preview-physical','adaptive-filtered-source-cohort-render','adaptive-filtered-source-cohort-current','adaptive-filtered-source-cohort-held','adaptive-filtered-source-cohort-decoration-held','adaptive-filtered-source-cohort-geometry-held','adaptive-filtered-source-whole-owner-decoration-held','adaptive-filtered-source-whole-owner-geometry-held','adaptive-filtered-source-whole-owner-page-held','adaptive-filtered-source-whole-owner-opacity-held','adaptive-filtered-source-whole-owner-protected-held','adaptive-filtered-source-whole-owner-unowned-held','adaptive-filtered-source-whole-owner-ambiguous-held','adaptive-filtered-source-whole-owner-outside-own-held','adaptive-filtered-source-whole-owner-blank-held','adaptive-filtered-source-partial-owner-render','adaptive-filtered-source-partial-owner-current','adaptive-filtered-source-partial-owner-row-current','adaptive-filtered-source-whole-owner-render','adaptive-filtered-source-whole-owner-render-held','adaptive-filtered-source-whole-owner-current','adaptive-filtered-source-whole-owner-row-current','adaptive-preview-isolated-source','adaptive-preview-isolated-target','adaptive-target-image-operator-current','adaptive-target-image-render','adaptive-target-image-current','adaptive-preview-resource-current','adaptive-owner-prepare-current','adaptive-owner-prepare-held','adaptive-owner-compose-current','adaptive-owner-compose-held','adaptive-owner-accepted','adaptive-owner-body-carry-current','adaptive-owner-body-carry-prior-frame-held','adaptive-owner-body-carry-owner-held','adaptive-owner-body-carry-artifact-held','adaptive-owner-body-carry-source-current-held','adaptive-owner-body-carry-protected-delta-held','adaptive-owner-body-carry-region-held','adaptive-owner-body-carry-prior-token-held']);
+    const adaptiveUiPhases=new Set([...ordinaryFastHoldStages,'retained-literal-start','retained-literal-end','local-multiline-start','local-multiline-end','white-paragraph-start','white-paragraph-end','ordinary-fast-begin','ordinary-fast-original-frame-current','ordinary-fast-source-ready','ordinary-fast-target-ready','ordinary-fast-committed','ordinary-fast-layout-current','adaptive-owner-loop-enter','adaptive-source-readback','adaptive-read-original','adaptive-read-clean','adaptive-preview-source-clip-current','adaptive-preview-source-neighbor-start','adaptive-preview-source-neighbor-original-reused','adaptive-preview-source-neighbor-end','adaptive-preview-source-vector-start','adaptive-preview-source-vector-original-reused','adaptive-preview-source-vector-end','adaptive-preview-source-recorded-envelope-start','adaptive-preview-source-recorded-envelope-end','adaptive-preview-source-filter-start','adaptive-preview-source-filter-end','adaptive-preview-source-measured-start','adaptive-preview-source-measured-end','adaptive-target-fit','adaptive-target-fit-current','adaptive-target-visible','adaptive-preview-optical-graph','adaptive-preview-direct-glyph-rows','adaptive-preview-direct-glyph-layer','adaptive-preview-direct-glyph-layer-current','adaptive-preview-direct-physical','adaptive-preview-direct-current','adaptive-preview-direct-source-claimed-held','adaptive-preview-optical-graph-current','adaptive-preview-optical-image-copy-current','adaptive-preview-reopen','adaptive-preview-physical','adaptive-filtered-source-cohort-render','adaptive-filtered-source-cohort-current','adaptive-filtered-source-cohort-held','adaptive-filtered-source-cohort-decoration-held','adaptive-filtered-source-cohort-geometry-held','adaptive-filtered-source-whole-owner-decoration-held','adaptive-filtered-source-whole-owner-geometry-held','adaptive-filtered-source-whole-owner-page-held','adaptive-filtered-source-whole-owner-opacity-held','adaptive-filtered-source-whole-owner-protected-held','adaptive-filtered-source-whole-owner-unowned-held','adaptive-filtered-source-whole-owner-ambiguous-held','adaptive-filtered-source-whole-owner-outside-own-held','adaptive-filtered-source-whole-owner-blank-held','adaptive-filtered-source-partial-owner-render','adaptive-filtered-source-partial-owner-current','adaptive-filtered-source-partial-owner-row-current','adaptive-filtered-source-whole-owner-render','adaptive-filtered-source-whole-owner-render-held','adaptive-filtered-source-whole-owner-current','adaptive-filtered-source-whole-owner-row-current','adaptive-preview-isolated-source','adaptive-preview-isolated-target','adaptive-target-image-operator-current','adaptive-target-image-render','adaptive-target-image-current','adaptive-preview-resource-current','adaptive-owner-prepare-current','adaptive-owner-prepare-held','adaptive-owner-compose-current','adaptive-owner-compose-held','adaptive-owner-accepted','adaptive-owner-body-carry-current','adaptive-owner-body-carry-prior-frame-held','adaptive-owner-body-carry-owner-held','adaptive-owner-body-carry-artifact-held','adaptive-owner-body-carry-source-current-held','adaptive-owner-body-carry-protected-delta-held','adaptive-owner-body-carry-region-held','adaptive-owner-body-carry-prior-token-held']);
     const adaptiveNote=(phase,detail)=>{ordinarySourceStage(phase);try{if((artworkControl.nativeOrdinaryAdaptiveCover||isOrdinaryAdjacentArtworkStage(phase)||isRetainedPhysicalStage(phase))&&typeof phase==='string'&&/^[a-z0-9-]{1,80}$/u.test(phase)){if(adaptiveUiPhases.has(phase))uiLayoutPhase('ui-layout-'+phase,detail);artworkControl.nativeOrdinaryAdaptiveObserve?.(phase);}}catch{}};
     adaptiveNote('direct-export-enter');
     const singletonEnabled=!backgroundOrdinaryVisual&&!basePreviewOnly&&(typeof __LITE__==='undefined'||!__LITE__)&&(artworkControl.nativeExplicitSave===true||artworkControl.nativeScopedPreview===true||previewPage!==null);
@@ -2256,8 +2262,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     const out=direct?null:await PDFDocument.load(payload??documentBuffer,{updateMetadata:false,throwOnInvalidObject:true});
     if(!pendingCurrent())return staleProcedure;
     if(out&&out.getPageCount()!==sections.length)return rejected;
+    const preparedStrictPayload=direct&&sections.length===1&&review?.display&&payload instanceof Uint8Array?payload.slice():null;
     const alternate=direct&&review&&!fractional?pdfjs.getDocument({...pipePDF(),data:payload}):null;
-    const overflow=[],layout=[];let independentUrlPlaced=0;
+    const overflow=[],layout=[],protectedSupplementRows=[];let independentUrlPlaced=0;
     let retainedGenericFinalCurrent=null,retainedDamagedFinalCurrent=null;
     let singletonStamps=null,singletonOtherWork=false;const singletonStampPages=[];
     let nativeRegion=null,scopedNeedsReproof=false,scopedStamps=null,ordinaryBaseCandidate=null,graphicBaseCandidate=null,graphicDisplayOwners=[];const adaptivePreviewGuards=[],adaptiveGuardNames=new WeakMap(),adaptivePlacementProofs=[],adaptiveGroupPlacementProofs=[];let adaptiveGroupTerminalProof=null,ordinaryVisualOverlay=null;
@@ -2311,7 +2318,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         if(!direct&&!hasWork)continue;
         const originalPage=await sourceDoc.getPage(s.p);uiLayoutPhase('ui-layout-original-ready');
         if(hasWork&&originalPage.rotate)rotatedWork=true;
-        let sourcePlaneReuse=null,graphicOwnerReuse=null,graphicOwnerReuseAttempted=false,disposeOrdinarySourcePlanes=null,ordinaryHostClean=null,ordinaryHostCleanProof=null,ordinarySharedAdaptiveSource=null,ordinaryRetainedSceneCurrent=null;
+        let sourcePlaneReuse=null,graphicOwnerReuse=null,graphicOwnerReuseAttempted=false,disposeOrdinarySourcePlanes=null,ordinaryHostClean=null,ordinaryHostCleanProof=null,ordinarySharedAdaptiveSource=null,ordinaryRetainedSceneCurrent=null;const preparedGraphicLayers=[];
         try {
         let canvasViewport,target,scopedDirect,telProtectedPixels,adaptiveHostContextHeld=false;const urlProtectedPixels=[],directProtectedHalos=[];
         const stampedRegions=[],stampOwners=new Map(),directStampReceipts=new WeakMap(),ordinaryAttempted=new Set();let ordinaryCoverPainted=false;
@@ -2725,9 +2732,11 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           return genericCollector.beginOwner({pageToken:genericPageToken,ordinal,protectedScopes,viewports,current:savedCurrent});
         };
         const rollbackOwner=(arrays,lengths)=>{for(const bounds of stampedRegions.slice(lengths[2]))stampOwners.delete(bounds);arrays.forEach((a,i)=>{a.length=lengths[i];});};
-        const verifyProtectedOwners=()=>!!scopedDirect?.check()&&(!compositePage||!!telProtectedPixels?.())&&!urlProtectedPixels.some(check=>!check())&&
-          (!displayRows.some(r=>r.kind==='public-bom')||dualBomProtectedPreview(directCanvases[0],directCanvases[1],canvasViewport))&&
-          (!displayRows.some(r=>r.kind==='fo17-compact')||fo17CompactProtectedPreview(directCanvases[0],directCanvases[1],canvasViewport));
+        let protectedApprovedBandDelta=null;
+        const verifyProtectedOwnersWithDelta=(candidate)=>{const approved=candidate===null||candidate===undefined?null:readProtectedOrdinaryBatchPixelDelta(candidate);if(candidate!=null&&!approved)return false;return !!scopedDirect?.check()&&(!compositePage||!!telProtectedPixels?.())&&!urlProtectedPixels.some(check=>!check())&&
+          (!displayRows.some(r=>r.kind==='public-bom')||dualBomProtectedPreview(directCanvases[0],directCanvases[1],canvasViewport,approved?.allows))&&
+          (!displayRows.some(r=>r.kind==='fo17-compact')||fo17CompactProtectedPreview(directCanvases[0],directCanvases[1],canvasViewport));};
+        const verifyProtectedOwners=()=>verifyProtectedOwnersWithDelta(protectedApprovedBandDelta);
         const physical=(scope,halo=0)=>{
           const p=scope.map(Number),[x,y]=canvasViewport.convertToViewportPoint(p[0],p[3]),[X,Y]=canvasViewport.convertToViewportPoint(p[2],p[1]);
           return [Math.max(0,Math.floor(x)-halo),Math.max(0,Math.floor(y)-halo),Math.min(target.canvas.width,Math.ceil(X)+halo),Math.min(target.canvas.height,Math.ceil(Y)+halo)];
@@ -2848,6 +2857,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(wordmark?.current()&&wordmark.commit()&&wordmark.current()){
             adaptiveNote('adjacent-wordmark-committed');wordmarkReplaced=true;const q=wordmark.box,p1=canvasViewport.convertToPdfPoint(q[0],q[3]),p2=canvasViewport.convertToPdfPoint(q[2],q[1]),box=[p1[0],p1[1],p2[0],p2[1]];
             nativeRegion.protectedPaint.push(q);committedCaptions.push(box);for(const row of wordmark.rows)layout.push({page:s.p,state:'image-caption',kind:'reviewed-adjacent-wordmark',source:row.source,translation:row.translation,box,previewOnly:true,saveVerified:false});
+            if(preparedStrictPayload&&sections.length===1){const layer=await capturePreparedNativeGraphicLayer({wordmark,doc:sourceOwnerDocument,section:s,before:directCanvases[0],host:target,viewport:canvasViewport,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current});if(layer)preparedGraphicLayers.push(layer);else adaptiveNote('prepared-native-approved-graphic-held');}
           }else if(wordmark)adaptiveNote('adjacent-wordmark-commit-held');
         }
         const freshNotes=direct&&!explicitSave&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&originalPage.rotate===0&&sourcePlaneInputCurrent()?readFreshReviewedGraphicNotes(notes,{doc:sourceOwnerDocument,page:s.p}):null;
@@ -4596,7 +4606,36 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const atomicMountedInputCurrent=()=>atomicHostSource?.mountedInputCurrent()===true&&atomicHostSourceIdentity();
         const supplementSourceLease=directOriginalLease??(atomicHostSourceCurrent()?atomicHostSource.lease:null);
 
-        const wholeSupplementRoute=ordinarySupplementRoute({ordinary:backgroundOrdinaryVisual||artworkControl.nativeOrdinaryVisualDraftOverlay===true,atomic:!!atomicSupplement,displayRows:displayRows.length,direct,save:explicitSave,base:basePreviewOnly,exactOwner:!!exactOwnerLedger,generic:!!genericPageToken,scoped:scoped.length,sourceLease:supplementSourceLease,section:s,region:nativeRegion,rotation:canvasViewport?.rotation,edition:exactEdition,cover:earlyLabelCover});
+        const protectedSupplementDisplay=protectBodyOwners&&!atomicSupplement&&!exactOwnerLedger&&verifyProtectedOwners();
+        // Complete independently approved source + current strict carrier:
+        // compose one native result before old per-owner visual painters.
+        // It owns the actual final PDF bytes, not a new Save recipe.
+        if(protectedSupplementDisplay&&direct&&!explicitSave&&!basePreviewOnly&&!exactOwnerLedger&&!genericPageToken&&!scoped.length&&directOriginalLease&&nativeRegion&&canvasViewport?.rotation===0&&earlyLabelCover?.current()&&sourcePlaneInputCurrent()&&sections.length===1&&preparedStrictPayload&&artworkControl.nativeOrdinaryVisualDraftOverlay===true){
+          const body=earlyLabelCover.body,terms=earlyLabelCover.terms,context={nativeDocumentRef:sourceOwnerDocument,nativeSectionRef:s,nativePageUnits:s.units,nativePageView:s.view,nativePageRotation:s.view?.rotation,documentDigest:exactEdition,sourcePage:s.p,nativePageLines:s.units.map(u=>u.orig)};
+          const strictUnits=new Set(displayRows.map(r=>r.unit)),literalUnits=new Set(s.units.filter((u,i)=>!strictUnits.has(u)&&body?.lines[i]===u.orig&&body.result[i]===u.orig&&body.unresolved?.[i]!==true&&printedLiteralPolicy(u.orig,{...context,sourceOrdinal:i}).approved));
+          const requiredOrdinals=s.units.flatMap((u,i)=>strictUnits.has(u)||literalUnits.has(u)?[]:[i]),logical=()=>sourceOwnerDocument.sections[s.p-1]===s&&sourceOwnerDocument.fileDigest===exactEdition,live=()=>logical()&&pendingCurrent()&&!artwork.stopped()&&sourcePlaneInputCurrent()&&earlyLabelCover.current()===true;
+          const sourceBytes=borrowAdaptivePreviewSource({directLease:directOriginalLease,source:uploadBytes,edition:exactEdition,owner:sourceDoc})??new Uint8Array(documentBuffer.slice(0)),open=(data,extra={})=>pdfjs.getDocument({...pipePDF(),...extra,data});
+          ordinarySharedAdaptiveSource??=createAdaptivePreviewSourceSession({doc:sourceOwnerDocument,source:sourceBytes,page:s.p,edition:exactEdition,open,OPS:pdfjs.OPS,signal:artworkControl.signal,directLease:directOriginalLease,borrowedPage:originalPage,ordinaryVisual:true});
+          adaptiveNote('prepared-native-approved-source-start');
+          const plan=await prepareProtectedNativeApprovedSourcePlan({doc:sourceOwnerDocument,section:s,body,terms,context,source:sourceBytes,sourceSession:ordinarySharedAdaptiveSource,OPS:pdfjs.OPS,current:logical,sceneCurrent:live,blocked:u=>strictUnits.has(u)||literalUnits.has(u),requiredOrdinals});
+          if(plan&&live()&&(!wordmarkReplaced||preparedGraphicLayers.length>0)&&requiredOrdinals.length&&plan.receipt.ordinals.length===requiredOrdinals.length&&requiredOrdinals.every(i=>plan.receipt.ordinals.includes(i))){
+            const prepared=await prepareProtectedNativeArtifact({source:sourceBytes,strict:preparedStrictPayload,plan,doc:sourceOwnerDocument,section:s,viewport:canvasViewport,open,OPS:pdfjs.OPS,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:live,onStage:adaptiveNote,strictLayout:layout.filter(r=>r.state==='diagnostic'||strictUnits.has(s.units.find(u=>u.orig===r.source))),graphicLayers:preparedGraphicLayers});
+            if(prepared?.current()&&live()){
+              const pix=q=>{const a=canvasViewport.convertToViewportPoint(q[0],q[3]),b=canvasViewport.convertToViewportPoint(q[2],q[1]);return[Math.floor(a[0]),Math.floor(a[1]),Math.ceil(b[0]),Math.ceil(b[1])];};
+              // Public BOM has no optional used-mask field. The existing
+              // independent native carrier actually owns every current
+              // scopedDirect range; bind those exact ranges before replacing
+              // its canvas with the independently readback composed PDF.
+              const completePlacements=completePreparedNativePlacements({section:s,displayRows,strictPixelRanges:scopedDirect?.ranges.slice(scoped.length),strictCurrent:()=>scopedDirect?.check()===true&&verifyProtectedOwners()===true,prepared,literalUnits,rows:nativeRegion.rows,project:pix});if(!completePlacements){adaptiveNote('prepared-native-approved-coverage-held');return staleProcedure;}
+              let task;try{task=open(prepared.bytes.slice());const d=await task.promise,p=await d.getPage(1);if(!live()||p.rotate!==0)return staleProcedure;await p.render({canvas:directCanvases[1],viewport:canvasViewport,background:'white'}).promise;}finally{await task?.destroy();}
+              if(!live()||!prepared.current())return staleProcedure;
+              nativeRegion.placements=completePlacements;
+              adaptiveNote('prepared-native-approved-mounted');
+              return {blob:null,overflow:[],layout:prepared.layout,protectedSupplementRows:prepared.protectedSupplementRows,nativeRegion,laidOutPages:1,direct:true,nativePreparedApprovedArtifact:prepared.token,nativeOrdinaryAdaptiveCurrent:prepared.current};
+            }else adaptiveNote('prepared-native-approved-target-held');
+          }else adaptiveNote('prepared-native-approved-source-held');
+        }
+        const wholeSupplementRoute=ordinarySupplementRoute({protectedDisplayCurrent:protectedSupplementDisplay?verifyProtectedOwners:null,ordinary:backgroundOrdinaryVisual||artworkControl.nativeOrdinaryVisualDraftOverlay===true,atomic:!!atomicSupplement,displayRows:displayRows.length,direct,save:explicitSave,base:basePreviewOnly,exactOwner:!!exactOwnerLedger,generic:!!genericPageToken,scoped:scoped.length,sourceLease:supplementSourceLease,section:s,region:nativeRegion,rotation:canvasViewport?.rotation,edition:exactEdition,cover:earlyLabelCover});
         if(atomicSupplement)uiLayoutPhase('ui-layout-atomic-ordinary-route-end');
         if(wholeSupplementRoute!=='absent'&&wholeSupplementRoute!=='current')adaptiveNote('complete-supplement-route-'+wholeSupplementRoute);
         // Other existing early recovered/adjacent routes retain their old
@@ -4624,18 +4663,19 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             if(atomicSupplement)uiLayoutPhase('ui-layout-atomic-ordinary-session-end');
             if(supplementalGroups.length&&!ordinarySharedAdaptiveSource)adaptiveNote('complete-supplement-route-source-session-held');
             for(const reading of ordinarySharedAdaptiveSource?supplementalGroups:[]){
-              if(!stable()||!ordinarySupplementOffer(reading,{section:s,placements:nativeRegion.placements,atomicRemainder:atomicSupplement?atomicRemainder:null})||atomicSupplement&&!atomicRemainder.postCommit()){adaptiveNote('complete-supplement-owner-held');continue;}
+              if(!stable()||protectedSupplementDisplay&&!verifyProtectedOwners()||!ordinarySupplementOffer(reading,{section:s,placements:nativeRegion.placements,atomicRemainder:atomicSupplement?atomicRemainder:null})||atomicSupplement&&!atomicRemainder.postCommit()){adaptiveNote('complete-supplement-owner-held');continue;}
               adaptiveNote('complete-supplement-attempted');
               const host=directCanvases[1].getContext('2d'),hard=collectReviewedPreviewHardFootprints({stampedRegions,placements:nativeRegion.placements,protectedPaint:nativeRegion.protectedPaint,displayRows,compositeProtected,directProtectedHalos,fo13PageRasters:[],mixedScopes:[],scoped,scopedRanges:[],bands:[],physical});
               reading.ordinals.forEach(i=>offeredSupplementMembers.add(i));
               ordinaryAttempt(reading.ordinals);
               const observeBoundary=atomicSupplement?phase=>{const closed=atomicOrdinarySupplementBoundaryPhase(phase);if(closed)uiLayoutPhase(closed,{ordinal:reading.ordinals[0]});}:undefined;
               if(atomicSupplement)uiLayoutPhase('ui-layout-ordinary-owner-atomic-supplement-start',{ordinal:reading.ordinals[0]});
-              let group;try{group=await prepareOrdinaryCompleteSupplementPreview({doc:sourceOwnerDocument,section:s,body:earlyLabelCover.body,ordinals:reading.ordinals,target:reading.target,terms:earlyLabelCover.terms,preparedReading:reading,source:sourceBytes,edition:exactEdition,sourceSession:ordinarySharedAdaptiveSource,OPS:pdfjs.OPS,viewport:canvasViewport,before:directCanvases[0],host,protectedBoxes:atomicSupplement?[...hard,...atomicRemainder.protectedBoxes]:hard,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:()=>mountedStable()&&reading.current(),onStage:adaptiveNote,onBoundary:observeBoundary});}
+              let group;try{group=await prepareOrdinaryCompleteSupplementPreview({doc:sourceOwnerDocument,section:s,body:earlyLabelCover.body,ordinals:reading.ordinals,target:reading.target,terms:earlyLabelCover.terms,preparedReading:reading,source:sourceBytes,edition:exactEdition,sourceSession:ordinarySharedAdaptiveSource,OPS:pdfjs.OPS,viewport:canvasViewport,before:directCanvases[0],host,protectedBoxes:atomicSupplement?[...hard,...atomicRemainder.protectedBoxes]:protectedSupplementDisplay?[...hard,...ownerFootprints]:hard,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:()=>mountedStable()&&reading.current(),onStage:adaptiveNote,onBoundary:observeBoundary});}
               finally{if(atomicSupplement)uiLayoutPhase('ui-layout-ordinary-owner-atomic-supplement-end',{ordinal:reading.ordinals[0]});}
               if(!group?.current()||!reading.current()||!stable()||atomicSupplement&&!atomicRemainder.postCommit())continue;
               const backup=host.getImageData(group.x,group.y,group.imageData.width,group.imageData.height);host.putImageData(group.imageData,group.x,group.y);const mounted=group.sealMounted();
-              if(!mounted?.current()||!reading.current()||!stable()||atomicSupplement&&!atomicRemainder.postCommit()){host.putImageData(backup,group.x,group.y);continue;}
+              if(!mounted?.current()||!reading.current()||!stable()||protectedSupplementDisplay&&!verifyProtectedOwners()||atomicSupplement&&!atomicRemainder.postCommit()){host.putImageData(backup,group.x,group.y);continue;}
+              if(protectedSupplementDisplay){const receipt=await captureProtectedSupplementPreview({group,mounted,backup,reading,doc:sourceOwnerDocument,section:s,viewport:canvasViewport,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:()=>stable()&&verifyProtectedOwners()});if(!receipt){host.putImageData(backup,group.x,group.y);continue;}const key=s.p+':'+reading.ordinals.join(',');protectedSupplementPreviews.set(key,receipt);}
               for(const p of mounted.placements){const row={rowId:p.ordinal,memberOrdinals:p.ordinals,wholeNativeGroup:true,source:p.source,translation:p.target,boxes:p.boxes,previewOnly:true,saveVerified:false};nativeRegion.placements.push(row);for(const i of p.ordinals)uniformBomPainted.add(s.units[i]);layout.push({page:s.p,source:row.source,translation:row.translation,previewOnly:true,saveVerified:false,state:'preview-only',kind:'native-ordinary-supplement-group-preview'});}
               for(const q of group.boxes){const a=canvasViewport.convertToPdfPoint(q[0],q[1]),b=canvasViewport.convertToPdfPoint(q[2],q[3]);stampedRegions.push([Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])]);}
               ordinaryCoverPainted=true;adaptivePreviewGuards.push(mounted.current);adaptiveGuardNames.set(mounted.current,'atomic-supplement');if(atomicSupplement)atomicSupplementMounted=true;adaptiveNote('complete-supplement-committed');
@@ -4679,6 +4719,35 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // host may carry its independently disjoint remaining owners here
         // without sending all of them through the later individual painter.
 
+        if(protectedSupplementDisplay&&direct&&!explicitSave&&!basePreviewOnly&&!exactOwnerLedger&&!genericPageToken&&!scoped.length&&directOriginalLease&&nativeRegion&&originalPage.rotate===0&&earlyLabelCover?.current()&&sourcePlaneInputCurrent()){
+          const op=readOrdinaryAdaptiveCoverOperation(earlyLabelCover),currentLogical=()=>pendingCurrent()&&!artwork.stopped()&&(op?op.current():earlyLabelCover.current()===true),stable=()=>currentLogical()&&sourcePlaneInputCurrent(),body=earlyLabelCover.body,terms=earlyLabelCover.terms;
+          const hard=collectReviewedPreviewHardFootprints({stampedRegions,placements:nativeRegion.placements,protectedPaint:nativeRegion.protectedPaint,displayRows,compositeProtected,directProtectedHalos,fo13PageRasters:[],mixedScopes:displayPage?.mixedScopes??[],scoped,scopedRanges:scopedDirect?.ranges??[],bands:[],physical});
+          // A strict native BOM band also contains independently approved
+          // quantity/label source owners. The exact current selected source
+          // and target delta authorizes only their actual changed pixels;
+          // all native cell and unrelated band pixels remain protected.
+          const band=displayRows.some(r=>r.kind==='public-bom')?physical(dualBomProtectedBand()):null,exactFootprints=ownerFootprints.filter(q=>!band||q.some((v,i)=>v!==band[i]));
+          const protectedRemainder=currentProtectedOrdinaryRemainder({section:s,displayRows,protectedBoxes:[...hard,...exactFootprints],verifyProtectedOwners:candidate=>verifyProtectedOwnersWithDelta(candidate??protectedApprovedBandDelta),current:currentLogical,width:directCanvases[1].width,height:directCanvases[1].height});
+          if(protectedRemainder){
+            const excluded=new Set(s.units.filter((u,i)=>protectedRemainder.owns(u)||nativeRegion.placements.some(p=>p.rowId===i||p.memberOrdinals?.includes(i))||ordinaryAuthoredUnderlineCandidate({edition:exactEdition,page:s.p,source:u.orig,target:body.result[i],boxes:u.boxes,marks:vectorMarks}))),already=u=>excluded.has(u);
+            const context={nativeDocumentRef:sourceOwnerDocument,nativeSectionRef:s,nativePageUnits:s.units,nativePageView:s.view,nativePageRotation:s.view?.rotation,documentDigest:exactEdition,sourcePage:s.p,nativePageLines:s.units.map(u=>u.orig)};
+            const approved=prepareAcceptedNativeBodyPage({doc:sourceOwnerDocument,section:s,terms,context,current:currentLogical,blocked:(u,r)=>{const i=s.units.indexOf(u);return already(u)||body.lines[i]!==u.orig||body.result[i]!==r.translation||body.unresolved?.[i]===true||u.tr!=null&&u.tr!==r.translation;}}),ordinals=[...approved.values()].map(r=>r.ordinal);
+            if(ordinals.length){
+              ordinaryAttempt(ordinals);adaptiveNote('protected-ordinary-batch-start');
+              const sourceBytes=borrowAdaptivePreviewSource({directLease:directOriginalLease,source:uploadBytes,edition:exactEdition,owner:sourceDoc})??new Uint8Array(documentBuffer.slice(0));ordinarySharedAdaptiveSource??=createAdaptivePreviewSourceSession({doc:sourceOwnerDocument,source:sourceBytes,page:s.p,edition:exactEdition,open:(data,extra)=>pdfjs.getDocument({...pipePDF(),...extra,data}),OPS:pdfjs.OPS,signal:artworkControl.signal,directLease:directOriginalLease,borrowedPage:originalPage,ordinaryVisual:true});
+              const batch=await prepareOrdinaryExactRecoveredVisual({doc:sourceOwnerDocument,section:s,page:originalPage,raw:await readOriginalRaw(),list:opList,OPS:pdfjs.OPS,byUnit:new Map(),terms,body:artworkControl.nativeRetainedOrdinaryBody??[...Array(s.p-1).fill(null),body],selectedOrdinals:ordinals,protectedApprovedOccurrences:approved,mountedCurrent:currentLogical,sourceSession:ordinarySharedAdaptiveSource,source:sourceBytes,viewport:canvasViewport,before:directCanvases[0],host:target,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),annotations:await readOriginalAnnotations(),protectedBoxes:protectedRemainder.protectedBoxes,postCommit:protectedRemainder.postCommit,blocked:u=>already(u)||!approved.get(u)?.current(),current:stable,onStage:adaptiveNote});
+              if(batch?.current()&&batch.commit()&&batch.current()){
+                const receipt=await captureProtectedOrdinaryBatchPreview({batch,doc:sourceOwnerDocument,section:s,viewport:canvasViewport,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:currentLogical});
+                if(!receipt){target.putImageData(batch.protectedBatchPrior,0,0);adaptiveNote('protected-ordinary-batch-receipt-held');}
+                else{
+                  protectedApprovedBandDelta=batch.protectedDelta;protectedSupplementPreviews.set(s.p+':approved-ordinary-batch',receipt);
+                  for(const p of batch.placements){const memberOrdinals=p.ordinals??[p.ordinal],record={rowId:p.ordinal,source:p.source,translation:p.target,memberOrdinals,boxes:p.boxes,previewOnly:true,saveVerified:false};nativeRegion.placements.push(record);memberOrdinals.forEach(i=>uniformBomPainted.add(s.units[i]));layout.push({page:s.p,state:'preview-only',kind:'ordinary-shared-selected-source-preview',source:record.source,translation:record.translation,previewOnly:true,saveVerified:false});}
+                  ordinaryCoverPainted=true;adaptivePreviewGuards.push(batch.current);adaptiveGuardNames.set(batch.current,'exact-recovered');adaptiveNote('protected-ordinary-batch-committed');
+                }
+              }else adaptiveNote('protected-ordinary-batch-held');
+            }
+          }
+        }
         if(direct&&!explicitSave&&!basePreviewOnly&&!exactOwnerLedger&&!genericPageToken&&!scoped.length&&(!displayRows.length||atomicRemainder)&&directOriginalLease&&nativeRegion&&originalPage.rotate===0&&earlyLabelCover?.current()&&(backgroundOrdinaryVisual||artworkControl.nativeOrdinaryVisualDraftOverlay===true||!!atomicRemainder)){
           const rows=(earlyLabelCover.localMultilineRows??[]).filter(r=>!atomicRemainder?.owns(r.unit)&&r.current()&&r.unit.tr===r.target&&!readPublicPrimaryBodyReading(r.unit)&&!nativeRegion.placements.some(p=>p.rowId===r.ordinal||p.memberOrdinals?.includes(r.ordinal))&&!readNativeRunInCelsiusPhysicalGroup(s,r.ordinal)?.current()&&!offeredSupplementMembers.has(r.ordinal)&&!ordinaryAuthoredUnderlineCandidate({edition:exactEdition,page:s.p,source:r.source,target:r.target,boxes:r.unit.boxes,marks:vectorMarks}));
           if(rows.length>=2&&sourcePlaneInputCurrent()){
@@ -5743,7 +5812,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         }
         if(displayRows.some(r=>r.kind==='public-bom')&&(
           stampedRegions.some(box=>overlapsNativeReview(box,dualBomProtectedBand()))||
-          direct&&!dualBomProtectedPreview(directCanvases[0],directCanvases[1],canvasViewport)))return rejected;
+          direct&&!verifyProtectedOwners()))return rejected;
         if(displayRows.some(r=>r.kind==='fo17-compact')&&(stampedRegions.some(box=>overlapsNativeReview(box,fo17CompactProtectedBand()))||direct&&!fo17CompactProtectedPreview(directCanvases[0],directCanvases[1],canvasViewport)))return rejected;
         if(exactOwnerLedger){
           const delta=await exactOwnerLedger.seal();
@@ -6254,7 +6323,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         }
         }finally{const sourceTerminal=ordinarySharedAdaptiveSource?await closeAdaptivePreviewSourceSession(ordinarySharedAdaptiveSource):true;if(ordinaryHostClean)ordinaryHostClean.width=ordinaryHostClean.height=0;disposeOrdinarySourcePlanes?.();graphicOwnerReuse?.close();sourcePlaneReuse?.close();if(!uploadBytes||!retainedAdaptiveUploadPage({directLease:directOriginalLease,source:uploadBytes,edition:uploadedEdition,page:originalPage,section:s}))originalPage.cleanup();if(sourceTerminal===false||ordinaryRetainedSceneCurrent&&!ordinaryRetainedSceneCurrent()){adaptiveNote('ordinary-final-source-held');return staleProcedure;}}
       }
-      if(procedureGuards.some(check=>!check())){adaptiveNote('ordinary-final-procedure-held');return staleProcedure;}if(adaptivePreviewGuards.some(check=>!check())){adaptiveNote('ordinary-final-owner-held');return staleProcedure;}
+      if(procedureGuards.some(check=>!check())){adaptiveNote('ordinary-final-procedure-held');return staleProcedure;}if(!finalAdaptiveGuardsCurrent(adaptivePreviewGuards,adaptiveGuardNames,uiLayoutPhase)){adaptiveNote('ordinary-final-owner-held');return staleProcedure;}
       if(reflowTarget&&scopedDiagnostic.retryPhase!=='fit-selected')return rejected;
       const singletonPage=review?.displayPages?.find(p=>p.reviewedSingleton);
       let output;
@@ -6392,6 +6461,11 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(candidate){output=candidate;layout.push({page:pageNumber,kind:'ordinary-raster-search-layer',state:'diagnostic',placed:rows.length,sourceOnly:true,saveVerified:false});}
         }
       }
+      if(!directRequested&&explicitSave&&!genericJoined&&artworkControl.nativeOrdinarySearchableStamps===true&&protectedSupplementPreviews.size){
+        const guard=()=>pendingCurrent()&&!artwork.stopped()&&!procedureGuards.some(check=>!check()),open=(data,extra)=>pdfjs.getDocument({...pipePDF(),...extra,data});
+        const pages=new Map();for(const receipt of protectedSupplementPreviews.values()){if(!receipt.current())continue;const prior=pages.get(receipt.page)??[];prior.push(receipt);pages.set(receipt.page,prior);}
+        for(const [page,receipts]of pages){const receipt=combineProtectedSupplementReceipts(receipts);if(!receipt)continue;const candidate=await applyProtectedSupplementPreview({source:new Uint8Array(documentBuffer),output,receipt,open,OPS:pdfjs.OPS,current:guard});if(!guard())return staleProcedure;if(candidate){output=candidate;for(const owner of receipt.owners){protectedSupplementRows.push(Object.freeze({page,ordinals:owner.ordinals,source:owner.source,target:owner.target,current:owner.current}));layout.push({page,kind:'native-ordinary-supplement-current-preview-save',source:owner.source,translation:owner.target,state:'placed',sourceOnly:true,saveVerified:false});}}else layout.push({page,kind:'native-ordinary-supplement-current-preview-save',state:'output-reading-pending',reason:'native-current-supplement-protected-source-held',sourceOnly:true,saveVerified:false});}
+      }
       if(directRequested&&adaptiveGroupPlacementProofs.length)bindAdaptiveGroupPlacementObservation({before:directCanvases[0],after:directCanvases[1],edition:inventoryEdition,page:previewPage,proofs:adaptiveGroupPlacementProofs,terminal:adaptiveGroupTerminalProof,bodyInputCurrent:artworkControl.nativeBodyOnlyPreview===true?artworkControl.nativeReviewedCurrent:undefined});
       if(directRequested&&adaptivePlacementProofs.length)bindAdaptivePlacementObservation({before:directCanvases[0],after:directCanvases[1],edition:inventoryEdition,page:previewPage,proofs:adaptivePlacementProofs,terminal:adaptiveGroupTerminalProof,bodyInputCurrent:artworkControl.nativeBodyOnlyPreview===true?artworkControl.nativeReviewedCurrent:undefined});
       if(direct&&scopedPreview&&!basePreviewOnly&&!explicitSave&&review?.displayPages?.length&&nativeRegion){
@@ -6401,7 +6475,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           fo13PreviewCustody.remember({start,receipt:p.fo13PreviewReceipt,previewCurrent});
         }
       }
-      const result={blob:directRequested?null:new Blob([output],{type:'application/pdf'}),overflow,layout,nativeRegion,laidOutPages:previewPage===null?sections.length:1,direct:directRequested,...(ordinaryVisualOverlay?{ordinaryVisualOverlayCurrent:ordinaryVisualOverlay.current}:{}),...(retainedDamagedFinalCurrent?{nativeReviewedDamagedCurrent:retainedDamagedFinalCurrent}:{}),...(adaptivePreviewGuards.length?{nativeOrdinaryAdaptiveCurrent:()=>finalAdaptiveGuardsCurrent(adaptivePreviewGuards,adaptiveGuardNames,uiLayoutPhase)}: {})};
+      const result={blob:directRequested?null:new Blob([output],{type:'application/pdf'}),overflow,layout,...(protectedSupplementRows.length?{protectedSupplementRows:Object.freeze(protectedSupplementRows.slice())}:{}),nativeRegion,laidOutPages:previewPage===null?sections.length:1,direct:directRequested,...(ordinaryVisualOverlay?{ordinaryVisualOverlayCurrent:ordinaryVisualOverlay.current}:{}),...(retainedDamagedFinalCurrent?{nativeReviewedDamagedCurrent:retainedDamagedFinalCurrent}:{}),...(adaptivePreviewGuards.length?{nativeOrdinaryAdaptiveCurrent:()=>finalAdaptiveGuardsCurrent(adaptivePreviewGuards,adaptiveGuardNames,uiLayoutPhase)}: {})};
       if(direct&&directRequested&&!explicitSave&&!genericJoined&&singletonPage&&!singletonOtherWork&&!overflow.length&&!ordinaryVisualOverlay&&!retainedDamagedFinalCurrent&&!artworkControl.nativeBodyOnlyPreview&&!basePreviewOnly&&sections.length===1&&previewPage===1&&!review?.displayUnresolved?.length&&Array.isArray(singletonStamps)&&singletonStamps.length===0){
         const token=await sealReviewedSingletonFinalPreview({host:singletonPage.reviewedSingleton,doc:sourceOwnerDocument,before:directCanvases[0],after:directCanvases[1],layout,current:()=>pendingCurrent()&&!artwork.stopped()&&procedureGuards.every(check=>check())&&adaptivePreviewGuards.every(check=>check())});
         if(token)result.nativeFinalSingletonPreview=token;

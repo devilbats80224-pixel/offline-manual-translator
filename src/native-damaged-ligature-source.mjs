@@ -32,7 +32,7 @@ const pathSHA=(path)=>{
 };
 // Pair the exact independent native row with its live original raw page.
 // This is intentionally synchronous; no cached shape/reading is authority.
-export function recoverNativeDamagedLigatureSource({section,unit,raw,list,OPS,resolveFont,resolvePath}={}){
+function recoverNativeDamagedLigature({section,unit,raw,list,OPS,resolveFont,resolvePath}={},textOnly=false){
  try{
   if(!section||section.view?.rotation!==0||!unit||typeof unit.orig!=='string'||unit.text!==unit.orig||!count(unit.orig)||unit.orig.length>4096||!Array.isArray(raw?.items)||raw.items.length>1500||typeof resolveFont!=='function'||typeof resolvePath!=='function')return null;
   const ordinal=section.units.indexOf(unit),pageOwner=nativeItemOwnershipForPage(section),owner=pageOwner?.rows[ordinal];
@@ -103,26 +103,37 @@ export function recoverNativeDamagedLigatureSource({section,unit,raw,list,OPS,re
    const needle=lexical(item.str),positions=[];
    for(let j=literal.indexOf(needle);j>=0;j=literal.indexOf(needle,j+1)){
     if(seq.slice(j,j+needle.length).every(x=>x.font===item.fontName))positions.push(j);
-    if(positions.length>1)return null;
+    if(!textOnly&&positions.length>1)return null;
    }
-   if(positions.length!==1||positions[0]<lastEnd)return null;
-   lastEnd=positions[0]+needle.length;
-   const damaged=seq.slice(positions[0],positions[0]+needle.length).filter(x=>x.c==='\ufffd');
-   if(damaged.length!==count(item.str))return null;
-   const rowReplacements=[];
-   for(const x of damaged){
-    const g=x.g,f=readFont(x.font);if(!glyphOK(g)||g.unicode!=='\ufffd'||!fontOK(f,x.font))return null;
-    const h=readPath(f,g.fontChar),pin=pins.find(p=>p.width===g.width&&p.shape===h);
-    if(!pin)return null;
-    const constituent=[...new Set(pin.reading)],mismatch=constituent.filter(c=>seen.get(x.font+'|'+c)!==pin[c].join('|'));
-    if(mismatch.length&&(mismatch.some(c=>seen.has(x.font+'|'+c))||pin.width!==585||!current()||!verifiedEmbeddedBoldTi(f,g)||!current()))return null;
-    rowReplacements.push(pin.reading);replacements.push(pin.reading);
-    occurrences.push(Object.freeze({rawIndex,operator:x.n}));
+   if(!positions.length||!textOnly&&(positions.length!==1||positions[0]<lastEnd))return null;
+   if(!textOnly)lastEnd=positions[0]+needle.length;
+   // A repeated raw label can have unresolved physical operator placement
+   // while its authored text is uniquely determined. For the text-only lane
+   // independently prove the embedded glyph at EVERY matching same-font
+   // occurrence and require identical replacement classes. Never choose an
+   // operator, return placement evidence, or grant paint / Save authority.
+   let rowReplacements=null;
+   for(const position of positions){
+    const damaged=seq.slice(position,position+needle.length).filter(x=>x.c==='\ufffd');
+    if(damaged.length!==count(item.str))return null;
+    const candidate=[];
+    for(const x of damaged){
+     const g=x.g,f=readFont(x.font);if(!glyphOK(g)||g.unicode!=='\ufffd'||!fontOK(f,x.font))return null;
+     const h=readPath(f,g.fontChar),pin=pins.find(p=>p.width===g.width&&p.shape===h);
+     if(!pin)return null;
+     const constituent=[...new Set(pin.reading)],mismatch=constituent.filter(c=>seen.get(x.font+'|'+c)!==pin[c].join('|'));
+     if(mismatch.length&&(mismatch.some(c=>seen.has(x.font+'|'+c))||pin.width!==585||!current()||!verifiedEmbeddedBoldTi(f,g)||!current()))return null;
+     candidate.push(pin.reading);
+     if(!textOnly)occurrences.push(Object.freeze({rawIndex,operator:x.n}));
+    }
+    if(rowReplacements&&JSON.stringify(rowReplacements)!==JSON.stringify(candidate))return null;
+    rowReplacements=candidate;
    }
+   replacements.push(...rowReplacements);
    let rowAt=0;fixed.set(rawIndex,{...item,str:item.str.replace(/\ufffd/gu,()=>rowReplacements[rowAt++])});
    if(rowAt!==rowReplacements.length)return null;
   }
-  if(occurrences.length!==count(unit.orig)||!fixed.size)return null;
+  if(replacements.length!==count(unit.orig)||!textOnly&&occurrences.length!==count(unit.orig)||!fixed.size)return null;
   // Reconstruct exactly the existing row's raw owned box grouping. Each box
   // has its own independent raw span hash; no source character beyond the
   // proven replacement is changed and no old row key is reused.
@@ -146,6 +157,9 @@ export function recoverNativeDamagedLigatureSource({section,unit,raw,list,OPS,re
    lines.push(q.text);at=end;
   }
   if(at!==owner.indices.length||lineIndex!==owner.lineItemSHAs.length||lines.join(' ')!==replaced||!current())return null;
-  return Object.freeze({source:replaced,sourceSHA:sha(replaced),previousSourceSHA:owner.sourceSHA,sourceGeometrySHA:owner.geometrySHA,occurrences:Object.freeze(occurrences),sourceOnly:true,paintAuthority:false,automaticStore:false,reusePreviousMemory:false});
+  return textOnly?Object.freeze({source:replaced,sourceSHA:sha(replaced),previousSourceSHA:owner.sourceSHA,sourceOnly:true,physicalOwnerUnresolved:true,paintAuthority:false,saveAuthority:false,automaticStore:false,reusePreviousMemory:false}):Object.freeze({source:replaced,sourceSHA:sha(replaced),previousSourceSHA:owner.sourceSHA,sourceGeometrySHA:owner.geometrySHA,occurrences:Object.freeze(occurrences),sourceOnly:true,paintAuthority:false,automaticStore:false,reusePreviousMemory:false});
  }catch{return null;}
 }
+
+export function recoverNativeDamagedLigatureSource(options){return recoverNativeDamagedLigature(options,false);}
+export function recoverNativeDamagedLigatureText(options){return recoverNativeDamagedLigature(options,true);}

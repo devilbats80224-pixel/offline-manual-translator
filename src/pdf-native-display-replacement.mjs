@@ -191,6 +191,17 @@ export async function readAdaptiveAuthoredSourcePageAtScale(open,bytes,pageNumbe
 // No parsed page or canvas is exposed through the readback; callers cannot
 // substitute an ordinary frame or skip the original authored render.
 const retainedAdaptiveAuthoredReadbacks=new WeakMap(),issuedAdaptiveAuthoredReadbacks=new WeakSet();
+// Read the actual recorded original already retained by this exact
+// source carrier. Borrowing never transfers the parser or grants paint;
+// the neighbor counterfactual must still independently render every owner.
+export function borrowRetainedAdaptiveAuthoredOriginalBaseline(readback,{source,sourceSha,pageNumber,scale,current}={}){
+ try{
+  const r=retainedAdaptiveAuthoredReadbacks.get(readback),n=r?.native;
+  if(!r||!n?.raw||!n.displayBinding||!n.recordProof||r.source!==source||r.proof.sourceSha!==sourceSha||r.pageNumber!==pageNumber||r.scale!==scale||r.current!==current||typeof current!=='function'||!r.live()||!n.current())return null;
+  const page=r.page,vp=r.vp,display=n.recordProof.display,record=n.recordProof.record,pixels=readback.renders[0].pixels,raw=n.raw,list=n.list,valid=()=>{try{return retainedAdaptiveAuthoredReadbacks.get(readback)===r&&r.live()&&n.current()&&n.recordProof.display===display&&n.recordProof.record===record&&page.recordedBBoxes===record&&readback.renders[0].pixels===pixels&&current()===true;}catch{return false;}};
+  return valid()?Object.freeze({page,vp,raw,list,display,recordProof:n.recordProof,pixels,current:valid,sourceOnly:true,paintAuthority:false}):null;
+ }catch{return null;}
+}
 export async function releaseRetainedAdaptiveAuthoredReadback(readback){
  const r=retainedAdaptiveAuthoredReadbacks.get(readback);if(!r)return;
  retainedAdaptiveAuthoredReadbacks.delete(readback);r.valid=false;
@@ -213,9 +224,9 @@ export async function readRetainedAdaptiveAuthoredSourcePageAtScale(open,source,
    // before painting. Retain only that genuine private list and its exact
    // own-data seal; no extra document/parser or synthetic metadata.
    let native=null,operatorValid=true;
-   if(operators){const {list,seal,current:rawCurrent,displayBinding,recordProof}=operators,own=(k)=>Object.getOwnPropertyDescriptor(list,k)?.value,fn=own('fnArray'),args=own('argsArray');
+   if(operators){const {list,seal,current:rawCurrent,displayBinding,recordProof,raw}=operators,own=(k)=>Object.getOwnPropertyDescriptor(list,k)?.value,fn=own('fnArray'),args=own('argsArray');
     const operatorCurrent=()=>{try{return operatorValid=operatorValid&&own('fnArray')===fn&&own('argsArray')===args&&(rawCurrent?rawCurrent():adjacentOperatorSnapshot(list)?.seal===seal);}catch{return operatorValid=false;}};
-    if(!operatorCurrent())return false;native=Object.freeze({list,current:()=>operatorCurrent()&&(!displayBinding||displayBinding.current()&&recordProof?.current()),displayBinding});
+    if(!operatorCurrent())return false;native=Object.freeze({list,raw,current:()=>operatorCurrent()&&(!displayBinding||displayBinding.current()&&recordProof?.current()),displayBinding,recordProof});
    }
    const r={source,sealed,proof,current,pageNumber,scale,task,page,vp,native,sharedSource:shared,valid:true,live:null};
    // Every actual async/stage boundary of the retained source filter
@@ -448,7 +459,13 @@ export async function prepareAdaptiveAuthoredSourceFilterSession({open,source,pa
   // proposal. Save and unsupported/overlap/decoration rows keep the old
   // full independent isolated renderer. No source proof is minted here.
   let cohortRefusal=null,wholeOwnerRefusal=null,wholeOwnerDetail=null;
-  const cohortArgs=!recovered&&retained&&baseline.full&&expectedClean?{original:expected.renders[0],clean:expectedClean,scopes:sourceScopes,protectedScopes:proof.protectedScopes,groups,decorations,operatorCount:sourceOperatorCount,current:baseline.current,sourceGeometry:readReviewedVisiblePreviewFrameGeometry(expected.renders[0]),cleanGeometry:readReviewedVisiblePreviewFrameGeometry(expectedClean)}:null;
+  // Recovered native rows use the independently mapped completed display
+  // list, not raw source indices. Its actual glyph supports can prove the
+  // same disjoint cohort as ordinary raw rows. No inferred paint or skipped
+  // foreign ownership: the joint render and each exact returned row still
+  // undergo the existing full source/clean and per-owner readback proof.
+  const recoveredCohort=recovered&&displayBinding?.current()===true&&retained?.native?.recordProof?.current()===true&&!decorations.flat().length;
+  const cohortArgs=(!recovered||recoveredCohort)&&retained&&baseline.full&&expectedClean?{original:expected.renders[0],clean:expectedClean,scopes:sourceScopes,protectedScopes:proof.protectedScopes,groups,decorations,operatorCount:displayCount,current:baseline.current,sourceGeometry:readReviewedVisiblePreviewFrameGeometry(expected.renders[0]),cleanGeometry:readReviewedVisiblePreviewFrameGeometry(expectedClean),recoveredDisplay:recoveredCohort}:null;
   let cohort=cohortArgs?prepareAdaptiveDisjointSourceCohort({...cohortArgs,onRefusal:r=>{cohortRefusal=r;}}):null;
   // Only the exact retained original and complete ordinary source-only
   // owner may try one joint full render for all selected raw shows and
@@ -467,11 +484,15 @@ export async function prepareAdaptiveAuthoredSourceFilterSession({open,source,pa
    try{
     if(!cohort?.current()||!baseline.current())return false;
     canvas=createCanvas(w,h);if(canvas.width!==w||canvas.height!==h)return false;
-    const g=prepareTrailingUrlRasterContext(canvas),f=g&&bindAdaptiveGroupedAlphaPaintFilter(cohort.groups,sourceOperatorCount,sourceShowOpCode,g);if(!f||!stage(cohort.partialOwner?'filtered-source-partial-owner-render':cohort.wholeOwner?'filtered-source-whole-owner-render':'filtered-source-cohort-render'))return false;
+    const g=prepareTrailingUrlRasterContext(canvas),selected=cohort.groups.flat().slice().sort((a,b)=>a-b);
+    const f=g&&(recoveredCohort?bindAdaptiveAlphaFilter(bindAdaptiveSourceOperationsFilterExact(selected,displayCount,sourceShowOpCode,false,displayCount),selected,g):bindAdaptiveGroupedAlphaPaintFilter(cohort.groups,sourceOperatorCount,sourceShowOpCode,g));if(!f||!stage(cohort.partialOwner?'filtered-source-partial-owner-render':cohort.wholeOwner?'filtered-source-whole-owner-render':'filtered-source-cohort-render'))return false;
     const owned=new Set(cohort.wholeOwner?cohort.indices.flatMap(i=>decorations[i]):[]),seen=new Set();let filterCurrent=true;
-    const filter=(n,l)=>{const ok=f.filter(n,l);if(!owned.has(n))return ok;if(!ok||seen.has(n))filterCurrent=false;seen.add(n);return false;};
+    const filter=(n,l)=>{if(recoveredCohort&&!displayBinding.sameList(l)){filterCurrent=false;return false;}const ok=f.filter(n,l);if(!owned.has(n))return ok;if(!ok||seen.has(n))filterCurrent=false;seen.add(n);return false;};
     if(cohort.wholeOwner)wholeClaimed=true;
-    try{await page.render({canvas,viewport:vp,background:'white',operationsFilter:owned.size?filter:f.filter}).promise;}catch(error){f.restore();throw error;}
+    const useFilter=recoveredCohort||owned.size?filter:f.filter;
+    try{const rendered=page.render({canvas,viewport:vp,background:'white',operationsFilter:useFilter});await rendered.promise;
+     if(recoveredCohort){const actual=rendered?._internalRenderTask?.operatorList;if(!displayBinding.sameList(actual)||!displayBinding.current()||!recoveredNativeDisplayTaskFinished(rendered,page,canvas,vp,useFilter,actual))filterCurrent=false;}
+    }catch(error){f.restore();throw error;}
     if(!filterCurrent||seen.size!==owned.size||!f.complete()||!baseline.current()||canvas.width!==w||canvas.height!==h||canvas.getContext('2d')!==g||g.getContextAttributes?.()?.alpha!==true||g.getContextAttributes?.()?.colorSpace!=='srgb')return false;
     const raw=g.getImageData(0,0,w,h).data;if(!reviewedFixedBytes(raw,true)||raw.length!==w*h*4||!baseline.current())return false;
     const actual={w,h,pixels:new Uint8ClampedArray(copyReviewedFixedBytes(raw,true)),point:expected.renders[0].point};
@@ -686,7 +707,7 @@ async function readPageScales(open,bytes,pageNumber,createCanvas,signal,whiteBac
   if(sharedGlyphLayer){sharedPage=page;if(page.pageNumber!==pageNumber||typeof page.cleanup!=='function')return null;}
   if(doc.numPages>24||signal?.aborted)return null;
   if(preparePage){stage('embedded-fonts');prepared=await preparePage(page);if(!prepared||typeof prepared.release!=='function')return null;}
-  stage('native-text');const all=sharedAuthoredSource?.raw.items??(await page.getTextContent()).items, native=all.filter(i=>typeof i.str==='string'&&i.str.trim());
+  stage('native-text');const rawText=sharedAuthoredSource?.raw??await page.getTextContent(),all=rawText.items,native=all.filter(i=>typeof i.str==='string'&&i.str.trim());
   const items=native.map(i=>[i.str,i.transform,i.width,i.height]);
   const nativeItems=native.map(i=>[i.str,i.dir,i.transform,i.width,i.height]);
   const renders=[];
@@ -698,7 +719,7 @@ async function readPageScales(open,bytes,pageNumber,createCanvas,signal,whiteBac
    if(!Array.isArray(sourceShowGroups)||!sourceShowGroups.length||sourceShowGroups.length>24||!Number.isSafeInteger(sourceOperatorCount)||sourceOperatorCount<1||sourceOperatorCount>6000||list.fnArray.length!==sourceOperatorCount||!Number.isSafeInteger(sourceShowOpCode))return null;
    const raw=reviewedSingletonSelectedRawSnapshot(list,{showText:sourceShowOpCode},sourceShowGroups,Boolean(retainAuthored));
    if(!raw||!same(raw.hashes,sourceShowHashes))return null;
-   if(retainAuthored)retainedOperators={list,seal:raw.seal,current:raw.current};
+   if(retainAuthored)retainedOperators={list,raw:rawText,seal:raw.seal,current:raw.current};
    const flat=sourceShowGroups.flat();if(!flat.length||new Set(flat).size!==flat.length||flat.some((v,i)=>i&&v<=flat[i-1]))return null;
    paintGroups=sourceShowGroups.map(g=>g.slice());
    // Optional independently rebound owned decoration draw operands. An

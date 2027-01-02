@@ -382,16 +382,20 @@ export async function prepareAdaptiveParagraphPreviewCandidate({source,sourceTok
    const exactProof=sourceProof,coarse=exactProof.protectedScopes;
    let effective=coarse;
    if(exactProof.recoveredNeighborPlan){
+    observe('adaptive-preview-source-neighbor-start');
     const originalEnvelopes=readNativeProtectedNeighborEnvelopeScopes(exactProof.recoveredNeighborPlan);
-    neighborSupport=originalEnvelopes&&await prepareNativeProtectedNeighborSupport({plan:exactProof.recoveredNeighborPlan,source:originalBytes,cleanPdf:cleanBytes,sourceSha:exactProof.sourceSha,cleanSha:exactProof.cleanSha,pageNumber:exactProof.page,expectedOriginal:original,expectedClean:clean,open:b=>open(b,{disableFontFace:false,fontExtraProperties:true}),createCanvas,scale:previewScale,current,signal});
+    neighborSupport=originalEnvelopes&&await prepareNativeProtectedNeighborSupport({plan:exactProof.recoveredNeighborPlan,source:originalBytes,cleanPdf:cleanBytes,sourceSha:exactProof.sourceSha,cleanSha:exactProof.cleanSha,pageNumber:exactProof.page,expectedOriginal:original,expectedClean:clean,open:b=>open(b,{disableFontFace:false,fontExtraProperties:true}),createCanvas,scale:previewScale,current,signal,onStage:x=>{if(x==='original-baseline-reused')observe('adaptive-preview-source-neighbor-original-reused');}});
+    observe('adaptive-preview-source-neighbor-end');
     const ink=neighborSupport&&readNativeProtectedNeighborInkScopes(neighborSupport);
     if(!ink||ink.length!==originalEnvelopes.length||originalEnvelopes.some(q=>coarse.filter(r=>same(r,q)).length!==1))return null;
     effective=Object.freeze([...coarse.filter(q=>!originalEnvelopes.some(r=>same(q,r))),...ink]);
    }
    if(exactProof.recoveredVectorPlan){
+    observe('adaptive-preview-source-vector-start');
     const envelopes=exactProof.recoveredVectorEnvelopes;
     if(!Array.isArray(envelopes)||!envelopes.length||envelopes.some(q=>coarse.filter(r=>same(r,q)).length!==1||effective.filter(r=>same(r,q)).length!==1))return null;
-    vectorSupport=await prepareNativeVectorRenderedSupport({plan:exactProof.recoveredVectorPlan,source:originalBytes,cleanPdf:cleanBytes,sourceSha:exactProof.sourceSha,cleanSha:exactProof.cleanSha,pageNumber:exactProof.page,expectedOriginal:original,expectedClean:clean,open:b=>open(b,{disableFontFace:false,fontExtraProperties:true}),createCanvas,scale:previewScale,current,signal});
+    vectorSupport=await prepareNativeVectorRenderedSupport({plan:exactProof.recoveredVectorPlan,source:originalBytes,cleanPdf:cleanBytes,sourceSha:exactProof.sourceSha,cleanSha:exactProof.cleanSha,pageNumber:exactProof.page,expectedOriginal:original,expectedClean:clean,open:b=>open(b,{disableFontFace:false,fontExtraProperties:true}),createCanvas,scale:previewScale,current,signal,onStage:x=>{if(x==='original-baseline-reused')observe('adaptive-preview-source-vector-original-reused');}});
+    observe('adaptive-preview-source-vector-end');
     if(!vectorSupport||!recoveredProtectedCurrent({neighborSupport,vectorSupport},clean.renders[0].pixels,current))return null;
     // Vector mask is mandatory throughout actual source, target and host
     // proof. Every other original rectangle and exact native ink stays.
@@ -402,10 +406,12 @@ export async function prepareAdaptiveParagraphPreviewCandidate({source,sourceTok
    // underbound real glyph ink on a different renderer. This union grants
    // no pixels: per-row independent actual full delta and measured
    // foreign mask must still establish every selected pixel.
+   observe('adaptive-preview-source-recorded-envelope-start');
    const recordedScopes=deriveRecoveredRecordedSourceScopes({sourceScopes:exactProof.sourceScopes,sourcePaintSupport:original.renders[0].sourcePaintSupport,sourceShowGroups:exactProof.sourceShowGroups,protectedScopes:[],page:original.view});
-   if(!recordedScopes)return null;const sourceEnvelope=Object.freeze(recordedScopes.map(q=>Object.freeze(q)));
+   if(!recordedScopes)return null;observe('adaptive-preview-source-recorded-envelope-end');const sourceEnvelope=Object.freeze(recordedScopes.map(q=>Object.freeze(q)));
+   observe('adaptive-preview-source-filter-start');
    sourceFilter=await prepareAdaptiveAuthoredSourceFilterSession({open:b=>open(b,{disableFontFace:false,fontExtraProperties:true}),source:originalBytes,pageNumber:exactProof.page,createCanvas,signal,scale:previewScale,proof:exactProof,expected:original,expectedClean:clean.renders[0],sourceScopes:sourceEnvelope,current,onStage:x=>stage('adaptive-'+x)});
-   if(!sourceFilter)return null;
+   if(!sourceFilter)return null;observe('adaptive-preview-source-filter-end');
    recoveredRows=await proveRecoveredOverlappingSourceRows({original:original.renders[0],clean:clean.renders[0],sourceScopes:sourceEnvelope,protectedScopes:effective,read:i=>sourceFilter.read(i),current,ordinaryDraftSourceToken:(exactProof.draftOnly===true||exactProof.previewMeasuredOverlap===true)?sourceToken:null,ordinaryDraftTarget:(exactProof.draftOnly===true||exactProof.previewMeasuredOverlap===true)?exactProof.target:null});
    await sourceFilter.close();sourceFilter=null;
    if(!recoveredRows?.current()||!recoveredProtectedCurrent({neighborSupport,vectorSupport},clean.renders[0].pixels,current))return null;
@@ -416,9 +422,13 @@ export async function prepareAdaptiveParagraphPreviewCandidate({source,sourceTok
    sourceProof=Object.freeze({...exactProof,protectedScopes:effective,recoveredMeasured:true});
   }else{
   const supportArgs={sourceScopes:sourceProof.sourceScopes,sourcePaintSupport:original.renders[0].sourcePaintSupport,protectedScopes:sourceProof.protectedScopes,page:original.view};
+  observe('adaptive-preview-source-recorded-envelope-start');
   sourceScopes=deriveAdaptiveRecordedSourceScopes(supportArgs);
+  observe('adaptive-preview-source-recorded-envelope-end');
   if(!sourceScopes){
+   observe('adaptive-preview-source-measured-start');
    measured=deriveAdaptiveMeasuredSourceScopes({...supportArgs,original:original.renders[0],clean:clean.renders[0],current});
+   observe('adaptive-preview-source-measured-end');
    if(measured?.current()){
     stage('asp-'+measured.geometrySha);stage('asp-delta-'+measured.changedPixels+'-'+measured.protectedChanges+'-'+measured.ambiguous+'-'+measured.exterior);
     if(!stage('adaptive-preview-source-paint-measured-'+measured.reason)||!measured.current())return null;

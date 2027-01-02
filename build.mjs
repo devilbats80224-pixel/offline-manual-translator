@@ -15,8 +15,15 @@ import legacyXlsCfbPins from './src/legacy-xls-cfb-pins.json' with {type:'json'}
 import {resolveReviewedSerifScope} from './src/native-reviewed-serif-scope.mjs';
 if(process.argv.includes('--lite')){if(process.argv.slice(2).length!==1)throw Error('The public Lite lane cannot be combined with a core/CI build option');const {buildRetainedLiteLane}=await import('./scripts/retained-lite-lane.mjs');await buildRetainedLiteLane();process.exit(0);}
 const lite=process.argv.includes('--ci-test-fixture');
-const mozilla=process.argv.includes('--mozilla-candidate');
-if(mozilla&&(lite||process.env.CI!=='true'||process.env.MOZILLA_CANDIDATE!=='1'))throw Error('Mozilla is an isolated candidate build, not the default release');
+const trainedPortable=process.argv.includes('--trained-mozilla-portable');
+const trainedLocal=process.argv.includes('--trained-mozilla-local')||trainedPortable;
+const trainedPublic=process.argv.includes('--trained-mozilla-public');
+const trainedPublicCI=process.argv.includes('--public-release-dist');
+if(trainedPublicCI&&(!trainedPublic||process.env.CI!=='true'))throw Error('Exact public release dist is CI-only');
+if(trainedPublic&&trainedLocal)throw Error('Public derived release cannot use private model transport');
+const trainedNative=trainedLocal||trainedPublic;
+const mozilla=process.argv.includes('--mozilla-candidate')||trainedNative;
+if(mozilla&&!trainedNative&&(lite||process.env.CI!=='true'||process.env.MOZILLA_CANDIDATE!=='1'))throw Error('Mozilla is an isolated candidate build, not the default release');
 if(lite&&process.env.CI!=='true')throw Error('The deterministic no-model fixture is CI-only; use the full product build.');
 const nativeWorkerBuild=!lite;
 const nativeOpaqueReview=nativeWorkerBuild;
@@ -24,14 +31,20 @@ const plugins=lite?[{name:'approved-browser-engine',setup(b){b.onResolve({filter
 const syntheticPublic=process.argv.includes('--synthetic-public-semantic-pair');
 if(syntheticPublic&&lite)throw Error('Synthetic paired semantic test requires full actual package');
 if(mozilla&&syntheticPublic)throw Error('Mozilla candidate cannot replace another synthetic product');
-const outDir=mozilla?'dist/mozilla-candidate':syntheticPublic?'dist/public-synthetic-semantic-pair':'dist';
+if(trainedPublic&&lite)throw Error('Public derived release requires a real trained engine');
+if(trainedLocal&&(lite||process.env.CI==='true'||!process.env.TRAINED_MOZILLA_LOCAL_MANIFEST))throw Error('trained model private local candidate only');
+const outDir=trainedPublic?(trainedPublicCI?'dist':'dist/trained-mozilla-public'):trainedPortable?'dist/trained-mozilla-portable':trainedLocal?'dist/trained-mozilla-local':mozilla?'dist/mozilla-candidate':syntheticPublic?'dist/public-synthetic-semantic-pair':'dist';
 if(syntheticPublic){
  const {config}=await import('./test/public-synthetic-semantic-fixture.mjs');
  if(config.edition!=='575fc9338333195fce61358d864f7e4444f62b08625ffbefe492e660a3095783'||config.rawSHA!=='324948017cf451f3c08ad8490f4647be590bfd470fba947199988bb08dd1c58c'||config.batchSHA!=='7fd65cc974fcd78325784d3557e5b020d7407aa7a051fd4b015fdde2c4842b1a'||JSON.parse(config.raw).entries.length!==2)throw Error('Invented public synthetic fixture changed');
  plugins.push({name:'public-synthetic-semantic-config',setup(b){b.onResolve({filter:/^\.\/public-synthetic-semantic-config\.mjs$/},()=>({path:'synthetic-fixed-config',namespace:'public-fixture'}));b.onLoad({filter:/^synthetic-fixed-config$/,namespace:'public-fixture'},()=>({contents:'export const publicSyntheticSemanticConfig=Object.freeze('+JSON.stringify(config)+');',loader:'js'}));}});
 }
-let mozillaPins=null,mozillaNotice='',mozillaPlugin=null;
-if(mozilla){
+let mozillaPins=null,mozillaNotice='',mozillaPlugin=null,trainedAssets=null,publicAuthority=null,publicDerivedPlugin=null,publicOmitted=null;
+const publicGraphReceipts=[];
+const assertPublicDerivedGraph=(meta,label)=>{if(!trainedPublic)return;const names=Object.keys(meta?.inputs??{});if(!names.length)throw Error('Public derived build graph missing: '+label);for(const n of names){const b=path.basename(n);if((publicOmitted.includes(b)&&!n.startsWith('public-approved-derived:'))||/^public-draft-first-preview-.*\.json$/u.test(b))throw Error('Raw archive entered public runtime '+label+': '+b);}publicGraphReceipts.push({label,inputCount:names.length,blockedArchiveInputs:0});};
+if(trainedLocal){const {prepareTrainedMozillaLocalBuild}=await import('./scripts/trained-mozilla-local-build.mjs');trainedAssets=await prepareTrainedMozillaLocalBuild(process.env.TRAINED_MOZILLA_LOCAL_MANIFEST);mozillaPins=trainedAssets.pins;mozillaNotice=trainedAssets.notice;mozillaPlugin=trainedAssets.plugin;plugins.push(mozillaPlugin);}
+else if(trainedPublic){const {prepareTrainedMozillaPublicBuild}=await import('./scripts/trained-mozilla-local-build.mjs');const {readPublicDerivedAuthority,publicDerivedModelPlugin,omittedPublicDraftCatalogues}=await import('./scripts/public-derived-model-release.mjs');publicOmitted=omittedPublicDraftCatalogues;trainedAssets=await prepareTrainedMozillaPublicBuild();publicAuthority=await readPublicDerivedAuthority(trainedAssets.nativeIndex,trainedAssets.manifest);publicDerivedPlugin=publicDerivedModelPlugin(publicAuthority);mozillaPins=trainedAssets.pins;mozillaNotice=trainedAssets.notice;mozillaPlugin=trainedAssets.plugin;plugins.unshift(publicDerivedPlugin);plugins.push(mozillaPlugin);}
+else if(mozilla){
  mozillaPins=JSON.parse(await readFile('src/mozilla-candidate-assets.json','utf8'));
  const checked=async(name,r)=>{const body=await readFile('model-cache/mozilla-candidate/'+name);if(body.length!==r.bytes||createHash('sha256').update(body).digest('hex')!==r.sha256)throw Error('Mozilla candidate pin mismatch: '+name);return body;};
  const [glue,worker,license]=await Promise.all(Object.entries(mozillaPins.code).map(([n,r])=>checked(n,r)));
@@ -59,10 +72,10 @@ for(const style of ['Regular','Bold']){
  nativeSerifAssets.push({style,r,font});
 }
 const decoderNotice=(await Promise.all(['LICENSE_JBIG2','LICENSE_PDFJS_JBIG2'].map(f=>readFile(pdfDecoderPath+f,'utf8')))).join('\n');
-const anchorEngineFiles=[...(mozilla?['src/mozilla-candidate-assets.json','src/engine-mozilla-core.mjs','src/mozilla-model-result.mjs','src/mozilla-literal-rebind.mjs','src/mozilla-operational-equivalence.mjs','scripts/fetch-mozilla-candidate.mjs']:[]),'package-lock.json','assets.sha256.json','src/engine-wasm-core.mjs','src/engine-worker.mjs','src/engine.mjs','src/mozilla-owner-batch.mjs','src/packed-resource.mjs','src/raw-figure-model-candidate.mjs','src/native-marian-source-encoder.mjs','src/bounded-source-sha.mjs'];
+const anchorEngineFiles=['src/current-fo13-figure-source.mjs','src/current-rit-exit-semantic-revision.mjs','src/approved-native-target-geometry.json',...(trainedPublic?['scripts/public-derived-model-release.mjs','src/trained-mozilla-public-release-assets.json']:[]),...(trainedNative?['src/trained-mozilla-action-selection.mjs','src/trained-mozilla-native-session.mjs','src/trained-mozilla-native-paired-role.mjs','src/trained-mozilla-public-optical-role.mjs','src/trained-mozilla-product-authority.mjs','src/native-recovered-translation-authority.mjs','src/approved-native-group-source.mjs','src/approved-native-group-source-extent.json','src/portable-private-model.mjs','src/engine-trained-mozilla-core.mjs','scripts/trained-mozilla-local-build.mjs']:[]),...(mozilla?['src/mozilla-candidate-assets.json','src/engine-mozilla-core.mjs','src/mozilla-model-result.mjs','src/mozilla-literal-rebind.mjs','src/mozilla-operational-equivalence.mjs','scripts/fetch-mozilla-candidate.mjs']:[]),'package-lock.json','assets.sha256.json','src/engine-wasm-core.mjs','src/engine-worker.mjs','src/engine.mjs','src/mozilla-owner-batch.mjs','src/packed-resource.mjs','src/raw-figure-model-candidate.mjs','src/native-marian-source-encoder.mjs','src/bounded-source-sha.mjs'];
 const anchorStamp=lite?'':createHash('sha256').update(JSON.stringify(await Promise.all(anchorEngineFiles.map(async f=>
  [f,createHash('sha256').update(await readFile(f)).digest('hex')])))).digest('hex');
-const nativeWorkerFiles=[
+const nativeWorkerFiles=['src/protected-native-source-custody.mjs','src/current-fo13-figure-source.mjs','src/current-rit-exit-semantic-revision.mjs',...(trainedPublic?['src/core-catalogue-decode.mjs','scripts/public-derived-model-release.mjs','src/trained-mozilla-public-release-assets.json']:[]),'src/trained-mozilla-product-authority.mjs','src/native-recovered-translation-authority.mjs','src/approved-native-group-source.mjs','src/approved-native-group-source-extent.json','src/portable-private-model.mjs',
  'src/current-zero-raster-vector-reading.json','src/geometry-fit-sizes.mjs','src/known-recovered-retained-reading-catalog.json','src/exact-recovered-retained-body-reading.mjs','src/current-required-reading-equivalence.mjs',
  'src/reviewed-approved-native-context-alias.mjs','src/reviewed-current-closed-label-alias.mjs','src/reviewed-current-closed-label-aliases.json','src/reviewed-current-context-successors.json',
  'src/reviewed-accepted-page-associations.json','src/reviewed-accepted-page-associations.mjs','src/positive-approved-semantic-reference-index.json',
@@ -83,23 +96,25 @@ const nativeWorkerFiles=[
  ...['row-provenance','row-span-pilot','reopen-bridge','browser-readback','browser-transcript','browser-worker-client','worker-boundary','ordinary-worker-request','worker','normal-witness','worker-canvas','review-budget','raster-stripes','local-provider','layout-plan',
  'final-review','fractional-crop','fractional-region','transitive-scale','source-raster-cache','group-stage','owned-group','resource-witness','chinese-carrier','paint-oracle','ownership-parallel','opaque-paper','scoped-layout','scoped-literals','scoped-omission','scoped-replacement'].map(x=>'src/pdf-native-'+x+'.mjs')];
 if(new Set(nativeWorkerFiles).size!==nativeWorkerFiles.length)throw Error('Duplicate native worker dependency fingerprint');
-const nativeWorkerVersion=nativeWorkerBuild?createHash('sha256').update(nativeOpaqueReview?'opaque-review':'standard-review').update(JSON.stringify(await Promise.all(nativeWorkerFiles.map(async f=>
+const nativeWorkerVersion=nativeWorkerBuild?createHash('sha256').update(nativeOpaqueReview?'opaque-review':'standard-review').update(trainedPublic?publicAuthority.receipt.derivedAuthoritySHA:'').update(JSON.stringify(await Promise.all(nativeWorkerFiles.map(async f=>
  [f,createHash('sha256').update(await readFile(f)).digest('hex')])))).digest('hex'):'';
-const nativePdfWorker=nativeWorkerBuild?await build({entryPoints:['src/pdf-native-worker.mjs'],bundle:true,write:false,minify:true,plugins:[nativeWorkerHostGraphicFence()],
+const nativePdfWorker=nativeWorkerBuild?await build({entryPoints:['src/pdf-native-worker.mjs'],bundle:true,write:false,minify:true,plugins:[...(publicDerivedPlugin?[publicDerivedPlugin]:[]),nativeWorkerHostGraphicFence()],
  format:'iife',platform:'browser',metafile:true,loader:{'.wasm':'binary'},define:{__NATIVE_PDF_WORKER_VERSION__:JSON.stringify(nativeWorkerVersion),__NATIVE_PDF_OPAQUE_REVIEW__:JSON.stringify(nativeOpaqueReview),
  'import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'}):null;
-if(nativePdfWorker){const missing=Object.keys(nativePdfWorker.metafile.inputs).filter(f=>f.startsWith('src/')&&!nativeWorkerFiles.includes(f));if(missing.length)throw Error('Native worker dependencies missing from exact fingerprint: '+missing.join(', '));}
-const translationWorker=lite?null:await build({entryPoints:['src/engine-worker.mjs'],bundle:true,write:false,minify:true,format:'iife',platform:'browser',plugins:mozilla?[mozillaPlugin]:[],loader:{'.wasm':'binary'},define:{'import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'});
+if(nativePdfWorker){assertPublicDerivedGraph(nativePdfWorker.metafile,'native-pdf-worker');const missing=Object.keys(nativePdfWorker.metafile.inputs).filter(f=>f.startsWith('src/')&&!nativeWorkerFiles.includes(f));if(missing.length)throw Error('Native worker dependencies missing from exact fingerprint: '+missing.join(', '));}
+const portableManifest=trainedPortable?trainedAssets.portableDescriptor:null;
+const translationWorker=lite?null:await build({entryPoints:['src/engine-worker.mjs'],bundle:true,write:false,minify:true,metafile:trainedPublic,format:'iife',platform:'browser',plugins:[...(publicDerivedPlugin?[publicDerivedPlugin]:[]),...(mozilla?[mozillaPlugin]:[])],loader:{'.wasm':'binary'},define:{__TRAINED_MOZILLA_NATIVE__:JSON.stringify(trainedNative),__TRAINED_MOZILLA_PORTABLE_MANIFEST__:JSON.stringify(portableManifest),'import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'});
+if(translationWorker)assertPublicDerivedGraph(translationWorker.metafile,'translation-worker');
 const guard=s=>s.replace(/<\/script/giu,'<\\/script');
 let shell=(await readFile('src/shell.html','utf8')).replace('accept=".pdf,.docx,.pptx,.xlsx,.txt"','accept="'+documentInputAccept+'"');
-if(mozilla)shell=shell.replace('<title>','<meta name="paperflow-engine-candidate" content="mozilla-v0.6.0-en-zh-Hant"><title>[Mozilla 候選測試] ');
+if(mozilla)shell=shell.replace('<title>',trainedPublic?'<meta name="paperflow-engine-candidate" content="trained-mozilla-native-approved-derived"><title>':'<meta name="paperflow-engine-candidate" content="mozilla-v0.6.0-en-zh-Hant"><title>[Mozilla 候選測試] ');
 if(syntheticPublic){const anchor="object-src 'none';";if(shell.split(anchor).length!==2)throw Error('Synthetic parent CSP anchor changed');shell=shell.replace(anchor,anchor+" frame-src 'self';");}
 const surprise=await readFile('assets/title-surprise.png');
 if(createHash('sha256').update(surprise).digest('hex')!=='53f4dfe9b007a0a442c843a9a85d85f42a1cf7266113b6b28542318464045ba4')throw Error('標題彩蛋圖檔指紋不符');
 shell=shell.replace('@@TITLE_SURPRISE@@',()=>surprise.toString('base64'));
 
 if(lite)shell=shell.replace(' https://api.mymemory.translated.net/get','').replace('英翻繁中的引擎和模型已包在本 HTML，首次開啟也能斷網使用。沒有雲端替代，也不需要插件。','CI 合成回歸測試專用，不是使用者產品。測試使用預先注入的受控翻譯引擎。');
-const entries=mozilla?Object.fromEntries(Object.keys(mozillaPins.assets).map(name=>[name,'model-cache/mozilla-candidate/'+name])):{
+const entries=trainedNative?trainedAssets.entries:mozilla?Object.fromEntries(Object.keys(mozillaPins.assets).map(name=>[name,'model-cache/mozilla-candidate/'+name])):{
   'runtime.mjs':'node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs',
   'runtime.wasm':'node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm',
   'native-source-tokenizer.json':'assets/native-marian-source-v1.json',
@@ -160,8 +175,8 @@ const domainGraph=await build({entryPoints:['approved-domain-relations'],bundle:
 // reject these too, since they do not trigger static onResolve callbacks.
 if(domainGraph.outputFiles.length!==1||/\b(?:import|require|__require)\s*\(/u.test(domainGraph.outputFiles[0].text))throw Error('核准翻譯詞庫不可使用未封存的動態匯入');
 for(const name of [...domainRecipeSources.keys()].sort())if(!semanticFiles.includes(name))semanticFiles.push(name);
-semanticFiles.push('mozilla-operational-equivalence','visual-draft-source-links','visual-draft-source-literals','image-document-layout','local-image-encode','local-tiff-image','epub-document-layout','legacy-office-layout','legacy-xls-native','legacy-ppt-native','legacy-doc-native');
-if(mozilla)semanticFiles.push('engine-mozilla-core','mozilla-model-result','mozilla-literal-rebind','mozilla-owner-batch');
+semanticFiles.push('approved-native-group-source','mozilla-operational-equivalence','visual-draft-source-links','visual-draft-source-literals','image-document-layout','local-image-encode','local-tiff-image','epub-document-layout','legacy-office-layout','legacy-xls-native','legacy-ppt-native','legacy-doc-native');
+if(mozilla)semanticFiles.push('engine-mozilla-core','mozilla-model-result','mozilla-literal-rebind','mozilla-owner-batch');if(trainedNative)semanticFiles.push('portable-private-model','trained-mozilla-action-selection','trained-mozilla-native-session','trained-mozilla-native-paired-role','trained-mozilla-public-optical-role','trained-mozilla-product-authority','engine-trained-mozilla-core');
 if(syntheticPublic)semanticFiles.push('semantic-contextual-review-contract','domain-candidate-admission','private-semantic-reading','public-synthetic-semantic-session','public-synthetic-semantic-config');
 const portions=await Promise.all(semanticFiles.map(n=>domainRecipeSources.get(n)??readFile('src/'+n+'.mjs','utf8')));
 const publicTechnicalPack=await readFile('src/public-technical-phrase-pack.json','utf8');
@@ -187,20 +202,24 @@ const positiveApprovedIndex=await readFile('src/positive-approved-semantic-refer
 const retiredSemanticFrameCustodySHA=createHash('sha256').update(await readFile('scripts/retired-semantic-frame-custody.mjs')).update(await readFile('src/current-qualified-semantic-revision-custody.json')).digest('hex');
 const positiveApproved=JSON.parse(positiveApprovedIndex),approvedAssociationBytes=await readFile('src/reviewed-accepted-page-associations.json');
 if(positiveApproved.associationFileSHA!==createHash('sha256').update(approvedAssociationBytes).digest('hex'))throw Error('Positive approved semantic source pack mismatch');
+const approvedNativeGroupExtentSHA=createHash('sha256').update(await readFile('src/approved-native-group-source-extent.json')).digest('hex');
 const canonicalFragmentDecoderSHA=createHash('sha256').update(await readFile('node_modules/pdfjs-dist/image_decoders/pdf.image_decoders.mjs')).digest('hex');
-const recipe=createHash('sha256').update(JSON.stringify(['paperflow-cache-policy-v2',lite,codec.length,...(mozilla?[mozillaPins]:[]),
- lock,ocrAssets,nativeSerif,semanticFiles,canonicalFragmentDecoderSHA,portions,positiveApprovedIndex,retiredSemanticFrameCustodySHA,legacyOfficePins,legacyXlsCfbPins,publicTechnicalPack,publicReconstructedBodyPack,reviewedCompleteNativePack,contextualBackfillPack,nativeFilenameFooterPack,reviewedLegacyProductRolePack,historicalDraftCatalogueSHA,exactNaerApproved,layout.slice(officeStart,officePreview),layout.slice(presentationStart,presentationPreview),layout.slice(nativeStart,b),layout.slice(entryStart,entryEnd),JSON.parse(await readFile('package-lock.json','utf8')).packages['node_modules/pdfjs-dist'].version])).digest('hex');
+const recipe=createHash('sha256').update(JSON.stringify(['paperflow-cache-policy-v2',lite,codec.length,...(trainedPublic?[publicAuthority.receipt.derivedAuthoritySHA,'approved-derived-only-no-original-frame']:[]),...(mozilla?[mozillaPins]:[]),
+ lock,ocrAssets,nativeSerif,semanticFiles,canonicalFragmentDecoderSHA,approvedNativeGroupExtentSHA,portions,positiveApprovedIndex,retiredSemanticFrameCustodySHA,legacyOfficePins,legacyXlsCfbPins,publicTechnicalPack,publicReconstructedBodyPack,reviewedCompleteNativePack,contextualBackfillPack,nativeFilenameFooterPack,reviewedLegacyProductRolePack,historicalDraftCatalogueSHA,exactNaerApproved,layout.slice(officeStart,officePreview),layout.slice(presentationStart,presentationPreview),layout.slice(nativeStart,b),layout.slice(entryStart,entryEnd),JSON.parse(await readFile('package-lock.json','utf8')).packages['node_modules/pdfjs-dist'].version])).digest('hex');
 const auditedLegacyRecipe=mozilla?createHash('sha256').update('mozilla-candidate-no-legacy-migration').digest('hex'):'65de91de3839b62286b6d6a82ed22a72fbd465e458588b619cfc15ed3914d4f5'; // Freezes the specifically audited full v2 migration scope.
 shell=shell.replace('@@REPEAT_BUILD@@',recipe).replace('@@REPEAT_LEGACY@@',auditedLegacyRecipe);
-const htmlFrameTransport=!lite?createCoreFrameHtmlTransport():null;
+const htmlFrameTransport=!lite&&!trainedPublic?createCoreFrameHtmlTransport():null;
 if(htmlFrameTransport)plugins[0]=coreDraftCataloguePlugin({recipe,htmlFrameTransport});
-const out=await build({entryPoints:['src/app.mjs'],bundle:true,write:false,minify:true,format:'iife',platform:'browser',loader:{'.wasm':'binary'},plugins,define:{__MOZILLA_ENGINE__:JSON.stringify(mozilla),__LITE__:JSON.stringify(lite),__NATIVE_PDF_WORKER_VERSION__:JSON.stringify(nativeWorkerVersion),__NATIVE_PDF_OPAQUE_REVIEW__:JSON.stringify(nativeOpaqueReview),__ANCHOR_ENGINE__:JSON.stringify(anchorStamp),'import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'});
+const out=await build({entryPoints:['src/app.mjs'],bundle:true,write:false,minify:true,metafile:trainedPublic,format:'iife',platform:'browser',loader:{'.wasm':'binary'},plugins,define:{__TRAINED_MOZILLA_NATIVE__:JSON.stringify(trainedNative),__TRAINED_MOZILLA_PORTABLE_MANIFEST__:JSON.stringify(portableManifest),__MOZILLA_ENGINE__:JSON.stringify(mozilla),__LITE__:JSON.stringify(lite),__NATIVE_PDF_WORKER_VERSION__:JSON.stringify(nativeWorkerVersion),__NATIVE_PDF_OPAQUE_REVIEW__:JSON.stringify(nativeOpaqueReview),__ANCHOR_ENGINE__:JSON.stringify(anchorStamp),'import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'});
+assertPublicDerivedGraph(out.metafile,'ordinary-application');
 await mkdir(outDir,{recursive:true});
 if(!lite){
- const session=await build({entryPoints:['src/sop-contextual-session.mjs'],bundle:true,write:false,minify:true,format:'esm',platform:'browser',target:'chrome138',legalComments:'inline'});
+ const session=await build({entryPoints:['src/sop-contextual-session.mjs'],plugins:publicDerivedPlugin?[publicDerivedPlugin]:[],bundle:true,write:false,minify:true,metafile:trainedPublic,format:'esm',platform:'browser',target:'chrome138',legalComments:'inline'});
+ assertPublicDerivedGraph(session.metafile,'sop-contextual');
  if(session.outputFiles.length!==1)throw Error('SOP contextual pack contract has an unexpected output');
  await writeFile(outDir+'/sop-contextual-session-v1.mjs',session.outputFiles[0].contents);
 }
+if(trainedPublic)await writeFile(outDir+'/approved-derived-model-release.json',JSON.stringify({...publicAuthority.receipt,bundleGraphs:publicGraphReceipts})+'\n');
 const t=await open(outDir+(lite?'/ci-no-model-test-fixture.html':'/維修手冊_離線翻譯.html'),'w');
 try{
  const [prefix,suffix]=shell.split('@@ASSETS@@');
@@ -212,7 +231,7 @@ try{
  await t.writeFile('<script type="text/plain" data-license="legacy-office">'+guard(['assets/vendor/zrimo-legacy-office/LICENSE-MIT','assets/vendor/zrimo-legacy-office/LICENSE-APACHE','assets/vendor/zrimo-legacy-office/THIRD_PARTY_NOTICES.md','assets/vendor/cfb-legacy-office/LICENSE'].map(name=>legacyAssets.get(name).toString('utf8')).join('\n'))+'</script>\n');
  if(nativePdfWorker)await t.writeFile('<script type="application/octet-stream" data-native-pdf-worker="'+nativeWorkerVersion+'">'+guard(nativePdfWorker.outputFiles[0].text)+'</script>\n');
  if(translationWorker)await t.writeFile('<script type="application/octet-stream" data-translation-worker>'+guard(translationWorker.outputFiles[0].text)+'</script>\n');
- for(const [name,file] of Object.entries(lite?{}:entries)){
+ for(const [name,file] of Object.entries(lite||trainedPortable?{}:entries)){
    const body=await readFile(file);
    const dig=createHash('sha256').update(body).digest('hex');
    if(lock[name]!==dig)throw Error('資源指紋不符：'+name);

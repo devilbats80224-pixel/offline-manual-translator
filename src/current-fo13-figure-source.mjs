@@ -1,0 +1,24 @@
+// Exact independently inspected original native source, not new visual approval.
+import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
+export const fo13FigureEdition='fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899';
+const before='1b655e621f1fc53320c0bf5a7e66c594cca726103cf286c5dfb17db8046ef444',after='ca6d1cfee3d40f59e3a8801ebaa4663d3aedf418d6ed69fcf1406407ff1cb08f',frame='3467860b4111ef6c09e0d33feb171ae3276f37a4457c4356ebbf5f48f3f864a1';
+const fragments=['78b314340e73de7d7cb40e0574cbc92f2f748da15ee76a11ec8bc0a242f3bea5','12d6b664a15bbdae312f4bd957f60b7a846738b487838cd0208aa34e2a7a6f95'];
+const wholeSHA='b77478a84a64cd148e06b4746d7ba73e232779d411b92385c94c2f332e061110';
+const caption='圖 6：由上往下、由後往前擦拭進氣口各處，重點是清潔電漿點火頭；擦拭時轉動棉棒頭。';
+const labelsSHA='3dd432d31bc41886cde56bedf5acdc522b7691331ce5dd3955d01fa5664610a9';
+export function currentFo13FigureWholeSource(source,edition,page){return edition===fo13FigureEdition&&page===3&&sha(source)===wholeSHA?caption:null;}
+export function isRetiredFo13FragmentAssociation(p){const i=fragments.indexOf(p?.sourceSHA);return i>=0&&p.targetSHA===['18965ccaf4f41484d1596c5b14352f807278bdeb168bed624ff0cfe502a42fa1','07a072b9db7a07b5df1f29a9d56edb668471e1f0c663bffa9d9d27e1dbf878df'][i]&&p.origins?.length===1&&p.origins[0].edition===fo13FigureEdition&&p.origins[0].page===3&&p.origins[0].kind==='body'&&p.origins[0].evidenceSHA===after;}
+export function isAuditOnlyIncompleteFo13FigureFrame(f,frameSHA){return (frameSHA===undefined||frameSHA===frame)&&f?.edition===fo13FigureEdition&&f.page===3&&f.sourceOnly===true&&f.paintAuthority===false&&f.saveAuthority===false&&f.schema==='public-draft-page-frame-v1'&&f.beforeSHA===before&&f.afterSHA===after&&f.retainedSearchableProofSHA==='032364d8354618e74fa1b15aa4963d7cf4fce8c06f262d62c182961e237e48bd'&&[11,12,14].every((id,i)=>f.rows?.some(r=>r.rowId===id&&sha(r.source)===[...fragments,labelsSHA][i]&&r.translation===[caption,'這樣做時頭。','電源線信號電纜'][i]));}
+// Existing restored body has exact old visible targets even though its old
+// image is audit-only. Return one atomic source-only correction for the two
+// contiguous caption owners, and the independently exact three-label owner.
+export function currentFo13FigureBodyRepairs({edition,page,lines,targets}={}){
+ if(edition!==fo13FigureEdition||page!==3||!Array.isArray(lines)||!Array.isArray(targets)||lines.length!==targets.length)return [];
+ const out=[],matches=x=>lines.flatMap((s,i)=>sha(s)===x?[i]:[]);
+ const a=matches(fragments[0]),b=matches(fragments[1]),d=matches(labelsSHA);
+ if(a.length===1&&b.length===1&&b[0]===a[0]+1&&targets[a[0]]===caption&&targets[b[0]]==='這樣做時頭。'){
+  const cut=caption.indexOf('棉棒頭。');out.push({ordinals:[a[0],b[0]],targets:[caption.slice(0,cut),caption.slice(cut)]});
+ }
+ if(d.length===1&&targets[d[0]]==='電源線信號電纜')out.push({ordinals:d,targets:['電源線\n訊號線\n歧管']});
+ return out;
+}

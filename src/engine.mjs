@@ -1,6 +1,9 @@
+import {trainedMozillaNativeScope,resolveTrainedMozillaResult} from './trained-mozilla-product-authority.mjs';
+const trainedNative=typeof __TRAINED_MOZILLA_NATIVE__!=='undefined'&&__TRAINED_MOZILLA_NATIVE__;
 import {recordLocalModelRequest,recordRawFigureModelMemo,recordLocalModelBatchDispatch} from './local-model-request-observation.mjs';
 import {prepareRawFigureWorkerCandidate,invalidateRawFigureGeneration} from './raw-figure-model-candidate.mjs';
 import {decodePackedResource,packedResources} from './packed-resource.mjs';
+import {getPrivatePortableModel,usesPrivatePortableModel} from './portable-private-model.mjs';
 const decoded=s=>Uint8Array.fromBase64 ? Uint8Array.fromBase64(s) : Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 function createEngineOwner({auxiliary=false}={}){
 let worker=null,ready=null,serial=0,waiting=new Map(),progressReporter,workerURL=null;
@@ -46,7 +49,7 @@ function call(type,rest={},provenance){
  });
 }
 function startAttempt(progress){
- const assets=packedResources(document.querySelectorAll('script[data-resource]'));
+ const portable=getPrivatePortableModel(),assets=portable?new Map(portable.names.map(n=>[n,true])):packedResources(document.querySelectorAll('script[data-resource]'));
  const script=document.querySelector('script[data-translation-worker]');
  if(!script||!assets.size)throw Error('找不到單檔內嵌的翻譯引擎。');
  progressReporter=progress;
@@ -66,7 +69,7 @@ function startAttempt(progress){
   },bootIdle);
  };
  watch();
- current.onmessage=({data})=>{
+ current.onmessage=async({data})=>{
   if(current!==worker)return;
   if(initializing)watch();
   // Keep the worker's source reachable for deferred startup/import work.
@@ -74,8 +77,9 @@ function startAttempt(progress){
   if(data.type==='asset'){
    if(assets.has(data.name))lastPhase='asset-'+data.name.replace(/[^a-z0-9.-]/giu,'-');
    let raw;
-   try{const n=assets.get(data.name);if(n)raw=decodePackedResource(n,decoded);}catch{}
-   if(raw)current.postMessage({type:'asset-result',id:data.id,asset:raw.buffer},[raw.buffer]);
+   try{if(portable)raw=await portable.read(data.name);else {const n=assets.get(data.name);if(n)raw=decodePackedResource(n,decoded).buffer;}}catch{}
+   if(current!==worker)return;
+   if(raw)current.postMessage({type:'asset-result',id:data.id,asset:raw,...(portable?{encoding:'identity'}:{})},[raw]);
    else current.postMessage({type:'asset-result',id:data.id,failure:true});
   }else if(data.type==='progress'){
    if(typeof data.phase==='string'&&/^[a-z-]{1,35}$/u.test(data.phase))lastPhase=data.phase;
@@ -112,7 +116,7 @@ function serializeAssetReads(read){
  };
 }
 async function startLocalFallback(progress,epoch){
- const elements=packedResources(document.querySelectorAll('script[data-resource]'));
+ const portable=getPrivatePortableModel(),elements=portable?new Map(portable.names.map(n=>[n,true])):packedResources(document.querySelectorAll('script[data-resource]'));
  let idleTimer=null,hardTimer=null,expired=false,lastPhase='module-import',invalidate;
  const expiry=new Promise((_,reject)=>{invalidate=reject;});
  const expire=kind=>{
@@ -132,6 +136,7 @@ async function startLocalFallback(progress,epoch){
   if(!e)throw Error('內嵌翻譯資源無法載入。');
   const marker=name.replace(/[^a-z0-9.-]/giu,'-');
   advance('asset-'+marker);
+  if(portable){const result=new Uint8Array(await portable.read(name));advance('unpacked-'+marker);return result;}
   const compressed=decodePackedResource(e,decoded);
   const result=new Uint8Array(await new Response(new Response(compressed).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   advance('unpacked-'+marker);
@@ -154,6 +159,7 @@ async function startLocalFallback(progress,epoch){
  }finally{clearTimeout(idleTimer);clearTimeout(hardTimer);}
 }
 function prepare(progress){
+ if(usesPrivatePortableModel())getPrivatePortableModel();
  if(ready)return ready;
  const epoch=pageEpoch;
  const loading=(async()=>{
@@ -174,16 +180,18 @@ const session={async translateBatch(rows,opts){
  if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');await prepare(progressReporter);
  const epoch=pageEpoch,owner=worker,sources=rows.map(r=>r.text),provenance=rows.map(r=>r.provenance);
  if(opts?.signal?.aborted||epoch!==pageEpoch)throw new DOMException('已暫停','AbortError');
- if(localFallback){if(typeof localFallback.translateBatch!=='function')throw Error('本機引擎不支援批次翻譯。');for(let i=0;i<sources.length;i++)recordLocalModelRequest(sources[i],provenance[i],'local-fallback');return localFallback.translateBatch(sources,opts);}
- const value=await call('translate-batch',{sources},provenance);if(opts?.signal?.aborted||owner!==worker||epoch!==pageEpoch)throw new DOMException('已暫停','AbortError');return value;
+ const nativeScopes=trainedNative?sources.map((s,i)=>trainedMozillaNativeScope(s,provenance[i])):undefined;
+ const unwrapBatch=v=>trainedNative?v.map((row,i)=>{if(row?.ok===false)return row;try{return {ok:true,target:resolveTrainedMozillaResult(sources[i],row,nativeScopes[i])};}catch{return {ok:false,code:'MOZILLA_VECTOR_ITEM_HELD'};}}):v;
+ if(localFallback){if(typeof localFallback.translateBatch!=='function')throw Error('本機引擎不支援批次翻譯。');for(let i=0;i<sources.length;i++)recordLocalModelRequest(sources[i],provenance[i],'local-fallback');return unwrapBatch(await localFallback.translateBatch(sources,{...opts,nativeScopes}));}
+ const value=await call('translate-batch',{sources,...(trainedNative?{nativeScopes}:{})},provenance);if(opts?.signal?.aborted||owner!==worker||epoch!==pageEpoch)throw new DOMException('已暫停','AbortError');return unwrapBatch(value);
 },async translate(t,opts){
  if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
  await prepare(progressReporter);
  const epoch=pageEpoch;
- let result;
- if(localFallback){recordLocalModelRequest(t,opts?.provenance,'local-fallback');result=await localFallback.translate(t,opts);}
+ let result;const nativeScope=trainedNative?trainedMozillaNativeScope(t,opts?.provenance):undefined;
+ if(localFallback){recordLocalModelRequest(t,opts?.provenance,'local-fallback');result=await localFallback.translate(t,{...opts,nativeScope});}
  else try{
-  const generation=worker,send=()=>call('translate',{text:t},opts?.provenance);
+  const generation=worker,send=()=>call('translate',{text:t,...(trainedNative?{nativeScope}:{})},opts?.provenance);
   const memo=auxiliary?null:prepareRawFigureWorkerCandidate(opts,t,generation,()=>worker===generation&&!localFallback&&epoch===pageEpoch,recordRawFigureModelMemo);
   if(memo){if(rawFigureJob&&rawFigureJob!==memo.job)invalidateRawFigureGeneration(rawFigureJob,generation);rawFigureJob=memo.job;result=await memo.run(send);}else result=await send();
  }
@@ -195,10 +203,10 @@ const session={async translateBatch(rows,opts){
   }
   await ready;
   if(epoch!==pageEpoch||opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
-  recordLocalModelRequest(t,opts?.provenance,'local-fallback');result=await localFallback.translate(t,opts);
+  recordLocalModelRequest(t,opts?.provenance,'local-fallback');result=await localFallback.translate(t,{...opts,nativeScope});
  }
  if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
- return result;
+ return trainedNative?resolveTrainedMozillaResult(t,result,nativeScope):result;
 }};
  async function open(progress){
   await prepare(progress);

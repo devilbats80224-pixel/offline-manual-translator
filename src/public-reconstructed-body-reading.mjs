@@ -1,3 +1,4 @@
+import {currentFo13FigureWholeSource} from './current-fo13-figure-source.mjs';
 // Existing independently reviewed public source readings only. No original
 // manual text is bundled: the exact source is reconstructed from live native
 // glyph members under a full-edition, raw-page and native-geometry digest.
@@ -10,6 +11,7 @@ import {nativeRepeatedBomGlyphs} from './pdf-interleaved-bom.mjs';
 import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
 import {readNativeRecoveredLegacyOwnerMap} from './native-page-text.mjs';
 import {readNitrideResidueExplanation} from './narrative-zh.mjs';
+import {readCurrentApprovedNativeWholeGroups} from './approved-native-group-source.mjs';
 import {nativeItemOwnershipForDocument,nativeOwnedPrimaryLineIndicesForDocument} from './native-item-ownership.mjs';
 import {nativeRaisedDegreeGroups} from './native-raised-degree-groups.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
@@ -1102,28 +1104,28 @@ export function readPublicReconstructedNativeOwnerGroups(proof,{doc,page}={}){
 // ordered native owners even when a historical page-wide catalogue has
 // become stale. This is a current source-only recipe, not old ordinal
 // transport, paint authority or a new reviewed target.
-function currentClosedNativeRecipeCandidates(section){
+function currentClosedNativeRecipeCandidates(section,edition){
  try{
   const units=section?.units;if(!dense(units,1500))return [];
   const out=[];
   for(let first=0;first<units.length;first++){
    const u=units[first],text=own(u,'orig')?u.orig:null;
-   if(typeof text!=='string'||u.text!==text||!/^Processes that deposit a nitride passivation layer\b/iu.test(text))continue;
+   if(typeof text!=='string'||u.text!==text||!/^Processes that deposit a nitride passivation layer\b/iu.test(text)&&!/^Fig 6: Inlet wiping areas throughout /u.test(text))continue;
    for(let count=2;count<=6&&first+count<=units.length;count++){
     const ordinals=Array.from({length:count},(_,k)=>first+k),members=ordinals.map(i=>units[i]);
     if(members.some(u=>!u||!own(u,'orig')||!own(u,'text')||u.orig!==u.text))break;
-    const source=members.map(u=>u.orig).join(' '),target=readNitrideResidueExplanation(source);
-    if(target)out.push({ordinals,members,source,target});
+    const source=members.map(u=>u.orig).join(' '),target=readNitrideResidueExplanation(source)??currentFo13FigureWholeSource(source,edition,section.p);
+    if(target)out.push({ordinals,members,source,target,role:currentFo13FigureWholeSource(source,edition,section.p)?'fo13-figure-caption':'nitride-residue-explanation'});
    }
   }
   return out.filter((g,i)=>!out.some((h,j)=>i!==j&&h.ordinals.some(n=>g.ordinals.includes(n))));
  }catch{return [];}
 }
-export const hasCurrentClosedNativeWholeRecipe=section=>currentClosedNativeRecipeCandidates(section).length>0;
+export const hasCurrentClosedNativeWholeRecipe=(section,edition)=>currentClosedNativeRecipeCandidates(section,edition).length>0;
 function readCurrentClosedNativeWholeGroups(doc,page){
  try{
   if(typeof doc?.renderComparison!=='function'||!Number.isSafeInteger(page)||page<1||doc.scannedPages?.includes(page))return [];
-  const section=doc.sections?.[page-1],units=section?.units,edition=doc.fileDigest,sections=doc.sections,candidates=currentClosedNativeRecipeCandidates(section);
+  const section=doc.sections?.[page-1],units=section?.units,edition=doc.fileDigest,sections=doc.sections,candidates=currentClosedNativeRecipeCandidates(section,edition);
   if(!candidates.length||typeof edition!=='string'||!/^[a-f0-9]{64}$/u.test(edition))return [];
   const ownership=nativeItemOwnershipForDocument(doc,page);if(!ownership)return [];
   const out=[];
@@ -1139,16 +1141,16 @@ function readCurrentClosedNativeWholeGroups(doc,page){
     if(!rawCurrent())return valid=false;
     const now=nativeItemOwnershipForDocument(doc,page);
     return valid=doc.fileDigest===edition&&doc.sections===sections&&sections[page-1]===section&&section.units===units&&ordinals.every((n,k)=>units[n]===g.members[k]&&units[n].orig===units[n].text)&&ordinals.map(n=>units[n].orig).join(' ')===g.source&&
-     readNitrideResidueExplanation(g.source)===g.target&&!!now&&JSON.stringify(ordinals.map(n=>now.rows[n]))===ownerStamp&&!now.rows.some((o,k)=>!ordinals.includes(k)&&o?.indices?.some(n=>raw.includes(n)))&&rawCurrent();
+     (readNitrideResidueExplanation(g.source)??currentFo13FigureWholeSource(g.source,edition,page))===g.target&&!!now&&JSON.stringify(ordinals.map(n=>now.rows[n]))===ownerStamp&&!now.rows.some((o,k)=>!ordinals.includes(k)&&o?.indices?.some(n=>raw.includes(n)))&&rawCurrent();
    }catch{return valid=false;}};
-   if(sourceSHA&&current())out.push(Object.freeze({prior:null,ordinals,source:g.source,sourceSHA,sourceOnly:true,paintAuthority:false,automaticStore:false,contiguous:true,exactSupplementalWhole:true,currentClosedSemantic:true,expectedTarget:g.target,plainTermsRole:'nitride-residue-explanation',requestOwner:Object.freeze({orig:g.source,text:g.source}),current}));
+   if(sourceSHA&&current())out.push(Object.freeze({prior:null,ordinals,source:g.source,sourceSHA,sourceOnly:true,paintAuthority:false,automaticStore:false,contiguous:true,exactSupplementalWhole:true,currentClosedSemantic:true,expectedTarget:g.target,plainTermsRole:g.role,requestOwner:Object.freeze({orig:g.source,text:g.source}),current}));
   }
   return out;
  }catch{return [];}
 }
 export function readPublicReconstructedFullRawGroups(proof,{doc,page}={}){
  try{
-  const direct=readCurrentClosedNativeWholeGroups(doc,page),legacy=[];
+  const approved=readCurrentApprovedNativeWholeGroups(doc,page),direct=[...approved,...readCurrentClosedNativeWholeGroups(doc,page).filter(g=>!approved.some(q=>q.ordinals.some(n=>g.ordinals.includes(n))))],legacy=[];
   const p=proofs.get(proof),section=doc?.sections?.[page-1],bridge=p?.rawFullBridge;
   if(p&&bridge&&typeof doc.renderComparison==='function'&&doc.fileDigest===p.edition&&doc.sections===p.sections&&doc.sections.length===p.pageCount&&section===p.section&&section.p===page&&
      [p.ordinary?.readings,p.reviewedScope?.readings].includes(proof.readings)&&p.current()&&bridge.current()){

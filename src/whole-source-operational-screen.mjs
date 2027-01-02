@@ -720,7 +720,17 @@ export const exactBrandOrder=(source,target)=>{
  // exact inverse grammatical construction; neither brand may be swapped in
  // role, dropped, repeated, or moved across another source brand.
  const src=[...source.matchAll(/(?<![A-Za-z0-9-])([A-Za-z][A-Za-z0-9-]{1,}[®™℠])[ \t]+(?:w\/|with|equipped with|fitted with)[ \t]*([A-Za-z][A-Za-z0-9-]{1,}[®™℠])(?![A-Za-z0-9-])/giu)];
- if(!src.length)return sameRoles(a,b);
+ // Comparative fronting is normal Taiwan Chinese: "as compared with
+ // B" may lead the translation as "與 B 相比，使用 A …". A/B must
+ // remain the exact compared/use roles, each present once; never reorder
+ // a list or allow another brand to become the comparison reference.
+ if(!src.length){
+  if(sameRoles(a,b))return true;
+  if(left.length!==2||right.length!==2||a[0]===a[1]||a[0]!==b[1]||a[1]!==b[0])return false;
+  const sourceUse=source.slice(0,left[0].at),sourceCompare=source.slice(left[0].at+left[0].token.length,left[1].at),sourceTail=source.slice(left[1].at+left[1].token.length);
+  const targetPrefix=target.slice(0,right[0].at),targetUse=target.slice(right[0].at+right[0].token.length,right[1].at);
+  return /\b(?:the use of|using|use)\s+(?:the\s+)?$/iu.test(sourceUse)&&/\bas compared (?:with|to)\s*$/iu.test(sourceCompare)&&/^\s*[.!?]?\s*$/u.test(sourceTail)&&/^\s*(?:與|和)\s*$/u.test(targetPrefix)&&/^\s*相比[，,、\s]*使用\s*$/u.test(targetUse);
+ }
  const expected=src.map(m=>[canonicalBrandToken(m[1]),canonicalBrandToken(m[2])]),recognized=[...target.matchAll(/(?:裝有|配有|搭載|配備|裝配有)[ \t]*([A-Za-z][A-Za-z0-9-]{1,}[®™℠])[ \t]*的[ \t]*([A-Za-z][A-Za-z0-9-]{1,}[®™℠])(?![A-Za-z0-9-])/gu)];
  const used=new Set();for(const m of recognized){const pair=[canonicalBrandToken(m[2]),canonicalBrandToken(m[1])],matching=expected.flatMap((q,i)=>sameRoles(q,pair)?[i]:[]);if(matching.length!==1||used.has(matching[0]))return false;const start=right.findIndex(r=>r.at===m.index+m[0].indexOf(m[1])),end=right.findIndex(r=>r.at===m.index+m[0].lastIndexOf(m[2]));if(start<0||end!==start+1)return false;used.add(matching[0]);[b[start],b[end]]=[b[end],b[start]];}
  return sameRoles(a,b);
