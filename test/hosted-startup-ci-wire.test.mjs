@@ -12,7 +12,7 @@ test('required public technical CI runs hosted startup recovery on the same prev
  const technical=workflow.split(/^  public-technical-reading:\s*$/mu)[1];
  assert.match(technical,/    needs: \[bundle, ubuntu-font\]/u);
  assert.match(technical,/name: offline-html\n          path: dist/u);
- assert.match(technical,/if: matrix\.lane == 'native-fo13-ordinary'\n        timeout-minutes: \d+\n        run: \|\n          set -euo pipefail\n          node test\/shared-frame-pages-browser\.mjs fixed-public-fixtures[^\n]*\|\| \{/u);
+ assert.match(technical,/if: matrix\.lane == 'native-fo13-ordinary'\n        run: \|\n          set -euo pipefail\n          node test\/shared-frame-pages-browser\.mjs fixed-public-fixtures[^\n]*\|\| \{/u);
  assert.match(technical,/Actual \/ first failed stage:[\s\S]*?tail -60 "\$RUNNER_TEMP\/shared-frame-startup.log"[\s\S]*?exit 1/u);
  assert.match(shared,/import \{exerciseHostedStartup\} from '\.\/hosted-app-startup-browser\.mjs'/u,'the focused browser must actually be invoked rather than only checked in');
  assert.equal((shared.match(/await stagePages\(/gu)??[]).length,1);

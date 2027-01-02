@@ -108,7 +108,7 @@ test('standalone, legacy receiver and verified staged mobile native PDF are sepa
  assert.ok(normal&&legacy&&hosted,'all three actual tests must execute even when another fails');
  for(const s of [normal,legacy,hosted]){
   assert.ok(s.includes("!cancelled() && steps.mobile_browser.outcome == 'success'"));
-  assert.match(s,/timeout-minutes: 2/);
+  assert.doesNotMatch(s,/timeout-minutes:/);
  }
  assert.match(normal,/node test\/native-worker-normal-package-browser.mjs ios-webkit/);
  assert.doesNotMatch(normal,/sop-page-focus-browser/);

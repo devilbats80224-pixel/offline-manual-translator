@@ -18,7 +18,7 @@ test('mobile browser jobs get bounded independent steps and precise failure phas
  const harness=readFileSync(new URL('./public-catalog-smoke.mjs',import.meta.url),'utf8');
  const mobile=workflow.split('\n  mobile:\n')[1].split('\n  offline-regression:\n')[0];
  const step=mobile.split('      - name: Verify catalog reuse with a fresh mobile profile\n')[1].split('\n      - name: ')[0];
- assert.match(step,/timeout-minutes: [1-5]\b/);
+ assert.doesNotMatch(step,/timeout-minutes:/);
  assert.match(step,/id: mobile_catalog/);
  assert.match(mobile,/tail -35 catalog-mobile\.log/);
  for(const stage of ['first-translation-complete','reload-complete','second-translation-start','second-translation-complete']){

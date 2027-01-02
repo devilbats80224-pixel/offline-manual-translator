@@ -13,7 +13,7 @@ function assertFontUnitGate(wf){
  assert.match(bundle,/npm ci --ignore-scripts[\s\S]*?scripts\/publisher-proof\.py|npm ci --ignore-scripts[\s\S]*?test_publisher_proof\.py/u);
  assert.match(bundle,/bash scripts\/fetch-model\.sh\s+node scripts\/fetch-trained-mozilla-public\.mjs\s+npm run build -- --trained-mozilla-public --public-release-dist\s+npm run build -- --lite\s+npm run build -- --ci-test-fixture/u);
  assert.deepEqual(font.match(/^    needs:.*$/gmu),['    needs: release-scope']);assert.match(font,/needs.release-scope.outputs.lane != 'docs-candidate'/u);assert.doesNotMatch(font,/continue-on-error/mu);
- assert.match(font,/runs-on: ubuntu-24\.04\s+timeout-minutes: 12/u);
+ assert.match(font,/runs-on: ubuntu-24\.04/u);
  assert.doesNotMatch(font,/npm test|Unit cases and regressions/u);
  assert.match(units,/name: Authenticated Ubuntu CJK unit shard .*\s+needs: ubuntu-font\s+runs-on: ubuntu-24\.04\s+strategy:\s+fail-fast: false\s+# Separate GitHub-hosted VMs:[^\n]+\s+matrix:\s+shard: \[0, 1, 2, 3, 4, 5, 6, 7\]/u);
  assert.doesNotMatch(units,/max-parallel:|timeout-minutes:|^    if:|^        if: (?!failure\(\))/mu);

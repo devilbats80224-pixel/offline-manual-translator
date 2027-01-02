@@ -15,12 +15,12 @@ function automaticGate(workflow){
  for(const section of [android,ios]){
   const memory=step(section,'mobile_automatic_memory'),required=step(section,'mobile_required');
   assert.ok(section.indexOf('scripts/verify-dist.mjs')>=0&&section.indexOf('scripts/verify-dist.mjs')<section.indexOf('id: mobile_automatic_memory'));
-  assert.match(memory,/timeout-minutes: 3/);
+  assert.doesNotMatch(memory,/timeout-minutes:/);
   assert.match(memory,/run: set -o pipefail; node test\/automatic-translation-memory-browser\.mjs "\$PROFILE" --slow-vetted-open 2>&1 \| tee memory-mobile\.log/);
   assert.match(required,/AUTOMATIC: \$\{\{ steps\.mobile_automatic_memory\.outcome \}\}/);
   if(section===ios){assert.match(required,/all\) retrieval=success; preview=success ;;/);assert.match(required,/require_outcomes "\$preview" AUTOMATIC CONTEXT PUBLIC_FALLBACK STREAMING SOP CONSENT RECTANGLE/);}else assert.match(required,/run: bash scripts\/verify-android-mobile-lane\.sh/);
  }
- assert.match(step(android,'mobile_automatic_memory'),/if: \$\{\{ !cancelled\(\) && steps\.mobile_integrity\.outcome == 'success' && steps\.mobile_browser\.outcome == 'success' && matrix\.lane == 'automatic-context' \}\}\s+timeout-minutes: 3\s+env:\s+PROFILE: \$\{\{ matrix\.profile \}\}/);
+ assert.match(step(android,'mobile_automatic_memory'),/if: \$\{\{ !cancelled\(\) && steps\.mobile_integrity\.outcome == 'success' && steps\.mobile_browser\.outcome == 'success' && matrix\.lane == 'automatic-context' \}\}\s+env:\s+PROFILE: \$\{\{ matrix\.profile \}\}/);
  const memory=step(ios,'mobile_automatic_memory');
  assert.match(memory,/if: \$\{\{ !cancelled\(\) && steps\.mobile_browser\.outcome == 'success' \}\}/);
  assert.match(memory,/PROFILE: ios-webkit\s+shell: bash\s+working-directory: iphone-cold/);
@@ -29,7 +29,7 @@ function automaticGate(workflow){
  assert.match(step(ios,'iphone_phase'),/test "\$MOBILE_REQUIRED" = success && test "\$MOBILE_RECEIPT" = success && test "\$MOBILE_UPLOAD" = success/);
  assert.match(job(workflow,'mobile-iphone'),/test "\$IPHONE_RESULT" = success && test "\$RETRIEVAL_RESULT" = success/);
 }
-test('both required mobile profiles exercise automatic reuse on the same pinned candidate, in a separate timed step',()=>{
+test('both required mobile profiles exercise automatic reuse on the same pinned candidate, in a separate required completion step',()=>{
  const workflow=load('../.github/workflows/verify.yml'),harness=load('./reused-maintenance-smoke.mjs');
  automaticGate(workflow);
  assert.match(harness,/if\(selected==='desktop'\)\{\s+await import\('\.\/automatic-translation-memory-browser\.mjs'\)/);

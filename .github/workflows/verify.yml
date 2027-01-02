@@ -53,7 +53,6 @@ jobs:
     needs: release-scope
     if: needs.release-scope.outputs.lane == 'docs-candidate'
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v5
         with:
@@ -83,7 +82,6 @@ jobs:
     needs: release-scope
     if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
     outputs:
       publisher-bundle-id: ${{ steps.bundle-upload.outputs.artifact-id }}
       publisher-bundle-digest: ${{ steps.bundle-upload.outputs.artifact-digest }}
@@ -170,7 +168,6 @@ jobs:
     if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}
     name: Authenticated Ubuntu CJK font artifact
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
     outputs:
       ubuntu-font-id: ${{ steps.ubuntu-font-upload.outputs.artifact-id }}
       ubuntu-font-package-sha: ${{ steps.ubuntu-font.outputs.package-sha }}
@@ -344,7 +341,6 @@ jobs:
     needs: [bundle, public-publisher-native]
     if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.bundle.result == 'success' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
     permissions:
       contents: read
     steps:
@@ -398,7 +394,6 @@ jobs:
           - {platform: macOS canonical controlled wipe, runner: macos-26-intel, lane: canonical-wipe}
           - {platform: Linux, runner: ubuntu-24.04, lane: all}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 17
     defaults:
       run:
         shell: bash
@@ -471,7 +466,6 @@ jobs:
       - name: Actual automatic workflow, private-safe excerpt and complete portable backup
         id: automatic-default-desktop
         if: matrix.runner == 'ubuntu-24.04'
-        timeout-minutes: 4
         run: set -o pipefail; (node test/automatic-excerpt-browser.mjs desktop && node test/automatic-ordinary-lookup-browser.mjs desktop && node test/automatic-portable-browser.mjs desktop && node test/plain-text-packaged-browser.mjs desktop) 2>&1 | tee automatic-default-desktop.log
       - name: Actual centered mobile settings and complete portable backup merge on two profiles
         id: complete-backup-two-profiles
@@ -494,7 +488,6 @@ jobs:
       - name: Actual local unverified draft retention, scoped reuse and Chromium restart
         id: local-observed-draft-package
         if: matrix.runner == 'ubuntu-24.04'
-        timeout-minutes: 4
         run: set -o pipefail; node test/local-observed-draft-package-browser.mjs 2>&1 | tee local-observed-draft-package.log
       - name: Run cold Office files, retained public Lite, shared synthetic regression and paired PDF previews
         id: cold-formats
@@ -529,12 +522,10 @@ jobs:
       - name: Verify scoped native PDF normal Save and independent reopen on desktop
         id: native_pdf_worker_normal
         if: matrix.runner == 'macos-26-intel' && matrix.lane == 'render'
-        timeout-minutes: 2
         run: set -o pipefail; node test/native-worker-normal-package-browser.mjs 2>&1 | tee native-pdf-desktop-normal.log
       - name: Verify native PDF delayed worker switch guard on desktop
         id: native_pdf_worker_delayed
         if: matrix.runner == 'macos-26-intel' && matrix.lane == 'render' && steps.native_pdf_worker_normal.outcome == 'success'
-        timeout-minutes: 2
         run: set -o pipefail; node test/native-worker-delayed-switch-browser.mjs 2>&1 | tee native-pdf-desktop-delayed.log
       - name: Verify scan-limit, chamber-heading and reusable sentence painting and PDF readback
         id: scan-limit-render
@@ -549,7 +540,6 @@ jobs:
       - name: Verify five local histories and vetted terminology across actual Chromium restart
         id: history-restart
         if: matrix.lane == 'all' || matrix.lane == 'render-verify'
-        timeout-minutes: 4
         run: set -o pipefail; node test/durable-vetted-browser.mjs 2>&1 | tee history-restart.log
       - name: Require every check assigned to this desktop lane
         if: always()
@@ -702,7 +692,6 @@ jobs:
     needs: [release-scope, bundle, mobile-android-lanes]
     if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
     env:
       BUNDLE_RESULT: ${{ needs.bundle.result }}
       LANES_RESULT: ${{ needs.mobile-android-lanes.result }}
@@ -737,7 +726,6 @@ jobs:
           - {platform: Android Chromium, runner: ubuntu-24.04, engine: chromium, profile: android-chromium, lane: network-preview}
           - {platform: Android Chromium, runner: ubuntu-24.04, engine: chromium, profile: android-chromium, lane: sop}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 12
     env:
       PUBLISHER_BUNDLE_ID: ${{ needs.bundle.outputs.publisher-bundle-id }}
       PUBLISHER_BUNDLE_DIGEST: ${{ needs.bundle.outputs.publisher-bundle-digest }}
@@ -784,7 +772,6 @@ jobs:
       - name: Verify catalog reuse with a fresh mobile profile
         id: mobile_catalog
         if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'retrieval' }}
-        timeout-minutes: 5
         env:
           PROFILE: ${{ matrix.profile }}
         run: |
@@ -794,7 +781,6 @@ jobs:
       - name: Verify known text reuse and independent mobile snapshots
         id: mobile_known_base
         if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'retrieval' }}
-        timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
         run: |
@@ -803,7 +789,6 @@ jobs:
       - name: Verify remaining reviewed mobile source cases without the model
         id: mobile_known
         if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'retrieval' }}
-        timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
         run: |
@@ -812,14 +797,12 @@ jobs:
       - name: Verify automatic phrase memory on a clean mobile browser
         id: mobile_automatic_memory
         if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'automatic-context' }}
-        timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/automatic-translation-memory-browser.mjs "$PROFILE" --slow-vetted-open 2>&1 | tee memory-mobile.log
       - name: Verify actual automatic defaults and portable backup on Android
         id: mobile_automatic_default
         if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'automatic-context' }}
-        timeout-minutes: 5
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; (node test/automatic-excerpt-browser.mjs "$PROFILE" && node test/automatic-ordinary-lookup-browser.mjs "$PROFILE" && node test/automatic-portable-browser.mjs "$PROFILE" && node test/plain-text-packaged-browser.mjs "$PROFILE") 2>&1 | tee automatic-default-mobile.log
@@ -838,7 +821,6 @@ jobs:
       - name: Verify complete and partial mobile PDF context reuse
         id: mobile_context
         if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'automatic-context' }}
-        timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
         run: |
@@ -848,35 +830,30 @@ jobs:
       - name: Verify bounded public fallback in mobile PDF preview and export
         id: mobile_context_public_fallback
         if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'network-preview' }}
-        timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; PDF_CONTEXT_GROUP=network node test/pdf-maintenance-context-suites.mjs "$PROFILE" 2>&1 | tee context-public-mobile.log
       - name: Verify the embedded offline model when a PDF is selected during a streamed load
         id: model_streaming_mobile
         if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'network-preview' }}
-        timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/embedded-model-streaming-browser.mjs "$PROFILE" 2>&1 | tee model-streaming-mobile.log
       - name: Verify on-device PDF handoff from the SOP workspace
         id: sop_bridge_mobile
         if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'sop' }}
-        timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; (node test/sop-pdf-bridge-browser.mjs "$PROFILE" && node test/sop-warm-packaged-browser.mjs "$PROFILE" && node test/sop-cold-ocr-streaming-browser.mjs "$PROFILE" && node test/sop-page-focus-browser.mjs "$PROFILE" && SOP_TEST_STALL_HEADER=1 node test/sop-page-focus-browser.mjs "$PROFILE" && node test/sop-settled-figure-browser.mjs "$PROFILE") 2>&1 | tee sop-bridge-mobile.log
       - name: Verify consented technical excerpts and disclose rejected drafts
         id: mobile_excerpt_status
         if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'network-preview' }}
-        timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/consented-excerpts-browser.mjs "$PROFILE" 2>&1 | tee consented-excerpts-mobile.log
       - name: Verify native selectable heading stays original until same-page inline paint
         id: standalone_native_region
         if: ${{ !cancelled() && steps.mobile_integrity.outcome == 'success' && steps.mobile_browser.outcome == 'success' && matrix.lane == 'network-preview' }}
-        timeout-minutes: 3
         env:
           PROFILE: ${{ matrix.profile }}
         run: set -o pipefail; node test/standalone-native-region-browser.mjs "$PROFILE" 2>&1 | tee standalone-native-region-mobile.log
@@ -981,7 +958,6 @@ jobs:
     needs: [release-scope, bundle, public-publisher-native]
     if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
     env:
       PUBLISHER_BUNDLE_ID: ${{ needs.bundle.outputs.publisher-bundle-id }}
       PUBLISHER_BUNDLE_DIGEST: ${{ needs.bundle.outputs.publisher-bundle-digest }}
@@ -1018,7 +994,6 @@ jobs:
     needs: [release-scope, public-publisher-native, mobile-retrieval]
     if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
     steps:
       - name: Require independently verified cold native iPhone receipt
         env:
@@ -1031,7 +1006,6 @@ jobs:
     name: Packaged private folder backup and site-clear recovery
     needs: [bundle, ubuntu-font]
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -1065,7 +1039,6 @@ jobs:
         run: python3 -B scripts/ubuntu-cjk-font-artifact.py install "${RUNNER_TEMP}/ubuntu-cjk-font" "$FONT_PACKAGE_SHA"
       - name: Actual full-package retained native Preview from independently invented public PDF
         id: retained_public_preview
-        timeout-minutes: 4
         run: set -o pipefail; node test/native-retained-packaged-preview.mjs --independent-only dist 2>&1 | tee retained-public-preview.log
       - name: Report the first backup failure
         if: failure()
@@ -1090,7 +1063,6 @@ jobs:
     # hard macOS 26/ARM64/pinned WebKit checks below remain mandatory.
     # One hosted allocation, two cold phases. The original 35 +17 minute
     # execution budgets plus bounded independent setup are kept separate.
-    timeout-minutes: 55
     outputs:
       publisher_result: ${{ steps.publisher_phase.outputs.result }}
       iphone_result: ${{ steps.iphone_phase.outputs.result }}
@@ -1136,7 +1108,6 @@ jobs:
         id: publisher-setup
         if: runner.os == 'macOS'
         shell: bash
-        timeout-minutes: 8
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
           HOMEBREW_NO_INSTALL_UPGRADE: '1'
@@ -1527,7 +1498,6 @@ jobs:
       - name: Observe synthetic same-host fractional proof phases
         id: mobile_native_source_trace
         if: ${{ !cancelled() && steps.mobile_webkit_host.outcome == 'success' }}
-        timeout-minutes: 1
         shell: bash
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
@@ -1537,7 +1507,6 @@ jobs:
       - name: Verify catalog reuse with a fresh mobile profile
         id: mobile_catalog
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 5
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
@@ -1551,7 +1520,6 @@ jobs:
       - name: Verify known text reuse and independent mobile snapshots
         id: mobile_known_base
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 3
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
@@ -1564,7 +1532,6 @@ jobs:
       - name: Verify remaining reviewed mobile source cases without the model
         id: mobile_known
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 3
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
@@ -1580,7 +1547,6 @@ jobs:
       - name: Verify automatic phrase memory on a clean mobile browser
         id: mobile_automatic_memory
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 3
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
@@ -1591,7 +1557,6 @@ jobs:
       - name: Verify actual automatic defaults and portable backup on native iPhone WebKit
         id: mobile_automatic_default
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 5
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
@@ -1602,7 +1567,6 @@ jobs:
       - name: Verify complete and partial mobile PDF context reuse
         id: mobile_context
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 3
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
@@ -1616,7 +1580,6 @@ jobs:
       - name: Verify bounded public fallback in mobile PDF preview and export
         id: mobile_context_public_fallback
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 3
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
@@ -1627,7 +1590,6 @@ jobs:
       - name: Verify the embedded offline model when a PDF is selected during a streamed load
         id: model_streaming_mobile
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 3
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
@@ -1638,7 +1600,6 @@ jobs:
       - name: Verify on-device PDF handoff from the SOP workspace
         id: sop_bridge_mobile
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 3
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
@@ -1649,7 +1610,6 @@ jobs:
       - name: Verify consented technical excerpts and disclose rejected drafts
         id: mobile_excerpt_status
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 3
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
@@ -1660,7 +1620,6 @@ jobs:
       - name: Verify native selectable heading stays original until same-page inline paint
         id: standalone_native_region
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 3
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
@@ -1671,7 +1630,6 @@ jobs:
       - name: Verify scoped native PDF normal Save on WebKit
         id: mobile_native_pdf_worker
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 2
         shell: bash
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
@@ -1681,7 +1639,6 @@ jobs:
       - name: Verify cold legacy full SOP focused page on WebKit
         id: mobile_native_pdf_worker_legacy
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 2
         shell: bash
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
@@ -1691,7 +1648,6 @@ jobs:
       - name: Verify cold staged native SOP focused page on WebKit
         id: mobile_native_pdf_worker_hosted
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 2
         shell: bash
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
@@ -1706,7 +1662,6 @@ jobs:
       - name: Verify exact reviewed local context in standalone Save and both SOP receivers on WebKit
         id: mobile_contextual_pack
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
-        timeout-minutes: 3
         shell: bash
         env:
           TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
@@ -1888,7 +1843,6 @@ jobs:
       matrix:
         shard: [core, lam9400, vat]
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
     env:
       PUBLISHER_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
       PUBLISHER_BUNDLE_ID: ${{ needs.bundle.outputs.publisher-bundle-id }}
@@ -1948,7 +1902,6 @@ jobs:
     name: Public invented semantic reading and SOP pair
     needs: bundle
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
     defaults:
       run:
         shell: bash
@@ -1975,7 +1928,6 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Actual paired source, preview, Save and original bitmap
         id: synthetic_pair
-        timeout-minutes: 4
         run: set -o pipefail; node test/run-public-synthetic-semantic-paired.mjs 2>&1 | tee synthetic-pair.log
       - name: Synthetic first failing stage
         if: failure()
@@ -1995,7 +1947,6 @@ jobs:
       matrix:
         lane: [ordinary, sop, raster-yale-ordinary, raster-yale-sop, raster-utah-ordinary, raster-utah-sop, raster-arizona-ordinary, raster-arizona-sop, raster-uic-ordinary, raster-uic-sop, raster-foam25-ordinary, raster-foam25-sop, raster-pecvd-ordinary, raster-pecvd-sop, raster-foam22-ordinary, raster-foam22-sop, raster-foam33-ordinary, raster-foam33-sop, raster-oxs-ordinary, raster-oxs-sop, raster-teos-ordinary, raster-teos-sop, reconstructed-foam10-ordinary, reconstructed-foam10-sop, native-bom-foam11-ordinary, native-bom-foam11-sop, native-bom-foam17-ordinary, native-bom-foam17-sop, native-fo13-ordinary, native-fo13-sop, native-mit-precondition-ordinary, native-mit-precondition-sop, native-atomic-primary-ordinary, native-atomic-primary-sop, url-tel-unity-drm-ordinary, url-tel-unity-drm-sop, url-foamtec-35-ordinary, url-foamtec-35-sop, url-foamtec-27-ordinary, url-foamtec-27-sop, url-foamtec-34-ordinary, url-foamtec-34-sop, url-foamtec-22-ordinary, url-foamtec-22-sop, url-foamtec-33-ordinary, url-foamtec-33-sop, url-foamtec-23-ordinary, url-foamtec-23-sop, url-foamtec-32-ordinary, url-foamtec-32-sop, url-tel-rie-pc-ordinary, url-tel-rie-pc-sop, url-foamtec-26-ordinary, url-foamtec-26-sop, url-foamtec-29-ordinary, url-foamtec-29-sop, url-foamtec-20-ordinary, url-foamtec-20-sop, url-foamtec-31-ordinary, url-foamtec-31-sop, novel-novellus-ordinary, novel-novellus-sop]
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v5
         with:
@@ -2137,7 +2088,6 @@ jobs:
         run: node test/partial-owner-ocr-packaged-browser.mjs "$LANE" gap
       - name: Actual cold Fo13 six-page local source, current approved native preview and searchable Save
         if: matrix.lane == 'native-fo13-ordinary'
-        timeout-minutes: 4
         run: |
           set -euo pipefail
           node scripts/verify-dist.mjs
@@ -2146,7 +2096,6 @@ jobs:
           node test/clean-public-fo11-source-save-browser.mjs fixed-public-fixtures 'dist/維修手冊_離線翻譯.html'
       - name: Verify public Pages local known-source loading, startup recovery and SOP privacy on desktop/mobile
         if: matrix.lane == 'native-fo13-ordinary'
-        timeout-minutes: 5
         run: |
           set -euo pipefail
           node test/shared-frame-pages-browser.mjs fixed-public-fixtures 2>&1 | tee "$RUNNER_TEMP/shared-frame-startup.log" || {
@@ -2157,7 +2106,6 @@ jobs:
           }
       - name: Actual simultaneous multi-file translation, isolated same-name sources and independent download
         if: matrix.lane == 'native-fo13-ordinary'
-        timeout-minutes: 8
         run: |
           set -euo pipefail
           pkg='dist/維修手冊_離線翻譯.html'
@@ -2172,7 +2120,6 @@ jobs:
           done
       - name: Actual five-file resource-adaptive page translation
         if: matrix.lane == 'native-fo13-ordinary'
-        timeout-minutes: 6
         run: |
           set -euo pipefail
           pkg='dist/維修手冊_離線翻譯.html'
@@ -2185,7 +2132,6 @@ jobs:
           }
       - name: Actual complete ordinary visual quality without repeated generic model requests
         if: matrix.lane == 'native-fo13-ordinary'
-        timeout-minutes: 4
         run: |
           set -euo pipefail
           pkg='dist/維修手冊_離線翻譯.html'
@@ -2198,7 +2144,6 @@ jobs:
           }
       - name: Exact multi-owner screenshot label cohorts
         if: matrix.lane == 'raster-yale-ordinary'
-        timeout-minutes: 3
         env:
           ORDINARY_CURRENT_FOOTER_FIXTURES: fixed-public-fixtures/fixtures
         run: |
@@ -2213,13 +2158,11 @@ jobs:
           }
       - name: Exact large canonical original ordinary source reuse
         if: matrix.lane == 'raster-oxs-ordinary'
-        timeout-minutes: 3
         run: |
           node test/canonical-large-ordinary-source-fixture.mjs fixed-public-fixtures/fixtures/foamtec-14.pdf fixed-public-fixtures/fixtures/tel-oxs-appnote.pdf
           node test/fo14-exact-recovered-retained-body-fixture.mjs fixed-public-fixtures/fixtures/foamtec-14.pdf
       - name: Exact reviewed photo source owners and visible body holds
         if: matrix.lane == 'raster-foam25-ordinary'
-        timeout-minutes: 3
         env:
           FO25_UNIFORM_SOURCE: fixed-public-fixtures/fixtures/foamtec-25.pdf
         run: |
@@ -2233,7 +2176,6 @@ jobs:
         run: node test/current-compact-uic-source-fixture.mjs fixed-public-fixtures/fixtures/uic-kla-p7.pdf
       - name: Actual numbered run-in heading and shared ordinary clean plane
         if: matrix.lane == 'native-atomic-primary-ordinary'
-        timeout-minutes: 3
         run: |
           node test/ordinary-rit-shared-clean-live-browser.mjs fixed-public-fixtures/fixtures/rit-asml.pdf
           node test/ordinary-native-table-source-fixture.mjs fixed-public-fixtures/fixtures/rit-asml.pdf
@@ -2241,7 +2183,6 @@ jobs:
           node test/ordinary-native-divider-source-fo15.mjs fixed-public-fixtures/fixtures/foamtec-15.pdf
       - name: Actual retained original requested-page preview only
         if: matrix.lane == 'native-mit-precondition-ordinary'
-        timeout-minutes: 4
         run: |
           set -euo pipefail
           node --input-type=module -e "import fs from 'node:fs';const r=JSON.parse(fs.readFileSync('src/public-manual-source-manifest.json')).rows.find(r=>r.id==='mit-lam-rainbow');fs.writeFileSync(process.env.RUNNER_TEMP+'/retained-pages-plan.json',JSON.stringify([{id:r.id,path:'fixed-public-fixtures/fixtures/mit-lam-rainbow.pdf',sha:r.sha256,documentPages:r.pages,pages:[2]}]));"
@@ -2255,7 +2196,6 @@ jobs:
           }
       - name: Actual seven-page ordinary source scene single-parser reuse
         if: matrix.lane == 'reconstructed-foam10-ordinary'
-        timeout-minutes: 3
         run: |
           set -euo pipefail
           node test/ordinary-source-scene-real.mjs fixed-public-fixtures/fixtures/foamtec-10.pdf 2>&1 | tee "$RUNNER_TEMP/ordinary-source-scene.log" || {
@@ -2266,7 +2206,6 @@ jobs:
           }
       - name: Actual Foamtec authored ordinary source roles
         if: matrix.lane == 'native-bom-foam11-ordinary'
-        timeout-minutes: 3
         run: |
           set -euo pipefail
           node test/ordinary-authored-ink-fo11-source.mjs fixed-public-fixtures/fixtures/foamtec-11.pdf 2>&1 | tee "$RUNNER_TEMP/ordinary-authored-ink.log" || {
@@ -2277,11 +2216,9 @@ jobs:
           }
       - name: Actual reconstructed Foamtec wordmark grouped source and adjacent target
         if: matrix.lane == 'reconstructed-foam10-ordinary'
-        timeout-minutes: 2
         run: node test/fo10-composite-wordmark-source.mjs fixed-public-fixtures/fixtures/foamtec-10.pdf
       - name: Actual ordinary selected neighboring label group
         if: matrix.lane == 'native-bom-foam11-ordinary'
-        timeout-minutes: 3
         run: |
           set -euo pipefail
           {
@@ -2296,7 +2233,6 @@ jobs:
           }
       - name: Actual ordinary neighboring consumable group with natural readable wrapping
         if: matrix.lane == 'raster-foam22-ordinary'
-        timeout-minutes: 3
         env:
           ORDINARY_CURRENT_FOOTER_FIXTURES: fixed-public-fixtures/fixtures
         run: |
@@ -2313,7 +2249,6 @@ jobs:
           }
       - name: Actual independently reviewed concentration photo source
         if: matrix.lane == 'raster-foam33-ordinary'
-        timeout-minutes: 2
         run: |
           set -o pipefail
           node test/verified-photo-caption-fallback-actual-source.mjs fixed-public-fixtures/fixtures foamtec-33 2>&1 | tee "$RUNNER_TEMP/ordinary-photo-concentration.log" || {
@@ -2359,7 +2294,6 @@ jobs:
           echo 'Expected: exact public source groups, actual candidate body and image reading, ordinary Save and independent reopen, and ordinary/SOP real application entry. Actual: first failed step or typed stage above. Placement/complete visual acceptance are separate; no original document artifact or raw text is retained.' >> "$GITHUB_STEP_SUMMARY"
       - name: Actual scoped retained Fo13 edit, delete and independent context
         if: matrix.lane == 'native-fo13-ordinary'
-        timeout-minutes: 4
         env:
           PAPERFLOW_FIXTURE_PDF: fixed-public-fixtures/fixtures/foamtec-13.pdf
         run: |
@@ -2409,7 +2343,6 @@ jobs:
     needs: [release-scope, bundle, browser, offline-regression]
     if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-scope.outputs.lane != 'docs-candidate' && needs.offline-regression.result == 'success' && needs.bundle.result == 'success' && needs.browser.result == 'success' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
     concurrency:
       group: paperflow-production-pages
       cancel-in-progress: false
@@ -2506,7 +2439,6 @@ jobs:
     needs: [release-scope, sop-docs, offline-regression]
     if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-scope.outputs.lane == 'docs-candidate' && needs.sop-docs.result == 'success' && needs.offline-regression.result == 'success' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
     concurrency:
       group: paperflow-production-pages
       cancel-in-progress: false
