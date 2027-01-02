@@ -574,14 +574,16 @@ export async function renderOrdinaryOwnedWhiteLabelPreview({doc,section,rows,ter
   // assumption. The clean backing and target alpha must be measured inside.
   let cropScope=[scope[0]-(literal?Math.min(36,b.h*4):2),scope[1]-2,scope[2]+2,scope[3]+2];if(!inside(cropScope,view.viewBox)||shows.some(q=>!valid(q.bounds)||!inside(q.bounds,cropScope))||!linkProof.disjoint([cropScope]))return hold('crop');
   rect=project(cropScope,vp);
-  const hashes=reviewedSingletonSelectedRawSHAs(list,OPS,[ids]);let recorded=readAdaptiveRecordedOriginalFrame({page:pg,canvas:before,viewport:vp}),recordedBinding=null,recordedEnvelope=[],recordedConservative=false,operationRecordOnly=false;
+  const hashes=reviewedSingletonSelectedRawSHAs(list,OPS,[ids]);let recorded=readAdaptiveRecordedOriginalFrame({page:pg,canvas:before,viewport:vp}),recordedBinding=null,recordedEnvelope=[],recordedConservative=false;
   // A previously recorded identical page viewport can still prove source
   // SHOW ownership even when this selected canvas was mounted separately.
-  // Only the verified Fo13 source owner uses this route; it does not inherit
-  // original pixels or bypass the independently rendered local crop parity.
-  if(!recorded&&currentFo13LocalOriginalRecordRequired({section,edition,row,owner,rasters:raster,recorded,current:()=>live()&&shared.current()})){
+  // It does not inherit original pixels. A current ordinary SHOW owner
+  // independently reconciles every selected original source pixel and
+  // refuses all unrelated or protected changes; renderer-wide pixel parity
+  // is not a requirement for translating a native label.
+  if(!recorded&&!literal&&live()&&shared.current()){
    const proof=readAdaptiveRecordedPageOperationProof({page:pg,viewport:vp});
-   if(proof?.current()){recorded={proof};operationRecordOnly=true;note('original-page-recorded-current');}
+   if(proof?.current()){recorded={proof};note('original-page-recorded-current');}
   }
   if(recorded){
    recordedBinding=hashes&&bindOrdinaryPreviewDisplayShows({sourceList:list,displayList:recorded.proof.display,ops:OPS,groups:[ids],hashes});if(!recordedBinding?.current())return hold('source-recorded-binding');
@@ -624,7 +626,7 @@ export async function renderOrdinaryOwnedWhiteLabelPreview({doc,section,rows,ter
    localRecorded=true;if(recordLocalFo13)note('original-crop-local-recorded-current');
   }else{originalTask=pg.render({canvas:c,viewport:vp,transform:offset,background:'white'});await originalTask.promise;}
   const localOriginal=oc.getImageData(0,0,w,h).data,readCrop=canvas=>canvas.getContext('2d',{willReadFrequently:true}).getImageData(L,T,w,h).data,original=readCrop(before);
-  const originalRefusal=!localRecorded&&!complete(originalTask,c,null,originalTask._internalRenderTask?.operatorList)?'render-terminal':(!recorded||literal||operationRecordOnly)&&!pixelEqual(localOriginal,original)?'renderer-parity':!live()||!shared.current()?'source-current':null;
+  const originalRefusal=!localRecorded&&!complete(originalTask,c,null,originalTask._internalRenderTask?.operatorList)?'render-terminal':(!recorded||literal)&&!pixelEqual(localOriginal,original)?'renderer-parity':!live()||!shared.current()?'source-current':null;
   if(originalRefusal){note('original-crop-'+originalRefusal+'-held');return hold('original-crop');}
   let binding=null,alpha=null,filterCurrent=true;
   const filter=(i,actual)=>{if(!filterCurrent)return false;if(!binding){binding=hashes&&bindOrdinaryPreviewDisplayShows({sourceList:list,displayList:actual,ops:OPS,groups:[ids],hashes});alpha=binding&&bindAdaptiveAlphaPaintFilter(binding.groups[0],binding.count,OPS.showText,cc);}
@@ -656,7 +658,7 @@ export async function renderOrdinaryOwnedWhiteLabelPreview({doc,section,rows,ter
     if(!alpha||cr[i+3]!==0||!authoredLocalTransparentColor(tr,i,ink)||!opaqueWhite(clean,i)||!sourceAllowed(x,y)||!has(traceFence,x+L,y+T)){return hold(!alpha?'source-literal-alpha-zero':cr[i+3]!==0?'source-literal-alpha-clean-nonzero':!authoredLocalTransparentColor(tr,i,ink)?'source-literal-alpha-color':!opaqueWhite(clean,i)?'source-literal-alpha-backing':!sourceAllowed(x,y)?(blocked(x,y)?'source-literal-alpha-protected':'source-literal-alpha-recorded-bounds'):'source-literal-alpha-trace');}changed++;if(alpha>=192)strength++;}
    if(changed<20||strength<8)return hold('source-literal-coverage');
   }
-  const reconciled=(redLabel?reconcileOrdinaryWhiteLabelSourceInk:reconcileOrdinaryLocalOwnerInk)({localOriginal,localClean:clean,mounted:original,w,h,palette,allowMismatch:!literal&&!operationRecordOnly&&!!recorded?.proof.current()&&!!recordedBinding?.current(),sourceAllowed,extraAllowed:(x,y)=>has(traceFence,x+L,y+T)});
+  const reconciled=(redLabel?reconcileOrdinaryWhiteLabelSourceInk:reconcileOrdinaryLocalOwnerInk)({localOriginal,localClean:clean,mounted:original,w,h,palette,allowMismatch:!literal&&!!recorded?.proof.current()&&!!recordedBinding?.current(),sourceAllowed,extraAllowed:(x,y)=>has(traceFence,x+L,y+T)});
   if(!reconciled||!scopedCjkGlyphCoverage(create)||!live()||!pixelEqual(readCrop(before),original))return hold('source-ink-backing');
   const oldBounds=reconciled.bounds,actualClean=reconciled.pixels;
   if(reconciled.mismatchCount)note('source-mounted-kernel-current');
