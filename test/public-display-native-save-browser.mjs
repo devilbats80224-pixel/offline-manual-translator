@@ -1,4 +1,4 @@
-import {openUtility} from './open-advanced.mjs';
+import {openUtility,assertTestWorkflowState} from './open-advanced.mjs';
 import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
@@ -52,7 +52,7 @@ try{
  await context.routeWebSocket('**/*',async socket=>{outward++;await socket.close();});
  const page=await context.newPage();await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
  require(await page.locator('script[data-native-pdf-worker]').count()===1,'worker bundle');
- stage='ordinary local file chooser';await page.locator('#public-auto').evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change'));});
+ stage='ordinary local file chooser';await assertTestWorkflowState(page,'public-auto',true);
  await page.locator('#file').setInputFiles({name:'Public-publisher-fixture.pdf',mimeType:'application/pdf',buffer:input});
  await page.waitForFunction(()=>document.getElementById('save')?.disabled===false,null,{timeout:125000});
  stage='ordinary Save';const [download]=await Promise.all([page.waitForEvent('download',{timeout:50000}),page.locator('#save').click({timeout:10000})]);

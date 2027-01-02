@@ -1,5 +1,5 @@
 import {getDocument,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
-import {openAdvanced,openUtility} from './open-advanced.mjs';
+import {openAdvanced,openUtility,armRealStopAfterBody,assertTestWorkflowState} from './open-advanced.mjs';
 import {assertHeldNoModelSaveStatus} from './shared-no-model-save-status.mjs';
 import {chromium} from '@playwright/test';
 import {pathToFileURL} from 'node:url';
@@ -146,11 +146,10 @@ try{
  await stepper.addInitScript(fakeTranslate);
  await stepper.goto(pathToFileURL(name).href);
  assert.equal(await stepper.locator('#prep').isVisible(),false,'No routine engine-check button');
- await (await openAdvanced(stepper,'page-step')).check();
+ await armRealStopAfterBody(stepper);
  await stepper.locator('#file').setInputFiles({name:'stepwise.pdf',mimeType:'application/pdf',buffer:Buffer.from(await narrow.save())});
- await stepper.locator('#go').click();
- await stepper.waitForFunction(()=>document.getElementById('status').textContent.includes('已完成一頁')||document.getElementById('status').dataset.bad==='true',{}, {timeout:8000});
- assert.match(await stepper.locator('#status').textContent(),/已完成一頁/u);
+ await stepper.waitForFunction(()=>document.getElementById('count').textContent==='正文 1 / 4'&&document.getElementById('stop').disabled||document.getElementById('status').dataset.bad==='true',{}, {timeout:8000});
+
  assert.equal(await stepper.locator('#count').textContent(),'正文 1 / 4');
  assert.ok(await stepper.locator('#save').isDisabled(),'Partial file must not be exported as complete');
  const saved=stepper.waitForEvent('download');
@@ -174,7 +173,7 @@ try{
    })}});
  });
  await learning.goto(pathToFileURL(name).href);
- for(const id of ['memory-enabled','learning-collect'])await learning.locator('#'+id).evaluate(el=>{el.checked=true;el.dispatchEvent(new Event('change'));});
+ await assertTestWorkflowState(learning,'memory-enabled',true);await assertTestWorkflowState(learning,'learning-collect',false);
  const sentence='The transparent cover stays in its original position.';
  const confirmed='透明外蓋保持原位。';
  async function memoryFixture(filename,module,body,novel,known){
@@ -248,7 +247,7 @@ try{
  assert.equal(await learning.evaluate(s=>window.modelInputs.includes(s),knownProcedure),false,'Recognized conditions and timing must be handled without the model');
  assert.equal(await learning.evaluate(s=>window.modelInputs.includes(s),newSentence),true,'Unknown text must still reach the translator');
  await openAdvanced(learning,'learning-export');
-  
+
  await learning.waitForFunction(()=>document.getElementById('learning-list').textContent.includes('HT-9441'),null,{timeout:5000});
  assert.match(await learning.locator('#learning-list').textContent(),/HT-9441/u);
  assert.match(await learning.locator('#learning-list').textContent(),/second-memory\.pdf/u);
@@ -262,7 +261,7 @@ try{
  assert.equal(await learning.evaluate(s=>window.modelInputs.filter(x=>x===s).length,sentence),2,'Different module must request its own translation');
  await learning.reload();
  await openAdvanced(learning,'learning-export');
-  
+
  await learning.waitForFunction(()=>document.getElementById('learning-list').textContent.includes('HT-9441'),null,{timeout:5000});
  assert.match(await learning.locator('#learning-list').textContent(),/HT-9441/u,'Local review candidates must survive reopening');
  const catalog=await PDFDocument.create(), cf=await catalog.embedFont(StandardFonts.Helvetica);

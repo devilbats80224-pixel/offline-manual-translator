@@ -1,3 +1,4 @@
+import {readTestWorkflowState} from './open-advanced.mjs';
 import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -41,7 +42,7 @@ try{
    return r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({responseStatus:200,responseData:{translatedText:output}})});
   });
   const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(origin,{timeout:60000});
-  assert.equal(await p.locator('#public-sentence-enable').isChecked(),true);assert.equal(await p.locator('#workflow-state').isVisible(),false);
+  assert.equal(await readTestWorkflowState(p,'public-sentence-enable'),true);assert.equal(await p.locator('#workflow-state').isVisible(),false);
   await p.locator('#file').setInputFiles({name:'invented-ordinary.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:bytes});
   await p.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'&&document.querySelector('#stop').disabled,{},{timeout:30000});
   const translated=await p.locator('#results pre[data-side="translation"]').allTextContents(),body=translated.join('\n');

@@ -1,5 +1,5 @@
 import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
-import {setTestWorkflowProfile,setTestWorkflowState} from './open-advanced.mjs';
+import {setTestWorkflowProfile,setTestWorkflowState,readTestWorkflowState,clearTestLocalHistory,setFixtureGlossary} from './open-advanced.mjs';
 import {namedCorrectionHeading} from '../src/translation-memory.mjs';
 import {expectedFixtureContextualKey} from './expected-fixture-contextual-key.mjs';
 import {contextualSeedCount,verifyContextualBackfillBoot} from './contextual-backfill-browser-proof.mjs';
@@ -134,10 +134,10 @@ try{
    await page.locator('.remove').click();
    await page.locator('.doc-tab').waitFor({state:'detached'});
   }
-  assert.equal(await page.locator('#memory-enabled').isChecked(),true);
+  assert.equal(await readTestWorkflowState(page,'memory-enabled'),true);
   assert.equal(await page.evaluate(()=>navigator.onLine),false,'local memory is tested under disconnected device state');
-  assert.equal(await page.locator('#public-auto').isChecked(),true,'default automatic public lookup remains enabled even when disconnected');
-  await setTestWorkflowState(page,'repeat-enabled',false);assert.equal(await page.locator('#repeat-enabled').isChecked(),false);assert.equal(await page.locator('#history-enabled').isChecked(),true,'The test disables repeat reuse only; automatic history must remain enabled');
+  assert.equal(await readTestWorkflowState(page,'public-auto'),true,'default automatic public lookup remains enabled even when disconnected');
+  assert.equal(await readTestWorkflowState(page,'repeat-enabled'),true);assert.equal(await readTestWorkflowState(page,'history-enabled'),true);if(removed)await clearTestLocalHistory(page);
   await page.locator('#file').setInputFiles({name:'fixture.pdf',mimeType:'application/pdf',buffer:data});
   await page.locator('.doc-tab[data-stage=ready]').waitFor({timeout:35000});
   await page.waitForFunction(zh=>document.querySelector('#results pre[data-side=translation]')?.textContent.includes(zh),expected,{timeout:15000});
@@ -163,16 +163,15 @@ try{
  assert.equal(await page.evaluate(()=>window.syntheticVerifiedPhraseProviderCalls),0,'verified source/target must not invoke provider');
  assert.match(await page.locator('#memory-count').textContent(),new RegExp((contextualSeedCount+1)+' 筆自動驗過的句子','u'));
  assert.match(await page.locator('#history-status').textContent(),/已自動保存譯文/u);
- // Exercise the retired internal profile control through its real change
- // handler, without resurrecting a hidden user-facing setting. A→B→A
- // must still revoke current-source evidence irreversibly.
- const preset=page.locator('#profile'),oldPreset=await preset.inputValue(),changedPreset=oldPreset==='litho'?'fab':'litho';
- await setTestWorkflowProfile(page,changedPreset);
+ // A genuine glossary delta (not a mutable scope selector) revokes the
+ // current association receipt; restoring its old value cannot revive it.
+ const oldGlossary=await page.locator('#terms').inputValue();assert.equal(await page.locator('#profile').count(),0);
+ await setFixtureGlossary(page,'fixture scoped delta = 本機測試詞');
  assert.equal(await terminal(page),null,'changed glossary must revoke terminal');
- await page.waitForFunction(preset=>document.getElementById('profile')?.value===preset,changedPreset);
- const waitGlossarySaved=async value=>{const deadline=Date.now()+10000;while(Date.now()<deadline){const raw=await page.evaluate(readVetted,'glossary');if(raw&&JSON.parse(raw).preset===value)return;await new Promise(r=>setTimeout(r,100));}throw Error('glossary change did not finish its ordinary save');};
- await waitGlossarySaved(changedPreset);
- await setTestWorkflowProfile(page,oldPreset);await waitGlossarySaved(oldPreset);
+ await page.waitForFunction(()=>document.getElementById('terms')?.value.includes('fixture scoped delta'));
+ const waitGlossarySaved=async value=>{const deadline=Date.now()+10000;while(Date.now()<deadline){const raw=await page.evaluate(readVetted,'glossary');if(raw&&JSON.parse(raw).terms===value)return;await new Promise(r=>setTimeout(r,100));}throw Error('glossary change did not finish its ordinary save');};
+ await waitGlossarySaved(await page.locator('#terms').inputValue());
+ await page.locator('#terms').evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));},oldGlossary);await waitGlossarySaved(oldGlossary);
  assert.equal(await terminal(page),null,'restored glossary must not resurrect revoked terminal');
  assert.equal(await page.evaluate(readVetted,key),initial,'glossary edits must not alter verified automatic memory');
  // The real app must not add automatic authority for model-only or ambiguous

@@ -1,5 +1,5 @@
 import {currentReusePageReady} from './current-reuse-preview-evidence.mjs';
-import {openAdvanced,setTestWorkflowState} from './open-advanced.mjs';
+import {openAdvanced,setTestWorkflowState,assertTestWorkflowState,armRealStopAfterBody} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
@@ -96,9 +96,9 @@ try{
  }
  const step=await c.newPage();
  await step.goto(url,{timeout:90000});
- await setTestWorkflowState(step,'page-step',true);
+ await armRealStopAfterBody(step);
  await step.locator('#file').setInputFiles({name:'partial-first-preview.pdf',mimeType:'application/pdf',buffer:Buffer.from(await doc.save())});
- await step.locator('#go').click();
+
  await expect(step.locator('#count')).toHaveText('正文 1 / 3',{timeout:45000});
  await expect(step.locator('#pdf-compare-open')).toBeEnabled({timeout:3500});
  await step.locator('#pdf-compare-open').click();
@@ -182,7 +182,7 @@ try{
  // Official model context is read locally on first import, never derived from a private filename.
  for(const [title,want] of [['TEL CLEAN TRACK LITHIUS',1],['TEL CLEAN TRACK ACT 8',0]]){
   await p.locator('.remove').first().click();
-  await p.locator('#auto-start').evaluate(e=>{e.checked=false;});
+  await assertTestWorkflowState(p,'auto-start',true);
   const oem=await PDFDocument.create(),f=await oem.embedFont(StandardFonts.Helvetica),pg=oem.addPage([500,310]);
   pg.drawText(title,{x:24,y:270,size:12,font:f});
   await p.locator('#file').setInputFiles({name:'local-oem-context-fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from(await oem.save())});
@@ -193,7 +193,7 @@ try{
  // Actual candidate bundle collection: a lookalike revision must not use Utah's dictionary.
  for(const [revision,want] of [['1-051910',11],['1-051911',0]]){
   await p.locator('.remove').first().click();
-  await p.locator('#auto-start').evaluate(e=>{e.checked=false;});
+  await assertTestWorkflowState(p,'auto-start',true);
   const issue=await PDFDocument.create(),font=await issue.embedFont(StandardFonts.Helvetica);
   for(let i=0;i<7;i++){
    const pg=issue.addPage([420,310]);
@@ -232,11 +232,11 @@ try{
   await p.waitForFunction(()=>!document.querySelector('#file').disabled&&document.querySelector('.doc-tab'),null,{timeout:15000});
   assert.equal(await p.locator('.doc-tab').getAttribute('data-reviewed-terms'),String(want),hardware+' scope in shipped bundle');
  }
- await p.locator('#auto-start').evaluate(e=>{e.checked=true;});
+ await assertTestWorkflowState(p,'auto-start',true);
  // Prove a byte-different re-save reuses the result and a one-page
  // visual edit cannot reuse the old page. No production manuals in CI.
  await p.locator('.remove').first().click();
- await setTestWorkflowState(p,'repeat-enabled',true);
+ await assertTestWorkflowState(p,'repeat-enabled',true);
  const four=await PDFDocument.create(),h=await four.embedFont(StandardFonts.Helvetica);
  for(let i=0;i<4;i++){
   const pg=four.addPage([960,300]);
@@ -317,9 +317,9 @@ try{
  await p.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:15000});
  assert.equal(await p.locator('#pdf-compare-stage').getAttribute('data-render-path'),'pdf','90-degree original must keep the supported PDF preview fallback');
  assert.equal(await p.evaluate(()=>{const a=document.querySelector('#pdf-compare-before'),b=document.querySelector('#pdf-compare-after');return a.height>a.width&&a.height===b.height&&a.width===b.width;}),true,'rotated fallback preserves source orientation and matching geometry');
- assert.deepEqual(requests,[]);assert.deepEqual(publicModelQueries,['AMAT P5000'],'exactly one newly permitted public model-only query, and no others');
+ assert.deepEqual(requests,[]);assert.deepEqual(publicModelQueries,[],'Approved complete AMAT P5000 source requires no public preflight');
  assert.deepEqual(errors,[]);
- console.log('Verified cleaning phrases: '+selected+', new PDF, known headings and procedure text reused, '+Math.round(performance.now()-t)+' ms, zero model initialization, exactly one explicit public model lookup attempt, no other network requests');
+ console.log('Verified cleaning phrases: '+selected+', new PDF, known headings and procedure text reused, '+Math.round(performance.now()-t)+' ms, zero model initialization, zero public lookups for approved complete source');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
 
 // Both existing required mobile jobs also exercise the packaged private exact-file path.

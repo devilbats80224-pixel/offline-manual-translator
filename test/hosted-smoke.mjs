@@ -1,7 +1,7 @@
 import {assertCurrentPdfGuideControls} from './pdf-guide-runtime-compatibility.mjs';
 import {makeHostedPhases} from './hosted-phase-observation.mjs';
 import {readVetted} from './read-vetted-browser.mjs';
-import {openAdvanced,openUtility,setTestWorkflowState} from './open-advanced.mjs';
+import {openAdvanced,openUtility,clearTestLocalHistory,readTestWorkflowState} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createReadStream} from 'node:fs';
 import {stat,readFile,mkdtemp,rm} from 'node:fs/promises';
@@ -58,7 +58,7 @@ const reopen=async()=>{
  return page;
 };
 const privateKeys=page=>page.evaluate(()=>Object.keys(localStorage).filter(k=>{
- if(!k.startsWith('paperflow.')||k.endsWith('.enabled')||k==='paperflow.private-repeat-cleared.v1')return false;
+ if(!k.startsWith('paperflow.')||k.endsWith('.enabled')||k.startsWith('paperflow.private-repeat'))return false;
  // This exact key holds deletion metadata only, never a source or a learned row.
  if(k==='paperflow.public-portable-clear-fence.v1')try{
   const flags=JSON.parse(localStorage.getItem(k));
@@ -124,9 +124,8 @@ const select=async(page,name,input)=>{
   await page.evaluate(()=>localStorage.removeItem('sop-recent'));
   await page.setViewportSize({width:1280,height:720});
  });
- // This fixture owns the legacy three-file optional cache. The exact packed
- // durable-history fixture independently tests the default-on history path.
- await setTestWorkflowState(page,'saved-results-enabled',false);
+ // Every normal upload retains the current durable history/reuse workflow.
+ assert.equal(await readTestWorkflowState(page,'saved-results-enabled'),true);
  assert.match(await page.locator('#reference-count').textContent(),/目前內嵌：.*完整料號.*組清潔句型/u);
  assert.match(await page.locator('#reference-parts').textContent(),/HT4536DW-1.*鑽石研磨帶/u);
  assert.match(await page.locator('#reference-parts').textContent(),/FTPEN-1.*筆身.*裝研磨帶/u);
@@ -138,10 +137,9 @@ const select=async(page,name,input)=>{
  assert.match(await names.textContent(),/Wilshire 污染管制部.*職能翻譯/u);
  assert.match(await page.locator('#reference-procedures').textContent(),/先刷洗再擦拭/u);
  assert.match(await page.locator('#reference-procedures').textContent(),/清潔研磨墊或研磨帶.*不帶入別份手冊的料號或號數/u);
- assert.equal(await page.locator('#memory-enabled').isChecked(),true,'已校對的原句與譯文：全新瀏覽器預設應勾選，實際未勾選');
- for(const id of ['repeat-enabled','learning-collect']){
-   assert.equal(await page.locator('#'+id).isChecked(),false,'Explicitly disabled local saving must not retain document text: '+id);
- }
+ assert.equal(await readTestWorkflowState(page,'memory-enabled'),true,'已校對的原句與譯文：全新瀏覽器預設應勾選，實際未勾選');
+ assert.equal(await readTestWorkflowState(page,'repeat-enabled'),true);
+ assert.equal(await readTestWorkflowState(page,'learning-collect'),false);
  const bmp=await page.evaluate(()=>{
    const c=document.createElement('canvas');c.width=1000;c.height=180;
    const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.fillStyle='black';g.font='64px sans-serif';g.fillText('DEGAS HEATER',45,104);
@@ -271,9 +269,9 @@ const select=async(page,name,input)=>{
  const stored=JSON.parse(await page.evaluate(readVetted,'corrections'));
  assert.deepEqual(stored.items.map(({source,translation})=>({source,translation})),[{source:correction.source,translation:correction.translation}]);
  page=await reopen();
- assert.equal(await page.locator('#memory-enabled').isChecked(),true);
+ assert.equal(await readTestWorkflowState(page,'memory-enabled'),true);
  assert.equal(await page.evaluate(readVetted,'corrections'),JSON.stringify(stored,null,2),'Verified pairs survive real browser restart on this device');
- await page.locator('#memory-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
+
  await page.locator('#memory-clear').evaluate(el=>el.click());
  await page.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已移至本機回收區'));
  assert.ok((await page.evaluate(readVetted)).recycle?.length>0);assert.equal(await page.evaluate(readVetted,'corrections'),'');
@@ -282,16 +280,16 @@ const select=async(page,name,input)=>{
  assert.equal(await page.evaluate(readVetted,'corrections'),'');
  const sessionCorrection={scope:'fab',source:'Check the film on the cover.',translation:'確認外蓋上的薄膜。'};
  await importCorrection(sessionCorrection);
- assert.match(await page.locator('#memory-status').textContent(),/已新增 1 筆.*未保存到瀏覽器/u);
- assert.equal(await page.evaluate(readVetted,'corrections'),'','A different correction can be imported for this tab without durable active rows');
+ assert.match(await page.locator('#memory-status').textContent(),/已新增 1 筆/u);
+ assert.deepEqual(JSON.parse(await page.evaluate(readVetted,'corrections')).items.map(({source,translation})=>({source,translation})),[{source:sessionCorrection.source,translation:sessionCorrection.translation}]);
  const sessionExport=page.waitForEvent('download');await page.locator('#memory-export').evaluate(el=>el.click()); // legacy session-only diagnostic
  const sessionDownload=await sessionExport;try{const sessionRows=JSON.parse(await readFile(await sessionDownload.path(),'utf8')).items;assert.deepEqual(sessionRows.map(({source,translation})=>({source,translation})),[{source:sessionCorrection.source,translation:sessionCorrection.translation}],'The active tab contains only B, never the recycled A');}finally{await sessionDownload.delete();}
- assert.deepEqual(await privateKeys(page),[],'A manual import with memory disabled must remain session-only');
+ assert.deepEqual(await privateKeys(page),[],'Durable corrections use the dedicated store, not raw legacy localStorage');
  page=await reopen();
- assert.equal(await page.locator('#memory-enabled').isChecked(),true,'Legacy off must not disable the basic workflow on restart');
- assert.deepEqual(await privateKeys(page),[],'Session-only document data must not survive a real browser restart');
- assert.equal(await page.locator('#repeat-enabled').isChecked(),true,'Legacy off must not disable fixed same-file reuse on restart');
- await page.locator('#repeat-enabled').evaluate(el=>{el.checked=true;el.dispatchEvent(new Event('change'));});
+ assert.equal(await readTestWorkflowState(page,'memory-enabled'),true,'Legacy off must not disable the basic workflow on restart');
+ assert.deepEqual(JSON.parse(await page.evaluate(readVetted,'corrections')).items.map(({source,translation})=>({source,translation})),[{source:sessionCorrection.source,translation:sessionCorrection.translation}]);
+ assert.equal(await readTestWorkflowState(page,'repeat-enabled'),true,'Legacy off must not disable fixed same-file reuse on restart');
+
  await select(page,'explicit-repeat-opt-in.pdf',input);
  try{
   await page.waitForFunction(readRepeatPayload,null,{timeout:8000});
@@ -308,7 +306,7 @@ const select=async(page,name,input)=>{
  const completeSnapshot=await readFile(await snapshotDownload.path());
 
  const again=await reopen();
- assert.equal(await again.locator('#repeat-enabled').isChecked(),true);
+ assert.equal(await readTestWorkflowState(again,'repeat-enabled'),true);
  await ctx.setOffline(!sharedRuntime);
  await again.locator('#file').setInputFiles({name:'renamed-same-original.pdf',mimeType:'application/pdf',buffer:Buffer.from(input)});
  await again.waitForFunction(()=>document.getElementById('status').textContent.includes('已沿用這份原檔'),null,{timeout:9000});
@@ -317,24 +315,21 @@ const select=async(page,name,input)=>{
  assert.ok(await again.locator('#save').isEnabled());
  assert.match(await again.locator('#ocr-results').textContent(),/DEGAS HEATER/iu);
  await clearRepeat(again);
- await again.locator('#repeat-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
+ await clearTestLocalHistory(again);
  page=await reopen();
  assert.deepEqual(await privateKeys(page),[],'Cleared samples must not return when the browser restarts');
- assert.equal(await page.locator('#repeat-enabled').isChecked(),true,'Legacy off must not disable fixed same-file reuse on restart');
+ assert.equal(await readTestWorkflowState(page,'repeat-enabled'),true,'Legacy off must not disable fixed same-file reuse on restart');
 
- // A deliberately isolated diagnostic no-persistence state still must not save.
- // Ordinary restart automatically re-enables same-file reuse.
+ // An incomplete explicit snapshot is never a complete same-file reuse record.
  phase.checkpoint('durable-history-restore');
  const restoreComplete=async p=>{
   await ctx.setOffline(!sharedRuntime);
   await p.locator('#workspace-open').setInputFiles({name:'complete.paperflow',mimeType:'application/octet-stream',buffer:completeSnapshot});
   await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('已讀回'),null,{timeout:15000});
  };
- await setTestWorkflowState(page,'saved-results-enabled',false);
- await restoreComplete(page);
- assert.deepEqual(await privateKeys(page),[],'Opening a complete snapshot in diagnostic no-persistence state does not persist it');
- page=await reopen();
- await page.locator('#repeat-enabled').evaluate(el=>{el.checked=true;el.dispatchEvent(new Event('change'));});
+ assert.equal(await readTestWorkflowState(page,'saved-results-enabled'),true);
+ assert.equal(await page.evaluate(readRepeatPayload),null,'Clearing source history/cache leaves no repeat payload');
+
  const originalHeaderSize=completeSnapshot.readUInt32BE();
  const partial=JSON.parse(completeSnapshot.subarray(4,4+originalHeaderSize));
  partial.jobs[0].imageSections=[];
@@ -344,7 +339,7 @@ const select=async(page,name,input)=>{
  await page.locator('#workspace-open').setInputFiles({name:'partial.paperflow',mimeType:'application/octet-stream',
    buffer:Buffer.concat([partialLength,partialHeader,completeSnapshot.subarray(4+originalHeaderSize)])});
  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('已讀回'),null,{timeout:15000});
- assert.deepEqual(await privateKeys(page),[],'缺少圖片結果的快照不可登記為完整同檔重用');
+ assert.equal(await page.evaluate(readRepeatPayload),null,'缺少圖片結果的快照不可登記為完整同檔重用');
  page=await reopen();
  await restoreComplete(page);
  const imported=JSON.parse(await page.evaluate(readRepeatPayload)??'null');
@@ -358,9 +353,9 @@ const select=async(page,name,input)=>{
  assert.match(await page.locator('#ocr-results').textContent(),/DEGAS HEATER/iu);
  assert.ok(await page.locator('#prep').isEnabled());
  await clearRepeat(page);
- await page.locator('#repeat-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
+ await clearTestLocalHistory(page);
  page=await reopen();
- await setTestWorkflowState(page,'saved-results-enabled',false);
+ assert.equal(await readTestWorkflowState(page,'saved-results-enabled'),true);
 
  // Reopen a v1 receipt with text rejected before any OCR label was accepted.
  // Its first line is shared with an ordinary empty page, not a review signal.

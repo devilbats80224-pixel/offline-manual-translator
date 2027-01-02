@@ -5,7 +5,7 @@ import {PDFDocument,PDFName,PDFString,StandardFonts,rgb} from 'pdf-lib';
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
-import {openAdvanced,setTestWorkflowState} from './open-advanced.mjs';
+import {openAdvanced,setTestWorkflowState,assertTestWorkflowState,armRealStopAfterBody} from './open-advanced.mjs';
 
 // Synthetic source, generated independently: split PDF text paints above a
 // white raster and a second, colored raster. Only the white row may change.
@@ -52,9 +52,9 @@ try{
  });
  const page=await context.newPage();
  await page.goto(pathToFileURL(resolve(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html')).href,{timeout:60000});
- await page.locator('#public-auto').evaluate(x=>{x.checked=false;x.dispatchEvent(new Event('change'));});
- await setTestWorkflowState(page,'page-step',true);
- await page.locator('#file').setInputFiles(input);await page.locator('#go').click();
+ await assertTestWorkflowState(page,'public-auto',true);
+ await armRealStopAfterBody(page);
+ await page.locator('#file').setInputFiles(input);
  await expect(page.locator('#count')).toHaveText('正文 1 / 1',{timeout:80000});
  await expect(page.locator('#results pre[data-side=translation]')).toContainText(target);
  await expect(page.locator('#results pre[data-side=translation]')).toContainText('327um/0.1953125A');
@@ -74,11 +74,11 @@ try{
  const check=(r,label)=>assert.ok(r?.inside>100&&r.outside===0,label+': '+JSON.stringify(r));
  await page.locator('#pdf-compare-open').click();await expect(page.locator('#pdf-compare-stage')).toHaveAttribute('data-ready','true',{timeout:45000});
  const preview=await pixels(['pdf-compare-before','pdf-compare-after']);check(preview,'preview');
- // The deliberate page-step body test can leave image work unprocessed;
+ // The actual user Stop after body commit can leave image work unprocessed;
  // Save must not pretend a physically checked preview is a complete job.
  if(await page.locator('.doc-tab').getAttribute('data-stage')!=='ready'){
   await expect(page.locator('#save')).toBeDisabled();
-  await setTestWorkflowState(page,'page-step',false);
+  await assertTestWorkflowState(page,'page-step',false);
   await page.locator('#go').click();
  }
  await expect(page.locator('.doc-tab')).toHaveAttribute('data-stage','ready',{timeout:55000});

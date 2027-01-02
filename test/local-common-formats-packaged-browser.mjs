@@ -1,3 +1,4 @@
+import {assertTestWorkflowState} from './open-advanced.mjs';
 import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -108,7 +109,7 @@ try{
  await p.goto(origin,{timeout:60000});
  const input=p.locator('#file'),compare=p.locator('#office-compare-open'),panel=p.locator('#office-compare'),before=p.locator('#office-compare-before'),after=p.locator('#office-compare-after');
  const names=fixtures.map(x=>'synthetic-native.'+x.type);
- await p.evaluate(()=>{for(const id of ['public-auto','public-sentence-enable']){const el=document.getElementById(id);if(el?.checked){el.checked=false;el.dispatchEvent(new Event('change'));}}});
+ for(const id of ['public-auto','public-sentence-enable'])await assertTestWorkflowState(p,id,true);
  const wanted=await input.getAttribute('accept');for(const f of fixtures)assert.ok(wanted.split(',').includes('.'+f.type),'actual selector missing '+f.type);
  stage='batch-upload';
  await input.setInputFiles(fixtures.map((f,i)=>({name:names[i],mimeType:f.mime,buffer:f.buffer})));

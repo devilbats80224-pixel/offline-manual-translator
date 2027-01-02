@@ -1,3 +1,4 @@
+import {assertTestWorkflowState} from './open-advanced.mjs';
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
@@ -232,7 +233,7 @@ try{
    gate='embedded-worker';
    assert.equal(await page.locator('script[data-native-pdf-worker]').count(),1,'required on delivered full package, no test flag');
    gate='file-input';
-   await page.locator('#public-auto').evaluate(x=>{x.checked=false;x.dispatchEvent(new Event('change'));});
+   await assertTestWorkflowState(page,'public-auto',true);
    await offerNativeReadingWithinBudget({file:page.locator('#file'),results:page.locator('#results'),expect,fixture,localized:localizedA,setGate:value=>{gate=value;}});
    preReadingComplete=true;
    gate='save-ready';

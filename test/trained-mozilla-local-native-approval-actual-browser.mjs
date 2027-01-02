@@ -8,7 +8,7 @@ import {readFile} from 'node:fs/promises';
 import {once} from 'node:events';
 import {chromium} from '@playwright/test';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
-import {openUtility,setTestWorkflowState} from './open-advanced.mjs';
+import {openUtility,setTestWorkflowState,readTestWorkflowState,clearTestLocalHistory,assertTestWorkflowState} from './open-advanced.mjs';
 import {readVetted} from './read-vetted-browser.mjs';
 import {readAutomaticMemory} from '../src/automatic-translation-memory.mjs';
 import {readCorrections} from '../src/translation-memory.mjs';
@@ -52,7 +52,7 @@ async function load(p,{reload=false}={}){
 }
 async function upload(p,bytes,name,expected){
  const count=await p.locator('.remove').count();if(count){assert.equal(count,1);await p.locator('.remove').click();await p.locator('.doc-tab').waitFor({state:'detached',timeout:0});}
- await setTestWorkflowState(p,'repeat-enabled',false);
+ await assertTestWorkflowState(p,'repeat-enabled',true);if(count)await clearTestLocalHistory(p);
  await p.locator('#file').setInputFiles({name,mimeType:'application/pdf',buffer:bytes});
  await waitDocument(p);
  const card=p.locator('#results pre[data-side="source"]').filter({hasText:source});
@@ -92,15 +92,10 @@ async function isolatedProfile(){
 }
 try{
  stage='launch';browser=await chromium.launch({executablePath:process.env.CHROME_PATH});await isolatedProfile();
- stage='before-approval';assert.equal(await page.locator('#memory-enabled').isChecked(),true);await setTestWorkflowState(page,'memory-enabled',false);
- let a=await upload(page,one,'context-a.pdf',oldTarget),before=await probe(page,editions[0],a.ordinal),beforeStore=await readDigestState(page);
- assert.ok(!beforeStore.rows.some(r=>r.edition===editions[0]));assert.notEqual(before.worker?.kind,'local-approved-native');assert.ok(['complete','held'].includes(before.state));
- note(stage,{actualSHA,edition:editions[0],proof:before,durableRevision:beforeStore.raw.revision});
- // The prior memory-disabled browser legitimately still has history. It is
- // not an approval and cannot become one simply by reopening. Run the
- // fresh-learning acceptance in a genuinely clean browser profile.
- stage='automatic-approved';await context.close();await isolatedProfile();assert.equal(await page.locator('#memory-enabled').isChecked(),true);assert.equal((await readDigestState(page)).rows.length,0);
- a=await upload(page,one,'context-a.pdf',oldTarget);const auto=await waitLearn(page,editions[0]),actualOld=await probe(page,editions[0],a.ordinal);assertLocal(actualOld,auto,oldTarget);note(stage,{durableRevision:auto.raw.revision,proof:actualOld});
+ stage='before-approval';await assertTestWorkflowState(page,'memory-enabled',true);const beforeStore=await readDigestState(page);assert.ok(!beforeStore.rows.some(r=>r.edition===editions[0]));note(stage,{actualSHA,edition:editions[0],durableRevision:beforeStore.raw.revision,sourceNotPreviouslyApproved:true});
+ // The actual first normal upload must produce its own independent durable
+ // association; no disabled-memory mode or duplicate upload is needed.
+ stage='automatic-approved';let a=await upload(page,one,'context-a.pdf',oldTarget);const auto=await waitLearn(page,editions[0]),actualOld=await probe(page,editions[0],a.ordinal);assertLocal(actualOld,auto,oldTarget);note(stage,{durableRevision:auto.raw.revision,proof:actualOld});
  stage='unrelated-context-approved';const b=await upload(page,two,'context-b.pdf',oldTarget),other=await waitLearn(page,editions[1]),actualOther=await probe(page,editions[1],b.ordinal);assertLocal(actualOther,other,oldTarget);note(stage,{durableRevision:other.raw.revision,proof:actualOther});
  stage='explicit-current-correction';a=await upload(page,one,'context-a.pdf',oldTarget);
  const pre=page.locator('#results pre[data-side="source"]').filter({hasText:source}),details=pre.locator('..').locator('details.memory-review');

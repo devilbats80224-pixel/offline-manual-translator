@@ -8,7 +8,7 @@ import {resolve} from 'node:path';
 import {defaultTerms} from '../src/glossary.mjs';
 import {parseGlossary} from '../src/core.mjs';
 import {makeWorkspace} from '../src/workspace.mjs';
-import {openAdvanced,openUtility} from './open-advanced.mjs';
+import {openAdvanced,openUtility,assertTestWorkflowState} from './open-advanced.mjs';
 
 const full=resolve('dist/維修手冊_離線翻譯.html'),lite=resolve('dist/ci-no-model-test-fixture.html');
 const terms=new Map(parseGlossary(defaultTerms('fab')));
@@ -33,7 +33,7 @@ async function usePackage(file,task){
   await c.route(/^https?:/u,r=>{outward++;return r.abort();});await c.routeWebSocket('**/*',async s=>{outward++;await s.close();});
   await c.addInitScript(()=>Object.defineProperty(globalThis,'Translator',{value:{availability:async()=> 'available',create:async()=>({translate:async()=> '準備大學。'})},configurable:false}));
   const page=await c.newPage();await page.goto(pathToFileURL(file).href);
-  for(const id of ['public-auto','public-sentence-enable'])await page.locator('#'+id).evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change'));});
+  for(const id of ['public-auto','public-sentence-enable'])await assertTestWorkflowState(page,id,true);
   await task(page);
  }finally{await c.close();}
 }
@@ -56,7 +56,7 @@ try{
  });
  await usePackage(lite,async page=>{
   await openUtility(page,'settings');
-  
+
   const text=page.locator('#terms');await text.evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));},glossary);assert.equal(await page.locator('#prep').isVisible(),false);await page.locator('#prep').dispatchEvent('click');
   await page.waitForFunction(()=>document.getElementById('status')?.textContent.includes('已啟用'),null,{timeout:10000});
   await page.locator('#file').setInputFiles({name:'synthetic-fresh-source.pdf',mimeType:'application/pdf',buffer:fresh});

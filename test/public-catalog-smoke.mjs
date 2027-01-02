@@ -1,4 +1,4 @@
-import {openAdvanced,openUtility,setTestWorkflowState} from './open-advanced.mjs';
+import {openAdvanced,openUtility,setTestWorkflowState,readTestWorkflowState,assertTestWorkflowState,armRealStopAfterBody} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createReadStream,statSync} from 'node:fs';
 import {createServer} from 'node:http';
@@ -54,7 +54,7 @@ async function verifyCatalogReuse(pg,seen){
    ()=>document.querySelector('#pdf-compare-stage')?.dataset.ready==='true',null,{polling:250,timeout:20000}));
   phase('first-pdf-preview-complete');
   const queries=seen.slice(before).map(r=>new URL(r.url).searchParams.get('search')).filter(Boolean).sort();
-  assert.deepEqual(queries,['HT4580D','HT99911111','HT99922222','lam-4520'].sort(),'Third candidate cannot be dropped after first batch');
+  assert.deepEqual(queries,['HT4580D','HT99911111','HT99922222'].sort(),'Every failed SKU including the third must be queried; known translated model must not trigger preflight');
   for(const x of seen.slice(before)){
    assert.doesNotMatch(x.url,/19017|private/i);
    assert.equal(x.method,'GET');
@@ -62,12 +62,12 @@ async function verifyCatalogReuse(pg,seen){
    assert.equal(x.cookie,undefined);
    assert.equal(x.referrer,undefined);
   }
-  assert.equal(await pg.locator('#public-manual-results a').count(),1);
+  assert.equal(await pg.locator('#public-manual-results a').count(),0,'Known translated model needs no remote manual discovery');
   const after=seen.length;
   if(process.env.TEST_FORCE_RETRY==='1'||process.env.TEST_FORCE_INFERENCE_RETRY==='1')await pg.evaluate(()=>sessionStorage.setItem('test-catalog-next-page','true'));
   await pg.reload({timeout:90000});
   await openUtility(pg,'tools');
-  
+
   console.log(device+': reload-complete');
   if(process.env.TEST_FORCE_RETRY==='1'||process.env.TEST_FORCE_INFERENCE_RETRY==='1')await pg.evaluate(()=>sessionStorage.removeItem('paperflow.webkit-engine-owner.v1'));
   phase('second-translation-start');
@@ -80,7 +80,7 @@ async function verifyCatalogReuse(pg,seen){
    const sample=()=>{
     const status=document.querySelector('#status');
     if(document.querySelector('.doc-tab')&&/讀到 [0-9]+ 份|正在讀本檔案內嵌|本機翻譯已啟用/u.test(status?.textContent??''))emit('second-import-ready');
-    if(document.querySelector('#public-catalog-results')?.textContent.includes('HT4580D')&&document.querySelector('#public-manual-results a'))emit('second-catalog-readback');
+    if(document.querySelector('#public-catalog-results')?.textContent.includes('HT4580D'))emit('second-catalog-readback');
     if(status?.textContent.includes('本機翻譯已啟用'))emit('second-wasm-ready');
     if(status?.textContent.includes('未回傳譯文，切換本機備援'))emit('second-inference-fallback');
     if(status?.textContent.includes('使用本機背景翻譯引擎')){sessionStorage.setItem('test-reopened-worker-observed','yes');emit('second-reopened-worker');}
@@ -114,10 +114,10 @@ async function verifyCatalogReuse(pg,seen){
   if(process.env.TEST_FORCE_INFERENCE_RETRY==='1')assert.equal(await pg.evaluate(()=>sessionStorage.getItem('test-inference-silenced')),'yes','the candidate really had to recover the first lost post-probe inference');
  if(process.env.TEST_FORCE_RETRY==='1')assert.ok(await pg.evaluate(()=>sessionStorage.getItem('test-catalog-next-page')==='true'));
   assert.match(await pg.locator('#results').textContent(),/800 Grit 鑽石研磨墊/,'Second file uses prior verified term rather than a fresh guess');
-  assert.equal(await pg.locator('#public-manual-results a').count(),1);
+  assert.equal(await pg.locator('#public-manual-results a').count(),0,'Known translated model needs no remote manual discovery');
   assert.equal(seen.length,after,'Cached official manual link and exact verified spec reused after reload without requesting again');
   await pg.locator('button.remove').first().click();
-  await setTestWorkflowState(pg,'public-auto',false);await openUtility(pg,'tools');
+  await assertTestWorkflowState(pg,'public-auto',true);await openUtility(pg,'tools');
   const beforeTip=seen.length;
   await pg.locator('#file').setInputFiles({name:'typed-tip-offline-fixture.pdf',mimeType:'application/pdf',buffer:await newPdf([
    'Foamtec International','HT179080 800 Grit Diamond ScrubTIP','HT179080D 800 Grit Diamond ScrubTIP'])});
@@ -194,7 +194,7 @@ try{
  page.on('pageerror',e=>errors.push(e.message));
  await page.goto(pageUrl,{timeout:90000});
  await openUtility(page,'tools');
-  
+
  if(process.env.TEST_CATALOG_REUSE_ONLY==='1'){
   await verifyCatalogReuse(page,seen);
   assert.deepEqual(errors,[]);
@@ -215,7 +215,7 @@ try{
  await page.locator('#public-suggestions button',{hasText:'LAM 4520'}).click();
  assert.equal(await page.locator('#public-sku').inputValue(),'HT4580D');
  assert.equal(await page.locator('#public-model').inputValue(),'LAM 4520');
- assert.equal(await page.locator('#public-auto').isChecked(),true);
+ assert.equal(await readTestWorkflowState(page,'public-auto'),true);
  assert.equal(await page.locator('#public-approved').count(),0);
  assert.equal(seen.length,0,'Prefilling before translation does not send anything');
  await page.locator('button.remove').first().click();
@@ -245,9 +245,9 @@ try{
  }
  await page.reload({timeout:90000});
  await openUtility(page,'tools');
-  
+
  assert.match(await page.locator('#public-catalog-results').textContent(),/800 Grit 鑽石研磨墊.*HT4580D/u);
- assert.equal(await page.locator('#public-auto').isChecked(),true);
+ assert.equal(await readTestWorkflowState(page,'public-auto'),true);
  assert.equal(seen.length,3,'Reload and saved result must cause no requests');
  await page.locator('#public-catalog-clear').dispatchEvent('click');
  assert.equal(await page.locator('#public-catalog-results li').count(),0);
@@ -271,15 +271,15 @@ try{
   const pg=await ctx.newPage();
   await pg.goto(pageUrl,{timeout:90000});
   await openUtility(pg,'tools');
-  
-  await setTestWorkflowState(pg,'public-auto',false);await openUtility(pg,'tools');
+
+  await assertTestWorkflowState(pg,'public-auto',true);await openUtility(pg,'tools');
   console.log('catalog resume: prepare offline engine');
   await pg.locator('#prep').dispatchEvent('click');
   await pg.waitForFunction(()=>document.querySelector('#status').textContent.includes('啟用'),null,{timeout:90000});
   console.log('catalog resume: offline engine ready');
-  await setTestWorkflowState(pg,'page-step',true);
+  await armRealStopAfterBody(pg);
   await pg.locator('#file').setInputFiles({name:'resume-private.pdf',mimeType:'application/pdf',buffer:Buffer.from(await resume.save())});
-  await pg.locator('#go').click();
+
   await pg.waitForFunction(()=>document.querySelector('#count').textContent.includes('1 / 2'),null,{timeout:60000});
   console.log('catalog resume: page one translated');
   const before=await pg.locator('#results pre[data-side=translation]').first().textContent();
@@ -297,8 +297,8 @@ try{
   assert.equal(seen.length,5,'One manual SKU lookup and detail, nothing while auto is off');
   await pg.locator('#public-catalog-clear').dispatchEvent('click');
   await pg.locator('button.remove').first().click();
-  await setTestWorkflowState(pg,'public-auto',true);await openUtility(pg,'tools');
-  await setTestWorkflowState(pg,'page-step',false);
+  await assertTestWorkflowState(pg,'public-auto',true);await openUtility(pg,'tools');
+  await assertTestWorkflowState(pg,'page-step',false);
   await pg.locator('#file').setInputFiles({name:'private-715149.pdf',mimeType:'application/pdf',buffer:Buffer.from(await file.save())});
   await pg.waitForFunction(()=>document.querySelector('#public-lookup-status').textContent.includes('已補入本機型錄'),null,{timeout:35000});
   await pg.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready',null,{timeout:65000});

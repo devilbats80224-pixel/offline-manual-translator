@@ -1,3 +1,4 @@
+import {assertTestWorkflowState} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
@@ -13,7 +14,7 @@ async function saveNative(page){
  // The independent neighbor is a real printed measurement, not an
  // arbitrary untranslated English sentence in a whole-document test.
  const fixture=await makeNativeWorkerBrowserFixture('A',{scopeOnly:true});const t=performance.now();
- for(const id of ['public-auto','public-sentence-enable'])await page.locator('#'+id).evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change'));});
+ for(const id of ['public-auto','public-sentence-enable'])await assertTestWorkflowState(page,id,true);
  await page.locator('#file').setInputFiles({name:'Native-Save-Synthetic.pdf',mimeType:'application/pdf',buffer:fixture});
  await page.waitForFunction(s=>document.querySelector('#results')?.textContent.includes(s)&&!document.querySelector('#save')?.disabled,localizedA,{timeout:35000});
  const readyMs=Math.round(performance.now()-t);

@@ -1,5 +1,5 @@
 import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
-import {openDocumentActions,setTestWorkflowState} from './open-advanced.mjs';
+import {openDocumentActions,setTestWorkflowState,assertTestWorkflowState} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
@@ -45,7 +45,7 @@ try{
    // CI ships Chromium, not Google Chrome. Simulate the supported desktop
    // Chrome brand alongside the native capability; keep an unbranded veto.
    Object.defineProperty(navigator,'userAgentData',{value:{mobile:false,brands:[{brand:mode==='unbranded'?'Chromium':'Google Chrome',version:'138'}]},configurable:true});
-   window.nativeCalls=0;window.nativePrepares=0;window.storedRepairCalls=0;
+   window.nativeCalls=0;window.nativePrepares=0;window.storedRepairCalls=0;let release;const delayed=new Promise(r=>release=r);window.releaseInitialNativeFixture=()=>release();
    window.Translator={
     availability:async()=>mode==='unavailable'?'unavailable':'downloadable',
     create:async()=>{window.nativePrepares++;return {
@@ -59,7 +59,7 @@ try{
     // health (covered by its own mandatory compiled worker suite). Mock the
     // matching prepare handshake to avoid decoding the full pack per context.
     const reply=globalThis.fixtureTranslationReply(m,text=>{if(text===staleSource){window.storedRepairCalls++;return correctedTarget;}return text==='Safety check'?'安全檢查':'unverified word sequence';});
-    if(reply.handled){queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:reply.value}})));return;}
+    if(reply.handled){const dispatch=()=>this.dispatchEvent(new MessageEvent('message',{data:{type:'result',id:m.id,value:reply.value}}));if(m.type==='translate'||m.type==='translate-batch')void delayed.then(dispatch);else queueMicrotask(dispatch);return;}
     return send.call(this,m,...a);
    };
   },{mode,expected,staleSource,correctedTarget});
@@ -73,9 +73,9 @@ try{
    return r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({responseStatus:200,responseData:{translatedText:value}})});
   });
   const p=await ctx.newPage();await p.goto(url,{timeout:90000});
-  // Load a real document without starting the diagnostic translation yet.
-  // The device-language-pack action belongs to this document, not settings.
-  await setTestWorkflowState(p,'auto-start',false);
+  // Real automatic upload; the injected synthetic model outcome waits until
+  // the supported local language-pack activation is exercised by user click.
+  await assertTestWorkflowState(p,'auto-start',true);
   await p.locator('#file').setInputFiles({name:'generated-PRIVATE.pdf',mimeType:'application/pdf',buffer:original});
   await p.locator('#document-actions').waitFor({state:'visible'});
   await openDocumentActions(p);
@@ -86,7 +86,7 @@ try{
    await p.locator('#native-fallback-enable').click();
    await expect(p.locator('#native-fallback-status')).toContainText(mode==='unavailable'?'未啟用':'已啟用');
   }
-  await p.locator('#go').click();
+  await p.evaluate(()=>window.releaseInitialNativeFixture());
   await p.waitForFunction(()=>document.querySelector('#count').textContent==='正文 1 / 1'||document.querySelector('#status').dataset.bad==='true',null,{timeout:65000});assert.equal(await p.locator('#count').textContent(),'正文 1 / 1',await p.locator('#status').textContent());
   await p.locator('#pdf-compare-stage[data-ready="true"]').waitFor({timeout:20000});
   const pixels=await p.evaluate(()=>['pdf-compare-before','pdf-compare-after'].map(id=>document.getElementById(id).toDataURL()));

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {expectedFixtureContextualKey} from './expected-fixture-contextual-key.mjs';
 import {readVetted} from './read-vetted-browser.mjs';
-import {openAdvanced,setTestWorkflowState} from './open-advanced.mjs';
+import {openAdvanced,setTestWorkflowState,assertTestWorkflowState,armRealStopAfterBody} from './open-advanced.mjs';
 import {createReadStream,statSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
@@ -84,9 +84,8 @@ try{
  });
  let page=await c.newPage();
  async function load(input,{nativePageOnly=false}={}){
-  if(nativePageOnly)await setTestWorkflowState(page,'page-step',true);
+  if(nativePageOnly)await armRealStopAfterBody(page);
   await page.locator('#file').setInputFiles(input);
-  if(nativePageOnly)await page.locator('#go').click();
   try{
    await page.waitForFunction(nativeOnly=>{
     if(document.querySelector('.doc-tab[data-stage=ready],#status[data-bad=true]'))return true;
@@ -172,7 +171,7 @@ try{
  // TEOS canonical strings under the foreign source. addOne must refresh
  // both duplicates and restore review flags, not only a fresh translation.
  await page.locator('.remove').first().click();
- await page.locator('#profile').evaluate(x=>{x.value='fab';x.dispatchEvent(new Event('change'));});
+ assert.equal(await page.locator('#workflow-state').getAttribute('data-scope'),'auto');
  const glossary=await page.locator('#terms').inputValue();
  const body=[{label:'PDF 第 1 頁',lines:['AMAT P5000 PE-CVD SOP','Preventive maintenance procedure',axis,axis,'Press the Home button.'],
   result:['AMAT P5000 PE-CVD SOP','預防保養流程',target,target,'Press the Home button.'],review:false,caution:false}];
@@ -193,7 +192,7 @@ try{
   if(occupied){await page.close();page=await c.newPage();}
   const input=await paperFixture(occupied);
   await page.goto(url,{timeout:55000});
-  await page.locator('#public-auto').evaluate(x=>{x.checked=false;x.dispatchEvent(new Event('change'));});
+  await assertTestWorkflowState(page,'public-auto',true);
   // Keep the targeted native test deterministic: unrelated background
   // OCR can read this synthetic label again on different system fonts.
   await load(input,{nativePageOnly:true});
@@ -221,7 +220,7 @@ try{
   // Resume actual image work and require whole-document readiness before Save.
   if(await page.locator('.doc-tab').getAttribute('data-stage')!=='ready'){
    await expect(page.locator('#save')).toBeDisabled();
-   await setTestWorkflowState(page,'page-step',false);
+   await assertTestWorkflowState(page,'page-step',false);
    await page.locator('#go').click();
    await expect(page.locator('.doc-tab')).toHaveAttribute('data-stage','ready',{timeout:55000});
    await expect(page.locator('#save')).toBeEnabled({timeout:15000});

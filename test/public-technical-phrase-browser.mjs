@@ -1,3 +1,4 @@
+import {assertTestWorkflowState} from './open-advanced.mjs';
 import {cleanDerivedPackageMode,readCleanDerivedSourceExpectation,verifyCleanDerivedPairs,verifyCleanDerivedTerminal,verifyCleanDerivedMountedFrame,verifyCleanDerivedOutput} from './clean-derived-current-source-proof.mjs';
 import {nativeSaveLayoutObservation} from './native-save-layout-observation.mjs';
 import {readCurrentFo33WorkspaceGraphicProof,verifyBulkWorkspaceImageReceipt} from './current-bulk-workspace-image-proof.mjs';
@@ -125,8 +126,8 @@ async function context(){
  await c.routeWebSocket('**/*',async socket=>{outward++;await socket.close();});await c.addInitScript(installPreviewSchedulingTrace,fixedPreviewPhases);await c.addInitScript(()=>{window.__qaSaveInput={pointerdown:0,click:0};for(const type of ['pointerdown','click'])document.addEventListener(type,e=>{if(e.isTrusted&&e.target?.closest?.('#save'))window.__qaSaveInput[type]++;},true);});if(isMit)await c.addInitScript(installMitStyleTrace);if(oxsArchive||rasterArchive){await c.addInitScript(installPublisherInferenceWitness);await c.addInitScript(()=>{window.__qaOxsInference=[];new MutationObserver(ms=>{for(const x of ms)if(x.target.getAttribute(x.attributeName)!==null&&window.__qaOxsInference.length<64)window.__qaOxsInference.push(x.attributeName);}).observe(document,{subtree:true,attributes:true,attributeFilter:['data-engine-phase','data-ocr-work']});});}return c;
 }
 async function disableLookup(view){
- await view.locator('#public-auto').evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change'));});
- await view.locator('#public-sentence-enable').evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change'));});
+ await assertTestWorkflowState(view,'public-auto',true);
+ await assertTestWorkflowState(view,'public-sentence-enable',true);
 }
 async function pagePairs(view,selector){
  return await view.locator(selector+' > section').evaluateAll(xs=>Object.fromEntries(xs.map(x=>{

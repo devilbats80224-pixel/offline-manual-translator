@@ -25,16 +25,16 @@ test('prelaunch failure diagnostics are fixed enums, not raw child log content',
 });
 
 
-test('actual synthetic scope revocation uses the internal profile change handler and verifies stale output denial',async()=>{
+test('actual synthetic glossary revocation verifies stale output denial without a scope picker',async()=>{
  const shell=await readFile(new URL('../src/shell.html',import.meta.url),'utf8');
  const source=await readFile(new URL('./public-synthetic-semantic-paired-browser.mjs',import.meta.url),'utf8');
  // Scope is automatic in ordinary use. The stale authorization test
  // intentionally changes the private profile input, not a visible selector.
  assert.match(shell,/<button id="settings-open"[^>]*data-open-utility="storage"[^>]*>設定<\/button>/u);
- assert.match(shell,/<div id="workflow-state" hidden inert[^>]*>[\s\S]*<input id="profile" value="auto" type="hidden">/u);
+ assert.match(shell,/<div id="workflow-state" hidden inert/u);assert.doesNotMatch(shell,/<input[^>]*id="profile"/u);
  assert.doesNotMatch(shell,/<select id="profile"/u);
  const section=source.slice(source.indexOf("stage='actual-parent-revocation-disclosure'"),source.indexOf("console.log(JSON.stringify({stage:'actual-public-invented-semantic-pair'"));
- assert.match(section,/profile\.isVisible\(\),false[\s\S]*setTestWorkflowProfile\(p,/u);
+ assert.match(section,/#profile'\)\.count\(\),0[\s\S]*setFixtureGlossary\(p,/u);
  assert.match(section,/public-synthetic-frame[^\n]*state:'detached'/u);
  assert.match(section,/public-synthetic-bitmap'\)\.count\(\),0/u);
  assert.match(section,/#save'\)\.isDisabled\(\)[\s\S]*#pdf-compare-open'\)\.isDisabled\(\)/u);

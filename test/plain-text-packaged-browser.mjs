@@ -5,7 +5,7 @@ import {createReadStream} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {once} from 'node:events';
 import {chromium,webkit,devices,expect} from '@playwright/test';
-import {openUtility} from './open-advanced.mjs';
+import {openUtility,readTestWorkflowState} from './open-advanced.mjs';
 
 const profile=process.argv[2]??'desktop',ios=profile==='ios-webkit';
 const original=Buffer.from('\uFEFF  Wafer\t\r\n\r\n既有中文\nChamber\r\n','utf8');
@@ -51,7 +51,7 @@ try{
  }
  await p.goto(origin,{timeout:60000});
  assert.match(await p.locator('#file').getAttribute('accept'),/\.txt/u);
- assert.equal(await p.locator('#auto-start').isChecked(),true);
+ assert.equal(await readTestWorkflowState(p,'auto-start'),true);
  await upload('synthetic-utf8.txt',original);
  await expect(p.locator('.doc-tab[data-stage="ready"]')).toHaveCount(1,{timeout:30000});
  const rendered=await p.locator('#results pre[data-side=translation]').allTextContents();

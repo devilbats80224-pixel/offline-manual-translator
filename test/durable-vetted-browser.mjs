@@ -1,4 +1,4 @@
-import {openUtility} from './open-advanced.mjs';
+import {openUtility,assertTestWorkflowState} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createReadStream} from 'node:fs';
@@ -72,7 +72,7 @@ try{
  const g=await p.evaluate(readVetted,'glossary');
  const history=p.locator('#history-options');
  await openUtility(p,'storage');
- await expect(p.locator('#history-enabled')).toBeChecked();
+ await assertTestWorkflowState(p,'history-enabled',true);
  await p.locator('#file').setInputFiles(inputs);
  await expect(p.locator('#history-list button[data-history-key]')).toHaveCount(5,{timeout:25000});
  await p.locator('.doc-tab').filter({hasText:'routine-five.pdf'}).click();

@@ -1,3 +1,4 @@
+import {assertTestWorkflowState} from './open-advanced.mjs';
 import {localFullSopByteBridge,sendExactPackageBody} from './local-sop-byte-bridge.mjs';
 import {sourceGraphicInventory} from '../src/source-graphic-inventory.mjs';
 // Actual offline embedded OCR and changed-path gate; no OCR response injection.
@@ -173,7 +174,7 @@ try{
    };
   });
  };
- const disable=async view=>{for(const id of ['#public-auto','#public-sentence-enable','#page-step'])await view.locator(id).evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change'));});};
+ const disable=async view=>{for(const id of ['public-auto','public-sentence-enable','page-step'])await assertTestWorkflowState(view,id,id!=='page-step');};
  stage='open-actual-package';
  if(mode==='ordinary'){
   await page.goto(base+'/',{waitUntil:'load',timeout:120000});await install(page);await disable(page);await page.locator('#file').setInputFiles({name:'synthetic-partially-read-owner.pdf',mimeType:'application/pdf',buffer:input});

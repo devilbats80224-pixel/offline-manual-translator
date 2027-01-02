@@ -1,3 +1,4 @@
+import {assertTestWorkflowState} from './open-advanced.mjs';
 // Bounded local release-candidate assay: ordinary upload and actual app preview.
 // No Save claim; independent source/render proof runs on a separate blank page.
 // Run only after one common package has been built. No external requests.
@@ -47,10 +48,8 @@ try{
    await context.route(/^https?:/u,r=>{if(r.request().method()==='GET'&&r.request().url().startsWith(base+'/'))return r.continue();outward++;return r.abort();});
    await context.routeWebSocket('**/*',async s=>{outward++;await s.close();});
    const page=await context.newPage();stage='upload';await page.goto(base+'/',{waitUntil:'load',timeout:120000});
-   for(const selector of ['#public-auto','#public-sentence-enable','#auto-start'])await page.locator(selector).evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change'));});
-   await page.locator('#page-step').evaluate(e=>{e.checked=true;e.dispatchEvent(new Event('change'));});
+   for(const id of ['public-auto','public-sentence-enable','auto-start'])await assertTestWorkflowState(page,id,true);
    await page.locator('#file').setInputFiles({name:real?'foamtec-17.pdf':'invented-retained-label.pdf',mimeType:'application/pdf',buffer:Buffer.from(input)});
-   stage='one-page-start';await page.waitForFunction(()=>document.getElementById('go')?.disabled===false,null,{timeout:25000});await page.locator('#go').click();
    // Preview is a first-page user action, not a whole-document Save gate.
    stage='reading-first-page';await page.waitForFunction(()=>document.getElementById('pdf-compare-open')?.disabled===false&&document.querySelector('#results > section'),null,{timeout:90000});
    const pair=await page.locator('#results > section').evaluateAll(xs=>{const p=xs.find(x=>/^PDF 第 1 頁/u.test(x.querySelector('h3')?.textContent??''));return {source:p?.querySelector('[data-side=source]')?.textContent?.split('\n'),target:p?.querySelector('[data-side=translation]')?.textContent?.split('\n')};});

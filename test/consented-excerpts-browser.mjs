@@ -1,6 +1,6 @@
 import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
 import assert from 'node:assert/strict';
-import {openUtility,setTestWorkflowState} from './open-advanced.mjs';
+import {openUtility,setTestWorkflowState,assertTestWorkflowState} from './open-advanced.mjs';
 import {createReadStream} from 'node:fs';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
@@ -56,14 +56,14 @@ try{
  const p=await ctx.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));
  await p.goto(root,{timeout:90000});
  const box=p.locator('#short-network-option'),file=p.locator('#file');
- await setTestWorkflowState(p,'public-auto',false); // legacy consent diagnostic only; the automatic route has its own browser coverage
+ await assertTestWorkflowState(p,'public-auto',true);await ctx.setOffline(true); // genuine disconnected initial translation; explicit consent is tested after reconnect
  await file.setInputFiles([
   {name:'routine-reference.pdf',mimeType:'application/pdf',buffer:ordinary},
   {name:'unmarked-looking.pdf',mimeType:'application/pdf',buffer:blocked},
   {name:'next-reference.pdf',mimeType:'application/pdf',buffer:other},
  ]);
  await expect(p.locator('.doc-tab[data-stage="ready"]')).toHaveCount(3,{timeout:65000});
- assert.equal(calls.length,0,'No automatic sends for unregistered originals');
+ assert.equal(calls.length,0,'Disconnected initial translation sends nothing');await ctx.setOffline(false);
  const tab=label=>p.getByRole('button',{name:new RegExp('^'+label.replace('.', '\\.'),'u')}).first();
  // The retired manual short-sentence panel is never a user-facing control.
  // Deliberately reveal it only in this isolated legacy capability fixture,

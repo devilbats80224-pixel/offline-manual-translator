@@ -6,7 +6,7 @@ import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
 import {chromium,webkit,devices,expect} from '@playwright/test';
-import {openAdvanced,setTestWorkflowState} from './open-advanced.mjs';
+import {openAdvanced,setTestWorkflowState,assertTestWorkflowState,armRealStopAfterBody} from './open-advanced.mjs';
 const profile=process.argv[2]??'android-chromium',real=process.env.PAPERFLOW_PUBLIC_FIXTURE;
 const makeSource=async()=>{
  const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.HelveticaBold);
@@ -43,10 +43,10 @@ try{
  });
  const page=await context.newPage();page.on('worker',x=>workers.push(x.url()));page.on('pageerror',x=>errors.push(x.message));
  await page.goto(url,{timeout:90000});
- await page.locator('#public-auto').evaluate(x=>{x.checked=false;x.dispatchEvent(new Event('change'));});
- await setTestWorkflowState(page,'page-step',true);
+ await assertTestWorkflowState(page,'public-auto',true);
+ await armRealStopAfterBody(page);
  await page.locator('#file').setInputFiles({name:real?'public-endura.pdf':'synthetic-heading.pdf',mimeType:'application/pdf',buffer:file});
- await page.locator('#go').click();
+
  await expect(page.locator('#count')).toHaveText(real?'正文 1 / 18':'正文 1 / 1',{timeout:45000});
  await page.locator('#pdf-compare-open').click();
  const first=page.locator('#results pre[data-side=translation]').first();
@@ -70,7 +70,7 @@ try{
   try{return await snap();}
   finally{await after.evaluate((el,[v,c])=>{el.style.visibility=v;el.style.clipPath=c;},previous);}
  }
- 
+
  regionActive=true;
  const w0=workers.length;
  let downloads=0;page.on('download',()=>downloads++);

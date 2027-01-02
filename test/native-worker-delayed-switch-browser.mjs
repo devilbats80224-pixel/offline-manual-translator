@@ -1,3 +1,4 @@
+import {assertTestWorkflowState} from './open-advanced.mjs';
 import {packagedNativeWorker} from './local-sop-byte-bridge.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -92,7 +93,7 @@ try{
   Worker.prototype.terminate=function(...a){state.terminations++;if(matchedWorkers.has(this))state.matchedTerminatedAt??=now();return w.apply(this,a);};
  },sha(files[0]));
  phase='starting page';await page.goto(url,{timeout:40_000,waitUntil:'domcontentloaded'});
- await page.locator('#public-auto').evaluate(x=>{x.checked=false;x.dispatchEvent(new Event('change'));});
+ await assertTestWorkflowState(page,'public-auto',true);
  const count=page.locator('#count'),save=page.locator('#save');
  async function add(name,buffer){
   await page.locator('#file').setInputFiles({name,mimeType:'application/pdf',buffer});

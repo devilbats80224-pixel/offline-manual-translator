@@ -1,5 +1,5 @@
 import {installFixtureTranslationReply} from './fixture-translation-worker-protocol.mjs';
-import {openUtility} from './open-advanced.mjs';
+import {openUtility,readTestWorkflowState,assertTestWorkflowState} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
@@ -24,7 +24,7 @@ const url='http://127.0.0.1:'+server.address().port+'/';
 let browser;
 try{
  browser=await (profile==='ios-webkit'?webkit:chromium).launch(profile==='ios-webkit'?{}:{executablePath:process.env.CHROME_PATH});
- for(const mode of ['valid','mixed-valid','changed','no-hit','reversed','opt-out','legacy-off']){
+ for(const mode of ['valid','mixed-valid','changed','no-hit','reversed','offline','legacy-off']){
   const accepted=['valid','legacy-off'].includes(mode),mixedAccepted=mode==='mixed-valid',qualified=accepted||mixedAccepted,input=accepted?complete:mode==='changed'?altered:original,sha=createHash('sha256').update(accepted?complete:original).digest('hex');
   const ctx=await browser.newContext({...profile==='ios-webkit'?devices['iPhone 13']:profile==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
  await installFixtureTranslationReply(ctx);
@@ -56,12 +56,10 @@ try{
   });
   if(mode==='legacy-off')await ctx.addInitScript(()=>{localStorage.setItem('paperflow.public-sentence-translation.v1.enabled','off');localStorage.setItem('paperflow.verified-public-catalog.v1.auto.enabled','off');});
   const p=await ctx.newPage();await p.goto(url,{timeout:90000});
-  const backup=p.locator('#public-sentence-enable');
-  await expect(backup).toBeChecked();
-  await expect(backup).toBeHidden();
-  assert.equal(await p.locator('#public-auto').isChecked(),true,'Automatic lookup is a basic workflow');
-  if(mode==='legacy-off'){await p.reload({timeout:90000});await expect(backup).toBeChecked();assert.equal(await p.locator('#public-auto').isChecked(),true);}
-  if(mode==='opt-out')await p.locator('#public-auto').evaluate(x=>x.checked=false);
+  assert.equal(await p.locator('#public-sentence-enable').count(),0);assert.equal(await p.locator('#public-auto').count(),0);
+  await assertTestWorkflowState(p,'public-sentence-enable',true);await assertTestWorkflowState(p,'public-auto',true);
+  if(mode==='legacy-off'){await p.reload({timeout:90000});await assertTestWorkflowState(p,'public-sentence-enable',true);await assertTestWorkflowState(p,'public-auto',true);assert.equal(await p.evaluate(()=>localStorage.getItem('paperflow.public-sentence-translation.v1.enabled')),null);}
+  if(mode==='offline')await ctx.setOffline(true);
   if(profile!=='desktop')await expect(p.locator('#native-fallback-options')).toBeHidden();
   await p.locator('#file').setInputFiles({name:'generated-fallback.pdf',mimeType:'application/pdf',buffer:input});
   await p.waitForFunction(()=>document.querySelector('#count').textContent==='正文 1 / 1'||document.querySelector('#status').dataset.bad==='true',null,{timeout:65000});assert.equal(await p.locator('#count').textContent(),'正文 1 / 1',await p.locator('#status').textContent());
@@ -91,7 +89,7 @@ try{
    assert.equal(overlays,accepted?1:0,mode);
   }
   assert.equal(pixels[0]!==pixels[1],qualified,mode);
-  assert.equal(calls,['changed','opt-out'].includes(mode)?0:1,mode);
+  assert.equal(calls,['changed','offline'].includes(mode)?0:1,mode);
   if(qualified)await expect(p.locator('#results')).toContainText(expected);
   await ctx.close();
  }

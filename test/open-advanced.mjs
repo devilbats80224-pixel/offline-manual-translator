@@ -48,3 +48,27 @@ export async function openAdvanced(page,id,clickOptions){
  for(const id of ancestors)await page.locator('#'+id+' > summary').click(clickOptions);
  return locator;
 }
+
+// Isolated source fixture exercises actual custom glossary invalidation, not a production workflow mode.
+export async function setFixtureGlossary(page,delta){
+ const terms=page.locator('#terms');await terms.evaluate((el,value)=>{el.value+='\n'+value;el.dispatchEvent(new Event('change',{bubbles:true}));},delta);
+}
+export async function readTestWorkflowState(page,id){return page.locator('#workflow-state').evaluate((el,key)=>JSON.parse(el.dataset.defaults)[key],id);}
+export async function assertTestWorkflowState(page,id,expected){
+ const actual=await readTestWorkflowState(page,id);if(actual!==expected)throw Error('Unexpected immutable workflow state '+id+': '+actual);
+}
+// Actual stop action driven by the real bound body commit event, not a
+// production-only one-page mode. A fixture can then reopen or resume.
+export async function armRealStopAfterBody(page,pageNumber=1){
+ await page.locator('#progress').evaluate((progress,wanted)=>{
+  const stop=event=>{if(event.detail?.phase==='page-completion-end'&&event.detail.page===wanted){progress.removeEventListener('paperflow-body-commit-observation',stop);const button=document.getElementById('stop');if(!button||button.disabled)throw Error('Expected live user Stop after body commit');button.click();}};
+  progress.addEventListener('paperflow-body-commit-observation',stop);
+ },pageNumber);
+}
+export async function clearTestLocalHistory(page){
+ await openUtility(page,'storage');
+ await page.locator('input[name="storage-category"][value="history"]').check();
+ page.once('dialog',d=>d.accept());await page.locator('#storage-clear-selected').click();
+ await page.waitForFunction(()=>/已將文件紀錄移至本機回收區/u.test(document.getElementById('storage-result').textContent));
+ await page.locator('#utility-close').click();
+}

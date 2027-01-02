@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';import {createServer} from 'node:http';import {once} from 'node:events';import {readFile} from 'node:fs';import {promisify} from 'node:util';
 import {chromium,webkit,devices} from '@playwright/test';
 import {bytes,edition,pack,conflict,examples,literal,make} from './contextual-pack-synthetic-fixture.mjs';
-import {openAdvanced,openUtility,setTestWorkflowState,setTestWorkflowProfile} from './open-advanced.mjs';
+import {openAdvanced,openUtility,setTestWorkflowState,setTestWorkflowProfile,assertTestWorkflowState} from './open-advanced.mjs';
 const read=promisify(readFile);
 const html=await read('dist/維修手冊_離線翻譯.html');const server=createServer((q,r)=>{r.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});r.end(html);});server.listen(0,'127.0.0.1');await once(server,'listening');const url='http://127.0.0.1:'+server.address().port+'/';
 const engine=process.argv[2]==='webkit'?webkit:chromium;let browser,stage='launch';const outside=[];
@@ -15,7 +15,7 @@ try{browser=await engine.launch();const ctx=await browser.newContext({...(engine
  const reject=async value=>{let dialogs=0;const blocked=async d=>{dialogs++;await d.dismiss();};p.on('dialog',blocked);try{await p.locator('#memory-import').setInputFiles({name:'synthetic-invalid-pack.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))});await p.waitForFunction(()=>document.getElementById('memory-status').textContent.startsWith('批次未匯入'));assert.equal(dialogs,0,'invalid/conflicting batch must reject before owner prompt');}finally{p.off('dialog',blocked);}await upload(true,0);await p.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已新增 0 筆本機已審核原位譯文'));};
  stage='tampered-duplicate';await reject({...pack,entries:[pack.entries[0],pack.entries[0]]});
  stage='valid-conflicting-entry';await reject(conflict);
- const configure=async()=>{await p.waitForFunction(()=>!document.getElementById('memory-import').disabled);assert.equal(await p.locator('#profile').isVisible(),false);await setTestWorkflowProfile(p,'fab');await setTestWorkflowState(p,'public-auto',false);};
+ const configure=async()=>{await p.waitForFunction(()=>!document.getElementById('memory-import').disabled);assert.equal(await p.locator('#profile').isVisible(),false);assert.equal(await p.locator('#workflow-state').getAttribute('data-scope'),'auto');await assertTestWorkflowState(p,'public-auto',true);};
  stage='reopen';await p.reload();await configure();
  await p.locator('#file').setInputFiles({name:'same-source.pdf',mimeType:'application/pdf',buffer:bytes});for(const [,translation] of examples)await p.locator('#results pre[data-side="translation"]').filter({hasText:translation}).waitFor({timeout:35000});await p.waitForFunction(()=>document.getElementById('memory-count').textContent.includes('本次已套用 2 筆'));
  stage='preview';await p.locator('#pdf-compare-open').dispatchEvent('click');await p.waitForFunction(()=>document.getElementById('pdf-compare-stage').dataset.ready==='true');assert.notEqual(await p.locator('#pdf-compare-before').evaluate(c=>c.toDataURL()),await p.locator('#pdf-compare-after').evaluate(c=>c.toDataURL()));

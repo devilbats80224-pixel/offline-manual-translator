@@ -1,6 +1,6 @@
 import {navigateToFixtureReady} from './fixture-ready-navigation.mjs';
 import {classifySyntheticPairFailure} from './public-synthetic-process-diagnostic.mjs';
-import {openUtility,setTestWorkflowProfile} from './open-advanced.mjs';
+import {openUtility,setFixtureGlossary} from './open-advanced.mjs';
 // Actual built public candidate, invented fixture only. No owner DB, real
 // manual, user Chrome, network model, private source, or release artifact.
 import assert from 'node:assert/strict';
@@ -87,11 +87,10 @@ try{
  stage='actual-child-save';const save=child.locator('#save');assert.ok(await save.isEnabled());const [download]=await Promise.all([p.waitForEvent('download',{timeout:30000}),save.click()]);try{await proveOriginal(await readFile(await download.path()));}finally{await download.delete();}
  assert.deepEqual(await child.locator('html').evaluate(()=>window.__fixtureStorage),[]);assert.deepEqual(await p.evaluate(()=>window.__fixtureStorage),[]);models.push(...await child.locator('html').evaluate(()=>window.__fixtureModels),...await p.evaluate(()=>window.__fixtureModels));assert.equal(models.length,0);assert.equal(outside.length,0);assert.ok(await child.locator('#workspace-save').isDisabled());assert.ok(await child.locator('#reading').isDisabled());
  stage='actual-parent-revocation-disclosure';
- const profile=p.locator('#profile');
- // Profile selection is internal now; exercise the real change listener to
- // prove stale permission is still revoked after a programmatic scope change.
- assert.equal(await profile.isVisible(),false);
- stage='actual-parent-revocation-select';await setTestWorkflowProfile(p,config.scope.startsWith('fab:')?'litho':'fab');
+ // An independently verified custom glossary change still invalidates an
+ // authenticated private source/target receipt. Automatic scope is immutable.
+ assert.equal(await p.locator('#profile').count(),0);
+ stage='actual-parent-revocation-glossary';await setFixtureGlossary(p,'fixture changed scope term = 測試不同詞');
  stage='actual-parent-revocation-removal';await p.locator('#public-synthetic-frame').waitFor({state:'detached',timeout:5000});assert.equal(await p.locator('#public-synthetic-bitmap').count(),0);
  stage='actual-parent-revocation-denial';assert.equal(await p.locator('#public-synthetic-status').textContent(),'held');
  assert.ok(await p.locator('#save').isDisabled());assert.ok(await p.locator('#pdf-compare-open').isDisabled());

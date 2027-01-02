@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 import {verifyContextVisual} from './pdf-context-reuse-visual-witness.mjs';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
 import {chromium,webkit,devices,expect} from '@playwright/test';
-import {openAdvanced,setTestWorkflowState} from './open-advanced.mjs';
+import {openAdvanced,setTestWorkflowState,assertTestWorkflowState} from './open-advanced.mjs';
 const mode=process.argv[2]??'desktop', isIos=mode==='ios-webkit';
 const server=createServer((q,r)=>{
  if(q.method!=='GET'||q.url!=='/')return r.writeHead(404).end();
@@ -40,7 +40,7 @@ try {
  });
  const p=await ctx.newPage();
  await p.goto(url,{timeout:60000});
- await setTestWorkflowState(p,'repeat-enabled',true);
+ await assertTestWorkflowState(p,'repeat-enabled',true);
  const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica);
  for(let i=0;i<4;i++){
   const page=doc.addPage([580,300]);

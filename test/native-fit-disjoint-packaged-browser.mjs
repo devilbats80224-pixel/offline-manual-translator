@@ -1,3 +1,4 @@
+import {assertTestWorkflowState} from './open-advanced.mjs';
 import {localFullSopByteBridge,sendExactPackageBody} from './local-sop-byte-bridge.mjs';
 // Actual ordinary + authenticated SOP receiver, exact pinned public source,
 // no artificial model/worker responses. This proves one original source row
@@ -74,7 +75,7 @@ try{
   };
  },input.sourceSha);
  const p=await context.newPage();let view=p;
- const disable=async v=>{for(const id of ['#public-auto','#public-sentence-enable','#page-step'])await v.locator(id).evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change'));});};
+ const disable=async v=>{for(const id of ['public-auto','public-sentence-enable','page-step'])await assertTestWorkflowState(v,id,id!=='page-step');};
  if(mode==='ordinary'){
   stage='ordinary-upload';await p.goto(base+'/',{waitUntil:'load',timeout:120000});await disable(p);
   await p.locator('#file').setInputFiles({name:'foamtec-35.pdf',mimeType:'application/pdf',buffer:Buffer.from(input.source)});

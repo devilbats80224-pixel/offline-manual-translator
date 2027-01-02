@@ -10,7 +10,7 @@ import {chromium,webkit,expect} from '@playwright/test';
 import {PDFDocument} from 'pdf-lib';
 import {publisherSourcePdf} from './publisher-source.mjs';
 import {rememberCorrection,serializeCorrections} from '../src/translation-memory.mjs';
-import {openAdvanced,openUtility,setTestWorkflowState} from './open-advanced.mjs';
+import {openAdvanced,openUtility,setTestWorkflowState,assertTestWorkflowState} from './open-advanced.mjs';
 
 const layout='維修手冊_離線翻譯.html',html='dist/'+layout,out=process.env.SOP_CAPTURE_DIR;
 assert.ok(out,'require fresh hosted capture directory');
@@ -76,9 +76,9 @@ try{
 
    await openUtility(page,'settings');await expect(page.locator('#utility-close')).toHaveAttribute('aria-pressed','false');
    for(const id of ['auto-start','memory-enabled','history-enabled','repeat-enabled','public-auto','public-sentence-enable','saved-results-enabled']){await expect(page.locator('#'+id)).toBeChecked();await expect(page.locator('#'+id)).toBeHidden();}
-   await expect(page.locator('#profile')).toBeHidden();assert.equal(await page.locator('#profile').inputValue(),'auto');
-   await expect(page.locator('#page-step')).not.toBeChecked();
-   await expect(page.locator('#learning-collect')).not.toBeChecked();
+   assert.equal(await page.locator('#profile').count(),0);assert.equal(await page.locator('#workflow-state').getAttribute('data-scope'),'auto');
+   await assertTestWorkflowState(page,'page-step',false);
+   await assertTestWorkflowState(page,'learning-collect',false);
    await expect(page.locator('#storage-management')).toBeVisible();
    await expect(page.locator('#folder-backup')).toBeHidden();
    await shot('settings',['#portable-backup-export','#portable-backup-import']);
@@ -185,7 +185,7 @@ try{
    await expect(localRow).toHaveCount(1);await localRow.click();
    page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'刪除',exact:true}).click();await expect(localRow).toHaveCount(0);
    // Never allow egress when the real public source is loaded into this capture.
-   await openUtility(page,'settings');await setTestWorkflowState(page,'public-auto',false);await expect(page.locator('#utility-close')).toBeVisible();await page.locator('#utility-close').click();await expect(page.locator('#utility-panel')).toBeHidden();await expect(page.locator('#utility-close')).toHaveAttribute('aria-pressed','true');await expect(page.locator('#drop')).toBeVisible();
+   await openUtility(page,'settings');await assertTestWorkflowState(page,'public-auto',true);await expect(page.locator('#utility-close')).toBeVisible();await page.locator('#utility-close').click();await expect(page.locator('#utility-panel')).toBeHidden();await expect(page.locator('#utility-close')).toHaveAttribute('aria-pressed','true');await expect(page.locator('#drop')).toBeVisible();
    await page.locator('#file').setInputFiles({name:sourceName,mimeType:'application/pdf',buffer:original});
    await expect(page.locator('#count')).toHaveText(/正文 8 \/ 8/u,{timeout:125000});
    await expect(page.locator('#results pre[data-side=translation]').first()).toContainText(/\p{Script=Han}/u);

@@ -1,4 +1,4 @@
-import {openUtility} from './open-advanced.mjs';
+import {openUtility,assertTestWorkflowState} from './open-advanced.mjs';
 
 import {typedModelRequestObservation} from '../src/local-model-request-observation.mjs';
 import {spawnSync} from 'node:child_process';
@@ -129,7 +129,7 @@ try{
     await page.locator('script[data-native-pdf-worker]').count()===1,'candidate exact HTML or worker absent');
    boundary(assetSha===lastServedSha,'served candidate SHA differs');
    stage='configure local-only source';
-   await page.locator('#public-auto').evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change'));});
+   await assertTestWorkflowState(page,'public-auto',true);
    stage='normal file chooser';
    await page.locator('#file').setInputFiles({name:'Public-publisher-fixture.pdf',mimeType:'application/pdf',buffer:input});
    // Compare and Save are independent acceptance gates. Run Save first so a

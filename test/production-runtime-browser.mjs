@@ -1,3 +1,4 @@
+import {assertTestWorkflowState} from './open-advanced.mjs';
 // Real synthetic public fixture: exact staged package, distinct device contexts, no private sources.
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -30,7 +31,7 @@ try{
     binCount=0;bytes=0;peak=0;active.clear();all.length=0;
    }
    if(local)await c.setOffline(true);await page.goto(local?pathToFileURL(reconstructedDownload??join(site,'offline.html')).href:base+prefix,{waitUntil:'load',timeout:120000});const startupMs=Math.round(performance.now()-start);assert.equal(binCount,0);assert.ok(await page.locator('#file').isEnabled());
-   for(const [id,value]of [['public-auto',false],['public-sentence-enable',false],['auto-start',true]])await page.locator('#'+id).evaluate((e,v)=>{e.checked=v;e.dispatchEvent(new Event('change'));},value);
+   for(const id of ['public-auto','public-sentence-enable','auto-start'])await assertTestWorkflowState(page,id,true);
    const pdf=await PDFDocument.create();pdf.setCreationDate(new Date('2026-01-01T00:00:00Z'));pdf.setModificationDate(new Date('2026-01-01T00:00:00Z'));const font=await pdf.embedFont(StandardFonts.Helvetica),p=pdf.addPage([500,360]);p.drawText(unknown?'A peculiar instrument traverses the garden beside the station.':'Vacuum pressure gauge',{x:50,y:310,font,size:unknown?11:16});p.drawText('AB-12345',{x:50,y:270,font,size:12});
    const image=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=1000;c.height=180;const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.fillStyle='black';g.font='64px sans-serif';g.fillText('DEGAS HEATER',45,104);return c.toDataURL('image/png').split(',')[1];});
    p.drawImage(await pdf.embedPng(Buffer.from(image,'base64')),{x:45,y:100,width:410,height:74});
