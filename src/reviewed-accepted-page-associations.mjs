@@ -175,7 +175,7 @@ export function prepareAcceptedNativeBodyPage({doc,section,terms,context,current
    const s=source[i],u=units[i];if(requiresIndependentApprovedSourceRole(s))continue;
    const relevant=k=>typeof k!=='string'||!k.trim()||new RegExp('(?<![A-Za-z0-9])'+k.replace(/[.*+?^\x24{}()|[\]\\]/gu,'\\$&')+'(?![A-Za-z0-9])','iu').test(s);
    if([...(terms.userKeys??[]),...(terms.conflicts??[])].some(relevant))continue;
-   const approved=readAcceptedPageAssociation({edition,page,kind:'body',source:s}),positive=readPositiveApprovedSense(s,{edition,page,kind:'body'}),r=approved??(!positive||positive.status!=='approved-sense'?closedPublisherPartConjunction(s,context,i,edition,page):null),t=r?.translation;
+   const approved=readAcceptedPageAssociation({edition,page,kind:'body',source:s}),positive=readPositiveApprovedSense(s,{edition,page,kind:'body'}),conjunction=closedPublisherPartConjunction(s,context,i,edition,page),r=approved?(conjunction?.targetSHA===approved.targetSHA&&positive?.scope==='exact-source-origin'&&positive.targetSHA===approved.targetSHA?Object.freeze({...approved,closedSourceRelation:conjunction.closedSourceRelation,relationProofSHA:conjunction.relationProofSHA}):approved):(!positive||positive.status!=='approved-sense'?conjunction:null),t=r?.translation;
    if(!r||(!r.closedSourceRelation&&(positive?.scope!=='exact-source-origin'||positive.targetSHA!==r.targetSHA))||blocked(u,r)||!live()||!/[\p{Script=Han}]/u.test(t)||s===t||
     !printedNumericInvariant(s,t).exact||translationIssues(s,t,true).length||!admitsDomainSentence(s,t)||!conditionScreen(s,t)||!exactBrandOrder(s,t)||
     !acceptsApprovedEtchText(s,t)||!acceptsApprovedBrandText(s,t)||projectRequiredTerminology(s,t,terms)!==t)continue;

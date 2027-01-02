@@ -5,8 +5,8 @@ const terms=()=>parseGlossary(defaultTerms('fab')),src='Using proper procedures 
 test('exact positive reference index binds current accepted pair order; no duplicated translation or negative candidates',async()=>{
  const raw=await readFile(new URL('../src/reviewed-accepted-page-associations.json',import.meta.url));
  assert.equal(positive.associationFileSHA,createHash('sha256').update(raw).digest('hex'));assert.equal(positive.associationLedgerSHA,pack.ledgerSHA);
- const bit=Buffer.from(positive.eligibleBits,'base64');assert.equal(Array.from(bit).reduce((n,v)=>n+v.toString(2).replace(/0/gu,'').length,0),3757);
- assert.equal(Object.keys(positive.canonicalRefs).length,3533);assert.equal(positive.scopeRequired.length,128);assert.equal(positive.pairCount,3807);assert.equal(positive.canonicalCountAudit,4569);assert.ok(Object.values(positive.canonicalRefs).every(i=>Number.isSafeInteger(i)&&i<pack.pairs.length&&(bit[i>>3]&(1<<(i%8)))));
+ const bit=Buffer.from(positive.eligibleBits,'base64');assert.equal(Array.from(bit).reduce((n,v)=>n+v.toString(2).replace(/0/gu,'').length,0),3758);
+ assert.equal(Object.keys(positive.canonicalRefs).length,3533);assert.equal(positive.scopeRequired.length,129);assert.equal(positive.pairCount,3808);assert.equal(positive.canonicalCountAudit,4570);assert.ok(Object.values(positive.canonicalRefs).every(i=>Number.isSafeInteger(i)&&i<pack.pairs.length&&(bit[i>>3]&(1<<(i%8)))));
  for(const i of [434,435,437]){assert.equal(bit[i>>3]&(1<<(i%8)),0);assert.equal(pack.pairs[i].origins.length,1);assert.equal(pack.pairs[i].origins[0].edition,'fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899');assert.equal(pack.pairs[i].origins[0].page,3);}
  assert.equal(positive.paintAuthority,false);assert.equal(positive.saveAuthority,false);assert.equal(positive.automaticStore,false);assert.ok(!JSON.stringify(positive).includes(target));
 });
@@ -123,4 +123,12 @@ test('qualified Fo14 bucket lid owner keeps complete stable-base and spill-proof
  assert.equal(readAcceptedPageAssociation(row).translation,row.target);assert.equal(readAcceptedPageAssociation({...row,page:3}),null);
  assert.equal(readAcceptedPageAssociation({...row,source:row.source.slice(0,-1)}),null);
  assert.equal(readPositiveApprovedSense(row.source).translation,row.target);
+});
+
+test('actual independently reopened Fo11 compound SKU is admitted in its exact approved source scope only',()=>{
+ const source='HT1700 and HT1701',target='HT1700 及 HT1701',edition='055856c92056b76851d49f2ca0d54e52104967bdfb3f41f4062098bb4cd91e39',origin={edition,page:1,kind:'body',evidenceSHA:'f0865ac82d71cc78b8a1a0eee2331c11e8a0bcbf92c9bb35dbb6bd95ae45dc98'},p=pack.pairs[3807];
+ assert.equal(p.sourceSHA,createHash('sha256').update(source).digest('hex'));assert.equal(p.targetSHA,createHash('sha256').update(target).digest('hex'));assert.deepEqual(p.origins,[origin]);assert.equal(p.translation,target);
+ const known=readPositiveApprovedSense(source,origin);assert.equal(known.scope,'exact-source-origin');assert.equal(known.translation,target);assert.equal(known.candidateCount,1);assert.equal(known.paintAuthority,false);assert.equal(known.saveAuthority,false);
+ for(const scope of [{},{...origin,page:2},{...origin,edition:'f'.repeat(64)},{...origin,kind:'image'}])assert.deepEqual(readPositiveApprovedSense(source,scope),{status:'approved-scope-required',candidateCount:0});
+ assert.notEqual(readPositiveApprovedSense('HT1700 and HT1702',origin)?.translation,target);
 });
