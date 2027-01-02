@@ -133,3 +133,21 @@ test('fresh ordinary source-only zero-raster disposition runs before historical 
  assert.equal(readFreshReviewedGraphicSource({...req,doc:{...doc,graphicInventoryAt:()=>({...inventory})}}),null);
  section.units[0].orig+=' altered';assert.equal(result.current(),false);assert.equal(readFreshReviewedGraphicSource(req),null);
 });
+
+test('actual Fo17 verified decoration-only source uses the existing approved note, not a broader diagram or unknown note',{skip:!process.env.RETAINED_SEVENTH_FIXTURES},async()=>{
+ const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),{getDocument,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{extractNativePdfPageText}=await import('../src/native-page-text.mjs'),{readFreshReviewedGraphicSource}=await import('../src/fresh-reviewed-graphic-source.mjs');
+ const p=packs.find(q=>q.id==='foamtec-17'),page=4,bytes=new Uint8Array(await readFile(process.env.RETAINED_SEVENTH_FIXTURES+'/foamtec-17.pdf'));assert.equal(createHash('sha256').update(bytes).digest('hex'),p.rawSHA);
+ const task=getDocument({data:bytes,disableFontFace:false,useSystemFonts:true,fontExtraProperties:true,verbosity:VerbosityLevel.ERRORS});
+ try{const pdf=await task.promise,pg=await pdf.getPage(page),raw=await pg.getTextContent(),list=await pg.getOperatorList(),view=pg.getViewport({scale:1}),annotations=await pg.getAnnotations({intent:'any'}),{section}=await extractNativePdfPageText({pg,raw,view,p:page,OPS});
+ const inv=sourceGraphicInventory(list,OPS,[],[],annotations.length,{items:raw.items,viewBox:view.viewBox,rotation:view.rotation,annotations});
+ const sections=Array.from({length:p.pages},()=>({}));sections[page-1]=section;
+ let currentInventory=inv;
+ const doc={fileDigest:p.rawSHA,sections,graphicInventoryAt:i=>i===page?currentInventory:null};
+ const zero=readReviewedZeroRasterVectorDisposition(doc,page,{bytes:p.rawBytes});assert.ok(zero?.current());assert.equal(zero.currentReticleDiagramSourceOnly,undefined);
+ const fresh=()=>readFreshReviewedGraphicSource({doc,page,bytes:p.rawBytes,current:()=>true,overridden:()=>false});
+ const verified=fresh(),retained=clearReviewedZeroRasterVectorImageReview(p.images[page-1],zero);assert.ok(verified?.current());assert.ok(retained);assert.deepEqual(verified.section.result,retained.result);assert.equal(hash(verified.section.result[0]),'901bddf213decb0ca7b90b374f4bae4112b3523dfe5e5589a1949d35cb579ea6');
+ assert.equal(verified.paintAuthority,false);assert.equal(verified.saveAuthority,false);assert.equal(verified.automaticStore,false);
+ currentInventory={...inv};assert.equal(verified.current(),false);assert.equal(fresh(),null);
+ currentInventory=inv;section.units[0].orig+=' stale';assert.equal(fresh(),null);
+ }finally{await task.destroy();}
+});

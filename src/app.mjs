@@ -8,7 +8,7 @@ import {hasExactGraphicFragmentPage,readExactCurrentGraphicSourceDraft,prepareCu
 import {publicAppCachePolicy} from './public-app-cache.mjs';
 import {unchangedNativeVisualPage} from './unchanged-native-visual-page.mjs';
 import {readFreshRotatedRetainedSource,projectFreshRotatedRetainedBody} from './ordinary-rotated-preview-source.mjs';
-import {readFreshReviewedGraphicSource,readFreshReviewedGraphicSourceCoverage,readFreshReviewedUISourceCells,hasFreshReviewedGraphicSourcePage,hasFreshReviewedUISourcePage,rebindRetainedReviewedUISource} from './fresh-reviewed-graphic-source.mjs';
+import {readFreshReviewedGraphicSource,readFreshReviewedGraphicSourceCoverage,readFreshReviewedUISourceCells,hasFreshReviewedGraphicSourcePage,hasFreshReviewedUISourcePage,hasFreshReviewedAdjacentBulkSourcePage,rebindRetainedReviewedUISource} from './fresh-reviewed-graphic-source.mjs';
 import {createOrdinaryExactPublicFigureReadiness,retireCurrentWorkspaceArchiveImagePending} from './ordinary-exact-public-figure-readiness.mjs';
 import {readRetrospectiveReviewedPhotoDisposition,correctReviewedCameraLiteralReading,reconcileReviewedNativeContamination} from './retrospective-photo-reading.mjs';
 import {readReviewedZeroRasterVectorDisposition,clearReviewedZeroRasterVectorImageReview} from './current-zero-raster-vector-reading.mjs';
@@ -6563,6 +6563,13 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
    if(tab)tab.dataset.bodyProgress=JSON.stringify(receipt);
   };
   updateBodyProgress('body-start');
+  // Passive browser-monotonic observation of existing commit boundaries.
+  // Unlike MutationObserver, this records synchronous work before a later
+  // DOM notification coalesces stages; it grants no source/Save authority.
+  const bodyCommitObservationPhases=new Set(['owner-commit-start','owner-commit-end','association-seal-start','association-seal-end','page-completion-start','page-completion-end','figures-notified','body-dom-published','contextual-learning-start','contextual-learning-end']);
+  const observeBodyCommitPhase=(phase,page)=>{
+   try{if(j.doc===bodyAttemptDoc&&j===current&&bodyCommitObservationPhases.has(phase)&&Number.isSafeInteger(page)&&page>0)$('progress').dispatchEvent(new CustomEvent('paperflow-body-commit-observation',{detail:{phase,page,at:Math.round(performance.now())}}));}catch{/* Diagnostic only; no effect on real commit. */}
+  };
   let ownerModelBatch=null,beforeFreshBodyProvider=null;
   async function translateDraft(text,lane,provenance){
    if(beforeFreshBodyProvider)await beforeFreshBodyProvider();
@@ -7506,6 +7513,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         // No asynchronous yields until an affected phrase page's complete
         // set of source-bound groups has been applied. Ordinary pages retain
         // the existing per-three-row progressive pacing.
+        observeBodyCommitPhase('owner-commit-start',s.p);
         for(const {u,a:draft,remembered,builtinText,autoHit,fallbackCurrent,onlineDraftCandidate,reviewedPairReceipt,reviewedConflictAssociation,memoCommit,priorSeedReceipt,immediateOwnerReceipt,immediateCompared,freshRotatedGroup} of drafts){
           if(evidence.officeCurrent&&!evidence.officeCurrent(u))throw Error('Office 原始文字或用語已變更，請重新翻譯。');
           if(reviewedPairReceipt&&!reviewedPairReceipt.current())throw Error('已核對句庫來源已變動，請重新處理此頁。');
@@ -7574,6 +7582,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           if(!focus&&!freshRotatedGroup&&!(immediateCompared?.source===u.text&&immediateCompared.target===a.text&&immediateCompared.unresolved===Boolean(a.untranslated)))liveReader(j,{row:[i,lines.length-1,u,a.text,Boolean(a.untranslated)]});
           if(!syntheticPublic&&!speculative&&!publicPageDrafts.length&&!automaticPage&&!reviewedMemoryPage&&!contextBatchPage&&!paragraphPage&&!splitClipDrafts.length&&!footerPageDrafts.length&&!labelGroupDrafts.length&&!knownPrivateHeldDrafts.length&&lines.length%3===0)await new Promise(r=>setTimeout(r,0));
         }
+        observeBodyCommitPhase('owner-commit-end',s.p);
         if(!focus&&exactPrivateSlotsFor(j)){
           const stamp=j.privateSlotMatches;
           if(!stamp||stamp.corrections!==corrections||stamp.glossary!==activeGlossary(j)||stamp.catalogue!==j.docConsumables)
@@ -7649,18 +7658,23 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           const splitBlocked=(u,source)=>reviewedMemoryOverride(j,u)||!!sourceConflictFor(source,j.docConsumables,associationTerms)||reviewedMemoryOverridePresent(corrections,splitScope,splitExact,source)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),splitScope,splitExact,source)||findScopedCorrection(corrections,splitScope,source)!==null||findScopedCorrection(corrections,splitExact,source)!==null;
           splitProjection=prepareNativeReviewedSplitAssociationProjection({doc:associationDoc,body:entry,records:splitRecords,terms:associationTerms,current:currentSplitAssociation,blocked:splitBlocked});
          }
+         observeBodyCommitPhase('association-seal-start',s.p);
          await sealTranslationAssociationPage({doc:associationDoc,section:s,entry,rows:associationRows,token:associationToken,revision:associationRevision,readRevision:()=>coverageRevision(j),current:currentAssociation,approvedAssociations:evidence.reviewedCompleteAssociations,committedReadings:nativeParagraphReadings.get(entry)??[],splitProjection,
           verify:(source,target,ordinal)=>verifySavedProcedure(source,target,associationTerms,{...associationContext,sourceOrdinal:ordinal})});
+         observeBodyCommitPhase('association-seal-end',s.p);
          if(!currentAssociation())throw Error('譯文關聯來源或詞庫已變動，請重新處理此頁。');
         }
         if(!splitClipPageCurrent())throw Error('原始字形來源或用語已變更。');
         if(!knownPrivateHeldCurrent())throw Error('已核對句庫來源或詞庫已變動，請重新處理此頁。');
         clearPendingRawCanonicalCards(j);
+        observeBodyCommitPhase('page-completion-start',s.p);
         j.sections.push(entry);prepareCommittedImagePreview(j,i);
         registerNativeParagraphPhysicalReadings(j,entry);
         if(evidence.reviewedCompleteAssociations)reviewedCompleteAssociationReadings.set(entry,evidence.reviewedCompleteAssociations);
         publishCurrentNativePageCompletion(j,s.p);
+        observeBodyCommitPhase('page-completion-end',s.p);
         scheduleOrdinaryVisualCompletion(j);readyFigures?.notify(j);
+        observeBodyCommitPhase('figures-notified',s.p);
         if(associationToken&&drafts.some(d=>d.localObservedFresh===true))await collectLocalObservedBodyDrafts(j,associationDoc,s,entry,drafts,associationToken);
         recordCommittedLocalBodyFailures(j,s,entry,drafts,associationRevision,()=>coverageRevision(j));
         liveReader(j,{page:i,force:true});
@@ -7668,7 +7682,8 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           $('results').append(card(entry,j));refreshReviewedCrossPageCards();$('progress').dataset.memoryHits=String(j.memoryHits??0);$('progress').dataset.procedureHits=String(j.procedureHits??0);$('progress').value=j.sections.length;$('count').textContent='正文 '+j.sections.length+' / '+j.doc.sections.length;
         }
         showQueue();setButtons();offerProgressivePreview(j);
-        if(associationToken){await collectCommittedContextualPage(j,entry,s.p,associationToken,associationRevision);await flushCommittedContextualPages(j);}
+        observeBodyCommitPhase('body-dom-published',s.p);
+        if(associationToken){observeBodyCommitPhase('contextual-learning-start',s.p);await collectCommittedContextualPage(j,entry,s.p,associationToken,associationRevision);await flushCommittedContextualPages(j);observeBodyCommitPhase('contextual-learning-end',s.p);}
         await new Promise(r=>setTimeout(r,0));
         }finally{stopNativeBodyWarm();}
       }
@@ -7878,7 +7893,7 @@ async function scanImageRange(job,first,last,consume,shouldStop,ocr,lane=0,force
  const knownReadingCurrent=()=>{try{const revision=coverageRevision(job);return !cancelled&&job.doc===knownReadingDocument&&job.file===knownReadingFile&&memoryScopeFor(job)===knownReadingScope&&Array.isArray(knownReadingRevision)&&Array.isArray(revision)&&knownReadingRevision.length===revision.length&&knownReadingRevision.every((v,i)=>Object.is(v,revision[i]))&&!fullSopOffline&&!syntheticPublic&&$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!hasScopedCorrections(corrections,memoryScopeFor(job))&&!exactPrivateSlotsFor(job);}catch{return false;}};
  const freshReadMemo=new Map();
  const freshReadAt=i=>{
-  if(stopped()||forceFresh||reviewedNativeOcrPage(job,i)||isPublicTechnicalImagePage(job,i)||bulkClaimAt(job,i).length&&!hasFreshReviewedUISourcePage(job.doc.fileDigest,i)||!knownReadingCurrent()||!job.doc.graphicInventoryAt?.(i)||!hasFreshReviewedGraphicSourcePage(job.doc.fileDigest,i))return null;
+  if(stopped()||forceFresh||reviewedNativeOcrPage(job,i)||isPublicTechnicalImagePage(job,i)||bulkClaimAt(job,i).length&&!hasFreshReviewedUISourcePage(job.doc.fileDigest,i)&&!hasFreshReviewedAdjacentBulkSourcePage(job.doc.fileDigest,i)||!knownReadingCurrent()||!job.doc.graphicInventoryAt?.(i)||!hasFreshReviewedGraphicSourcePage(job.doc.fileDigest,i))return null;
   if(!freshReadMemo.has(i)){
    const terms=termsFor(job),fence=bulkSourceFence(job,i,terms);
    freshReadMemo.set(i,readFreshReviewedGraphicSource({doc:job.doc,page:i,bytes:job.file.size,revision:knownReadingRevision,current:()=>knownReadingCurrent()&&fence.current(),overridden:source=>fence.overridden({source})||reviewedMemoryOverridePresent(activePrivateEntriesFor(job),memoryScopeFor(job),fileCorrectionScope(scopeFor(job),job.doc.fileDigest),source)}));

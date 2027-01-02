@@ -125,6 +125,25 @@ export function coveredOlderBulkUICells(claims,owners,graphics){
   used.add(r);return true;
  });
 }
+// A complete original source review already covers this exact independently
+// reviewed adjacent label. Admission does not confer placement or Save authority.
+const adjacentBulkSourcePins=new Map([['0d7e0f7457be9f6977bc54a1001ef592be375fe9d0ff32e7406731b6b7c6654a',['1680a78a2069317dba82ebd060f6169f1e896ad159c90220e45060801406de57']]]);
+export function coveredReviewedAdjacentBulkSource(e,claims){
+ try{
+  const pins=adjacentBulkSourcePins.get(sourceHash(JSON.stringify(e)));
+  if(!pins||!Array.isArray(claims)||claims.length!==pins.length||e.sourceMatches!==true||e.inventory.annotation!==false||e.inventory.annotationUnknown!==false)return false;
+  const rows=e.sourceReviewEvidence.sourceGraphicRows,seen=new Set();
+  return claims.every(c=>{
+   const h=sourceHash(JSON.stringify(c));if(!pins.includes(h)||seen.has(h)||c.edition!==e.edition||c.page!==e.page||c.rotation!==e.rotation||c.photoAdjacentReading!==true||c.group!==null||c.proofKind||!sha(c.regionRGBAsha)||c.sourceGeometrySHA!==sourceHash(JSON.stringify([e.view,e.rotation]))||c.sourceSHA!==sourceHash(c.source)||c.targetSHA!==sourceHash(c.target))return false;
+   const owners=e.objects.filter(o=>o.operatorIndex===c.operatorIndex&&o.rgbaSHA===c.rgbaSHA&&o.width===c.width&&o.height===c.height&&near(o.box,c.anchor));
+   if(owners.length!==1||rows.filter(r=>String(r.ownerXref)===String(owners[0].xref)&&r.ownerRGBA===c.rgbaSHA&&r.source===c.source&&r.target===c.target).length!==1)return false;
+   const [l,t,r,d]=c.regionPixels,[x0,y0,x1,y1]=c.anchor;
+   if(![l,t,r,d].every(Number.isSafeInteger)||l<0||t<0||r<=l||d<=t||r>c.width||d>c.height||!near(c.sourceReadingBox,[x0+l/c.width*(x1-x0),y1-d/c.height*(y1-y0),x0+r/c.width*(x1-x0),y1-t/c.height*(y1-y0)]))return false;
+   seen.add(h);return true;
+  });
+ }catch{return false;}
+}
+export function hasFreshReviewedAdjacentBulkSourcePage(edition,page){return sourceEntries.some(e=>e.edition===edition&&e.page===page&&coveredReviewedAdjacentBulkSource(e,publicBulkImageClaims(edition,page,e.rotation)));}
 const noteSection=(page,count,rows)=>({label:`PDF 第 ${page} 頁 · 圖片辨識`,lines:rows.length?rows.map(r=>r.source):['本頁無可確認的圖中文字。'],result:rows.length?rows.map(r=>r.target):['已核對原照片可辨內容，保留原圖。'],unresolved:(rows.length?rows:[{}]).map(()=>false),review:false,caution:false,imageReview:{images:count,labels:rows.length,uncertain:0,untranslated:0,unplaced:rows.filter(r=>r.source!==r.target).length,graphicSourceUnknown:0}});
 function exactOriginalSourceCatalog(e){
  try{
@@ -178,7 +197,10 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
   const edition=doc.fileDigest,sections=doc.sections,native=sections?.[page-1],inventory=doc.graphicInventoryAt?.(page),origin=verifiedCanonicalPublicSourceOrigin(edition,bytes,sections?.length);
   const zero=readReviewedZeroRasterVectorDisposition(doc,page,{bytes,inventory});
   if(origin&&zero?.current()){
-   const section=noteSection(page,0,[]);section.result[0]='本頁只有原生文字及已核對原生圖形，沒有獨立圖中文字。';
+   // The independently classified original decoration role and the native
+   // diagram role both have no separate image text, but the approved
+   // decoration note is narrower. Only the genuine current proof decides.
+   const section=noteSection(page,0,[]);section.result[0]=zero.currentReticleDiagramSourceOnly===true?'本頁只有原生文字及已核對原生圖形，沒有獨立圖中文字。':'本頁只有原生文字及表格／裝飾線條，沒有獨立圖中文字。';
    const stamp=JSON.stringify(section);let valid=true;const live=()=>{try{return valid=valid&&current()===true&&zero.current()&&JSON.stringify(section)===stamp;}catch{return valid=false;}};
    if(!live())return null;
    sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),rows:Object.freeze([]),reviewedCount:0,live});
@@ -220,6 +242,7 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
    const rows=(photo.printedLiteralRows??[]).map(source=>({source,target:source}));
    if(rows.some(r=>overridden(r.source)))return null;
    let section=noteSection(page,photo.reviewedCount,rows);
+   if(photo.sourcePhotoRedCallouts&&!rows.length){section.lines[0]='本頁無可確認的獨立待譯圖字。';section.result[0]='原始設備照片、紅框和箭頭完整保留。';}
    section=correctReviewedCameraLiteralReading(section,photo)??section;
    const stamp=JSON.stringify(section);let valid=true;const live=()=>{try{return valid=valid&&stable()&&photo.current()&&JSON.stringify(section)===stamp&&rows.every(r=>!overridden(r.source));}catch{return valid=false;}};
    if(!live())return null;sourceNotes.set(section,{doc,page,edition,revisionPin,groups:Object.freeze([]),rows:Object.freeze(rows.map(r=>Object.freeze({...r,literal:true}))),reviewedCount:photo.reviewedCount,live});
@@ -324,6 +347,8 @@ export function readFreshReviewedGraphicSource({doc,page,bytes,current,overridde
    if(index<0||b<0)return null;used.add(index);boxes.add(b);return {o,n:named[index]};
   });
   if(actual.some(a=>!a))return null;
+  const claims=publicBulkImageClaims(edition,page,native.view.rotation);
+  if(adjacentBulkSourcePins.has(sourceHash(JSON.stringify(e)))&&!coveredReviewedAdjacentBulkSource(e,claims))return null;
   const visible=actual.filter(a=>[legacyRole,newRole].includes(role(a.o)));
   const observedRows=legacy?visible.length===1?adjacentWordmarkRows.map(r=>({source:r.source,target:r.translation,owner:visible[0].o})):null:e.sourceReviewEvidence.sourceGraphicRows.map(r=>{
    const matching=visible.filter(a=>String(a.o.xref)===String(r.ownerXref)&&a.o.rgbaSHA===r.ownerRGBA);

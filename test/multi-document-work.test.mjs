@@ -53,3 +53,18 @@ test('live multi-document stage receipt follows only its own parser and tab, wit
  assert.match(browser,/MULTI_DOCUMENT_FIRST_FAILURE_STAGES/);
  assert.match(browser,/console\.error\(e\);throw e;/);
 });
+
+test('ordinary initial body commit exposes closed monotonic stage observations only for its current selected document',()=>{
+ const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('const bodyCommitObservationPhases='),end=app.indexOf('let ownerModelBatch=',start);
+ assert.ok(start>=0&&end>start);
+ const observed=[],doc={},j={doc},target={dispatchEvent:e=>observed.push(e)};
+ const create=new Function('j','bodyAttemptDoc','current','$','CustomEvent','performance',app.slice(start,end)+'return observeBodyCommitPhase;');
+ class Event{constructor(name,{detail}){this.type=name;this.detail=detail;}}
+ const phase=create(j,doc,j,()=>target,Event,{now:()=>42.123});
+ phase('owner-commit-start',1);phase('association-seal-end',1);phase('private source or unknown',1);phase('body-dom-published',NaN);
+ assert.deepEqual(observed.map(e=>[e.type,e.detail]),[['paperflow-body-commit-observation',{phase:'owner-commit-start',page:1,at:42}],['paperflow-body-commit-observation',{phase:'association-seal-end',page:1,at:42}]]);
+ create(j,doc,{},()=>target,Event,{now:()=>43})('figures-notified',1);j.doc={};phase('page-completion-end',1);assert.equal(observed.length,2);
+ const parts=['owner-commit-start','owner-commit-end','association-seal-start','association-seal-end','page-completion-start','page-completion-end','figures-notified','body-dom-published','contextual-learning-start','contextual-learning-end'];
+ const boundaries=parts.map(p=>app.indexOf("observeBodyCommitPhase('"+p+"',s.p)"));
+ assert.ok(boundaries.every((n,i)=>n>=0&&(!i||boundaries[i-1]<n)));
+});
