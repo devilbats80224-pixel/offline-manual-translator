@@ -2,7 +2,8 @@ import test from 'node:test';import assert from 'node:assert/strict';import {cre
 import {readFile} from 'node:fs/promises';import {fileURLToPath} from 'node:url';import {extractNativePdfPageText} from '../src/native-page-text.mjs';import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';import {captureOrdinaryDraftNativeOwner,captureOrdinarySingleLineDraftNativeOwner} from '../src/ordinary-native-draft-owner.mjs';
 import {createAdaptivePreviewSourceSession,closeAdaptivePreviewSourceSession} from '../src/adaptive-preview-source-session.mjs';import {renderOrdinaryDisjointOwnerPage,renderOrdinaryOwnedWhiteLabelPreview,reconcileOrdinaryWhiteLabelSourceInk,reconcileOrdinaryLocalOwnerInk,mergeOrdinaryLocalOwnerHost,readOrdinaryFastPagePlacementObservation,countOrdinaryChangedRegionPixels,verifyDetachedOrdinaryLabelDelta,composeDetachedOrdinaryNativeLabels} from '../src/ordinary-rendered-page-preview.mjs';
 import {pdfDirectSourceSession} from '../src/pdf-preview-session.mjs';
-import {beginAdaptiveRecordedRender,finishAdaptiveRecordedOriginalFrame,readAdaptiveRecordedOriginalFrame} from '../src/native-recovered-display-binding.mjs';
+import {beginAdaptiveRecordedRender,finishAdaptiveRecordedOriginalFrame,readAdaptiveRecordedOriginalFrame,readRecordedOrdinarySelectedShowRanges} from '../src/native-recovered-display-binding.mjs';
+import {reviewedSingletonSelectedRawSHAs} from '../src/pdf-native-scoped-omission.mjs';
 const open=(data,extra={})=>getDocument({data:new Uint8Array(data),disableFontFace:false,fontExtraProperties:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),...extra});
 const canvas=(w,h)=>{const c=createCanvas(w,h),g=c.getContext('2d',{alpha:true,colorSpace:'srgb'});if(!g.getContextAttributes)g.getContextAttributes=()=>({alpha:true,colorSpace:'srgb',willReadFrequently:true});return c;};
 const pix=c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data;
@@ -146,6 +147,7 @@ test('the actual direct recorded original is the same frame: no repeated origina
   const start=beginAdaptiveRecordedRender({page:pg,canvas:before,viewport});assert.ok(start);
   const render=pg.render({canvas:before,viewport,background:'white',recordOperations:true});await render.promise;
   assert.ok(finishAdaptiveRecordedOriginalFrame(start,render));assert.ok(readAdaptiveRecordedOriginalFrame({page:pg,canvas:before,viewport}));
+
   assert.equal(readAdaptiveRecordedOriginalFrame({page:pg,canvas:canvas(600,450),viewport}),null);assert.equal(readAdaptiveRecordedOriginalFrame({page:pg,canvas:before,viewport:pg.getViewport({scale:1.1})}),null);
   const sourceImage=before.getContext('2d').getImageData(0,0,600,450);after.getContext('2d').putImageData(sourceImage,0,0);
   const session=createAdaptivePreviewSourceSession({doc:f.input.doc,source:f.source,page:1,edition:f.edition,open,OPS,directLease:lease,borrowedPage:pg});assert.ok(session);
@@ -365,4 +367,18 @@ test('exact same live neutral owner and SHOWs reuse only deterministic style ref
   assert.equal(scopes.length,2);assert.deepEqual(scopes[0].detail,scopes[1].detail);assert.deepEqual(Object.keys(scopes[0].detail),['ordinal','session','scope','selected']);assert.equal(scopes[0].detail.ordinal,f.input.rows[0].ordinal);assert.equal(scopes[0].detail.selected,1);
   f.input.section.units[f.input.rows[0].ordinal].tr+='改';f.stages.length=0;assert.equal(await renderOrdinaryDisjointOwnerPage(f.input),null);assert.ok(!f.stages.includes('ordinary-fast-source-style-refusal-reused'));assert.equal(sha(pix(f.input.after)),initial);
  }finally{await f.close();}
+});
+
+
+test('exact selected recorded native SHOW ranges reuse one current synthetic original and refuse stale or foreign mapping',async()=>{
+ const old=globalThis.ImageData;globalThis.ImageData=ImageData;const f=await fixture();
+ const direct=pdfDirectSourceSession({open:()=>open(f.source),sourceBytes:f.source,readEdition:()=>f.edition,openSource:open});
+ try{await direct.withDocument(async(pdf,lease)=>{
+  assert.ok(lease);const pg=await pdf.getPage(1),viewport=pg.getViewport({scale:1}),before=f.input.before,start=beginAdaptiveRecordedRender({page:pg,canvas:before,viewport});assert.ok(start);
+  const render=pg.render({canvas:before,viewport,background:'white',recordOperations:true});await render.promise;assert.ok(finishAdaptiveRecordedOriginalFrame(start,render));
+  const sourceList=await pg.getOperatorList(),ids=sourceList.fnArray.flatMap((op,i)=>op===OPS.showText?[i]:[]).slice(0,2),groups=ids.map(i=>[i]),hashes=reviewedSingletonSelectedRawSHAs(sourceList,OPS,groups);
+  assert.ok(hashes);const ranges=readRecordedOrdinarySelectedShowRanges({page:pg,canvas:before,viewport,sourceList,OPS,groups,hashes});assert.ok(ranges?.current());assert.deepEqual(ranges.ranges.map(r=>r.show),ids);assert.ok(ranges.ranges.every(r=>r.box[2]>r.box[0]&&r.box[3]>r.box[1]));assert.equal(ranges.paintAuthority,false);assert.equal(ranges.saveAuthority,false);assert.ok(ranges.verifyOriginal());
+  assert.equal(readRecordedOrdinarySelectedShowRanges({page:pg,canvas:before,viewport,sourceList,OPS,groups,hashes:[]}),null);assert.equal(readRecordedOrdinarySelectedShowRanges({page:pg,canvas:before,viewport:pg.getViewport({scale:1.1}),sourceList,OPS,groups,hashes}),null);
+  const ctx=before.getContext('2d');ctx.fillStyle='red';ctx.fillRect(0,0,1,1);assert.equal(ranges.verifyOriginal(),false);
+ });}finally{await direct.close();await f.close();globalThis.ImageData=old;}
 });

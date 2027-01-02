@@ -10,7 +10,7 @@ import {acquireAdaptivePreviewSourcePage,readAdaptivePreviewSessionSource,curren
 import {ordinaryVisualTracePaintModesAllowed,ordinaryVisualSelectedModeZeroShowsDisjoint,captureBoundedNativeLogicalOmissionTranscript,captureOrdinaryVisualLogicalSourceTranscript,ordinarySelectedShowHashes,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
 import {matchBoundedNativeLineShows,matchOwnedShiftedNativeLineShows,matchOwnedMixedBaselineLineShows,matchOwnedNativeFiLigatureLineShows} from './native-recovered-line-matching.mjs';
 import {compileNativeMicroUnitIdentity} from './native-micro-unit-identity.mjs';
-import {bindRecoveredNativeDisplayShows,bindOrdinaryPreviewDisplayShows,readAdaptiveRecordedOriginalFrame,recoveredNativeDisplayTaskFinished,recoveredNativeDisplayCropTaskFinished} from './native-recovered-display-binding.mjs';
+import {bindRecoveredNativeDisplayShows,bindOrdinaryPreviewDisplayShows,readAdaptiveRecordedOriginalFrame,readRecordedOrdinarySelectedShowRanges,recoveredNativeDisplayTaskFinished,recoveredNativeDisplayCropTaskFinished} from './native-recovered-display-binding.mjs';
 import {bindAdaptiveAlphaPaintFilter,bindAdaptiveGroupedAlphaPaintFilter} from './pdf-native-display-replacement.mjs';
 import {proveAdaptiveAuthoredShowFonts,readOrdinaryWhiteRenderedShowRoles,readOrdinaryExactSkuInkSpans,readOrdinaryExactRunInHeadingSpans,readOrdinaryNumberedProcedureSpans,readOrdinaryFlexibleAuthoredSpans} from './native-adaptive-authored-font.mjs';
 import {atomicSourceProtectedGeometry,proveAtomicSelectedUnderlineMarks} from './pdf-native-atomic-removal-proof.mjs';
@@ -578,8 +578,27 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    if(!sourceDeltaSupports)return hold('inline-authored-source-support');
    if(naturalOrdinary&&current()){
     const foreignTextBlocked=(x,y)=>foreignTextPixels.some(q=>contains(q,x,y));
-    const authoredShowFringe=inline?.length&&ordinaryRoleProof?.current()?captureOrdinaryAuthoredShowFringe({marks:inline,shows:allShows.map(show=>({box:pixelRegions([show.bounds])[0],ink:authored.roles.find(r=>r.index===show.i)?.ink})),mounted:snapshot.data,original:old,clean,host:host.data,width:w,height:h,blocked,retainedVector,foreignTextBlocked,current}):null;
-    merged=mergeCurrentOrdinarySelectedSource({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports:sourceDeltaSupports,blocked,retainedVector,authoredBacking:true,foreignTextBlocked,selectedInkAt:(x,y)=>selectedShowPixels.some(q=>contains(q,x,y)),authoredShowFringe,onHold:r=>{ownerRefusal('selected-omission-'+r);note('selected-omission-'+r+'-held');}});if(merged)note('selected-omission-source-current');
+    const fringeInput={marks:inline,shows:allShows.map(show=>({box:pixelRegions([show.bounds])[0],ink:authored.roles.find(r=>r.index===show.i)?.ink})),mounted:snapshot.data,original:old,clean,host:host.data,width:w,height:h,blocked,retainedVector,foreignTextBlocked,current};
+    const authoredShowFringe=inline?.length&&ordinaryRoleProof?.current()?captureOrdinaryAuthoredShowFringe(fringeInput):null;
+    let omissionHold=null;
+    const mergeInput={mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports:sourceDeltaSupports,blocked,retainedVector,authoredBacking:true,foreignTextBlocked,selectedInkAt:(x,y)=>selectedShowPixels.some(q=>contains(q,x,y)),onHold:r=>{omissionHold=r;ownerRefusal('selected-omission-'+r);note('selected-omission-'+r+'-held');}};
+    merged=mergeCurrentOrdinarySelectedSource({...mergeInput,authoredShowFringe});
+    // A genuine selected authored SHOW can have visible glyph ink outside
+    // the nominal PDF advance rectangle. On that actual failure only, read
+    // the current already-recorded original operation bounds. Its actual
+    // source/clean/host delta and foreign blockers still prove each pixel.
+    if(!merged&&omissionHold==='local-outside'&&inline?.length&&ordinaryRoleProof?.current()&&current()){
+     const recorded=readRecordedOrdinarySelectedShowRanges({page,canvas:before,viewport,sourceList:list,OPS,groups,hashes});
+     if(recorded?.current()){
+      const measured=recorded.ranges.map(r=>{const q=r.box.map((v,i)=>v-(i%2?T:L)),s=allShows.find(s=>s.i===r.show),role=authored.roles.find(r=>r.index===s?.i);return s&&role&&overlap(q,pixelRegions([s.bounds])[0])?{box:q,ink:role.ink}:null;});
+      if(measured.length===allShows.length&&measured.every(Boolean)){
+       const measuredFringe=captureOrdinaryAuthoredShowFringe({...fringeInput,shows:[...fringeInput.shows,...measured],current:()=>current()&&recorded.current()});
+       const candidate=measuredFringe&&mergeCurrentOrdinarySelectedSource({...mergeInput,authoredShowFringe:measuredFringe});
+       if(candidate&&recorded.verifyOriginal()&&current()){merged=candidate;note('selected-omission-recorded-show-current');}
+      }
+     }
+    }
+    if(merged)note('selected-omission-source-current');
    }
    if(!merged)merged=mixedInk?mergeOrdinaryMixedLocalSkuBacking({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,roles:mixedSourceRoles,blocked}):mergeMountedNativeMultilinePixels({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,ink:rgb,blocked,retainedVector});
   }

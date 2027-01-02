@@ -150,3 +150,26 @@ export function readAdaptiveRecordedOriginalFrame({page,canvas,viewport}={}){
   return Object.freeze({proof:r.proof,pixels});
  }catch{return null;}
 }
+
+// Reuse the already-mounted genuine original operation record only. Exact
+// source/display SHOW pairing derives measured actual paint bounds; no
+// guessed glyph halo or second source rendering. The caller must still
+// independently verify original/clean/host pixels and foreign ownership.
+export function readRecordedOrdinarySelectedShowRanges({page,canvas,viewport,sourceList,OPS,groups,hashes}={}){
+ try{
+  const recorded=readAdaptiveRecordedOriginalFrame({page,canvas,viewport});
+  if(!recorded)return null;
+  const bound=bindOrdinaryPreviewDisplayShows({sourceList,displayList:recorded.proof.display,ops:OPS,groups,hashes});
+  if(!bound?.current()||!recorded.proof.current()||!Array.isArray(groups)||groups.length!==bound.groups.length||groups.some((g,i)=>g.length!==bound.groups[i].length))return null;
+  const w=canvas.width,h=canvas.height,rec=recorded.proof.record,stamp=viewStamp(viewport),ranges=[];
+  for(const [i,ids] of bound.groups.entries())for(const [j,id] of ids.entries()){
+   const box=[Math.floor(rec.minX(id)*w),Math.floor(rec.minY(id)*h),Math.ceil(rec.maxX(id)*w),Math.ceil(rec.maxY(id)*h)];
+   if(rec.isEmpty(id)||!box.every(Number.isSafeInteger)||box[0]<0||box[1]<0||box[2]>w||box[3]>h||box[2]<=box[0]||box[3]<=box[1])return null;
+   ranges.push(Object.freeze({show:groups[i][j],box:Object.freeze(box)}));
+  }
+  if(!ranges.length||new Set(ranges.map(r=>r.show)).size!==ranges.length)return null;
+  const current=()=>recorded.proof.current()&&bound.current()&&canvas.width===w&&canvas.height===h&&viewStamp(viewport)===stamp;
+  const verifyOriginal=()=>current()&&readAdaptiveRecordedOriginalFrame({page,canvas,viewport})?.proof===recorded.proof&&current();
+  return current()?Object.freeze({ranges:Object.freeze(ranges),current,verifyOriginal,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;
+ }catch{return null;}
+}
