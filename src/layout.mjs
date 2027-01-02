@@ -4678,8 +4678,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const protectedSupplementDisplay=protectBodyOwners&&!atomicSupplement&&!exactOwnerLedger&&verifyProtectedOwners();
         // Complete independently approved source + current strict carrier:
         // compose one native result before old per-owner visual painters.
-        // It owns the actual final PDF bytes, not a new Save recipe.
-        if(protectedSupplementDisplay&&direct&&!explicitSave&&!basePreviewOnly&&!exactOwnerLedger&&!genericPageToken&&!scoped.length&&directOriginalLease&&nativeRegion&&canvasViewport?.rotation===0&&earlyLabelCover?.current()&&sourcePlaneInputCurrent()&&sections.length===1&&preparedStrictPayload&&artworkControl.nativeOrdinaryVisualDraftOverlay===true){
+        // It owns the actual final PDF bytes, not a new Save recipe. This is
+        // equally native in ordinary and SOP scopes; the ordinary raster
+        // overlay preference is intentionally irrelevant. All existing
+        // strict carrier, complete owner, source and currentness proofs
+        // remain mandatory.
+        if(protectedSupplementDisplay&&direct&&!explicitSave&&!basePreviewOnly&&!exactOwnerLedger&&!genericPageToken&&!scoped.length&&directOriginalLease&&nativeRegion&&canvasViewport?.rotation===0&&earlyLabelCover?.current()&&sourcePlaneInputCurrent()&&sections.length===1&&preparedStrictPayload&&scopedPreview){
           const body=earlyLabelCover.body,terms=earlyLabelCover.terms,context={nativeDocumentRef:sourceOwnerDocument,nativeSectionRef:s,nativePageUnits:s.units,nativePageView:s.view,nativePageRotation:s.view?.rotation,documentDigest:exactEdition,sourcePage:s.p,nativePageLines:s.units.map(u=>u.orig)};
           const strictUnits=new Set(displayRows.map(r=>r.unit)),literalUnits=new Set(s.units.filter((u,i)=>!strictUnits.has(u)&&body?.lines[i]===u.orig&&body.result[i]===u.orig&&body.unresolved?.[i]!==true&&printedLiteralPolicy(u.orig,{...context,sourceOrdinal:i}).approved));
           const requiredOrdinals=s.units.flatMap((u,i)=>strictUnits.has(u)||literalUnits.has(u)?[]:[i]),logical=()=>sourceOwnerDocument.sections[s.p-1]===s&&sourceOwnerDocument.fileDigest===exactEdition,live=()=>logical()&&pendingCurrent()&&!artwork.stopped()&&sourcePlaneInputCurrent()&&earlyLabelCover.current()===true;
