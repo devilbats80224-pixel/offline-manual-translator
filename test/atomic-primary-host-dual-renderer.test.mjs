@@ -38,7 +38,12 @@ test('typed raster diagnostic contains counts only and rejects impossible or acc
 });
 test('actual application retains normal window Preview and final Save proof gates and mandatory both lanes',async()=>{
  const [layout,src,runner,wf]=await Promise.all(['../src/layout.mjs','../src/pdf-native-display-replacement.mjs','./public-technical-phrase-browser.mjs','../.github/workflows/verify.yml'].map(p=>readFile(new URL(p,import.meta.url),'utf8')));
- assert.match(layout,/export const pipePDF=\(\)=>\(\{isEvalSupported:false,useWasm:true,useWorkerFetch:false,BinaryDataFactory:EmbeddedPdfBinaryData,useSystemFonts:true,stopAtErrors:true\}\)/u);
+ const start=layout.indexOf('export const pipePDF=()=>('),end=layout.indexOf(';',start);assert.ok(start>=0&&end>start);
+ const EmbeddedPdfBinaryData=Object.freeze({embeddedOnly:true}),pipe=new Function('EmbeddedPdfBinaryData',layout.slice(start,end).replace('export const','const')+';return pipePDF();')(EmbeddedPdfBinaryData);
+ assert.equal(pipe.isEvalSupported,false);assert.equal(pipe.useWasm,true);assert.equal(pipe.useWorkerFetch,false);assert.equal(pipe.BinaryDataFactory,EmbeddedPdfBinaryData);
+ // Retain the shared native decoder route instead of optional browser
+ // ImageDecoder support; all independent native host/Save gates below remain.
+ assert.equal(pipe.isImageDecoderSupported,false);assert.equal(pipe.useSystemFonts,true);assert.equal(pipe.stopAtErrors,true);
  assert.match(layout,/verifyAtomicPrimaryNativeHostCandidate\(\{source:current\.slice\(\),sourceSha,request:atomicStart\.bound\.request,candidate:bytes,receipt,open:\(data,extra=\{\}\)=>pdfjs\.getDocument\(\{\.\.\.pipePDF\(\),\.\.\.extra,data\}\)/u);
  assert.match(src,/const outline=atomicPrimaryOutlineOpen\(open\)/u);
  assert.match(src,/ordinaryCandidate=await readPage\(open,candidate,request\.pageNumber,createCanvas,signal\)/u);
