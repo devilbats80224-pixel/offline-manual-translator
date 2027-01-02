@@ -46,3 +46,15 @@ test('corrected Fo13 p4 source and existing strict native descriptor pin same cu
  assert.ok(exactFo13Page4Request(fo13FigureEdition,request,fo13FigureEdition));const old=structuredClone(request);old.rows[0].localized=old.rows[0].current='清潔出口時，重複 Step 5 與 Step 6 的相同操作。';assert.equal(exactFo13Page4Request(fo13FigureEdition,old,fo13FigureEdition),false);
  const targetSHA='77a9b943aaf75d997c94fcf5c3a8924c2b86a33b0f6bd3c81fae98b62ed8a94d';assert.ok(isSupersededCurrentNativeBodyTarget({edition:fo13FigureEdition,page:4,source,targetSHA}));assert.equal(isSupersededCurrentNativeBodyTarget({edition:fo13FigureEdition,page:5,source,targetSHA}),false);
 });
+test('actual closed Fo13 Fig6 whole source recipe remains current without an older installed proof or partial target',async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),p=packs.find(x=>x.rawSHA===fo13FigureEdition),b=structuredClone(p.body[2]),source=b.lines.slice(11,13).join(' '),target=currentFo13FigureWholeSource(source,p.rawSHA,3);
+ const mod=await import('../src/ordinary-complete-supplement-source.mjs'),read=mod.currentClosedFo13SupplementReading??(()=>false);
+ const group={source,sourceSHA:createHash('sha256').update(source).digest('hex'),ordinals:[11,12],expectedTarget:target,currentClosedSemantic:true,plainTermsRole:'fo13-figure-caption',sourceOnly:true,paintAuthority:false,automaticStore:false,exactSupplementalWhole:true,prior:null,current:()=>true};
+ const args={group,edition:p.rawSHA,page:3,target,terms:new Map()};
+ assert.equal(read(args),true);
+ assert.equal(read({...args,page:4}),false);assert.equal(read({...args,target:target+'其他'}),false);
+ assert.equal(read({...args,group:{...group,current:()=>false}}),false);
+ assert.equal(read({...args,group:{...group,source:source.replace('head','unit')}}),false);
+ assert.equal(read({...args,group:{...group,expectedTarget:b.result[12]}}),false);
+ const custom=new Map();Object.defineProperty(custom,'userKeys',{value:new Set(['swab'])});assert.equal(read({...args,terms:custom}),false);
+});

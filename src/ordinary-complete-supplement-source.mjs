@@ -1,3 +1,4 @@
+import {currentFo13FigureWholeSource} from './current-fo13-figure-source.mjs';
 import {publisherEquipmentUiAuthoredTerm} from './publisher-equipment-ui-relations.mjs';
 import {readAcceptedPageAssociation} from './reviewed-accepted-page-associations.mjs';
 import {nativeRaisedDegreeGroups} from './native-raised-degree-groups.mjs';
@@ -338,6 +339,12 @@ export function bindOrdinaryAuthoredBackdropSegments({edition,page,members,sourc
   return at===rows.length?Object.freeze(result):false;
  }catch{return false;}
 }
+// A currently reconstructed, source-owned Fo13 caption is not an older
+// installed catalogue group. Its exact semantic source recipe already binds
+// the complete target. Physical native member/SHOW proof remains mandatory.
+export function currentClosedFo13SupplementReading({group,edition,page,target,terms}={}){
+ try{return group?.currentClosedSemantic===true&&group.plainTermsRole==='fo13-figure-caption'&&group.prior===null&&group.sourceOnly===true&&group.paintAuthority===false&&group.automaticStore===false&&group.exactSupplementalWhole===true&&group.sourceSHA===sha(group.source)&&group.current()===true&&typeof target==='string'&&target===group.expectedTarget&&currentFo13FigureWholeSource(group.source,edition,page)===target&&!sourceHasUserKey(group.source,terms)&&projectRequiredTerminology(group.source,target,terms)===target;}catch{return false;}
+}
 export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,ordinals,target,terms=null,source,edition,sourceSession,OPS,current,preparedReading=null,onRefusal}={}){
  const hold=(reason,position)=>{try{onRefusal?.(reason,position);}catch{}return null;};
  try{
@@ -354,7 +361,11 @@ export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,
   const approved=group.length===1&&group[0].approvedCurrentGroup===true?group[0]:null;
   const approvedLocal=approved&&preparedReading===null?currentLocalCompleteSupplementGroups({doc,section,body,terms,current,installedGroups:allInstalled}).filter(g=>same(g.ordinals,members)&&g.source===whole&&g.target===target&&g.current()):[];
   const typedApproved=Boolean(approved&&(currentApprovedHasLocalTypedOwner(approved,edition,section.p,terms)||matchingCurrentApprovedTypedOwner(localAuthority.get(preparedReading)?.candidate??{},approved,terms)||approvedLocal.length===1));
-  if(group.length===1&&group[0].approvedCurrentGroup===true&&!typedApproved){
+  const closedFo13=group.length===1&&currentClosedFo13SupplementReading({group:group[0],edition,page:section.p,target,terms});
+  if(closedFo13){
+   expected=()=>group[0].expectedTarget;committed=readCommittedExactSupplementalWhole({doc,body,ordinals:members});
+   exactTarget=()=>currentClosedFo13SupplementReading({group:group[0],edition,page:section.p,target,terms})&&(!committed||committed.target===target);
+  }else if(group.length===1&&group[0].approvedCurrentGroup===true&&!typedApproved){
    expected=()=>group[0].expectedTarget;committed=readCommittedExactSupplementalWhole({doc,body,ordinals:members});
    exactTarget=()=>group[0].current()&&!sourceHasUserKey(whole,terms)&&target===expected()&&projectRequiredTerminology(whole,target,terms)===target&&(!committed||committed.target===target);
   }else if(group.length===1&&installed&&members.length>=2&&!typedApproved){
@@ -382,7 +393,7 @@ export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,
   if(!exactTarget()||committed&&!committed.current())return hold("target-current");
   const bodyRefs=[body.lines,body.result],bodyRows=()=>members.map(n=>[body.lines[n],body.result[n],status.at(n)]),bodyStamp=JSON.stringify(bodyRows()),termStamp=terms instanceof Map?JSON.stringify([[...terms],[...terms.userKeys??[]]]):null;
   const sourceReader=doc.publicReconstructedBodyReadingAt;
-  let logicalValid=true;const logicalCurrent=()=>{try{const now=doc.publicReconstructedBodyReadingAt?.(section.p),sourceCurrent=local?localProof?.current()===true&&local.current():group[0]?.approvedCurrentGroup===true?group[0].current():now?.readings.includes(reading[0])&&group[0].current();return logicalValid=Boolean(logicalValid&&current()===true&&doc.sections[section.p-1]===section&&doc.publicReconstructedBodyReadingAt===sourceReader&&sourceCurrent&&(!committed||committed.current())&&exactTarget()&&
+  let logicalValid=true;const logicalCurrent=()=>{try{const now=doc.publicReconstructedBodyReadingAt?.(section.p),sourceCurrent=local?localProof?.current()===true&&local.current():(group[0]?.approvedCurrentGroup===true||closedFo13)?group[0].current():now?.readings.includes(reading[0])&&group[0].current();return logicalValid=Boolean(logicalValid&&current()===true&&doc.sections[section.p-1]===section&&doc.publicReconstructedBodyReadingAt===sourceReader&&sourceCurrent&&(!committed||committed.current())&&exactTarget()&&
     (terms instanceof Map?JSON.stringify([[...terms],[...terms.userKeys??[]]]):null)===termStamp&&body.lines===bodyRefs[0]&&body.result===bodyRefs[1]&&status.current(members)&&JSON.stringify(bodyRows())===bodyStamp&&members.every((n,i)=>section.units[n]===units[i]&&units[i].orig===sources[i]&&units[i].tr===translations[i]));}catch{return logicalValid=false;}};
   let valid=true;
   if(!logicalCurrent())return hold("logical-current");
