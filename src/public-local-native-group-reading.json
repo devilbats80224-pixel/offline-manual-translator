@@ -501,6 +501,8 @@
     },
     {
       "id": "reticle-contiguous-numbered-step-9",
+      "currentDraftMemberTargetSHA": ["7f4bbcb5ea73c60df40cf56ee15dfe0bf80b6cd084f76145bbc0e1009ff1e83a", "f8a2a84fe7da2c7d87a08cdf8c1b5f1b8b50e9edd34d144f15fbca274b0bfa21"],
+      "currentApprovedWholeTargetSHA": "5f4e9c94329f232b7a71d2ce6734d4ab93aa7556f1203ffcf5a62627241ec847",
       "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
       "page": 5,
       "ordinals": [

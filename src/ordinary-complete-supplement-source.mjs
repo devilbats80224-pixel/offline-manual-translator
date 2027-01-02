@@ -13,6 +13,7 @@ import {readOrdinaryWhiteRenderedShowRoles,readOrdinaryFlexibleAuthoredSpans} fr
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 import localCatalogue from './public-local-native-group-reading.json' with {type:'json'};
+import draftPacks from './public-draft-result-pack.json' with {type:'json'};
 import {readExactLocalNativeGroup} from './local-native-group-reading.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {readOrdinaryReviewedRetainedGroupClaims,isOrdinaryReviewedRetainedGroupClaim,captureCompactBodyUnresolved,readApprovedWholeCorrectionSeparateTargets} from './ordinary-reviewed-retained-group.mjs';
@@ -64,6 +65,21 @@ const overlappingInstalled=(g,installed,terms)=>installed.some(x=>x.ordinals.som
 
 export function preferEquivalentCurrentWholeSourceGroup(candidateRows){return candidateRows.filter(g=>!candidateRows.some(h=>h!==g&&h.requiredWholeReading===true&&isOrdinaryReviewedRetainedGroupClaim(h)&&!isOrdinaryReviewedRetainedGroupClaim(g)&&same(h.ordinals,g.ordinals)&&same(h.source,g.source)&&same(h.sourceSHA,g.sourceSHA)&&normal(h.targetLines.join(''))===normal(g.targetLines.join(''))));}
 
+// A previously repaired draft can still contain independently unapproved
+// fragment wording. Admit only the *whole vector* pinned to the same
+// authentic installed source group, for replacement by its accepted whole
+// reading. This never certifies fragment semantics or positions.
+export function readExactApprovedLocalDraftVector(g,{edition,page,source,targets,terms}={}){
+ try{
+  if(g?.edition!==edition||g.page!==page||g.source?.join(' ')!==source||!Array.isArray(g.currentDraftMemberTargetSHA)||g.currentDraftMemberTargetSHA.length!==g.ordinals?.length||!g.currentApprovedWholeTargetSHA||!Array.isArray(targets)||targets.length!==g.ordinals.length||sourceHasUserKey(source,terms))return false;
+  const p=draftPacks.find(x=>x.rawSHA===edition),b=p?.body?.[page-1],ids=g.ordinals;
+  if(!b||ids.some((n,i)=>b.lines[n]!==g.source[i]||sha(b.lines[n])!==g.sourceSHA[i]||sha(b.result[n])!==g.currentDraftMemberTargetSHA[i]))return false;
+  const prior=ids.map(n=>b.result[n]),projected=prior.map((t,i)=>projectRequiredTerminology(g.source[i],t,terms));
+  if(!same(targets,prior)&&!same(targets,projected))return false;
+  const accepted=readAcceptedPageAssociation({edition,page,kind:'body-group',source});
+  return !!accepted&&accepted.targetSHA===g.currentApprovedWholeTargetSHA&&sha(accepted.translation)===accepted.targetSHA&&projectRequiredTerminology(source,g.targetLines.join(''),terms)===accepted.translation&&printedNumericInvariant(source,accepted.translation).exact;
+ }catch{return false;}
+}
 function currentLocalCompleteSupplementGroups({doc,section,body,terms,current,blocked=()=>false,blockedGroup=blocked,installedGroups=[]}={}){
  try{
   if(localCatalogue.schema!=='exact-local-native-group-reading-v1'||!localCatalogue.sourceOnly||localCatalogue.paintAuthority!==false||localCatalogue.automaticStore!==false||localCatalogue.saveAuthority!==false||current?.()!==true||doc?.sections?.[section.p-1]!==section||!Array.isArray(body?.lines)||!Array.isArray(body.result))return [];
@@ -86,7 +102,8 @@ function currentLocalCompleteSupplementGroups({doc,section,body,terms,current,bl
    const local=readExactLocalNativeGroup(g,{edition:doc.fileDigest,page:section.p,lines:body.lines,current:()=>current()===true&&(!reviewed||g.current())});
    if(!local?.current()||sourceHasUserKey(whole,terms)||!Array.isArray(g.priorTargetSHA)||g.priorTargetSHA.length!==ids.length||!Array.isArray(g.priorTargets)||g.priorTargets.length!==ids.length||g.priorTargets.some((t,i)=>typeof t!=='string'||sha(t)!==g.priorTargetSHA[i])||units.some((u,i)=>!u||blocked(u)||u.text!==sources[i]||sources[i]!==g.source[i]))continue;
    const alternate=g.raisedCelsius?.actualFragmentTargets,alternateSHAs=g.raisedCelsius?.actualFragmentTargetSHA,alternateCurrent=Array.isArray(alternate)&&alternate.length===ids.length&&Array.isArray(alternateSHAs)&&same(alternate.map(sha),alternateSHAs);const values=ids.map(n=>[body.result[n],status.at(n),section.units[n].tr]),allowed=(n,i)=>body.lines[n]===sources[i]&&(values[i][1]===true?values[i][2]===null&&(values[i][0]===sources[i]||reviewed&&(sha(values[i][0])===g.priorTargetSHA[i]||values[i][0]===projectRequiredTerminology(sources[i],g.priorTargets[i],terms)||alternateCurrent&&values[i][0]===alternate[i])):(values[i][0]===values[i][2]||reviewed&&values[i][2]===null)&&(sha(values[i][0])===g.priorTargetSHA[i]||values[i][0]===projectRequiredTerminology(sources[i],g.priorTargets[i],terms)||alternateCurrent&&values[i][0]===alternate[i]));
-   if(!ids.every(allowed))continue;
+   const exactCurrentDraft=values.every(v=>v[1]===false&&v[0]===v[2])&&readExactApprovedLocalDraftVector(g,{edition:doc.fileDigest,page:section.p,source:whole,targets:values.map(v=>v[0]),terms});
+   if(!ids.every(allowed)&&!exactCurrentDraft)continue;
    const receipts=ids.map(n=>memberships.get(n)),owners=receipts.map((r,i)=>readNativeOwnedMultilineLineIndicesAndOwner(r,{doc,page:section.p,ordinal:ids[i]})?.owner);
    if(owners.some((o,i)=>!o||o.sourceSHA!==sha(sources[i])||!same(o,census.rows[ids[i]])))continue;
    const indices=owners.flatMap(o=>o.indices);if(!indices.length||new Set(indices).size!==indices.length||indices.some((n,i)=>i&&n<=indices[i-1])||census.rows.some((o,i)=>!ids.includes(i)&&o?.indices?.some(n=>indices.includes(n))))continue;

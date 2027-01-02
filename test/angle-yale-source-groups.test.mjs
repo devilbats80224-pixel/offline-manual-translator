@@ -34,3 +34,19 @@ test('actual Yale finishing instruction is one current native group with true or
   }finally{await closeAdaptivePreviewSourceSession(token);}
  });}finally{await direct.close();}
 });
+
+import {readExactApprovedLocalDraftVector} from '../src/ordinary-complete-supplement-source.mjs';
+import catalogue from '../src/public-local-native-group-reading.json' with {type:'json'};
+import {readAcceptedPageAssociation} from '../src/reviewed-accepted-page-associations.mjs';
+import {boundedSourceSHA256 as sourceSHA} from '../src/bounded-source-sha.mjs';
+test('RIT p5 current archived exact split variant is eligible only to repair the complete independently accepted source group',()=>{
+ const p=packs.find(x=>x.id==='rit-asml'),g=catalogue.groups.find(x=>x.id==='reticle-contiguous-numbered-step-9'),b=p.body[4],source=g.source.join(' '),targets=g.ordinals.map(n=>b.result[n]),approved=readAcceptedPageAssociation({edition:p.rawSHA,page:5,kind:'body-group',source});
+ assert.equal(approved?.targetSHA,'5f4e9c94329f232b7a71d2ce6734d4ab93aa7556f1203ffcf5a62627241ec847');
+ const args={edition:p.rawSHA,page:5,source,targets,terms:new Map()};
+ assert.equal(targets.every((t,i)=>sourceSHA(t)===g.priorTargetSHA[i]||t===projectRequiredTerminology(g.source[i],g.priorTargets[i],args.terms)),false,'old current-local prior vector admission rejects the actual installed draft');
+ const userTerms=new Map([['box','其他']]);userTerms.userKeys=new Set(['box']);assert.equal(readExactApprovedLocalDraftVector(g,{...args,terms:userTerms}),false);
+ assert.ok(readExactApprovedLocalDraftVector(g,args),'current exact source split variant must admit approved whole repair');
+ const projected=targets.map((t,i)=>projectRequiredTerminology(g.source[i],t,new Map()));assert.ok(readExactApprovedLocalDraftVector(g,{...args,targets:projected}));
+ for(const bad of [{...args,edition:'f'.repeat(64)},{...args,page:6},{...args,source:source+' gently'},{...args,targets:['錯誤',targets[1]]},{...args,targets:[targets[0],g.priorTargets[1]+'無關']},{...args,targets:[g.priorTargets[0],targets[1]]}])assert.equal(readExactApprovedLocalDraftVector(g,bad),false);
+ assert.equal(readExactApprovedLocalDraftVector({...g,currentDraftMemberTargetSHA:g.currentDraftMemberTargetSHA?.map((x,i)=>i?x:'f'.repeat(64))},args),false);
+});
