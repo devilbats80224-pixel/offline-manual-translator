@@ -41,9 +41,9 @@ test('actual ordinary owner dispatcher prioritizes authenticated roster reading 
 });
 
 test('current exact source-bound damaged owner is excluded from unrelated generic neighboring regrouping, but no unrelated raw owner is reserved',()=>{
- const app=fs.readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8'),affected=new Map([[6,7],[7,8],[8,18]]);let count=0;
- for(const pin of pins.entries.filter(x=>x.edition==='6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7'&&affected.has(x.page))){
-  const f=fixture(pin),index=affected.get(pin.page),u=f.section.units[index],exactRosterReadings=prepareApprovedNativeRosterBodyReadings(f);assert.ok(u.orig.includes('\ufffd'));assert.ok(exactRosterReadings.get(u)?.current());
+ const app=fs.readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8'),affected=new Map([['6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7:6',[7]],['6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7:7',[8]],['6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7:8',[18]],['74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03:4',[4]],['74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03:5',[3,4]]]);let count=0;
+ for(const pin of pins.entries.filter(x=>affected.has(x.edition+':'+x.page)))for(const index of affected.get(pin.edition+':'+pin.page)){
+  const f=fixture(pin),u=f.section.units[index],exactRosterReadings=prepareApprovedNativeRosterBodyReadings(f);assert.ok(u.orig.includes('\ufffd'));assert.ok(exactRosterReadings.get(u)?.current());
   const unowned=f.section.units.find((_,i)=>!pin.rows.some(r=>r.ordinal===i));assert.ok(unowned);assert.equal(exactRosterReadings.has(unowned),false);
   // First actual predicate in the currently extracted generic grouping
   // admission. The previous path could not see the current independent
@@ -52,5 +52,5 @@ test('current exact source-bound damaged owner is excluded from unrelated generi
   assert.equal(blocked('logicalGroupBlocked'),true);assert.equal(blocked('intactLogicalSourceBlocked'),true);
   assert.equal(readAcceptedNativeBodyOccurrence(exactRosterReadings.get(u),f),null);
   count++;
- }assert.equal(count,3);
+ }assert.equal(count,6);
 });
