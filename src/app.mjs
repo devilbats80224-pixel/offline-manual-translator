@@ -6434,7 +6434,7 @@ if(fullSopReceiver&&!syntheticPublicChild&&window.parent!==window&&fullSopParent
  const opening=createFullSopOpenGate();
  async function admitContextFor(j,d){
   if(!d.ownerContextualFile)return !ownerContextual;
-  const raw=await readSopContextualFile(d.ownerContextualFile);if(ended||!j?.doc?.fileDigest)return false;
+  const raw=await readSopContextualFile(d.ownerContextualFile,{current:()=>!ended});if(ended||!j?.doc?.fileDigest)return false;
   const request={edition:j.doc.fileDigest,nonce:d.nonce,id:d.id,page:d.page,mode:d.mode==='page-focus'?'page-focus':'full'};
   const entries=await admitSopContextualSession({raw,consent:d.contextualConsent,request});
   if(!entries?.length||ended||!jobs.includes(j)||entries.some(e=>e.scope!==fileCorrectionScope(scopeFor(j),j.doc.fileDigest)))return false;
@@ -6446,7 +6446,7 @@ if(fullSopReceiver&&!syntheticPublicChild&&window.parent!==window&&fullSopParent
   try{
    if(!acceptedFullSopEnvelope(event,{parent:window.parent,origin:location.origin,nonce,localOnly:fullSopOffline,regionOnly,pageFocus,ownerReviewedRaster,ownerContextual}))return;
    const focusRequest=event.data.mode==='page-focus';
-   const header=await acceptedFullSopFile(event.data.file,{recoverHeader:focusRequest});
+   const header=await acceptedFullSopFile(event.data.file,{recoverHeader:focusRequest,current:()=>!ended});
    if(!header){
     if(focusRequest&&!ended)event.ports[0].postMessage({type:'sop:page-focus:v1',id:event.data.id,page:event.data.page,phase:'unavailable'});
     return;
@@ -6466,7 +6466,7 @@ if(fullSopReceiver&&!syntheticPublicChild&&window.parent!==window&&fullSopParent
     let scoped,scopeInput;
     if(approvalFile){
       scopeInput=capturePdfPageRenderGeneration(job,page);requireCurrentRenderGeneration(scopeInput);
-      const raw=await readSopOwnerReviewedFile(approvalFile);
+      const raw=await readSopOwnerReviewedFile(approvalFile,{current:()=>!ended&&scopeInput.current()});
       const sessionSlots=raw===null?[]:readCorrections(raw).filter(q=>q.association?.role==='rotated-raster'&&
         q.association.edition===job.doc.fileDigest&&q.association.page===page);
       scoped=await resolveReviewedRasterPage(sessionSlots,job.doc,page);
@@ -6656,7 +6656,7 @@ if(document.documentElement.dataset.sopPdfBridge==='v1'&&!syntheticPublicChild&&
    const loaded=await addFiles([new File([file],'SOP.pdf',{type:'application/pdf'})]);
    if(contextualNonce){
     if(!loaded?.doc?.fileDigest||!jobs.includes(loaded))throw Error('Source not available');
-    const d=event.data,raw=await readSopContextualFile(d.ownerContextualFile),request={edition:loaded.doc.fileDigest,nonce:contextualNonce,id:nonce,mode:'full',page};
+    const d=event.data,raw=await readSopContextualFile(d.ownerContextualFile,{current:()=>jobs.includes(loaded)&&!cancelled}),request={edition:loaded.doc.fileDigest,nonce:contextualNonce,id:nonce,mode:'full',page};
     const entries=await admitSopContextualSession({raw,consent:d.contextualConsent,request});
     if(!entries?.length||!jobs.includes(loaded)||entries.some(e=>e.scope!==fileCorrectionScope(scopeFor(loaded),loaded.doc.fileDigest)))throw Error('Context not authorized');
     loaded.sessionContextualEntries=Object.freeze(entries);if(loaded===current)refreshReviewedCrossPageCards();await runBatch([loaded]);

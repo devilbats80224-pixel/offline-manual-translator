@@ -566,3 +566,12 @@ test('same exact worker recipe admits real large multipage source, not an arbitr
  const duplicate={...r,scopedPage:{...r.scopedPage,rows:[...rows,rows[0]]}};
  assert.equal(boundedScopedSaveWorkerRequest(duplicate,version),null);
 });
+test('production current worker waits for exact valid receipt rather than imposing a nine-second lifetime',async(t)=>{
+ t.mock.timers.enable({apis:['setTimeout']});let request,ended=0,finished=false;
+ const client=createNativePdfWorkerClient({version,deadline:null,start:()=>({terminate(){ended++;},postMessage(r){request=r;}})});
+ const controller=new AbortController(),outcome=client({...input,signal:controller.signal}).then(value=>(finished=true,value));
+ await Promise.resolve();assert.ok(request);t.mock.timers.tick(60_000);await Promise.resolve();assert.equal(finished,false);
+ request.replyPort.postMessage({kind:'reviewed',renderMode:'standard',nonce:request.nonce,version,sourceSha:request.sourceSha,finalSha:sha(out),pageNumber:1,bytes:out.slice(),proofs:[1,1.8,2.7,4,5].map(scale=>({scale,changed:1}))});
+ assert.equal((await outcome)?.finalSha,sha(out));assert.equal(ended,1);
+ const pending=client({...input,signal:controller.signal});await Promise.resolve();controller.abort();assert.equal(await pending,null);assert.equal(ended,2);
+});

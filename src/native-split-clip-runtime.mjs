@@ -153,7 +153,7 @@ export async function prepareSplitClipNativeInputs({candidate,doc,section,editio
  };
  let prepared=[];
  try{
-  timer=setTimeout(cancel,12000);abort=cancel;signal?.addEventListener('abort',abort,{once:true});
+  timer=setInterval(()=>{if(!live())cancel();},100);abort=cancel;signal?.addEventListener('abort',abort,{once:true});
   const bytes=source.slice(),hash=await wait(crypto.subtle.digest('SHA-256',bytes));
   if(Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')!==edition||!live())return [];
   // The original active renderer options are not affected by this one fresh
@@ -233,7 +233,7 @@ export async function prepareSplitClipNativeInputs({candidate,doc,section,editio
   }
  }catch{prepared=[];}
  finally{
-  clearTimeout(timer);signal?.removeEventListener('abort',abort);
+  clearInterval(timer);signal?.removeEventListener('abort',abort);
   try{pg?.cleanup();}catch{}
   try{await task?.destroy();}catch{prepared=[];}
  }

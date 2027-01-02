@@ -36,7 +36,7 @@ export function createSameHostNativeReproof({open,createCanvas,OPS,onPhase}={}){
      plan.pageCount!==lock.pageCount||!same(plan.scope,lock.scope)||!Array.isArray(allPageUnits)||allPageUnits.length>1024)return null;
   const alive=()=>{
    const left=remaining();
-   return matchesNativeReviewDeadline(signal,remaining)&&Number.isFinite(left)&&left>0&&left<=9000;
+   return matchesNativeReviewDeadline(signal,remaining)&&left>0&&(left===Infinity||Number.isFinite(left)&&left<=9000);
   };
   busy=true;
   let fractionalOriginalWitness;

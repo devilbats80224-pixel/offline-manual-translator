@@ -391,7 +391,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
   const reportScoped=(code,detail)=>{if(input?.scopedPage&&typeof input.onStage==='function')try{input.onStage(code,detail);}catch{}};
   const signal=input?.signal,originRemaining=liveNativeReviewDeadline(signal);
   const reportSingleton=stage=>reportReviewedSingletonWorkerStage(input,stage);
-  if(signal?.aborted||busy||typeof start!=='function'||!integer(deadline,1,12_000)||!globalThis.crypto?.subtle){reportSingleton(signal?.aborted?'worker-aborted':busy?'worker-busy':'worker-unavailable');return null;}
+  if(signal?.aborted||busy||typeof start!=='function'||deadline!==null&&!integer(deadline,1,12_000)||!globalThis.crypto?.subtle){reportSingleton(signal?.aborted?'worker-aborted':busy?'worker-busy':'worker-unavailable');return null;}
   let safe;try{safe=input?.scopedPage?boundedScopedSaveWorkerRequest(input,version):boundedNativeWorkerRequest(input,version);}catch{reportSingleton('request-admission');return null;}
   if(!safe){reportScoped('request-admission');return null;}
   // Keep the same-origin host renderer identity solely in the private client
@@ -418,7 +418,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
      }
      resolve(value);
     };
-    const arm=()=>{clearTimeout(timer);timer=setTimeout(()=>{reportScoped('worker-timeout');done(null);},progress?Math.min(deadline,progress.remaining()):deadline);};
+    const arm=()=>{clearTimeout(timer);const duration=Math.min(deadline??Infinity,progress?.remaining()??Infinity);if(Number.isFinite(duration))timer=setTimeout(()=>{reportScoped('worker-timeout');done(null);},duration);};
     arm();
     signal?.addEventListener('abort',abort,{once:true});
     if(signal?.aborted){finishSingleton('worker-aborted');return;}
@@ -522,7 +522,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
  const rebindCompleteGroupSource=async(input,selectionCurrent=()=>true)=>{
   let signal,ownedBusy=false;
   try{
-   if(busy||typeof start!=='function'||!integer(deadline,1,12_000)||!hash(version)||!globalThis.crypto?.subtle||typeof selectionCurrent!=='function')return null;
+   if(busy||typeof start!=='function'||deadline!==null&&!integer(deadline,1,12_000)||!hash(version)||!globalThis.crypto?.subtle||typeof selectionCurrent!=='function')return null;
    const names=['source','wire','emphasis','revision','current'],fields={};
    if(!input||Object.getPrototypeOf(input)!==Object.prototype||Reflect.ownKeys(input).some(k=>!names.includes(k)&&k!=='signal'))return null;
    for(const k of names){const d=Object.getOwnPropertyDescriptor(input,k);if(!d||!Object.hasOwn(d,'value'))return null;fields[k]=d.value;}
@@ -540,7 +540,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
    dispatchedCompleteGroupEmphases.add(emphasis);
    const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
    return await new Promise(resolve=>{
-    let worker,receive,transfer,timer,finished=false;
+    let worker,receive,transfer,timer,poll,finished=false;
     const closeResources=()=>{
      const r=receive,t=transfer,w=worker;receive=transfer=worker=null;
      if(r){try{r.onmessage=null;}catch{}try{r.onmessageerror=null;}catch{}try{r.close();}catch{}}
@@ -549,7 +549,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
     };
     const done=value=>{
      if(finished)return;finished=true;
-     try{clearTimeout(timer);}catch{}
+     try{clearTimeout(timer);clearInterval(poll);}catch{}
      if(signal!==undefined)try{groupRemoveAbort.call(signal,'abort',abort);}catch{}
      closeResources();resolve(value);
     };
@@ -557,7 +557,8 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
     try{
      if(signal!==undefined)groupAddAbort.call(signal,'abort',abort,{once:true});
      if(!live()){abort();return;}
-     timer=setTimeout(abort,deadline);
+     if(deadline!==null)timer=setTimeout(abort,deadline);
+     poll=setInterval(()=>{if(!live())abort();},100);
      worker=take();if(worker===nativePreviewWorkerStartFailed)worker=null;
      if(finished){closeResources();return;}if(!worker){abort();return;}
      const channel=newChannel();receive=channel.port1;transfer=channel.port2;

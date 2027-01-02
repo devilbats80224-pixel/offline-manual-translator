@@ -73,7 +73,7 @@ export function embeddedNativePdfWorker(version,{opaqueMobileReview=false}={}){
    (navigator.deviceMemory===undefined||navigator.deviceMemory>=8)&&(!mobile()||opaqueMobileReview===true&&ios());
  };
  if(!eligible({scopedPage:true}))return null;
- const worker=useNativePdfWorker({version,deadline:9000,prepareFor:mobile()?0:15_000,available:()=>eligible({scopedPage:true}),
+ const worker=useNativePdfWorker({version,deadline:null,prepareFor:mobile()?0:15_000,available:()=>eligible({scopedPage:true}),
   readBundle(build){
    const item=document.querySelector('script[data-native-pdf-worker]');
    return item?.dataset.nativePdfWorker===build?item.textContent:null;

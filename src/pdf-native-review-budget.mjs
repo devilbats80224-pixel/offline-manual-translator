@@ -38,11 +38,33 @@ export function liveNativeReviewDeadline(signal){
 export const matchesNativeReviewDeadline=(signal,remaining)=>
  typeof remaining==='function'&&liveNativeReviewDeadline(signal)===remaining;
 
+// A product-native current transaction has an explicit current source owner
+// and cancellation lifecycle. A slow legitimate stage is not itself proof
+// failure; a closed or replaced source invalidates all pending authority.
+function startCurrentNativeReviewJob({work,keepSignalForHost,remainingCap,progressCurrent}){
+ const controller=new AbortController(),{signal}=controller;let settled=false,revoked=false,poll,resolve,claimed=false,closed=false;
+ const pending=new Promise(done=>{resolve=done;});
+ const remaining=()=>{try{return !revoked&&!signal.aborted&&progressCurrent()===true&&(remainingCap?.()??Infinity)>0?Infinity:0;}catch{return 0;}};
+ const finish=(value,abort=false)=>{if(abort){revoked=true;controller.abort();}clearInterval(poll);if(!settled){settled=true;resolve(value);}};
+ const cancel=()=>finish(null,true);
+ const advanceCursor=createProgressCursor(),owner={get revoked(){return revoked;},remaining,
+  claimProgress(){if(claimed||settled||!remaining())return null;claimed=true;return Object.freeze({current:()=>remaining()>0,remaining,
+    advance:stage=>!closed&&!settled&&remaining()>0&&advanceCursor(stage),close(){closed=true;}});}};
+ if(typeof work!=='function'||typeof progressCurrent!=='function'||!remaining()){cancel();return {pending,signal,cancel,remaining};}
+ deadlineOwners.set(signal,owner);
+ // Poll currentness, not elapsed time. Worker termination/error settles the
+ // work promise, and a document switch clears the same private worker lease.
+ poll=setInterval(()=>{if(!remaining())cancel();},100);
+ Promise.resolve().then(()=>remaining()?work(signal):null).then(value=>{if(!remaining()){cancel();return;}finish(value);if(!keepSignalForHost&&value===null)revoked=true;},cancel);
+ return {pending,signal,cancel,remaining};
+}
+
 // Default jobs retain their original absolute deadline. The explicitly
 // current normal-review worker may renew its idle watchdog only at finitely
 // many verified milestones. No UI latency target or milestone grants proof.
 // One absolute ceiling is derived from the finite maximum stage count.
-export function startNativeReviewJob({work,clock=()=>performance.now(),milliseconds=9000,keepSignalForHost=false,remainingCap,progressCurrent}={}){
+export function startNativeReviewJob({work,clock=()=>performance.now(),milliseconds=9000,keepSignalForHost=false,remainingCap,progressCurrent,currentLease=false}={}){
+ if(currentLease)return startCurrentNativeReviewJob({work,keepSignalForHost,remainingCap,progressCurrent});
  const controller=new AbortController(),{signal}=controller,start=clock();
  let settled=false,timer,resolve;
  const pending=new Promise(done=>{resolve=done;});

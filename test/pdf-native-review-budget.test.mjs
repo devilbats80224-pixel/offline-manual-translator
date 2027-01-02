@@ -89,3 +89,10 @@ test('private progress lease is one-use, silent actual idle watchdog still abort
  assert.equal(await life.pending,null);assert.equal(life.signal.aborted,true);
  release({untrustedLate:true});assert.equal(lease.advance('omission-serial-scale-1'),false);
 });
+test('a live native operation has no clock-only rejection but cancellation and source retirement revoke the exact lease',async()=>{
+ let now=0,live=true,finish;const operation=startNativeReviewJob({currentLease:true,progressCurrent:()=>live,clock:()=>now,work:()=>new Promise(r=>{finish=r;})});
+ await Promise.resolve();now=999999;assert.equal(operation.remaining(),Infinity);assert.equal(matchesNativeReviewDeadline(operation.signal,operation.remaining),true);
+ finish('actual source result');assert.equal(await operation.pending,'actual source result');
+ const canceled=startNativeReviewJob({currentLease:true,progressCurrent:()=>live,work:()=>new Promise(()=>{})});await Promise.resolve();canceled.cancel();assert.equal(await canceled.pending,null);assert.equal(canceled.signal.aborted,true);
+ const stale=startNativeReviewJob({currentLease:true,progressCurrent:()=>live,work:()=>new Promise(()=>{})});await Promise.resolve();live=false;assert.equal(await stale.pending,null);assert.equal(stale.signal.aborted,true);
+});

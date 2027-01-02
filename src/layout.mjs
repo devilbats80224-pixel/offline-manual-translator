@@ -1064,7 +1064,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     }
     // One bounded attempt per opened file. Reusing a result still requires
     // the original/translations and exact target to agree on this invocation.
-    nativeOnce??={admission,current:progressCurrent,borrowedPreview:directPreview&&!allowHost,...startNativeReviewJob({work:produce,keepSignalForHost:allowHost,progressCurrent})};
+    nativeOnce??={admission,current:progressCurrent,borrowedPreview:directPreview&&!allowHost,...startNativeReviewJob({work:produce,keepSignalForHost:allowHost,progressCurrent,currentLease:true})};
     let attempt=nativeOnce;
     if(attempt.admission!==admission||!attempt.current()){attempt.cancel();return null;}
     let result=await attempt.pending;
@@ -1072,7 +1072,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     // No retry on disallowed profiles, malformed proof, cancellation or timeout.
     if(result===nativePreviewWorkerStartFailed&&explicitSave&&attempt.borrowedPreview&&!attempt.signal.aborted&&attempt.remaining()>=1){
      if(nativeOnce===attempt)nativeOnce={admission,current:progressCurrent,borrowedPreview:false,
-      ...startNativeReviewJob({work:produce,remainingCap:attempt.remaining})};
+      ...startNativeReviewJob({work:produce,remainingCap:attempt.remaining,progressCurrent,currentLease:true})};
      attempt=nativeOnce;
      result=await attempt.pending;
     }
