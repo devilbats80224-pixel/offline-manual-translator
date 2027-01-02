@@ -1,3 +1,4 @@
+import {readAcceptedPageAssociation,exactCurrentApprovedNativeBodyAuthority} from './reviewed-accepted-page-associations.mjs';
 import {currentReviewedPublicGraphicTarget} from './current-public-graphic-target.mjs';
 import {splitCurrentRitInstalledWholeOwner} from './current-rit-approved-owner-split.mjs';
 import {currentAuthoredInlineFrameRevisions,currentAuthoredInlineSourceScope,retiredAuthoredInlineVisualFrame} from './current-authored-inline-frame-revision.mjs';
@@ -304,7 +305,29 @@ function installedReadingResult(value,pack,packs,frames,currentSourceVariants=[]
     if(variants.get(f.page)?.requiresFreshVisual||f.edition!==pack.rawSHA||(f.retainedCombinedProofSHA===undefined&&f.retainedSearchableProofSHA===undefined)||!completedFrameHeader(f,pack))continue;
     const q=readSourceDerivedPage(pack,f.page,f);if(!q||variants.has(f.page)&&!q.effectiveSourceVariant)continue;
     const body=cloneCurrentOrdinaryArchiveProjection(q.body);if(!body)continue;value.body[f.page-1]=body;value.images[f.page-1]=structuredClone(q.images);
-    if(variants.has(f.page)){const proof=retainedBodyEvidence.get(value);proof.targets[f.page-1]=Object.freeze([...body.result]);proof.flags[f.page-1]=Object.freeze(body.unresolved.slice());}
+    // The validated source-derived archive may carry a newer exact
+    // reading than the installed legacy draft. Its private reading witness
+    // must be bound atomically to that actual projection (not stale target
+    // data), but never to a different native source roster. No paint, Save
+    // or semantic approval is granted by this receipt.
+    const proof=retainedBodyEvidence.get(value),source=proof.lines[f.page-1],flags=body.unresolved??body.lines.map(()=>false);
+    if(exactArray(body.lines,source)&&exactArray(body.lines,q.body.lines)&&exactArray(body.result,q.body.result)&&body.result.length===source.length&&flags.length===source.length&&flags.every(v=>typeof v==='boolean')){
+     const targets=[...proof.targets[f.page-1]],unresolved=[...proof.flags[f.page-1]];
+     for(const [i,s] of source.entries()){
+      // Historical damaged extraction still needs the independent native
+      // damaged-source/whole-group proof. A retained frame alone is not
+      // that authority. An intact singleton may instead use its current
+      // exact positive source reading, not a guessed equivalent variant.
+      if(!variants.has(f.page)){
+       if(targets[i]===body.result[i]&&unresolved[i]===flags[i])continue;
+       if(s.includes('\ufffd')||flags[i]!==false)continue;
+       const approved=readAcceptedPageAssociation({edition:pack.rawSHA,page:f.page,kind:'body',source:s});
+       if(approved?.translation!==body.result[i]||!exactCurrentApprovedNativeBodyAuthority(approved,{edition:pack.rawSHA,page:f.page,source:s}))continue;
+      }
+      targets[i]=body.result[i];unresolved[i]=flags[i];
+     }
+     proof.targets[f.page-1]=Object.freeze(targets);proof.flags[f.page-1]=Object.freeze(unresolved);
+    }
    }
    // The exact older incomplete institution frames are audit-only, but their
    // independently approved body/UI readings need not be retranslated.

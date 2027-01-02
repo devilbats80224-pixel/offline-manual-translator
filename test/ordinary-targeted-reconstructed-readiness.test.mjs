@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
-import {readEarlyBundledDraft,readBundledCompletedVisualFrame} from '../src/reviewed-results-pack.mjs';
+import {readEarlyBundledDraft,readBundledCompletedVisualFrame,retainedInstalledBodyDraft} from '../src/reviewed-results-pack.mjs';
 import * as source from '../src/ordinary-reviewed-group-source-plan.mjs';
 import {retainedPreviewPagePlan} from '../src/ordinary-retained-preview-plan.mjs';
 test('exact Fo18 p5 targeted resume accepts verified p1 but must not preflight it when its archive is unavailable or grant native Save',async()=>{
@@ -10,9 +10,24 @@ test('exact Fo18 p5 targeted resume accepts verified p1 but must not preflight i
  const doc={fileDigest:p.rawSHA,sections:p.nativeSkeleton,lazyNativeGeometry:true};
  const frame=await readBundledCompletedVisualFrame(prior,1,{current:()=>true});assert.ok(frame?.current());assert.equal(frame.paintAuthority,false);assert.equal(frame.saveAuthority,false);assert.equal(frame.automaticStore,false);
  assert.deepEqual(source.pendingOrdinaryReconstructedPrimaryPages({doc,prior,archiveCurrent:page=>prior.completedFramePages.includes(page)}),[],'verified current p1 needs no redundant preflight');
- // Exercise the genuine installed p1 owner without its verified archive.
- const pending=new Set(source.pendingOrdinaryReconstructedPrimaryPages({doc,prior,archiveCurrent:page=>page!==1&&prior.completedFramePages.includes(page)}));
- assert.deepEqual([...pending],[1],'actual current installed source group p1, not requested p5');
+ // Current independently accepted Fo18 row6 is the exact canonical source
+ // reading, even when its archive cannot supply visual placement. Private
+ // source/target receipt must track the admitted current projection.
+ const row=prior.body[0],ordinal=6,orig=doc.sections[0].units[ordinal].orig,target=row.result[ordinal];
+ const proof=retainedInstalledBodyDraft(prior,p.rawSHA,1,ordinal,orig);
+ assert.equal(proof?.target,target);assert.equal(proof?.unresolved,false);
+ assert.equal(proof?.paintAuthority,false);assert.equal(proof?.saveAuthority,false);
+ assert.equal(retainedInstalledBodyDraft({...prior},p.rawSHA,1,ordinal,orig),null);
+ assert.equal(retainedInstalledBodyDraft(prior,'0'.repeat(64),1,ordinal,orig),null);
+ assert.equal(retainedInstalledBodyDraft(prior,p.rawSHA,1,ordinal,orig+' changed'),null);
+ assert.deepEqual(source.pendingOrdinaryReconstructedPrimaryPages({doc,prior,archiveCurrent:page=>page!==1&&prior.completedFramePages.includes(page)}),[],'current exact primary no longer needs redundant source preflight');
+ assert.equal(source.ordinaryReconstructedPrimaryPagesCurrent({doc,prior,body:prior.body,pages:new Set([1])}),true);
+ const changed=structuredClone(prior.body);changed[0].result[ordinal]='錯誤譯文';
+ assert.equal(source.ordinaryReconstructedPrimaryPagesCurrent({doc,prior,body:changed,pages:new Set([1])}),false);
+ row.result[ordinal]='錯誤譯文';assert.equal(retainedInstalledBodyDraft(prior,p.rawSHA,1,ordinal,orig),null);row.result[ordinal]=target;
+ // Preserve the separately genuine pending selection contract: unrelated
+ // missing p1 is not preflighted for a p5 request, and not counted complete.
+ const pending=new Set([1]);
  const resume=pages=>retainedPreviewPagePlan({sha:p.rawSHA,bytes:p.rawBytes,documentPages:p.pages,pages,verifyOrigin:()=>true});
  const select=source.selectedOrdinaryReconstructedPending??(j=>j.ordinaryReconstructedReadingPending);
  const j={ordinaryReconstructedReadingPending:pending,retainedPreviewPlan:resume([5])};
@@ -42,9 +57,9 @@ test('actual original Fo18 current primary target exact user terminology is ordi
   const doc={fileDigest:pack.rawSHA,sections,lazyNativeGeometry:true,renderComparison(){throw Error('source only');},nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,pack.rawSHA),publicReconstructedBodyReadingAt:p=>p===1?readPublicReconstructedBodyReading(token):null};
   const prior=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe}),body=structuredClone(prior.body),terms=parseGlossary(defaultTerms('auto')),s=sections[0],u=s.units[6],pages=new Set([1]);
   const tech=await preparePublicTechnicalPhrasePage(doc,s,{terms,overridden:()=>false,legacyBlocked:()=>false,legacyEstablished:()=>false}),r=publicTechnicalPhraseReading(tech,u);assert.ok(r?.primaryOnly&&r.paintAuthority===false&&commitPublicPrimaryBodyReadings(tech,[{u,reading:r}]));
-  body[0].result[6]=projectRequiredTerminology(u.orig,r.text,terms,{retainHeldReading:true});assert.notEqual(body[0].result[6],r.text);assert.match(body[0].result[6],/TXZ® 腔室/u);
-  body[0].unresolved[6]=false;const {captureCurrentLocalMultilineReadings}=await import('../src/pdf-local-multiline-preview.mjs'),{readPublicPrimaryBodyReading}=await import('../src/public-technical-phrases.mjs');const localArgs={section:s,body:body[0],readPrimary:readPublicPrimaryBodyReading,current:()=>true};assert.ok(!captureCurrentLocalMultilineReadings(localArgs).some(v=>v.ordinal===6));const local=captureCurrentLocalMultilineReadings({...localArgs,ordinaryTerms:terms}).find(v=>v.ordinal===6);assert.ok(local?.current());assert.equal(local.target,body[0].result[6]);assert.equal(u.tr,null);
-  assert.equal(source.ordinaryReconstructedPrimaryPagesCurrent({doc,prior,body,pages}),false,'strict original pinned target unchanged');
+  body[0].result[6]=projectRequiredTerminology(u.orig,r.text,terms,{retainHeldReading:true});assert.equal(body[0].result[6],r.text,'current exact canonical target already uses required terminology');assert.match(body[0].result[6],/TXZ® 腔室/u);
+  body[0].unresolved[6]=false;const {captureCurrentLocalMultilineReadings}=await import('../src/pdf-local-multiline-preview.mjs'),{readPublicPrimaryBodyReading}=await import('../src/public-technical-phrases.mjs');const localArgs={section:s,body:body[0],readPrimary:readPublicPrimaryBodyReading,current:()=>true};assert.ok(captureCurrentLocalMultilineReadings(localArgs).some(v=>v.ordinal===6));const local=captureCurrentLocalMultilineReadings({...localArgs,ordinaryTerms:terms}).find(v=>v.ordinal===6);assert.ok(local?.current());assert.equal(local.target,body[0].result[6]);assert.equal(u.tr,null);
+  assert.equal(source.ordinaryReconstructedPrimaryPagesCurrent({doc,prior,body,pages}),true,'exact canonical primary is current, reading only with no native paint authority');
   assert.ok(source.ordinaryReconstructedPrimaryPagesCurrent({doc,prior,body,pages,ordinaryTerms:terms}),'exact user-approved projection of actual private source reading');
   body[0].result[6]=body[0].result[6].replace('腔室','其他');assert.equal(source.ordinaryReconstructedPrimaryPagesCurrent({doc,prior,body,pages,ordinaryTerms:terms}),false);
  }finally{await task.destroy();}
