@@ -255,7 +255,7 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
 export function ordinaryVisualTracePaintModesAllowed(trace,authenticatedOrdinary=false){
  const scene=ordinaryPrivateTranscripts.get(trace);
  const invisible=authenticatedOrdinary===true&&Array.isArray(trace?.modes)&&trace.modes.some(m=>m?.[1]===3)&&!!currentOrdinaryVisualOperatorScene(scene,{page:scene?.page,list:scene?.list});
- return !!trace&&Array.isArray(trace.modes)&&(trace.modes.length===0||authenticatedOrdinary===true&&trace.modes.every(m=>Array.isArray(m)&&m.length===2&&Number.isSafeInteger(m[0])&&m[0]>=0&&([0,1,2].includes(m[1])||m[1]===3&&invisible))&&(trace.foreignPaint??[]).every(r=>Number.isSafeInteger(r.i)&&[1,2].includes(r.mode)&&finiteScope(r.scope)));
+ return !!trace&&Array.isArray(trace.modes)&&(trace.modes.every(m=>Array.isArray(m)&&m.length===2&&Number.isSafeInteger(m[0])&&m[0]>=0&&m[1]===0)||authenticatedOrdinary===true&&trace.modes.every(m=>Array.isArray(m)&&m.length===2&&Number.isSafeInteger(m[0])&&m[0]>=0&&([0,1,2].includes(m[1])||m[1]===3&&invisible))&&(trace.foreignPaint??[]).every(r=>Number.isSafeInteger(r.i)&&[1,2].includes(r.mode)&&finiteScope(r.scope)));
 }
 // This capability binds a sheared native visual SHOW to one independently
 // owned original raw line. The strict trace still reports eligible:false.
