@@ -231,6 +231,7 @@ export function readApprovedArchivedUiRoleRepairs({edition,page,lines,targets,te
  }catch{return [];}
 }
 const approvedArchivedSeparateRows=new WeakMap();
+const exactCurrentApprovedGroup=(x,ids,source,target)=>x.approvedCurrentGroup===true&&x.current?.()===true&&same(x.ordinals,ids)&&x.source===source&&x.sourceSHA===sha(source)&&x.expectedTarget===target;
 export function readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,current,blocked=()=>false,blockedGroup=blocked,installedGroups=[]}={}){
  try{
   if(current?.()!==true||doc.sections[section.p-1]!==section||!Array.isArray(body?.lines)||!Array.isArray(body.result)||!(terms instanceof Map))return [];
@@ -241,7 +242,7 @@ export function readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,
   const refs=section.units,edition=doc.fileDigest,recordsOut=[];
   for(const {p,g,pin,closedOperationalRole=false,captionRole=false,completeFragmentRole=false,memberCaptionPin=null} of records){
    const ids=g.rows.map(r=>r.index),source=ids.map(i=>body.lines[i]),whole=source.join(' '),neighbors=[ids[0]-1,ids.at(-1)+1].filter(n=>n>=0&&n<body.lines.length),scopedAccepted=completeFragmentRole?readAcceptedPageAssociation({edition:doc.fileDigest,page:section.p,kind:'body-group',source:whole}):null,currentAccepted=scopedAccepted&&localCatalogue.groups.some(h=>h.edition===doc.fileDigest&&h.page===section.p&&same(h.ordinals,ids)&&same(h.source,source)&&h.targetLines.join('').replace(/\s/gu,'')===scopedAccepted.translation.replace(/\s/gu,''))?scopedAccepted:null,wholeTarget=currentAccepted?.translation??g.target,target=projectRequiredTerminology(whole,wholeTarget,terms);
-   if((!completeFragmentRole&&!exactRoster)||p.pageCount!==pack.pages||ids.some((n,i)=>i&&n!==ids[i-1]+1)||installedGroups.some(x=>x.ordinals.some(n=>ids.includes(n)))||!closedOperationalRole&&!completeFragmentRole&&!ids.some(n=>status.at(n)===true)||sha(whole)!==g.sourceSHA||g.rows.some((r,i)=>r.sourceSHA!==sha(source[i]))||sha(body.lines[neighbors[0]])!==g.previousSHA||(g.nextSHA===null?ids.at(-1)!==body.lines.length-1:sha(body.lines[neighbors[1]])!==g.nextSHA))continue;
+   if((!completeFragmentRole&&!exactRoster)||p.pageCount!==pack.pages||ids.some((n,i)=>i&&n!==ids[i-1]+1)||installedGroups.some(x=>x.ordinals.some(n=>ids.includes(n))&&!exactCurrentApprovedGroup(x,ids,whole,target))||!closedOperationalRole&&!completeFragmentRole&&!ids.some(n=>status.at(n)===true)||sha(whole)!==g.sourceSHA||g.rows.some((r,i)=>r.sourceSHA!==sha(source[i]))||sha(body.lines[neighbors[0]])!==g.previousSHA||(g.nextSHA===null?ids.at(-1)!==body.lines.length-1:sha(body.lines[neighbors[1]])!==g.nextSHA))continue;
    const oldTargets=ids.map(n=>old.result[n]),observedTargets=ids.map(n=>body.result[n]);
    const archiveGroup=completeFragmentRole&&scopedAccepted?.targetSHA===g.targetSHA?readOrdinaryArchiveProjectedGroups(body)?.find(x=>same(x.ordinals,ids)&&x.sourceSHA===g.sourceSHA&&x.targetSHA===g.targetSHA&&x.target===g.target&&same(x.members.map(m=>m.sourceSHA),g.rows.map(m=>m.sourceSHA))&&same(observedTargets,[g.target,...ids.slice(1).map(()=> '')])):null;
    const boundary=g.nextBoundary?captureReviewedAdjacentNativeBoundary(g.nextBoundary,{doc,section,direction:1}):null;if(g.nextBoundary&&!boundary?.())continue;
@@ -265,7 +266,7 @@ export function readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,
    // placement. Require real source-region structure; a metadata-only
    // semantic review must not schedule work on already clear fragments.
    const exactSeparateCurrent=(ids,row)=>Array.isArray(row.memberTargets)&&same(ids.map(i=>body.result[i]),row.memberTargets)&&ids.every(i=>Array.isArray(refs[i]?.boxes)&&refs[i].boxes.length>0&&refs[i].boxes.every(b=>[b.x,b.y,b.w,b.h].every(Number.isFinite)&&b.w>0&&b.h>0));
-   const occupied=(ids,row)=>records.some(x=>x.g.rows.some(r=>ids.includes(r.index))&&!(exactSeparateCurrent(ids,row)&&same(x.g.rows.map(r=>r.index),ids)&&sha(row.source)===x.g.sourceSHA&&sha(row.translation)===x.g.targetSHA))||[...recordsOut,...installedGroups,...localCatalogue.groups.filter(g=>g.edition===edition&&g.page===section.p)].some(x=>x.ordinals.some(n=>ids.includes(n)));
+   const occupied=(ids,row)=>records.some(x=>x.g.rows.some(r=>ids.includes(r.index))&&!(same(x.g.rows.map(r=>r.index),ids)&&sha(row.source)===x.g.sourceSHA&&sha(row.translation)===x.g.targetSHA))||[...recordsOut,...installedGroups,...localCatalogue.groups.filter(g=>g.edition===edition&&g.page===section.p)].some(x=>x.ordinals.some(n=>ids.includes(n))&&!exactCurrentApprovedGroup(x,ids,row.source,row.translation));
    // Some approved complete semantic groups were independently mounted as
    // separate physical archive rows. Join only consecutive singleton owners
    // whose exact targets spell an existing scoped whole target, including its

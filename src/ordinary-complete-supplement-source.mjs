@@ -40,12 +40,19 @@ function raisedCelsiusWitness(g,section,owners){
 // historical reconstruction of the *same* source group, not another owner.
 // Require the exact document/page body-group association and the private
 // raised glyph proof below; the old target is never a fallback.
-function matchingCurrentApprovedTypedOwner(g,x){
- try{return x.approvedCurrentGroup===true&&x.current?.()===true&&same(x.ordinals,g.ordinals)&&x.source===g.source.join(' ')&&x.sourceSHA===sha(x.source)&&x.expectedTarget===g.targetLines.join('')&&readAcceptedPageAssociation({edition:g.edition,page:g.page,kind:'body-group',source:x.source})?.targetSHA===sha(x.expectedTarget);}catch{return false;}
+// Same verified quantitative reading, only a source-anchored hours display
+// may differ; the current approved target, not the old presentation, is used.
+function sameApprovedTypedTarget(source,prior,now){
+ if(prior===now)return true;
+ const matches=[...prior.matchAll(/(\d+(?:\.\d+)?)\s+hours（小時）/giu)];if(matches.length!==1)return false;const m=matches[0],printed=[...source.matchAll(/(\d+(?:\.\d+)?)\s+hours\b/giu)];
+ return printed.filter(x=>x[1]===m[1]).length===1&&prior.slice(0,m.index)+m[1]+' 小時'+prior.slice(m.index+m[0].length)===now;
 }
-const currentApprovedHasLocalTypedOwner=(x,edition,page)=>localCatalogue.groups.some(g=>g.edition===edition&&g.page===page&&!g.sourceVisualCorrection&&matchingCurrentApprovedTypedOwner(g,x));
-function matchingTypedInstalledOwner(g,x){
- if(matchingCurrentApprovedTypedOwner(g,x))return true;
+function matchingCurrentApprovedTypedOwner(g,x,terms){
+ try{return x.approvedCurrentGroup===true&&x.current?.()===true&&same(x.ordinals,g.ordinals)&&x.source===g.source.join(' ')&&x.sourceSHA===sha(x.source)&&(sameApprovedTypedTarget(x.source,g.targetLines.join(''),x.expectedTarget)||terms instanceof Map&&projectRequiredTerminology(x.source,g.targetLines.join(''),terms)===x.expectedTarget)&&readAcceptedPageAssociation({edition:g.edition,page:g.page,kind:'body-group',source:x.source})?.targetSHA===sha(x.expectedTarget);}catch{return false;}
+}
+const currentApprovedHasLocalTypedOwner=(x,edition,page,terms)=>localCatalogue.groups.some(g=>g.edition===edition&&g.page===page&&!g.sourceVisualCorrection&&matchingCurrentApprovedTypedOwner(g,x,terms));
+function matchingTypedInstalledOwner(g,x,terms){
+ if(matchingCurrentApprovedTypedOwner(g,x,terms))return true;
  if(!g.raisedCelsius||x.exactSupplementalWhole===true||x.current?.()!==true||!same(x.ordinals,g.ordinals)||x.source!==g.source.join(' '))return false;
  const target=g.targetLines.join('');
  if(x.prior?.target===target)return true;
@@ -53,7 +60,7 @@ function matchingTypedInstalledOwner(g,x){
  const r=readAcceptedPageAssociation({edition:g.edition,page:g.page,kind:'body-group',source:x.source});
  return r?.targetSHA===sha(target)&&r.translation===target&&x.sourceSHA===sha(x.source);
 }
-const overlappingInstalled=(g,installed)=>installed.some(x=>x.ordinals.some(n=>g.ordinals.includes(n))&&!matchingTypedInstalledOwner(g,x));
+const overlappingInstalled=(g,installed,terms)=>installed.some(x=>x.ordinals.some(n=>g.ordinals.includes(n))&&!matchingTypedInstalledOwner(g,x,terms));
 
 export function preferEquivalentCurrentWholeSourceGroup(candidateRows){return candidateRows.filter(g=>!candidateRows.some(h=>h!==g&&h.requiredWholeReading===true&&isOrdinaryReviewedRetainedGroupClaim(h)&&!isOrdinaryReviewedRetainedGroupClaim(g)&&same(h.ordinals,g.ordinals)&&same(h.source,g.source)&&same(h.sourceSHA,g.sourceSHA)&&normal(h.targetLines.join(''))===normal(g.targetLines.join(''))));}
 
@@ -61,7 +68,7 @@ function currentLocalCompleteSupplementGroups({doc,section,body,terms,current,bl
  try{
   if(localCatalogue.schema!=='exact-local-native-group-reading-v1'||!localCatalogue.sourceOnly||localCatalogue.paintAuthority!==false||localCatalogue.automaticStore!==false||localCatalogue.saveAuthority!==false||current?.()!==true||doc?.sections?.[section.p-1]!==section||!Array.isArray(body?.lines)||!Array.isArray(body.result))return [];
   const status=captureCompactBodyUnresolved(body);if(!status)return [];
-  const candidateRows=[...localCatalogue.groups,...readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,current,blocked,blockedGroup,installedGroups})].filter(g=>g.edition===doc.fileDigest&&g.page===section.p&&Array.isArray(g.ordinals)&&g.ordinals.length>=1&&(g.ordinals.length>1||g.visualRoute==="exact-ordinary-group")&&g.ordinals.length<=6&&!g.sourceVisualCorrection&&g.ordinals.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&(!i||n===g.ordinals[i-1]+1))&&!overlappingInstalled(g,installedGroups));
+  const candidateRows=[...localCatalogue.groups,...readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,current,blocked,blockedGroup,installedGroups})].filter(g=>g.edition===doc.fileDigest&&g.page===section.p&&Array.isArray(g.ordinals)&&g.ordinals.length>=1&&(g.ordinals.length>1||g.visualRoute==="exact-ordinary-group")&&g.ordinals.length<=6&&!g.sourceVisualCorrection&&g.ordinals.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&(!i||n===g.ordinals[i-1]+1))&&!overlappingInstalled(g,installedGroups,terms));
   // Two independent catalogues can identify the exact same physical owner
   // and whole meaning. Prefer the live required-whole reading whose current
   // actual target vector is authenticated; don't reject both as an overlap.
@@ -83,10 +90,10 @@ function currentLocalCompleteSupplementGroups({doc,section,body,terms,current,bl
    const receipts=ids.map(n=>memberships.get(n)),owners=receipts.map((r,i)=>readNativeOwnedMultilineLineIndicesAndOwner(r,{doc,page:section.p,ordinal:ids[i]})?.owner);
    if(owners.some((o,i)=>!o||o.sourceSHA!==sha(sources[i])||!same(o,census.rows[ids[i]])))continue;
    const indices=owners.flatMap(o=>o.indices);if(!indices.length||new Set(indices).size!==indices.length||indices.some((n,i)=>i&&n<=indices[i-1])||census.rows.some((o,i)=>!ids.includes(i)&&o?.indices?.some(n=>indices.includes(n))))continue;
-   const degree=raisedCelsiusWitness(g,section,owners);if(g.raisedCelsius&&!degree?.current())continue;const qaSource=degree?.qaSource??whole,target=projectRequiredTerminology(qaSource,local.targetLines.join(''),terms),stamp=termSnapshot(terms);
+   const degree=raisedCelsiusWitness(g,section,owners);if(g.raisedCelsius&&!degree?.current())continue;const qaSource=degree?.qaSource??whole,approved=installedGroups.find(x=>matchingCurrentApprovedTypedOwner(g,x,terms)),target=projectRequiredTerminology(qaSource,approved?.expectedTarget??local.targetLines.join(''),terms),stamp=termSnapshot(terms);
    if(typeof target!=='string'||!target||!/\p{Script=Han}/u.test(target)||!printedNumericInvariant(qaSource,target).exact)continue;
    let valid=true;
-   const live=()=>{try{return valid=valid&&current()===true&&status.current(ids)&&local.current()&&(!degree||degree.current())&&doc.sections[section.p-1]===section&&doc.fileDigest===g.edition&&termSnapshot(terms)===stamp&&!sourceHasUserKey(whole,terms)&&ids.every((n,i)=>section.units[n]===units[i]&&!blocked(units[i])&&body.lines[n]===sources[i]&&same([body.result[n],status.at(n),units[i].tr],values[i])&&receipts[i].current());}catch{return valid=false;}};
+   const live=()=>{try{return valid=valid&&current()===true&&status.current(ids)&&local.current()&&(!approved||approved.current()&&matchingCurrentApprovedTypedOwner(g,approved,terms))&&(!degree||degree.current())&&doc.sections[section.p-1]===section&&doc.fileDigest===g.edition&&termSnapshot(terms)===stamp&&!sourceHasUserKey(whole,terms)&&ids.every((n,i)=>section.units[n]===units[i]&&!blocked(units[i])&&body.lines[n]===sources[i]&&same([body.result[n],status.at(n),units[i].tr],values[i])&&receipts[i].current());}catch{return valid=false;}};
    if(!live())continue;
    const out=Object.freeze({ordinals:ids,source:whole,target,current:live,localVisualOnly:true,requiredWholeReading:g.requiredWholeReading===true});localAuthority.set(out,Object.freeze({candidate:g,body,terms,memberships:receipts,owners,layout:g.layout,targetLines:local.targetLines,approvedSeparateTargets:readApprovedWholeCorrectionSeparateTargets(g),section,sourceLiteralWitness:g.sourceLiteralWitness??null,qaSource:degree?.qaSource,current:live}));groups.push(out);
   }
@@ -122,7 +129,7 @@ export function currentOrdinaryCompleteSupplementGroups({doc,section,body,terms,
   const status=captureCompactBodyUnresolved(body);if(!status)return [];
   const installed=doc.publicReconstructedBodyReadingAt?.(section.p),allInstalled=readPublicReconstructedFullRawGroups(installed,{doc,page:section.p}),out=[];
   for(const g of allInstalled){
-   if(!g.exactSupplementalWhole||!g.current()||currentApprovedHasLocalTypedOwner(g,doc.fileDigest,section.p))continue;
+   if(!g.exactSupplementalWhole||!g.current()||currentApprovedHasLocalTypedOwner(g,doc.fileDigest,section.p,terms)||g.approvedCurrentGroup&&sourceHasUserKey(g.source,terms))continue;
    const ordinals=g.ordinals,units=ordinals.map(n=>section.units[n]),sources=units.map(u=>u.orig),values=ordinals.map(n=>[body.result[n],status.at(n),section.units[n].tr]);
    if(units.some(blocked)||sources.join(' ')!==g.source||!ordinals.every((n,i)=>body.lines[n]===sources[i]&&units[i].text===sources[i]&&(values[i][1]===true?typeof values[i][0]==='string'&&values[i][2]===null:values[i][0]===values[i][2])))continue;
    const prior=readCommittedExactSupplementalWhole({doc,body,ordinals}),target=projectRequiredTerminology(g.source,prior?.target??g.expectedTarget??installed.readings.find(r=>r.source===g.source&&r.sourceSHA===g.sourceSHA)?.target,terms);
@@ -301,10 +308,12 @@ export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,
   // authenticated local reading can only enter when no installed source group
   // claims those same members; it never inherits an installed role or Save.
   let reading=[],committed=null,local=null,localProof=null,expected,exactTarget;
-  const typedApproved=group.length===1&&group[0].approvedCurrentGroup===true&&(currentApprovedHasLocalTypedOwner(group[0],edition,section.p)||matchingCurrentApprovedTypedOwner(localAuthority.get(preparedReading)?.candidate??{},group[0]));
+  const approved=group.length===1&&group[0].approvedCurrentGroup===true?group[0]:null;
+  const approvedLocal=approved&&preparedReading===null?currentLocalCompleteSupplementGroups({doc,section,body,terms,current,installedGroups:allInstalled}).filter(g=>same(g.ordinals,members)&&g.source===whole&&g.target===target&&g.current()):[];
+  const typedApproved=Boolean(approved&&(currentApprovedHasLocalTypedOwner(approved,edition,section.p,terms)||matchingCurrentApprovedTypedOwner(localAuthority.get(preparedReading)?.candidate??{},approved,terms)||approvedLocal.length===1));
   if(group.length===1&&group[0].approvedCurrentGroup===true&&!typedApproved){
    expected=()=>group[0].expectedTarget;committed=readCommittedExactSupplementalWhole({doc,body,ordinals:members});
-   exactTarget=()=>group[0].current()&&target===expected()&&projectRequiredTerminology(whole,target,terms)===target&&(!committed||committed.target===target);
+   exactTarget=()=>group[0].current()&&!sourceHasUserKey(whole,terms)&&target===expected()&&projectRequiredTerminology(whole,target,terms)===target&&(!committed||committed.target===target);
   }else if(group.length===1&&installed&&members.length>=2&&!typedApproved){
    reading=installed.readings.filter(r=>r.source===whole&&r.sourceSHA===sourceSHA&&r.sourceOnly===true&&r.paintAuthority===false&&r.review===true&&sha(r.target)===r.targetSHA);
    if(reading.length!==1||!members.every((n,i)=>installed.affectedRows.some(r=>r.index===n&&r.sourceSHA===sha(sources[i]))))return null;
@@ -319,10 +328,10 @@ export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,
    // remain mandatory. An unissued, stale or unrelated claim is refused.
    if(preparedReading!==null){
     const proof=localAuthority.get(preparedReading);
-    if(!proof||proof.section!==section||proof.body!==body||proof.terms!==terms||!proof.current()||!preparedReading.current()||!same(preparedReading.ordinals,members)||preparedReading.source!==whole||preparedReading.target!==target||overlappingInstalled(proof.candidate,allInstalled))return null;
+    if(!proof||proof.section!==section||proof.body!==body||proof.terms!==terms||!proof.current()||!preparedReading.current()||!same(preparedReading.ordinals,members)||preparedReading.source!==whole||preparedReading.target!==target||overlappingInstalled(proof.candidate,allInstalled,terms))return null;
     local=preparedReading;localProof=proof;
    }else{
-    const choices=currentLocalCompleteSupplementGroups({doc,section,body,terms,current,installedGroups:allInstalled}).filter(g=>same(g.ordinals,members)&&g.source===whole&&g.target===target&&g.current());
+    const choices=approved?approvedLocal:currentLocalCompleteSupplementGroups({doc,section,body,terms,current,installedGroups:allInstalled}).filter(g=>same(g.ordinals,members)&&g.source===whole&&g.target===target&&g.current());
     if(choices.length!==1)return null;local=choices[0];localProof=localAuthority.get(local);
    }
    if(!localProof?.current())return null;exactTarget=()=>local.current()&&target===local.target;

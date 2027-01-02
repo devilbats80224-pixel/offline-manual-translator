@@ -38,11 +38,11 @@ test('exact same model receives one complete source and natural EOS, never force
  const aborted=modelFixture(),c=new AbortController();c.abort();await assert.rejects(translateMarianTraditional(aborted.runner,'Inspect.',{signal:c.signal}),{name:'AbortError'});assert.equal(aborted.generated.length,0);
  const late=modelFixture(),cc=new AbortController();late.runner.model.generate=async()=>{cc.abort();return tensor([65000,31,0]);};await assert.rejects(translateMarianTraditional(late.runner,'Inspect.',{signal:cc.signal}),{name:'AbortError'});assert.equal(late.decoded.length,0);
 });
-test('actual tokenizer and one-owner packaged A/B are required in existing producer/Linux browser, no alternate network',async()=>{
+test('actual tokenizer diagnostic and current one-owner packaged trained proof are required in existing producer/Linux browser, no alternate network',async()=>{
  const {readFile}=await import('node:fs/promises'),workflow=await readFile(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
  assert.match(workflow,/bash scripts\/fetch-model\.sh\s+node scripts\/fetch-trained-mozilla-public\.mjs\s+npm run build -- --trained-mozilla-public --public-release-dist\s+npm run build -- --lite\s+npm run build -- --ci-test-fixture/u);
  assert.match(workflow,/name: Verify actual Marian target tokenizer custody\s+run: node test\/marian-target-tokenizer-custody\.mjs\s+- uses: actions\/upload-artifact@v4\s+id: bundle-upload/u);
- assert.match(workflow,/name: Actual packed WASM Marian first-pass technical A\/B\s+if: matrix\.runner == 'ubuntu-24.04'\s+run: node test\/marian-first-pass-packaged-browser\.mjs/u);
+ assert.match(workflow,/name: Actual packed trained public native first-pass technical proof\s+if: matrix\.runner == 'ubuntu-24.04'\s+run: node test\/trained-mozilla-public-packaged-browser\.mjs/u);
  const worker=await readFile(new URL('./marian-first-pass-worker.mjs',import.meta.url),'utf8');
  assert.match(worker,/owner=await loadMarianWasmRunner/u);assert.equal((worker.match(/owner=await loadMarianWasmRunner/gu)??[]).length,1);assert.match(worker,/translateMarianTraditional\(owner\.runner,source\)/u);assert.match(worker,/translateMarianPrimary\(owner\.runner,source\)/u);const engine=await readFile(new URL('../src/engine-wasm-core.mjs',import.meta.url),'utf8');assert.match(engine,/translate\(t,opts\)\{return translateMarianPrimary\(owner\.runner,t,opts\);\}/u);
 });

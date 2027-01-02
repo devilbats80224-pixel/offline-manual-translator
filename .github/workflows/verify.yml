@@ -438,9 +438,9 @@ jobs:
           else
             npx playwright install chromium
           fi
-      - name: Actual packed WASM Marian first-pass technical A/B
+      - name: Actual packed trained public native first-pass technical proof
         if: matrix.runner == 'ubuntu-24.04'
-        run: node test/marian-first-pass-packaged-browser.mjs
+        run: node test/trained-mozilla-public-packaged-browser.mjs
       - name: Run cold hosted subpath and staged SOP fixture
         id: hosted
         if: matrix.lane == 'all' || matrix.lane == 'hosted'
