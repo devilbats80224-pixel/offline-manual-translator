@@ -21,7 +21,7 @@ const H=x=>createHash('sha256').update(x).digest('hex'),edition='f534328bd2d1f3b
 export async function verifyKlaUtahRecipeReferenceFixture({doc,args,token,proof}){
  const s=args.section,g=catalog.find(x=>x.edition===edition&&x.page===2),u=s.units[17],reading=proof.readings[0];
  assert.equal(proof.affected,1);assert.deepEqual(proof.affectedRows.map(r=>r.index),[17]);assert.equal(proof.readings.length,1);
- assert.equal(H(u.text),'3ed107b18b393df6d4626041166932263dbd61b0fbac209f9874e9acb856ef11');assert.equal(reading.source,u.text);assert.equal(reading.targetSHA,'14fd1cd40cfd69fdc4b7f918695132204e9606a5aebc721a83eec5b316457fe2');assert.equal(H(reading.target),reading.targetSHA);
+ assert.equal(H(u.text),'3ed107b18b393df6d4626041166932263dbd61b0fbac209f9874e9acb856ef11');assert.equal(reading.source,u.text);assert.equal(reading.targetSHA,'f27a68326e032e4ddc28ad9a35638cb8f4d3218d371d7fd906aec3e6390717f9');assert.equal(H(reading.target),reading.targetSHA);
  assert.deepEqual(printedNumericTokens(u.text),['1','7']);assert.deepEqual(printedNumericTokens(reading.target),['1','7']);assert.ok(printedNumericInvariant(u.text,reading.target).exact);assert.deepEqual(translationIssues(u.text,reading.target,true),[]);
  assert.equal(reading.ownerApproved,false);assert.equal(reading.paintAuthority,false);assert.equal(reading.automaticStore,false);assert.equal(Object.hasOwn(reading,'styleAuthority'),false);
  const title=args.raw.items.filter(x=>H(x.str)==='285c639859beb409e5b62bebd7a847bbaeec49a1023b0394f778dfedf6d671c8');

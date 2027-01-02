@@ -356,11 +356,15 @@ test('RIT reference model suffix exact source-role primary reading retains all p
  assert.deepEqual(printedNumericTokens(m.target),['5500','5500','5500','5500','300']);assert.equal((m.target.match(/\/300/g)||[]).length,1);assert.deepEqual(g.primaryGroups[0].rows,[{...m,literal:false}]);
 });
 
-test('KLA Utah reference table label keeps exact source row and printed table/page sequence in corrected recipe reading',()=>{
+test('KLA Utah reference table label keeps exact source row and printed table/page sequence in corrected recipe reading',async()=>{
  const g=catalog.find(x=>x.edition==='f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793'&&x.page===2);
  assert.deepEqual(g.affected.map(x=>x.index),[17]);assert.equal(g.members.length,1);assert.equal(g.primaryGroups.length,1);
- const m=g.members[0];assert.equal(m.sourceSHA,'3ed107b18b393df6d4626041166932263dbd61b0fbac209f9874e9acb856ef11');assert.equal(m.targetSHA,'14fd1cd40cfd69fdc4b7f918695132204e9606a5aebc721a83eec5b316457fe2');assert.equal(createHash('sha256').update(m.target).digest('hex'),m.targetSHA);
+ const m=g.members[0];assert.equal(m.sourceSHA,'3ed107b18b393df6d4626041166932263dbd61b0fbac209f9874e9acb856ef11');assert.equal(m.targetSHA,'f27a68326e032e4ddc28ad9a35638cb8f4d3218d371d7fd906aec3e6390717f9');assert.equal(createHash('sha256').update(m.target).digest('hex'),m.targetSHA);
  assert.deepEqual(m.target.match(/\d+/g),['1','7']);assert.match(m.target,/預設配方參數/u);assert.deepEqual(g.primaryGroups[0].rows,[{...m,literal:false}]);
+ const {default:pack}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{readAcceptedPageAssociation,readPositiveApprovedSense}=await import('../src/reviewed-accepted-page-associations.mjs');
+ const d=pack.find(x=>x.rawSHA===g.edition),source=d.body[1].lines[17],approved=readAcceptedPageAssociation({edition:g.edition,page:2,kind:'body',source}),positive=readPositiveApprovedSense(source,{edition:g.edition,page:2,kind:'body'});
+ assert.equal(approved.sourceSHA,m.sourceSHA);assert.equal(approved.targetSHA,m.targetSHA);assert.equal(approved.translation,m.target);assert.equal(positive.scope,'exact-source-origin');assert.equal(positive.targetSHA,m.targetSHA);
+ assert.notEqual(m.target,'表 1，預設配方參數 7');assert.equal(readAcceptedPageAssociation({edition:g.edition,page:3,kind:'body',source}),null);assert.equal(readAcceptedPageAssociation({edition:g.edition,page:2,kind:'body',source:source+' x'}),null);
 });
 
 test('four exact complete groups retain all adjacent native members, two raised roles only in original TEOS edition',()=>{
