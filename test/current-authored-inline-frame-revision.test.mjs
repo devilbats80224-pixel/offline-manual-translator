@@ -21,3 +21,9 @@ for(const edition of new Set(scopes.map(x=>x.edition)))test('exact rejected auth
  const out=bindCoreDraftRecipe({packs:[pack],frames,manifest:{rows:[{id:pack.id,sha256:pack.rawSHA,bytes:pack.rawBytes,pages:pack.pages}]},recipe:'b'.repeat(64)});
  assert.deepEqual(out.frames.map(f=>f.page),unaffected.map(f=>f.page));
 });
+
+test('Fo12 complete approved heater cover reading remains; exact visually rejected archived FTPEN emphasis is not current paint',async()=>{
+ const pack=packs.find(p=>p.id==='foamtec-12'),q=readRetainedSearchablePage(pack,1),draft=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe});
+ assert.ok(q);assert.equal(q.record.beforeSHA,'69ec0a5459a53814beb76582999ab133ec03436219297f267c467a2f3b3d28cb');assert.equal(q.record.afterSHA,'63da170727a8bce493742e2a3366d54f2b8a79c50a829424af764147ef860a88');
+ assert.equal(draft.completedFramePages.includes(1),false);assert.deepEqual(draft.body[0].result,q.body.result);assert.deepEqual(draft.images[0].result,q.images.result);assert.ok(draft.completedFramePages.includes(2));
+});

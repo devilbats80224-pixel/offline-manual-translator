@@ -40,6 +40,11 @@ export function bindOrdinaryAuthoredUnderline({edition,page,source,target,list,O
    const isWarning=warning(edition,page,source,target)&&m.ink==='#000000'&&r?.text==='!!!! IMPORTANT'&&same(m.box,[260.2799987792969,424.79998779296875,347.2200012207031,426.17999267578125]);
    if(!selected.includes(show)||!(from&&to&&from[0]===to[0]||isWarning))continue;
    const a=list.argsArray[m.pathIndex],glyphs=list.argsArray[show]?.[0],path=a?.[1]?.[0],box=m.box;
+   const printedTail=m.ordinarySkuShow?.printedTail;
+   if(printedTail){
+    const tailShow=m.ordinarySkuShow.tailShow,tail=trace.find(v=>v.i===tailShow),tailRaw=list.argsArray[tailShow]?.[0]?.filter(g=>typeof g!=='number').map(g=>g.unicode).join('');
+    if(!selected.includes(tailShow)||list.fnArray[tailShow]!==OPS.showText||!tail?.eligible||tail.text!==tailRaw||!tail.text.startsWith(printedTail)||from?.[0]!==code+printedTail||to?.[0]!==code+printedTail)return null;
+   }
    const suffix=m.ordinarySkuShow?.suffix===true;
    let selectedShowBox=r?.bounds;
    if(suffix){

@@ -277,3 +277,13 @@ test('actual retained TEL native glyph-advance transcript proves all six authore
  }
  assert.equal(count,6);
 });
+
+test('actual Fo12 native FTPEN prefix underline belongs to the unchanged adjacent -1 SKU, not the later PEN descriptor',()=>{
+ const f=fixture({code:'FTPEN',source:'(1) FTPEN-1 ScrubWRIGHT™ PEN',target:'(1) FTPEN-1 腔室細部研磨筆（ScrubWRIGHT™ PEN）',box:[132.66000366210938,123.41999816894531,167.63999938964844,124.08000183105469],y:125.04000091552734,h:10.979999542236328,ink:'#0000ff'});
+ f.list.fnArray.push(OPS.showText);f.list.argsArray.push([[...'-1 ScrubWRIGHT™ PEN'].map(unicode=>({unicode}))]);f.trace.push({i:6,text:'-1 ScrubWRIGHT™ PEN',eligible:true,bounds:[167.63999938964844,122.6,290,134.7]});f.selected.push(6);f.roles.push({index:6,text:'-1 ScrubWRIGHT™ PEN',ink:'#000000',bold:false,italic:false});
+ const marks=pdfVectorMarks(f.list,OPS);assert.ok(ordinaryAuthoredUnderlineCandidate({...f,marks}));const b=bindOrdinaryAuthoredUnderline(f);assert.equal(b?.length,1);assert.equal(f.target.slice(b[0].style.start,b[0].style.end),'FTPEN');
+ assert.equal(bindOrdinaryAuthoredUnderline({...f,selected:[1]}),null);
+ const changed=structuredClone(f.list);changed.argsArray[6][0][1].unicode='2';assert.equal(bindOrdinaryAuthoredUnderline({...f,list:changed}),null);
+ assert.deepEqual(bindOrdinaryAuthoredUnderline({...f,target:f.target.replace('FTPEN-1','FTPEN-2')}),[]);
+ assert.equal(bindOrdinaryAuthoredUnderline({...f,annotations:[{rect:f.list.argsArray[3][2],subtype:'Link'}]}),null);
+});

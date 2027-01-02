@@ -468,10 +468,18 @@ export function pdfVectorMarks({fnArray,argsArray},ops){
     while(j<fnArray.length&&resetOps.has(fnArray[j]))j++;
     const following=argsArray[j]?.[0],showText=argsArray[ordinaryShow]?.[0]?.map?.(g=>g?.unicode??'').join('');
     const literal=showText?.match(/(?<![A-Za-z0-9_-])[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}$/u);
-    const code=literal?.[0],suffix=!!literal&&literal.index>0;
+    const suffix=!!literal&&literal.index>0;
+    // An alphabetic source SHOW can be the independently authored prefix
+    // of a printed SKU, with its unchanged numeric tail in the immediately
+    // following native SHOW (e.g. FTPEN, followed by -1 and descriptor).
+    // A plain heading/word never becomes a SKU without that exact tail.
+    let tailShow=j+1;while(tailShow<fnArray.length&&resetOps.has(fnArray[tailShow]))tailShow++;
+    const nextText=fnArray[tailShow]===ops.showText?argsArray[tailShow]?.[0]?.map?.(g=>g?.unicode??'').join(''):null;
+    const printedTail=!literal&&/^[A-Z]{2,8}$/u.test(showText??'')?nextText?.match(/^-[0-9][A-Z0-9-]*(?![A-Za-z0-9-])/u)?.[0]:null;
+    const code=literal?.[0]??(printedTail?showText:null);
     if(fnArray[j]===ops.setTextMatrix&&following?.length===6&&following[1]===0&&following[2]===0&&following[3]>0&&Math.abs(following[4]-r)<=t-b&&following[5]>t&&
-       /^[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}$/u.test(code??'')&&m.every((v,k)=>v===identity[k])){
-      Object.defineProperty(mark,'ordinarySkuShow',{value:Object.freeze({code,show:ordinaryShow,restart:j,...(suffix?{suffix:true}:{})})});
+       (printedTail||/^[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}$/u.test(code??''))&&m.every((v,k)=>v===identity[k])){
+      Object.defineProperty(mark,'ordinarySkuShow',{value:Object.freeze({code,show:ordinaryShow,restart:j,...(suffix?{suffix:true}:{}),...(printedTail?{printedTail,tailShow}:{})})});
     }
   }
   // Some producers isolate the colored prefix and its even-odd fill
