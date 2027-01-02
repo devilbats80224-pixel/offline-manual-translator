@@ -58,7 +58,7 @@ function paragraphShape(doc,group,independentSource=false){
  });
  if(rows.some(r=>!r)||rows.map(r=>r.source).join(' ')!==group.source)return null;
  const lines=rows.flatMap(r=>r.lines),selected=rows.flatMap(r=>r.indices),scopes=lines.map(scope),view=section.view.viewBox;
- if(lines.length<(singleton?1:2)||lines.length>24||!box(view)||selected.some((n,i)=>i>0&&n<=selected[i-1])||lines.some(l=>typeof l.source!=='string'||!l.source.trim()||l.source.length>300||!finite(l.h)||l.h<=0)||
+ if(lines.length<(singleton?1:2)||!box(view)||selected.some((n,i)=>i>0&&n<=selected[i-1])||lines.some(l=>typeof l.source!=='string'||!l.source.trim()||!finite(l.h)||l.h<=0)||
     scopes.some((q,i)=>!box(q)||!inside(q,view)||scopes.some((r,j)=>i!==j&&overlap(q,r))))return null;
  // lineItemSHAs include PDF.js process-local font ids. Each source owner
  // independently verifies them in its own extraction. Cross-task comparison
@@ -236,7 +236,7 @@ export function reviewedCompleteGroupTargetFlowCurrent(token){
 export function prepareReviewedCompleteGroupTargetFlow({emphasis,measure,current=()=>false}={}){
  try{
   const record=groupEmphasisPlans.get(emphasis),plan=record?.plan,target=record?.target;
-  if(!record||!reviewedCompleteGroupEmphasisCurrent(emphasis)||typeof measure!=='function'||typeof current!=='function'||current()!==true||!target||target.length>3000||plan.lines.length<2||plan.lines.length>24||plan.members.length<2||plan.members.length>4||plan.protectedConflicts.length)return null;
+  if(!record||!reviewedCompleteGroupEmphasisCurrent(emphasis)||typeof measure!=='function'||typeof current!=='function'||current()!==true||!target||plan.lines.length<2||plan.members.length<2||plan.members.length>4||plan.protectedConflicts.length)return null;
   let valid=true;const live=()=>{if(!valid)return false;try{return valid=current()===true&&reviewedCompleteGroupEmphasisCurrent(emphasis);}catch{return valid=false;}};
   const styleTargets=emphasis.mapped.map(r=>target.slice(r.start,r.end)),atoms=pdfWrapAtoms(target,styleTargets),pieces=[];let offset=0;
   if(!atoms.length||atoms.length>3000||atoms.join('')!==target)return null;
@@ -305,7 +305,7 @@ export function prepareReviewedCompleteGroupTargetFlow({emphasis,measure,current
 // measurement is not a signed font or protected pixel proof.
 export function probeNativeParagraphFlow(plan,target,measure){
  try{
-  if(!nativeParagraphPhysicalSourceCurrent(plan)||typeof target!=='string'||!target.trim()||target.length>3000||/[\r\n\u2028\u2029]/u.test(target)||typeof measure!=='function')return null;
+  if(!nativeParagraphPhysicalSourceCurrent(plan)||typeof target!=='string'||!target.trim()||/[\r\n\u2028\u2029]/u.test(target)||typeof measure!=='function')return null;
   const atoms=pdfWrapAtoms(target);if(atoms.join('')!==target||!atoms.length||atoms.length>3000)return null;
   const nominal=Math.max(...plan.lines.map(l=>l.h));for(const cap of geometryFitSizes(nominal,{preferred:nominal*.65,preferredCandidates:[.93,.86,.79,.72,.65].map(r=>nominal*r),coordinateExtent:Math.max(...plan.scopes.flat().map(Math.abs))})){const ratio=cap/nominal;
    let at=0;const lines=[];

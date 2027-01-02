@@ -46,7 +46,7 @@ async function unchangedContextualPage(origin,current,pageNumber,signal){
 // to. On later pages of a native-save chain, also re-open the actual current
 // page and demand its entire native source digest still agrees with original.
 export async function verifyNativeContextualWorkerTargets({source,sourceSha,original,edition,pageNumber,rows,open,OPS,signal}={}){
- if(signal?.aborted||!(source instanceof Uint8Array)||typeof open!=='function'||!OPS||!Number.isSafeInteger(pageNumber)||pageNumber<1||!Array.isArray(rows)||!rows.length||rows.length>192)return null;
+ if(signal?.aborted||!(source instanceof Uint8Array)||typeof open!=='function'||!OPS||!Number.isSafeInteger(pageNumber)||pageNumber<1||!Array.isArray(rows)||!rows.length)return null;
  const origin=original??source;if(!(origin instanceof Uint8Array)||await sha(origin)!==edition||await sha(source)!==sourceSha||signal?.aborted)return null;
  let a,b;
  const read=async(doc,p)=>{const pg=await doc.getPage(p);try{if(pg.rotate!==0)return null;const raw=await pg.getTextContent();if(raw.items.length>1500)return null;return (await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p,OPS}))?.section??null;}finally{pg.cleanup();}};

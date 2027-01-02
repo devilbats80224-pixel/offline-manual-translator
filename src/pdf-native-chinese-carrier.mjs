@@ -580,7 +580,7 @@ export function* nativeDisplayPointAttempts(size,waypoint){
 // painting caller or proof acquires authority from this assembly helper.
 export function appendNativeLogicalRoleImageOperators(doc,page,rows){
  try{
-  if(!(doc instanceof PDFDocument)||!doc.getPages().includes(page)||page.getRotation().angle!==0||!Array.isArray(rows)||!rows.length||rows.length>24)return false;
+  if(!(doc instanceof PDFDocument)||!doc.getPages().includes(page)||page.getRotation().angle!==0||!Array.isArray(rows)||!rows.length)return false;
   const leaf=page.node,original=leaf.get(N('Contents')),resolved=original instanceof PDFRef?doc.context.lookup(original):original,refs=resolved instanceof PDFArray?resolved.asArray():[original];
   if(!refs.length||refs.length>8||refs.some(r=>!(r instanceof PDFRef)||!(doc.context.lookup(r) instanceof PDFRawStream))||new Set(refs.map(String)).size!==refs.length)return false;
   const props=leaf.Resources(),images=props?.lookup(N('XObject'));
@@ -663,7 +663,7 @@ export async function buildReviewedDamagedDirectSave({result,token,clean,cleanSh
 }
 export function paintDisplayNativeCjkCandidate(options={}){return paintDisplayNativeCjk(options,false);}
 export function paintAppendOnlyNativeLogicalRoleCandidate(options={}){
- if(options.displayRotation!==0||options.telCompositeTarget!==undefined||!Array.isArray(options.rows)||options.rows.length>24)return null;
+ if(options.displayRotation!==0||options.telCompositeTarget!==undefined||!Array.isArray(options.rows))return null;
  const selected=options.rows.filter(r=>r?.retainedNativeLiteral===true&&planAuthenticatedNativeRetainedTextOutline(r));
  if(options.reviewedDamagedAuthoredInk!==undefined&&selected.length)return null;
  if(!selected.length)return paintDisplayNativeCjk(options,true);
@@ -1000,7 +1000,7 @@ export function planAuthenticatedNativeRetainedTextOutline(row){
 }
 export async function appendAuthenticatedNativeRetainedTextOutlines({visiblePdf,visibleSha,pageNumber,rows,wrapOriginal=false,current=()=>false}={}){
  try{
-  if(!(visiblePdf instanceof Uint8Array)||Object.getPrototypeOf(visiblePdf)!==Uint8Array.prototype||['length','buffer','byteLength','byteOffset','every','slice','constructor'].some(k=>Object.hasOwn(visiblePdf,k))||!(visiblePdf.buffer instanceof ArrayBuffer)||visiblePdf.buffer.resizable===true||visiblePdf.length<14||!hash(visibleSha)||!Number.isSafeInteger(pageNumber)||pageNumber<1||typeof current!=='function'||typeof wrapOriginal!=='boolean'||!Array.isArray(rows)||!rows.length||rows.length>24)return null;
+  if(!(visiblePdf instanceof Uint8Array)||Object.getPrototypeOf(visiblePdf)!==Uint8Array.prototype||['length','buffer','byteLength','byteOffset','every','slice','constructor'].some(k=>Object.hasOwn(visiblePdf,k))||!(visiblePdf.buffer instanceof ArrayBuffer)||visiblePdf.buffer.resizable===true||visiblePdf.length<14||!hash(visibleSha)||!Number.isSafeInteger(pageNumber)||pageNumber<1||typeof current!=='function'||typeof wrapOriginal!=='boolean'||!Array.isArray(rows)||!rows.length)return null;
   const plans=rows.map(planAuthenticatedNativeRetainedTextOutline);if(plans.some(p=>!p)||plans.reduce((n,p)=>n+p.commands,0)>4096||current()!==true)return null;
   const wires=JSON.stringify(plans.map(p=>p.wire)),sealed=visiblePdf.slice(),live=()=>current()===true&&visiblePdf.length===sealed.length&&Uint8Array.prototype.every.call(visiblePdf,(v,i)=>v===sealed[i])&&JSON.stringify(rows.map(r=>[r.localized,r.box,r.placement,r.ink,r.traits?.bold,r.traits?.italic]))===wires&&rows.every(r=>r.retainedNativeLiteral===true);
   if(await sha(sealed)!==visibleSha||!live())return null;

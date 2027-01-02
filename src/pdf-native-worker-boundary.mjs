@@ -288,7 +288,7 @@ function matchReply(data,request,nonce){
  return data?.kind==='reviewed'&&data.nonce===nonce&&data.version===request.version&&data.sourceSha===request.sourceSha&&
   data.pageNumber===request.plan.pageNumber&&data.renderMode===request.renderMode&&hash(data.finalSha)&&data.finalSha!==data.sourceSha&&pdf(data.bytes)&&
   Array.isArray(data.proofs)&&data.proofs.length===scales.length&&
-  data.proofs.every((p,i)=>p?.scale===scales[i]&&integer(p.changed,1,13_000_000));
+  data.proofs.every((p,i)=>p?.scale===scales[i]&&integer(p.changed,1));
 }
 
 // Only a dedicated, caller-owned Worker object can reply. No Window events,

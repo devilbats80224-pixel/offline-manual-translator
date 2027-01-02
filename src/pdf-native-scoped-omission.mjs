@@ -564,7 +564,7 @@ export async function prepareAdaptiveChunkedDisplayBoundPageOmission({source,sou
 // selected text-show membership; original graphics and fonts are preserved.
 export async function prepareAdaptiveUnderlinedDisplayBoundPageOmission({source,sourceSha,pageNumber,displayRotation,targets,marks,open,OPS,current,onStage,authoredOriginal,[adaptiveOrdinaryAdvanceMode]:ordinaryAdvance=false}={}){
  try{
-  if(displayRotation!==0||typeof current!=='function'||!reviewedFixedBytes(source)||source.length<1||!Array.isArray(targets)||!targets.length||targets.length>24||!Array.isArray(marks)||marks.length>24||ordinaryAdvance&&(marks.length!==0||authoredOriginal===undefined))return null;
+  if(displayRotation!==0||typeof current!=='function'||!reviewedFixedBytes(source)||source.length<1||!Array.isArray(targets)||!targets.length||!Array.isArray(marks)||ordinaryAdvance&&(marks.length!==0||authoredOriginal===undefined))return null;
   const sealed=copyReviewedFixedBytes(source),fence=exactTargetFence(targets,targets.length),snapshot=structuredClone(marks);if(!fence||!Array.isArray(snapshot))return null;
   const stamp=JSON.stringify(snapshot);let valid=true;const stable=()=>equalReviewedFixedBytes(source,sealed)&&fence.current()&&JSON.stringify(marks)===stamp;
   const live=()=>{try{return valid=valid&&stable()&&current()===true&&stable();}catch{return valid=false;}};
@@ -584,7 +584,7 @@ export async function prepareAdaptiveOrdinaryDisjointRasterExactAdvanceOmission(
 // exact source byte/target fence and ordinary graph limits.
 export async function prepareAdaptiveMicroUnitSourceOmission({source,sourceSha,pageNumber,displayRotation,targets,open,OPS,current,onStage,authoredOriginal}={}){
  try{
-  if(displayRotation!==0||typeof current!=='function'||!reviewedFixedBytes(source)||source.length<14||!Array.isArray(targets)||!targets.length||targets.length>24)return null;
+  if(displayRotation!==0||typeof current!=='function'||!reviewedFixedBytes(source)||source.length<14||!Array.isArray(targets)||!targets.length)return null;
   const sealed=copyReviewedFixedBytes(source),fence=exactTargetFence(targets,targets.length);if(!fence||!fence.snapshot.some(t=>compileNativeMicroUnitIdentity(t.original)?.unitCount>0))return null;
   let valid=true;const stable=()=>equalReviewedFixedBytes(source,sealed)&&fence.current(),live=()=>{try{return valid=valid&&stable()&&current()===true&&stable();}catch{return valid=false;}};
   if(!live())return null;
@@ -770,7 +770,7 @@ export async function prepareReviewedCompleteGroupSourceOmission({source,sourceS
   const units=members.map(m=>section.units[m.ordinal]),owners=nativeItemOwnershipForDocument(doc,pageNumber)?.rows,indices=members.flatMap(m=>owners?.[m.ordinal]?.indices??[]);
   if(units.some((u,i)=>!u||u.tr!==null||u.text!==u.orig||owners?.[members[i].ordinal]?.role!=='native-extraction-source-items-only'||owners[members[i].ordinal].sourceSHA!==boundedSourceSHA256(u.text)||!owners[members[i].ordinal].indices.length)||units.map(u=>u.text).join(' ')!==group.source||indices.some((n,i)=>i&&n<=indices[i-1]))return null;
   const expected=()=>units.flatMap(u=>u.boxes.map(b=>({original:b.text,scope:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88]})));
-  const fence=exactTargetFence(targets,units.reduce((n,u)=>n+u.boxes.length,0));if(!fence||targets.length<2||targets.length>24)return null;
+  const fence=exactTargetFence(targets,units.reduce((n,u)=>n+u.boxes.length,0));if(!fence||targets.length<2)return null;
   const graph=JSON.stringify(members.map(m=>owners[m.ordinal]));let valid=true;
   const current=()=>{if(!valid)return false;try{return valid=doc.fileDigest===sourceSha&&doc.sections[pageNumber-1]===section&&nativeSemanticGroupCurrent(group,doc)&&prior.current()&&members.every((m,i)=>section.units[m.ordinal]===units[i]&&units[i].tr===null)&&graph===JSON.stringify(members.map(m=>nativeItemOwnershipForDocument(doc,pageNumber)?.rows[m.ordinal]))&&fence.current()&&same(fence.snapshot,expected());}catch{return valid=false;}};
   if(!current())return null;
@@ -783,12 +783,12 @@ export async function prepareReviewedCompleteGroupSourceOmission({source,sourceS
 // or one exact original line for the independent removal pixel witness.
 export async function prepareAdaptiveReviewedCompleteGroupSourceOmission({source,sourceSha,doc,group,reading,marks,open,OPS,pageNumber,targets,displayRotation,isolatedIndex,current:hostCurrent,onStage,authoredOriginal}={}){
  try{
-  if(!reviewedFixedBytes(source)||source.length<14||typeof hostCurrent!=='function'||displayRotation!==0||!Array.isArray(targets)||!targets.length||targets.length>24)return null;
+  if(!reviewedFixedBytes(source)||source.length<14||typeof hostCurrent!=='function'||displayRotation!==0||!Array.isArray(targets)||!targets.length)return null;
   const sealed=copyReviewedFixedBytes(source),fence=exactTargetFence(targets,targets.length);if(!fence)return null;
   let valid=true;const bytesCurrent=()=>equalReviewedFixedBytes(source,sealed)&&fence.current();
   if(!bytesCurrent())return null;
   const pinned=reading!==undefined;
-  const markSnapshot=pinned&&Array.isArray(marks)&&marks.length<=24?structuredClone(marks):null,markStamp=markSnapshot?JSON.stringify(markSnapshot):null;
+  const markSnapshot=pinned&&Array.isArray(marks)?structuredClone(marks):null,markStamp=markSnapshot?JSON.stringify(markSnapshot):null;
   if(pinned&&!markSnapshot||!pinned&&marks!==undefined)return null;
   const prior=pinned?currentApprovedCommittedParagraphReading(reading,doc,pageNumber):reviewedNativeCompleteGroupTarget(group,doc),members=group?.members,section=doc?.sections?.[pageNumber-1];
   if(pinned&&(reading?.group!==group||prior?.priorReviewedParagraphRole!=='reviewed-native-paragraph-v1'||prior.source!==group.source||prior.text!==reading.text||!same(prior.ordinals,members?.map(m=>m.ordinal))))return null;
@@ -797,7 +797,7 @@ export async function prepareAdaptiveReviewedCompleteGroupSourceOmission({source
   if(!bytesCurrent()||units.some((u,i)=>!u||u.tr!==null||u.text!==u.orig||owners?.[members[i].ordinal]?.role!=='native-extraction-source-items-only'||owners[members[i].ordinal].sourceSHA!==boundedSourceSHA256(u.text)||!owners[members[i].ordinal].indices.length)||units.map(u=>u.text).join(' ')!==group.source||indices.some((n,i)=>i&&n<=indices[i-1]))return null;
   const expected=()=>units.flatMap(u=>u.boxes.map(b=>({original:b.text,scope:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88]})));
   const full=expected(),graph=JSON.stringify(members.map(m=>owners[m.ordinal])),lineStamp=JSON.stringify(full),isolated=isolatedIndex!==undefined;
-  if(full.length<2||full.length>24||isolated&&(!Number.isSafeInteger(isolatedIndex)||isolatedIndex<0||isolatedIndex>=full.length)||!same(fence.snapshot,isolated?[full[isolatedIndex]]:full))return null;
+  if(full.length<2||isolated&&(!Number.isSafeInteger(isolatedIndex)||isolatedIndex<0||isolatedIndex>=full.length)||!same(fence.snapshot,isolated?[full[isolatedIndex]]:full))return null;
   const structural=()=>bytesCurrent()&&(!pinned||reading.group===group&&reading.source===prior.source&&reading.text===prior.text&&JSON.stringify(marks)===markStamp)&&doc.fileDigest===sourceSha&&doc.sections[pageNumber-1]===section&&members.every((m,i)=>section.units[m.ordinal]===units[i]&&units[i].tr===null)&&graph===JSON.stringify(members.map(m=>nativeItemOwnershipForDocument(doc,pageNumber)?.rows[m.ordinal]))&&JSON.stringify(expected())===lineStamp&&bytesCurrent();
   const current=()=>{try{return valid=valid&&structural()&&hostCurrent()===true&&structural()&&nativeSemanticGroupCurrent(group,doc)&&structural()&&prior.current()===true&&structural();}catch{return valid=false;}};
   if(!current())return null;
@@ -809,7 +809,7 @@ export async function prepareAdaptiveReviewedCompleteGroupSourceOmission({source
 // committed exact ordinary reviewed pair, never a partial source/model row.
 export async function prepareAdaptiveReviewedCompletePairSourceOmission({source,sourceSha,doc,unit,receipt,terms,open,OPS,pageNumber,targets,displayRotation,isolatedIndex,current:hostCurrent,onStage,marks,authoredOriginal}={}){
  try{
-  if(!reviewedFixedBytes(source)||source.length<14||typeof hostCurrent!=='function'||displayRotation!==0||!Array.isArray(targets)||!targets.length||targets.length>20||!Array.isArray(marks)||marks.length!==0)return null;
+  if(!reviewedFixedBytes(source)||source.length<14||typeof hostCurrent!=='function'||displayRotation!==0||!Array.isArray(targets)||!targets.length||!Array.isArray(marks)||marks.length!==0)return null;
   const sealed=copyReviewedFixedBytes(source),fence=exactTargetFence(targets,targets.length);if(!fence)return null;
   const section=doc?.sections?.[pageNumber-1],ordinal=section?.units?.indexOf(unit),original=unit?.orig,target=unit?.tr,owner=nativeItemOwnershipForDocument(doc,pageNumber)?.rows?.[ordinal];
   if(section?.p!==pageNumber||doc.fileDigest!==sourceSha||!Number.isSafeInteger(ordinal)||ordinal<0||typeof target!=='string'||unit.text!==original||owner?.role!=='native-extraction-source-items-only'||owner.sourceSHA!==boundedSourceSHA256(original)||unit.boxes.length<2||unit.boxes.length>20||owner.lineItemSHAs.length!==unit.boxes.length)return null;
@@ -830,7 +830,7 @@ export async function prepareAdaptiveReviewedCompletePairSourceOmission({source,
 const shiftedOrdinaryDraftMode=Symbol('exact shifted ordinary draft numeric advance');
 export async function prepareAdaptiveOrdinaryDraftSourceOmission({source,sourceSha,doc,section,ordinal,ordinaryDraftOwner,committedTarget,terms,context,sourceSession,open,OPS,pageNumber,targets,displayRotation,isolatedIndex,current:hostCurrent,onStage,marks=[],authoredOriginal,authoredSoleOverprint,preserveDisjointRaster=false}={}){
  try{
-  if(!reviewedFixedBytes(source)||source.length<14||typeof hostCurrent!=='function'||displayRotation!==0||!Array.isArray(targets)||!targets.length||!Array.isArray(marks)||marks.length>24||typeof preserveDisjointRaster!=='boolean')return null;
+  if(!reviewedFixedBytes(source)||source.length<14||typeof hostCurrent!=='function'||displayRotation!==0||!Array.isArray(targets)||!targets.length||!Array.isArray(marks)||typeof preserveDisjointRaster!=='boolean')return null;
   const sealed=copyReviewedFixedBytes(source),fence=exactTargetFence(targets,targets.length),markSnapshot=structuredClone(marks);if(!fence||!Array.isArray(markSnapshot))return null;
   const input={doc,section,ordinal,target:committedTarget,terms,context},owner=readOrdinaryDraftNativeOwner(ordinaryDraftOwner,input);
   if(!owner||owner.page!==pageNumber||doc.fileDigest!==sourceSha||owner.semanticApproved!==false||owner.paintAuthority!==false||owner.saveVerified!==false)return null;
@@ -1287,7 +1287,7 @@ async function prepareNativeOwnerVisibility({source,sourceSha,pageNumber,targets
 // still be established; no caller may request arbitrary raw byte edits.
 export function atomicUnderlineRawFillSlots(decoded,marks){
  try{
-  if(!reviewedFixedBytes(decoded)||decoded.length>65536||!Array.isArray(marks)||!marks.length||marks.length>24)return null;
+  if(!reviewedFixedBytes(decoded)||decoded.length>65536||!Array.isArray(marks)||!marks.length)return null;
   const text=raw(decoded),tokens=tokenize(text);if(!tokens)return null;const used=new Set(),result=[];
   for(const mark of marks){
    if(mark?.sourceOnly!==true||mark.paintAuthority!==false||mark.ink!=='#000000'||!box(mark.bounds)||!Number.isSafeInteger(mark.pathIndex)||!Number.isSafeInteger(mark.showIndex)||!/^[a-f0-9]{64}$/u.test(mark.sourceSpanSHA??''))return null;

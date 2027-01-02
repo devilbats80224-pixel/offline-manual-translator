@@ -295,7 +295,7 @@ export function bindAdaptiveRecoveredAlphaPaintFilter(indices,operatorCount,show
 // count/identity limit; the exact union may include multiple disjoint lines.
 export function bindAdaptiveGroupedAlphaPaintFilter(groups,operatorCount,showOpCode,context){
  try{
-  if(!Array.isArray(groups)||groups.length<2||groups.length>24||groups.some(g=>!Array.isArray(g)||!g.length||g.length>24||g.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>=operatorCount||i&&n<=g[i-1])))return null;
+  if(!Array.isArray(groups)||groups.length<2||groups.some(g=>!Array.isArray(g)||!g.length||g.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>=operatorCount||i&&n<=g[i-1])))return null;
   const flat=groups.flat(),indices=flat.slice().sort((a,b)=>a-b);if(new Set(indices).size!==indices.length)return null;
   return bindAdaptiveAlphaFilter(bindAdaptiveSourceOperationsFilterExact(indices,operatorCount,showOpCode,false,24*24),indices,context);
  }catch{return null;}
@@ -308,7 +308,7 @@ export function bindAdaptiveGroupedAlphaPaintFilter(groups,operatorCount,showOpC
 export function prepareAdaptiveSourceCrop({original,scopes}={}){
  try{
   const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;},w=own(original,'w'),h=own(original,'h'),pixels=own(original,'pixels'),point=own(original,'point'),view=p=>reviewedFixedBytes(p,true)?new Uint8Array(p.buffer,p.byteOffset,p.byteLength):null;
-  if(!actualViewportGeometry(w,h)||!reviewedFixedBytes(pixels,true)||pixels.length!==w*h*4||typeof point!=='function'||!Array.isArray(scopes)||!scopes.length||scopes.length>24)return null;
+  if(!actualViewportGeometry(w,h)||!reviewedFixedBytes(pixels,true)||pixels.length!==w*h*4||typeof point!=='function'||!Array.isArray(scopes)||!scopes.length)return null;
   const sealed=copyReviewedFixedBytes(pixels,true),scopeSnapshot=scopes.map(q=>{if(!Array.isArray(q)||q.length!==4||q.some(x=>!Number.isFinite(x))||q[0]>=q[2]||q[1]>=q[3])throw Error('scope');return q.slice();}),points=scopeSnapshot.flatMap(q=>[[q[0],q[1]],[q[2],q[3]]].map(x=>point(...x)));
   if(points.some(q=>!Array.isArray(q)||q.length!==2||q.some(x=>!Number.isFinite(x)))||!equalReviewedFixedBytes(view(pixels),sealed)||!same(scopeSnapshot,scopes))return null;
   const bounds=pair=>[Math.floor(Math.min(...pair.map(q=>q[0]))),Math.floor(Math.min(...pair.map(q=>q[1]))),Math.ceil(Math.max(...pair.map(q=>q[0]))),Math.ceil(Math.max(...pair.map(q=>q[1])))];
@@ -553,7 +553,7 @@ export async function prepareAdaptiveOpticalTargetFilterSession({open,visible,vi
  let task,page,closed=false,busy=false,stageCurrent=()=>false;
  const stage=s=>{if(!stageCurrent())return false;try{onStage?.(s);}catch{}return stageCurrent();};
  try{
-  if(!reviewedFixedBytes(visible)||typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function'||!expected||!Array.isArray(opticalTiles)||!opticalTiles.length||opticalTiles.length>24||!Array.isArray(targetScopes)||targetScopes.length!==opticalTiles.length||!Number.isSafeInteger(sourceRasterCount)||sourceRasterCount<0||!OPS||!Number.isFinite(scale)||scale<=0)return null;
+  if(!reviewedFixedBytes(visible)||typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function'||!expected||!Array.isArray(opticalTiles)||!opticalTiles.length||!Array.isArray(targetScopes)||targetScopes.length!==opticalTiles.length||!Number.isSafeInteger(sourceRasterCount)||sourceRasterCount<0||!OPS||!Number.isFinite(scale)||scale<=0)return null;
   const sealed=copyReviewedFixedBytes(visible);let valid=true;
   const live=()=>{try{return valid=valid&&!closed&&!signal?.aborted&&equalReviewedFixedBytes(visible,sealed)&&current()===true&&equalReviewedFixedBytes(visible,sealed);}catch{return valid=false;}};
   stageCurrent=live;if(!live()||await hash(sealed)!==visibleSha||!stage('target-filter-open'))return null;
@@ -645,7 +645,7 @@ async function mintExactTransparentTarget({frame,baseline,white,page,viewport,w,
 export async function prepareAdaptiveOpticalTargetImageSession({open,clean,cleanSha,visible,visibleSha,pageNumber,createCanvas,signal,scale,expected,expectedClean,opticalTiles,targetScopes,sourceRasterCount,OPS,authoredBackground,current,onStage,imageToken,authoredInkPolicy=null,authoredTarget=null,ordinarySourceToken=null}={}){
  let task,closed=false,busy=false,stageCurrent=()=>false;const stage=s=>{if(!stageCurrent())return false;try{onStage?.(s);}catch{}return stageCurrent();};
  try{
-  if(!reviewedFixedBytes(clean)||!reviewedFixedBytes(visible)||typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function'||!expected||!expectedClean||!Array.isArray(opticalTiles)||!opticalTiles.length||opticalTiles.length>24||!Array.isArray(targetScopes)||targetScopes.length!==opticalTiles.length||!Number.isSafeInteger(sourceRasterCount)||sourceRasterCount<0||!OPS||!Number.isFinite(scale)||scale<=0)return null;
+  if(!reviewedFixedBytes(clean)||!reviewedFixedBytes(visible)||typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function'||!expected||!expectedClean||!Array.isArray(opticalTiles)||!opticalTiles.length||!Array.isArray(targetScopes)||targetScopes.length!==opticalTiles.length||!Number.isSafeInteger(sourceRasterCount)||sourceRasterCount<0||!OPS||!Number.isFinite(scale)||scale<=0)return null;
   const a=copyReviewedFixedBytes(clean),b=copyReviewedFixedBytes(visible),tiles=JSON.parse(JSON.stringify(opticalTiles)),scopes=JSON.parse(JSON.stringify(targetScopes)),bg=authoredBackground?.slice(),ops={...OPS};
   if(!Array.isArray(bg)||bg.length!==4||bg[3]!==255||bg.some(v=>!Number.isInteger(v)||v<0||v>255)||Object.values(ops).some(v=>!Number.isSafeInteger(v)))return null;
   const frameLease=expectedFrame=>{const frame=expectedFrame.renders?.[0],p=frame?.pixels,point=frame?.point,w=frame?.w,h=frame?.h,stamp=JSON.stringify([expectedFrame.items,expectedFrame.view,expectedFrame.pages,expectedFrame.rotation,w,h]);if(!reviewedFixedBytes(p,true)||typeof point!=='function'||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||p.length!==w*h*4)return null;const sealed=copyReviewedFixedBytes(p,true);
@@ -763,7 +763,7 @@ async function readPageScales(open,bytes,pageNumber,createCanvas,signal,whiteBac
       if(!binding?.current()||!recordProof?.current()||recordProof.record!==record||page.recordedBBoxes!==record||!recoveredNativeDisplayTaskFinished(normalTask,page,canvas,vp,null,display))return null;
       retainedOperators.displayBinding=binding;retainedOperators.recordProof=recordProof;recordedGroups=binding.groups;recordedCount=binding.count;
      }
-     if(!record||!Number.isSafeInteger(record.length)||record.length<recordedCount||record.length>10000)return null;
+     if(!record||!Number.isSafeInteger(record.length)||record.length<recordedCount)return null;
      const recordedScope=i=>{
       if(record.isEmpty(i))throw Error('source-paint-empty');
       const v=[record.minX(i),record.minY(i),record.maxX(i),record.maxY(i)];

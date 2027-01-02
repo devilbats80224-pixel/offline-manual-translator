@@ -20,7 +20,7 @@ const oneShowSHA=(list,OPS,i)=>{if(list.fnArray[i]!==OPS.showText)return null;co
 // semantic contribution. No inferred missing letters or approximate unions.
 export function reconstructExactSingleBaselineRetainedSource(rows,canonical){
  try{
-  if(typeof canonical!=='string'||!canonical||!Array.isArray(rows)||rows.length<2||rows.length>192||new Set(rows.map(r=>r.index)).size!==rows.length||rows.some(r=>typeof r.text!=='string'||!r.text||!finiteBox(r.bounds)||!(/^[a-f0-9]{64}$/u.test(r.rawSHA))||typeof r.font!=='string'||typeof r.ink!=='string'||typeof r.bold!=='boolean'||typeof r.italic!=='boolean'))return null;
+  if(typeof canonical!=='string'||!canonical||!Array.isArray(rows)||rows.length<2||new Set(rows.map(r=>r.index)).size!==rows.length||rows.some(r=>typeof r.text!=='string'||!r.text||!finiteBox(r.bounds)||!(/^[a-f0-9]{64}$/u.test(r.rawSHA))||typeof r.font!=='string'||typeof r.ink!=='string'||typeof r.bold!=='boolean'||typeof r.italic!=='boolean'))return null;
   const base=rows[0].bounds,style=[rows[0].font,rows[0].ink,rows[0].bold,rows[0].italic];
   if(rows.some(r=>!same([r.font,r.ink,r.bold,r.italic],style)||r.bounds[1]!==base[1]||r.bounds[3]!==base[3]))return null;
   const sorted=rows.slice().sort((a,b)=>a.bounds[0]-b.bounds[0]||a.index-b.index),kept=[],duplicates=[];

@@ -140,7 +140,7 @@ function authoredOriginalTargetsStamp(targets){
  try{
   const own=(o,k)=>{const d=Object.getOwnPropertyDescriptor(o,k);if(!d||!Object.hasOwn(d,'value'))throw Error('target-data');return d.value;};
   const dense=a=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&Reflect.ownKeys(a).length===a.length+1;
-  if(!dense(targets)||targets.length<1||targets.length>24)return null;
+  if(!dense(targets)||targets.length<1)return null;
   const rows=Array.from({length:targets.length},(_,i)=>{
    const r=own(targets,String(i));if(!r||Object.getPrototypeOf(r)!==Object.prototype||Reflect.ownKeys(r).length!==2)throw Error('target-row');
    const text=own(r,'original'),scope=own(r,'scope');if(typeof text!=='string'||!text||text.length>300||!dense(scope)||scope.length!==4)throw Error('target-scope');
@@ -329,7 +329,7 @@ export async function readOrdinaryWhiteRenderedShowRoles({source,pageNumber,page
   const lease=await readAdaptivePreviewSourceForRender(sourceSession,{source,page:pageNumber,edition});
   if(!lease?.current()||lease.page!==page||lease.list!==list||page.rotate!==0||!current())return null;
   const chosen=indices.slice(),ordinaryScene=currentOrdinaryVisualOperatorScene(lease,{page,list}),snapshot=ordinaryScene?null:adjacentOperatorSnapshot(list,{retainCurrent:true}),operatorCurrent=ordinaryScene?lease.current:snapshot&&captureAdjacentOperatorCurrent(list,snapshot);
-  if(!operatorCurrent?.()||!ordinaryScene&&chosen.length>192||chosen.length>list.fnArray.length)return null;
+  if(!operatorCurrent?.()||chosen.length>list.fnArray.length)return null;
   const actual=ordinaryScene?list:snapshot.list;
   const trace=ordinaryScene?captureOrdinaryVisualLogicalSourceTranscript(page,actual,OPS,lease):captureBoundedNativeLogicalOmissionTranscript(page,actual,OPS),states=selectedAdaptiveShowStates(actual,OPS,chosen,ordinaryScene);
   if(!Array.isArray(affineSources)||affineSources.length&&(!ordinaryScene||!ordinaryAuthoredInk||affineSources.some(p=>!readOrdinaryAffineVisualSource(p,{trace,scene:lease})||!chosen.includes(p.show)))||!ordinaryVisualTracePaintModesAllowed(trace,!!ordinaryScene)||!states||!ordinaryVisualSelectedModeZeroShowsDisjoint(trace,chosen,affineSources))return null;

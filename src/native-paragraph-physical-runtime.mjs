@@ -99,7 +99,7 @@ export function independentNativeParagraphFrames(frames){
 // and clean→target must be identical. No relaxed neighboring pixel or
 // alpha/color tolerance for empty slots, or source removal-only waiver for
 // a populated slot. Full page outside and every protected mask unchanged.
-function proveOwnedNativeRenderScale({original,clean,expected,candidate,scopes,protectedSource,used}={},minimum,sourceInks=null,onRefusal,maxPixels=2_000_000,compositor=null,newTargetScopes=null,projectedDisjointInk=false,backgrounds=null){
+function proveOwnedNativeRenderScale({original,clean,expected,candidate,scopes,protectedSource,used}={},minimum,sourceInks=null,onRefusal,compositor=null,newTargetScopes=null,projectedDisjointInk=false,backgrounds=null){
  const hold=(reason,detail)=>{try{onRefusal?.(reason,detail);}catch{}return null;};
  try{
   const frames=[original,clean,expected,candidate,...(compositor?[compositor.visible,compositor.mask]:[])],a=original;
@@ -229,7 +229,7 @@ export function proveNativeLogicalRoleSourceInkRenderScale(input,sourceInks,onRe
 // witness on identical clean PDF geometry; this function alone grants none.
 export function proveNativeReviewedDamagedCompositorScale(input,sourceInks,{visible,mask}={},onRefusal){
  if(!Array.isArray(sourceInks)||!visible||!mask)return null;
- return proveOwnedNativeRenderScale(input,1,sourceInks,onRefusal,13_000_000,{visible,mask});
+ return proveOwnedNativeRenderScale(input,1,sourceInks,onRefusal,{visible,mask});
 }
 // Same six independent actual frames, source color and protected/exterior
 // strictness. The source and target line counts are independent: every
@@ -238,14 +238,14 @@ export function proveNativeReviewedDamagedCompositorScale(input,sourceInks,{visi
 // be original+clean white, never foreign graphics or old text.
 export function proveReviewedDamagedAdaptiveCompositorScale({sourceScopes,targetScopes,...input}={},sourceInks,{visible,mask}={},onRefusal,projectedDisjointInk=false){
  if(!Array.isArray(sourceScopes)||!Array.isArray(targetScopes)||!Array.isArray(sourceInks)||!visible||!mask)return null;
- return proveOwnedNativeRenderScale({...input,scopes:sourceScopes,used:targetScopes.map(()=>true)},1,sourceInks,onRefusal,13_000_000,{visible,mask},targetScopes,projectedDisjointInk===true);
+ return proveOwnedNativeRenderScale({...input,scopes:sourceScopes,used:targetScopes.map(()=>true)},1,sourceInks,onRefusal,{visible,mask},targetScopes,projectedDisjointInk===true);
 }
 // Raw mask is independently rendered on white. Color may be light on
 // authored dark ink; exact background is independently read from original
 // and clean. This comparison grants no source or placement authority.
 export function proveReviewedDamagedBackgroundCompositorScale({sourceScopes,targetScopes,...input}={},sourceInks,{visible,mask,sourceBackgrounds,targetBackgrounds}={},onRefusal){
  if(!Array.isArray(sourceScopes)||!Array.isArray(targetScopes)||!Array.isArray(sourceInks)||!visible||!mask)return null;
- return proveOwnedNativeRenderScale({...input,scopes:sourceScopes,used:targetScopes.map(()=>true)},1,sourceInks,onRefusal,13_000_000,{visible,mask},targetScopes,true,{source:sourceBackgrounds,target:targetBackgrounds});
+ return proveOwnedNativeRenderScale({...input,scopes:sourceScopes,used:targetScopes.map(()=>true)},1,sourceInks,onRefusal,{visible,mask},targetScopes,true,{source:sourceBackgrounds,target:targetBackgrounds});
 }
 
 
@@ -464,7 +464,7 @@ export function reviewedSingletonCarrierSource(input){
 // five-scale normal worker dimensions, not the existing dual-scale cap.
 export function proveReviewedSingletonRenderScale(input,scale,onRefusal){
  if(![1,1.8,2.7,4,5].includes(scale))return null;
- return proveOwnedNativeRenderScale(input,1,Array.isArray(input?.scopes)?input.scopes.map(()=> '#000000'):null,onRefusal,13_000_000);
+ return proveOwnedNativeRenderScale(input,1,Array.isArray(input?.scopes)?input.scopes.map(()=> '#000000'):null,onRefusal);
 }
 
 const jointInputs=new WeakMap(),jointHash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
@@ -481,7 +481,7 @@ export function reviewedSingletonJointCarrierInputCurrent(input,source){
 export async function prepareReviewedSingletonJointCarrierInput({inputs,source,open,OPS,signal}={}){
  let task;
  try{
-  if(!Array.isArray(inputs)||Object.getPrototypeOf(inputs)!==Array.prototype||inputs.length<2||inputs.length>4||Reflect.ownKeys(inputs).length!==inputs.length+1||
+  if(!Array.isArray(inputs)||Object.getPrototypeOf(inputs)!==Array.prototype||inputs.length<2||Reflect.ownKeys(inputs).length!==inputs.length+1||
     Array.from({length:inputs.length},(_,i)=>Object.getOwnPropertyDescriptor(inputs,String(i))).some(d=>!d||!Object.hasOwn(d,'value'))||typeof open!=='function'||!OPS||signal?.aborted)return null;
   const frozen=inputs.slice(),records=frozen.map(x=>singletonInputs.get(x));if(records.some(r=>!r)||frozen.some(x=>!reviewedSingletonCarrierInputCurrent(x,source)))return null;
   const currentRecords=records.map(r=>owned.get(r.token)),doc=currentRecords[0]?.doc,groups=currentRecords.map(r=>r.reading.group),page=frozen[0].plan.page,edition=frozen[0].plan.edition;

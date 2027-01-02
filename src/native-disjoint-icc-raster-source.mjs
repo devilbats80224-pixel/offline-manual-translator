@@ -30,7 +30,7 @@ function rawImageLocations(tokens,images){
 }
 export async function proveDisjointNativeIccRasterSource({source,sourceSha,pageNumber,list,OPS,view,scopes,current=()=>false}={}){
  try{
-  if(!fixed(source)||source.length<1||!Number.isSafeInteger(pageNumber)||pageNumber<1||!OPS||!box(view)||!Array.isArray(scopes)||!scopes.length||scopes.length>24||!scopes.every(box)||typeof current!=='function')return null;
+  if(!fixed(source)||source.length<1||!Number.isSafeInteger(pageNumber)||pageNumber<1||!OPS||!box(view)||!Array.isArray(scopes)||!scopes.length||!scopes.every(box)||typeof current!=='function')return null;
   const original=source.slice(),snap=adjacentOperatorSnapshot(list),selected=scopes.map(q=>q.slice()),pageView=view.slice();if(!snap||snap.list.fnArray.length>6000)return null;
   let valid=true;const live=()=>{try{return valid=valid&&current()===true&&ownEqual(source,original)&&same(scopes,selected)&&same(view,pageView)&&adjacentOperatorSnapshot(list)?.seal===snap.seal;}catch{return valid=false;}};
   if(!live()||await hash(original)!==sourceSha||!live())return null;

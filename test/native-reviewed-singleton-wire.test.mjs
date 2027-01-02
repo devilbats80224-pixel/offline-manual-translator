@@ -18,8 +18,8 @@ test('joint original hash-only request and outline reply reject incomplete, fore
  assert.deepEqual(reviewedSingletonWireRequest(x.input.sourceSha,x.input.scopedPage),x.input.scopedPage);
  for(const change of [
   r=>r.binding.targetSHAs[0]='f'.repeat(64),r=>r.binding.cleanSha='f'.repeat(64),r=>r.binding.used[0]=false,
-  r=>r.binding.proofs[0].removed[0]=7,r=>r.binding.proofs[2].scale=1.5,r=>r.binding.proofs[0].protectedChanged=1,
-  r=>r.binding.proofs[4].written[1]=19,r=>r.binding.physicalAcceptance='host-default-proved',
+  r=>r.binding.proofs[0].removed[0]=21,r=>r.binding.proofs[2].scale=1.5,r=>r.binding.proofs[0].protectedChanged=1,
+  r=>r.binding.proofs[4].written[1]=0,r=>r.binding.physicalAcceptance='host-default-proved',
   r=>r.nonce='c'.repeat(32),r=>r.clean=r.visible,r=>r.binding.extra=true,
  ]){const y=fixture();change(y.reply);assert.equal(reviewedSingletonWorkerReply(y.reply,request,nonce,version),null);}
  let calls=0;const bad=structuredClone(x.input.scopedPage);Object.defineProperty(bad.nativeSingleton.rows[0],'targetSHA',{get(){calls++;return 'f'.repeat(64);},enumerable:true});assert.equal(reviewedSingletonWireRequest(x.input.sourceSha,bad),null);assert.equal(calls,0);
@@ -548,4 +548,13 @@ test('actual generic target group predicate reports first closed binding refusal
   const q=run(opts);assert.equal(q.v,null);assert.deepEqual(q.observed,[reason]);assert.ok(reviewedGenericGroupBindingRefusalReasons.includes(reason));const receipt={plan:'generic-plan-ready',stage:'generic-stamp-group-held',groupReason:reason};assert.deepEqual(reviewedSingletonCompositionDiagnostic('composition-held',receipt),receipt);assert.equal(reviewedSingletonCompositionDiagnostic('preview-proved',receipt),null);
  }
  const ok=run();assert.ok(ok.v);assert.deepEqual(ok.observed,[]);assert.equal(reviewedSingletonCompositionDiagnostic('composition-held',{plan:'generic-plan-ready',stage:'generic-stamp-group-held',groupReason:'private raw'}),null);
+});
+
+test('singleton transport preserves complete current owned physical counts and many selected scopes without old nominal floors',()=>{
+ const x=fixture(),p=x.input.scopedPage;p.pageNumber=25;p.view=[0,0,200,100];
+ p.nativeSingleton.rows=Array.from({length:26},(_,i)=>({ordinal:i+1000,sourceSHA:H('source'+i),targetSHA:H('target'+i),styleSHA:H('style'+i),rawSHA:H('raw'+i),scopes:[[i*5,0,i*5+4,4]]}));
+ const request=boundedScopedSaveWorkerRequest(x.input,version);assert.ok(request);
+ const r=x.reply,b=r.binding;r.pageNumber=b.pageNumber=25;b.scopes=p.nativeSingleton.rows.flatMap(q=>q.scopes);b.used=b.scopes.map(()=>true);b.ordinals=p.nativeSingleton.rows.map(q=>q.ordinal);b.targetSHAs=p.nativeSingleton.rows.map(q=>q.targetSHA);
+ b.proofs=b.proofs.map(q=>({...q,removed:b.scopes.map(()=>0),added:b.scopes.map(()=>0),omitted:b.scopes.map(()=>1),written:b.scopes.map(()=>1)}));
+ assert.ok(reviewedSingletonWorkerReply(r,request,nonce,version));b.proofs[0].written[0]=0;assert.equal(reviewedSingletonWorkerReply(r,request,nonce,version),null);
 });

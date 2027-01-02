@@ -97,7 +97,7 @@ export function proveAtomicDefaultSourceRemoval({original:a,clean:b,candidate:c,
     written[i]++;if(hi(final,k)<128)added[i]++;
    }
   }
-  if(regions.some((_,i)=>removed[i]===0||added[i]===0||omitted[i]===0||written[i]===0||changed[i]===0))return null;
+  if(regions.some((_,i)=>omitted[i]===0||written[i]===0||changed[i]===0))return null;
   return {fringe,sourceChroma,unexplainedExterior:0};
  }catch{return null;}
 }

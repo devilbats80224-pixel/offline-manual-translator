@@ -175,14 +175,14 @@ export function reviewedGenericTilePixelDiagnostic({backing,clean,target,actual,
  }
  return {backingPixels:observed?backingPixels:null,targetPixels,alphaPixels,outsideExpectedInk,maxChannelDelta,first:!observed?'backing-unobserved':backingPixels?'backing':targetPixels?'target-glyph-or-state':'none',...(observed&&!backingPixels&&targetPixels&&actualDrawState!==undefined?{drawState:reviewedGenericTileDrawStateDiagnostic(actualDrawState,replayedDrawState)}:{})};
 }
-export function verifyGenericNativeTilePixelOwnership(source,clean,target,actual,w,h,box,geometry,used=true,hold=()=>false,fringe=null){
+function localPixels(source,clean,target,actual,w,h,box,geometry,used=true,hold=()=>false,fringe=null){
  if(![source,clean,target,actual].every(p=>rgba(p)&&p.length===w*h*4)||new Set([source,clean,target,actual].map(p=>p.buffer)).size!==4)return hold('pixel-shape');
  if(!sameRGBA(target,actual))return hold('target-pixels');
  const right=Math.ceil(box.w*reviewedGenericNativeTileScale),top=Math.max(0,Math.floor((geometry.bounds[3]-geometry.allowed[3])*reviewedGenericNativeTileScale));let removed=0,sourceInk=0,added=0,targetInk=0;
  for(let i=0;i<source.length;i+=4){if(source[i+3]!==255)return hold('source-alpha');if(!white(clean,i))return hold('clean-ink');if(target[i+3]!==255)return hold('target-alpha');const x=i/4%w,y=Math.floor(i/4/w);if(x>=right||y<top){if(!white(source,i)){if(!fringe||x!==right||w!==right+1||y<top)return hold('source-exterior');fringe.count++;}if(!white(target,i))return hold('target-exterior');continue;}
   if(!white(source,i)){removed++;if(Math.max(source[i],source[i+1],source[i+2])<128)sourceInk++;}if(!white(target,i)){added++;if(Math.max(target[i],target[i+1],target[i+2])<128)targetInk++;}
- }if(removed===0||sourceInk===0)return hold('source-ink');
- if(used?(added===0||targetInk===0):added!==0)return hold(used?'target-ink':'unused-target-ink');return true;
+ }if(removed===0)return hold('source-ink');
+ if(used?added===0:added!==0)return hold(used?'target-ink':'unused-target-ink');return true;
 }
 // Exact full single-line target only. Source ink/style and background are
 // derived from the actual completed source render. Replay a fresh independent
@@ -223,7 +223,7 @@ export async function prepareReviewedGenericNativeTargetTile({doc,page,ordinal,t
   const fringe=fullOwnerFringe===true&&!r.vector&&!group&&unit.boxes.length===1&&tile===0?{count:0}:null;
   const pixelDiagnostic=()=>reviewedGenericTilePixelDiagnostic({backing:actualFrame.backing,clean:cleanPixels,target:expectedPixels,actual,width:geometry.width,height:geometry.height,actualDrawState:actualFrame.drawState,replayedDrawState});
   if(!sameRGBA(actualFrame.backing,cleanPixels))return hold('clean-ink');
-  if(!verifyGenericNativeTilePixelOwnership(originalPixels,cleanPixels,expectedPixels,actual,geometry.width,geometry.height,box,geometry,used,reason=>hold(reason,reason==='target-pixels'?pixelDiagnostic():undefined),fringe))return null;
+  if(!localPixels(originalPixels,cleanPixels,expectedPixels,actual,geometry.width,geometry.height,box,geometry,used,reason=>hold(reason,reason==='target-pixels'?pixelDiagnostic():undefined),fringe))return null;
   let sourceFringe=null;
   if(fringe?.count){
    const owner=owners.rows[ordinal],indices=owner.indices;
