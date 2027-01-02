@@ -52,13 +52,16 @@ export function preserveUntranslatedSourceTiles({units,rows,rawItems,owners,phys
 // though no translated glyphs were generated. Prove actual mounted source
 // ink and exact unchanged target crop; no copy/draw or new rendering here.
 // A literal with lost or overwritten ink remains a placement hold.
-export function captureCurrentPreservedLiteralPlacement({unit,row,sourceOwner,before,target,body,current,onRefusal}={}){
+export function captureCurrentPreservedLiteralPlacement({unit,row,sourceOwner,before,target,body,current,retainedReadingCurrent,onRefusal}={}){
  const hold=reason=>{try{onRefusal?.(reason);}catch{}return null;};
  try{
   const ordinal=row?.rowId,source=unit?.orig,role=printedLiteralPolicy(source);
   if(!role.preserve||!['part-number-form','standalone-structured-identifier'].includes(role.role))return null;
   const owner=()=>current?.()===true&&Number.isSafeInteger(ordinal)&&ordinal>=0&&unit?.orig===source&&unit.text===source&&row.source===source&&sourceOwner?.role==='native-extraction-source-items-only'&&sourceOwner.sourceSHA===sha(source)&&sourceOwner.indices?.length>0;
-  const reading=()=>unit.tr===source&&body?.lines?.[ordinal]===source&&body.result?.[ordinal]===source&&body.unresolved?.[ordinal]!==true;
+  // A normal retained draft deliberately does not schedule a replacement for
+  // an unchanged literal. Admit that no-op only from the exact current resolved
+  // retained reading, not an unresolved null translation or a private override.
+  const reading=()=>body?.lines?.[ordinal]===source&&body.result?.[ordinal]===source&&body.unresolved?.[ordinal]!==true&&(unit.tr===source||unit.tr==null&&body.unresolved?.[ordinal]===false&&retainedReadingCurrent?.()===true);
   const canvas=()=>before?.width===target?.canvas?.width&&before?.height===target?.canvas?.height;
   const base=()=>owner()&&reading()&&canvas();
   if(!owner())return hold('owner-current');

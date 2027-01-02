@@ -54,3 +54,16 @@ test('actual literal owner can fail with precise closed reading, source or host 
  assert.deepEqual(ordinaryVisualStageEvidence({stage:'ordinary-literal-owner-26-reading-current-held',source:'private'},5),{stage:'ordinary-literal-owner-26-reading-current-held',elapsedMs:5});
  assert.equal(ordinaryVisualStageEvidence({stage:'ordinary-literal-owner-26-private-held'},5),null);
 });
+
+test('exact retained Fo12 literal with no replacement operation remains actual visible original native ink, not an unresolved null translation',async()=>{
+ const {captureCurrentPreservedLiteralPlacement}=await import('../src/ordinary-source-literal-retention.mjs'),{boundedSourceSHA256:sha}=await import('../src/bounded-source-sha.mjs'),{readEarlyBundledDraft}=await import('../src/reviewed-results-pack.mjs'),{default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}});
+ const pack=packs.find(p=>p.id==='foamtec-12'),prior=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe}),body=prior.body[0],i=26,code='HT4500-HARP1';
+ assert.equal(body.lines[i],code);assert.equal(body.result[i],code);assert.equal(body.unresolved[i],false);
+ const unit={orig:code,text:code,tr:null},row={rowId:i,source:code,boxes:[[3,3,14,6]]},sourceOwner={sourceSHA:sha(code),role:'native-extraction-source-items-only',indices:[26]},ink=new Uint8ClampedArray(11*3*4).fill(255);ink.set([0,0,0,255],4);let current=true,held=false;
+ const args={unit,row,sourceOwner,before:{width:20,height:10,getContext:()=>({getImageData:()=>({data:ink.slice()})})},target:{canvas:{width:20,height:10},getImageData:()=>({data:ink.slice()})},body,current:()=>current,retainedReadingCurrent:()=>!held};
+ const proof=captureCurrentPreservedLiteralPlacement(args);assert.ok(proof?.current());assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);
+ assert.equal(captureCurrentPreservedLiteralPlacement({...args,retainedReadingCurrent:undefined}),null);
+ assert.equal(captureCurrentPreservedLiteralPlacement({...args,body:{...body,unresolved:undefined}}),null);
+ const changed=structuredClone(body);changed.result[i]='wrong';assert.equal(captureCurrentPreservedLiteralPlacement({...args,body:changed}),null);
+ held=true;assert.equal(proof.current(),false);assert.equal(captureCurrentPreservedLiteralPlacement(args),null);
+});
