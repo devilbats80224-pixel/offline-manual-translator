@@ -108,29 +108,29 @@ async function objectInventory(doc,selectedPage,sourceStreamLimit,paintAppend=fa
 // caller PDFDocument and never substitutes one derivative for another.
 async function reviewedOmissionSelectedContent(doc,pageNumber,expected){
  try{
-  if(typeof expected!=='string'||!expected.length||expected.length>contentBytes)return false;
+  if(typeof expected!=='string'||!expected.length)return false;
   const {readBoundedNativeContentStream}=await import('./pdf-native-resource-witness.mjs');
   const leaf=doc.getPage(pageNumber-1).node,value=leaf.get(N('Contents')),resolved=value instanceof PDFRef?doc.context.lookup(value):value,refs=resolved instanceof PDFArray?resolved.asArray():[value];
-  if(!refs.length||refs.length>8||refs.some(r=>!(r instanceof PDFRef)||!(doc.context.lookup(r) instanceof PDFRawStream))||new Set(refs.map(key)).size!==refs.length)return false;
-  let text='';for(const ref of refs){const b=await readBoundedNativeContentStream(doc.context.lookup(ref));if(!b||text.length+b.length>contentBytes)return false;text+=Array.from(b,c=>String.fromCharCode(c)).join('');}
+  if(!refs.length||refs.some(r=>!(r instanceof PDFRef)||!(doc.context.lookup(r) instanceof PDFRawStream))||new Set(refs.map(key)).size!==refs.length)return false;
+  let text='';for(const ref of refs){const b=await readBoundedNativeContentStream(doc.context.lookup(ref),{genericOwned:true});if(!b)return false;text+=Array.from(b,c=>String.fromCharCode(c)).join('');}
   return text===expected;
  }catch{return false;}
 }
 const reviewedOmissionGraphSessions=new WeakMap();
 export async function prepareReviewedOmissionGraphSession({source,sourceSha,selectedPage,current=()=>false}={}){
  try{
-  if(!reviewedFixedBytes(source)||source.length<14||source.length>limit||!/^[a-f0-9]{64}$/u.test(sourceSha)||!Number.isSafeInteger(selectedPage)||typeof current!=='function')return null;
+  if(!reviewedFixedBytes(source)||source.length<14||!/^[a-f0-9]{64}$/u.test(sourceSha)||!Number.isSafeInteger(selectedPage)||typeof current!=='function')return null;
   const sealed=copyReviewedFixedBytes(source);let valid=true;
   const live=()=>{try{return valid=valid&&equalReviewedFixedBytes(source,sealed)&&current()===true&&equalReviewedFixedBytes(source,sealed);}catch{return valid=false;}};
   if(!live()||await hash(sealed)!==sourceSha||!live())return null;
   const parsed=await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true});if(!live())return null;
-  let old;try{old=await objectInventory(parsed,selectedPage,sealed.length,false,maxRefs,()=>true,null,{});}catch(e){if(e?.message!=='omission-stream-unsupported'||!live())return null;old=await objectInventory(parsed,selectedPage,sealed.length);}
+  let old;try{old=await objectInventory(parsed,selectedPage,sealed.length,false,maxRefs,()=>true,null,{},null,null,true);}catch(e){if(e?.message!=='omission-stream-unsupported'||!live())return null;old=await objectInventory(parsed,selectedPage,sealed.length,false,maxRefs,()=>true,null,null,null,null,true);}
   if(!old||!live())return null;
   const originalGraphSHA=await textHash(JSON.stringify([...old.signatures].sort(([a],[b])=>order(a,b))));if(!live())return null;
   const token=Object.freeze({}),state={source,sourceSha,selectedPage,current,sealed,old,originalGraphSHA,live,remaining:2,busy:false,candidates:new WeakSet()};reviewedOmissionGraphSessions.set(token,state);
   return Object.freeze({originalRefs:old.refs,prove:async (candidate,expectedSelectedContent)=>{
-   if(expectedSelectedContent!==undefined&&(typeof expectedSelectedContent!=='string'||!expectedSelectedContent.length||expectedSelectedContent.length>contentBytes))return null;
-   if(state.busy||state.remaining<1||!reviewedFixedBytes(candidate)||candidate.length<1||candidate.length>source.length+8*contentBytes||candidate===source||candidate.buffer===source.buffer||state.candidates.has(candidate))return null;
+   if(expectedSelectedContent!==undefined&&(typeof expectedSelectedContent!=='string'||!expectedSelectedContent.length))return null;
+   if(state.busy||state.remaining<1||!reviewedFixedBytes(candidate)||candidate.length<1||candidate===source||candidate.buffer===source.buffer||state.candidates.has(candidate))return null;
    const candidateSeal=copyReviewedFixedBytes(candidate);let candidateValid=true;
    const candidateCurrent=()=>{try{return candidateValid=candidateValid&&equalReviewedFixedBytes(candidate,candidateSeal)&&live()&&equalReviewedFixedBytes(candidate,candidateSeal);}catch{return candidateValid=false;}};
    state.candidates.add(candidate);state.remaining--;state.busy=true;state.activeCandidate={candidate,sealed:candidateSeal,current:candidateCurrent,expectedSelectedContent};
@@ -155,7 +155,7 @@ const nativeCertifiedCleanGraphs=new WeakMap();
 export function readNativeCertifiedCleanGraphWitness(proof){try{const r=nativeCertifiedCleanGraphs.get(proof);return r?.certified===true&&r.current()?proof:null;}catch{return null;}}
 export async function proveNativeOriginalResourcePreservation({source,sourceSha,candidate,selectedPage,current=()=>false,privateOmissionSession}={}){
  try{
-  if(!plainBytes(source)||!plainBytes(candidate)||source===candidate||source.buffer===candidate.buffer||source.length<1||source.length>limit||candidate.length<1||candidate.length>source.length+8*contentBytes||
+  if(!plainBytes(source)||!plainBytes(candidate)||source===candidate||source.buffer===candidate.buffer||source.length<1||candidate.length<1||privateOmissionSession===undefined&&(source.length>limit||candidate.length>source.length+8*contentBytes)||
     typeof sourceSha!=='string'||!/^[a-f0-9]{64}$/u.test(sourceSha)||!Number.isSafeInteger(selectedPage)||typeof current!=='function')return null;
   const session=privateOmissionSession===undefined?null:reviewedOmissionGraphSessions.get(privateOmissionSession);
   if(privateOmissionSession!==undefined&&(!session?.busy||session.source!==source||session.sourceSha!==sourceSha||session.selectedPage!==selectedPage||session.current!==current||session.activeCandidate?.candidate!==candidate||!reviewedFixedBytes(candidate)))return null;
@@ -180,12 +180,12 @@ export async function proveNativeOriginalResourcePreservation({source,sourceSha,
    }
   }
   if(session&&old?.omissionInventory){
-   try{now=await objectInventory(derivative,selectedPage,a.length+8*contentBytes,false,maxRefs,()=>true,null,{prior:old.omissionInventory});}
-   catch(e){if(e?.message==='omission-object-changed'||e?.message==='omission-stream-changed'){session.activeCandidate.graphMismatch=true;return null;}if(e?.message!=='omission-stream-unsupported'||!live())return null;now=await objectInventory(derivative,selectedPage,a.length+8*contentBytes);}
+   try{now=await objectInventory(derivative,selectedPage,a.length+8*contentBytes,false,maxRefs,()=>true,null,{prior:old.omissionInventory},null,null,true);}
+   catch(e){if(e?.message==='omission-object-changed'||e?.message==='omission-stream-changed'){session.activeCandidate.graphMismatch=true;return null;}if(e?.message!=='omission-stream-unsupported'||!live())return null;now=await objectInventory(derivative,selectedPage,a.length+8*contentBytes,false,maxRefs,()=>true,null,null,null,null,true);}
   }else if(certificate){
    const allowance=selectedOmissionNodeAllowance(old.contents);if(allowance===null)return null;
    now=await objectInventory(derivative,selectedPage,a.length+8*contentBytes,false,maxRefs,()=>true,null,null,{nodes:certificate.nodes+allowance,maxObjectNodes:certificate.maxObjectNodes});
-  }else now=await objectInventory(derivative,selectedPage,a.length+8*contentBytes);
+  }else now=await objectInventory(derivative,selectedPage,a.length+8*contentBytes,false,maxRefs,()=>true,null,null,null,null,!!session);
   if(!live()||!old||!now||!same(old.pageRefs,now.pageRefs)||old.selectedRef!==now.selectedRef||old.contents.kind!==now.contents.kind||old.trailerSHA!==now.trailerSHA||old.contents.refs.length!==now.contents.refs.length)return null;
   for(const [ref,digest] of old.signatures)if(now.signatures.get(ref)!==digest)return null;
   const fresh=[];
@@ -195,7 +195,7 @@ export async function proveNativeOriginalResourcePreservation({source,sourceSha,
    // bounded direct content stream. Never borrow an original/nonselected
    // stream or reinterpret original resources. This is not its omission proof.
    if(old.signatures.has(ref))return null;const stream=now.objects.get(ref);
-   if(!(stream instanceof PDFRawStream)||stream.getContents().length<1||stream.getContents().length>contentBytes||
+   if(!(stream instanceof PDFRawStream)||stream.getContents().length<1||!session&&stream.getContents().length>contentBytes||
      stream.dict.keys().some(k=>!['/Length','/Filter'].includes(key(k)))||stream.dict.has(N('Filter'))&&key(stream.dict.get(N('Filter')))!=='/FlateDecode')return null;
    fresh.push(ref);
   }
@@ -244,13 +244,13 @@ export async function proveNativeOriginalResourcePreservation({source,sourceSha,
 const reviewedRoleGraphSessions=new WeakMap();
 export async function prepareReviewedAuthoredRoleGraphSession({clean,cleanSha,selectedPage,current=()=>false}={}){
  try{
-  if(!reviewedFixedBytes(clean)||clean.length<14||clean.length>limit||!/^[a-f0-9]{64}$/u.test(cleanSha)||!Number.isSafeInteger(selectedPage)||typeof current!=='function')return null;
+  if(!reviewedFixedBytes(clean)||clean.length<14||!/^[a-f0-9]{64}$/u.test(cleanSha)||!Number.isSafeInteger(selectedPage)||typeof current!=='function')return null;
   const sealed=copyReviewedFixedBytes(clean);let valid=true;
   const sealCurrent=()=>{try{return valid=valid&&equalReviewedFixedBytes(clean,sealed);}catch{return valid=false;}};
   const live=()=>{try{return valid=sealCurrent()&&current()===true&&sealCurrent();}catch{return valid=false;}};
   if(!live()||await hash(sealed)!==cleanSha||!live())return null;
   const parsed=await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true,parseSpeed:maxRefs});if(!sealCurrent())return null;
-  const old=await objectInventory(parsed,selectedPage,sealed.length,true,maxRefs,()=>valid,{});if(!old||!live())return null;
+  const old=await objectInventory(parsed,selectedPage,sealed.length,true,maxRefs,()=>valid,{},null,null,null,true);if(!old||!live())return null;
   const token=Object.freeze({}),state={clean,cleanSha,selectedPage,current,sealed,old,live,sealCurrent,remaining:3,busy:false,candidates:new WeakSet()};reviewedRoleGraphSessions.set(token,state);
   return Object.freeze({originalRefs:old.refs,prove:async candidate=>{
    if(!sealCurrent()||state.busy||state.remaining<1||!reviewedFixedBytes(candidate)||state.candidates.has(candidate))return null;
@@ -262,7 +262,7 @@ export async function prepareReviewedAuthoredRoleGraphSession({clean,cleanSha,se
 export async function proveNativeLogicalRoleCarrierPreservation({clean,cleanSha,candidate,selectedPage,current=()=>false,onRefusal,privateRoleSession}={}){
  const hold=(reason,kind)=>{try{if(kind===undefined)onRefusal?.(reason);else onRefusal?.(reason,kind);}catch{}return null;};
  try{
-  if(!plainBytes(clean)||!plainBytes(candidate)||clean===candidate||clean.buffer===candidate.buffer||clean.length<1||clean.length>limit||candidate.length<1||candidate.length>clean.length+8*contentBytes||!Number.isSafeInteger(selectedPage)||typeof current!=='function')return hold('input-bound');
+  if(!plainBytes(clean)||!plainBytes(candidate)||clean===candidate||clean.buffer===candidate.buffer||clean.length<1||candidate.length<1||privateRoleSession===undefined&&(clean.length>limit||candidate.length>clean.length+8*contentBytes)||!Number.isSafeInteger(selectedPage)||typeof current!=='function')return hold('input-bound');
   const session=privateRoleSession===undefined?null:reviewedRoleGraphSessions.get(privateRoleSession);
   if(privateRoleSession!==undefined&&(!session||!session.busy||session.clean!==clean||session.cleanSha!==cleanSha||session.selectedPage!==selectedPage||session.current!==current||!reviewedFixedBytes(candidate)))return hold('source-current');
   const a=session?session.sealed:clean.slice(),b=session?copyReviewedFixedBytes(candidate):candidate.slice();let valid=true;
@@ -273,7 +273,7 @@ export async function proveNativeLogicalRoleCarrierPreservation({clean,cleanSha,
   const old=session?.old??await objectInventory(ad,selectedPage,a.length,true,maxRefs,()=>true,null,null,null,k=>sourceInventoryRefusal=k);
   if(!live())return hold('source-current');
   if(!old)return hold('object-inventory',sourceInventoryRefusal&&'source-'+sourceInventoryRefusal);
-  const now=await objectInventory(bd,selectedPage,a.length+8*contentBytes,true,maxRefs,()=>valid,session?{prior:old.streamRecords,oldRefs:new Set([...old.signatures.keys(),'trailer'])}:null,null,null,k=>outputInventoryRefusal=k);
+  const now=await objectInventory(bd,selectedPage,a.length+8*contentBytes,true,maxRefs,()=>valid,session?{prior:old.streamRecords,oldRefs:new Set([...old.signatures.keys(),'trailer'])}:null,null,null,k=>outputInventoryRefusal=k,!!session);
   if(!live())return hold('source-current');
   if(!now)return hold('object-inventory',outputInventoryRefusal&&'output-'+outputInventoryRefusal);
   if(!same(old.pageRefs,now.pageRefs)||old.selectedRef!==now.selectedRef||old.trailerSHA!==now.trailerSHA)return hold('page-tree-or-trailer');
@@ -284,7 +284,7 @@ export async function proveNativeLogicalRoleCarrierPreservation({clean,cleanSha,
   const fresh=new Set([...now.signatures.keys()].filter(k=>!old.signatures.has(k))),reachable=new Set();
   let visited=0;
   const descend=v=>{
-   if(++visited>maxNodes)throw Error('append-bound');
+   if(!Number.isSafeInteger(++visited)||!session&&visited>maxNodes)throw Error('append-bound');
    if(v instanceof PDFRef){const k=key(v);if(!fresh.has(k)||reachable.has(k))return;reachable.add(k);descend(now.objects.get(k));}
    else if(v instanceof PDFDict)for(const k of v.keys())descend(v.get(k));
    else if(v instanceof PDFArray)for(const x of v.asArray())descend(x);
@@ -387,7 +387,7 @@ async function proveMultiPageOmissionPreservation({source,sourceSha,candidate,se
   const old=await objectInventory(ad,pages,a.length,false,refLimit,withinBudget,null,null,null,null,genericOwned),now=await objectInventory(bd,pages,a.length+8*contentBytes,false,refLimit,withinBudget,null,null,null,null,genericOwned);
   if(!live()||!old||!now||!same(old.pageRefs,now.pageRefs)||old.trailerSHA!==now.trailerSHA)return null;
   for(const [ref,digest] of old.signatures)if(now.signatures.get(ref)!==digest)return null;
-  const fresh=[];
+  const fresh=[];let selectedContentReferencesChanged=0;
   for(const page of pages){const prev=old.selections.get(page),next=now.selections.get(page),a=prev.contents,b=next.contents;
    if(prev.ref!==next.ref||a.kind!==b.kind||a.refs.length!==b.refs.length)return null;
    let changed=0;
@@ -395,7 +395,7 @@ async function proveMultiPageOmissionPreservation({source,sourceSha,candidate,se
     if(ref===a.refs[i])continue;
     if(old.signatures.has(ref))return null;const stream=now.objects.get(ref);
     if(!(stream instanceof PDFRawStream)||stream.getContents().length<1||!genericOwned&&stream.getContents().length>contentBytes||stream.dict.keys().some(k=>!['/Length','/Filter'].includes(key(k)))||stream.dict.has(N('Filter'))&&key(stream.dict.get(N('Filter')))!=='/FlateDecode')return null;
-    fresh.push(ref);changed++;
+    fresh.push(ref);changed++;selectedContentReferencesChanged++;
    }
    if(!changed)return null;
    if(a.kind==='indirect-array'){if(!b.container||old.signatures.has(b.container)||!(now.objects.get(b.container) instanceof PDFArray))return null;fresh.push(b.container);}
@@ -403,7 +403,7 @@ async function proveMultiPageOmissionPreservation({source,sourceSha,candidate,se
   const additions=[...now.signatures.keys()].filter(k=>!old.signatures.has(k));
   if(bounded&&additions.length>maxRefs||!same(additions.sort(order),fresh.sort(order))||!live())return null;
   const candidateSHA=await hash(b);if(!live())return null;
-  return Object.freeze({sourceSha,candidateSHA,selectedPages:Object.freeze(pages),originalObjectsPreserved:true,nonselectedPagesPreserved:true,oldResourcesPreserved:true,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'});
+  return Object.freeze({sourceSha,candidateSHA,selectedPages:Object.freeze(pages),selectedContentReferencesChanged,originalObjectsPreserved:true,nonselectedPagesPreserved:true,oldResourcesPreserved:true,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'});
  }catch{return null;}
 }
 

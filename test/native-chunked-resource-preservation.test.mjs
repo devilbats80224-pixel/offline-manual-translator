@@ -334,3 +334,21 @@ test('optical append exact canonical pair reuses raw stream digest, preserves ol
  }finally{clockSpy.mock.restore();}
  const small=await fixture(10),derivative=await candidate(small.source),g=await proveNativeOriginalResourcePreservation({source:small.source,sourceSha:await H(small.source),candidate:derivative,selectedPage:1,current:()=>true});assert.ok(g);assert.equal(g.candidateRefs,(await load(derivative)).context.enumerateIndirectObjects().length);
 });
+
+test('current owned source graph session compares every actual object, regardless of previous page/ref/stream ceiling',async()=>{
+ const {prepareReviewedOmissionGraphSession,prepareReviewedAuthoredRoleGraphSession}=await import('../src/native-original-resource-preservation.mjs');
+ const {appendNativeLogicalRoleImageOperators}=await import('../src/pdf-native-chinese-carrier.mjs');
+ const f=await fixture(530),d=await load(f.source);
+ for(let i=2;i<25;i++){const page=d.addPage([40,30]);page.node.set(N('Contents'),d.context.obj([d.context.register(d.context.flateStream('q Q'))]));page.node.set(N('Resources'),d.context.obj({Font:{}}));}
+ d.context.register(d.context.stream(new Uint8Array(512*1024+1)));
+ const source=await save(d),sourceSha=await H(source),current=()=>true;
+ const omission=await prepareReviewedOmissionGraphSession({source,sourceSha,selectedPage:25,current});assert.ok(omission);
+ const edited=await load(source);edited.getPage(24).node.set(N('Contents'),edited.context.obj([edited.context.register(edited.context.flateStream('q n Q'))]));
+ const clean=await save(edited),proof=await omission.prove(clean,'q n Q');assert.ok(proof);assert.equal(proof.selectedContentReferencesChanged,1);assert.equal(proof.nonselectedPages,24);
+ const foreign=await load(clean);foreign.getPage(0).setCropBox(1,1,20,20);assert.equal(await omission.prove(await save(foreign),'q n Q'),null);
+ const cleanSha=await H(clean),role=await prepareReviewedAuthoredRoleGraphSession({clean,cleanSha,selectedPage:25,current});assert.ok(role);
+ const visible=await load(clean),png=Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64')),image=await visible.embedPng(png);
+ assert.ok(appendNativeLogicalRoleImageOperators(visible,visible.getPage(24),[{image,x:10,y:10,width:1,height:1}]));
+ const candidate=await save(visible);assert.ok(await role.prove(candidate));
+ const stale=await load(candidate);stale.context.lookup(f.refs[0]).set(N('Ordinal'),stale.context.obj(-1));assert.equal(await role.prove(await save(stale)),null);
+});

@@ -2,11 +2,11 @@
 // the decoded actual visible image, then builds two separate PDF reference
 // streams on the same proven clean page. No paint/Save authority is granted.
 import {PDFDocument,PDFName,PDFDict,PDFArray,PDFRef,PDFRawStream,decodePDFRawStream,drawImage,degrees} from 'pdf-lib';
-import {proveBoundedNativeRoleCarrierPreservation,prepareReviewedAuthoredRoleGraphSession} from './native-original-resource-preservation.mjs';
+import {proveNativeGenericCarrierPreservation,prepareReviewedAuthoredRoleGraphSession} from './native-original-resource-preservation.mjs';
 import {reviewedFixedBytes as bytes,copyReviewedFixedBytes as copy,equalReviewedFixedBytes as exact,reviewedFixedByteLength as length} from './native-reviewed-fixed-bytes.mjs';
 const N=PDFName.of,enc=new TextEncoder(),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
-const finite=v=>Number.isFinite(v)&&Math.abs(v)<16384;
+const finite=v=>Number.isFinite(v);
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
 const sha=s=>typeof s==='string'&&/^[0-9a-f]{64}$/u.test(s);
 // Never dispatch a supplied typed-array accessor/method, including before
@@ -38,7 +38,7 @@ async function decode(stream,size,live,memo){
  let reader,writer,writing;
  const cancel=()=>{if(reader)void reader.cancel().catch(()=>{});if(writer)void writer.abort().catch(()=>{});};
  try{
-  if(!(stream instanceof PDFRawStream)||String(stream.dict.get(N('Filter')))!=='/FlateDecode'||!integer(size,1,900000)||!live()||typeof DecompressionStream!=='function')return null;
+  if(!(stream instanceof PDFRawStream)||String(stream.dict.get(N('Filter')))!=='/FlateDecode'||!Number.isSafeInteger(size)||size<1||!live()||typeof DecompressionStream!=='function')return null;
   const input=stream.getContents();if(!bytes(input)||length(input)<6||length(input)>size+Math.ceil(size/100)+1024)return null;
   const seal=copy(input),inputCurrent=()=>live()&&exact(input,seal)&&exact(stream.getContents(),seal);
   if(!inputCurrent())return null;const prior=memo?.read(seal,size);if(prior)return inputCurrent()?prior:null;
@@ -66,7 +66,7 @@ function exactGeneratedFlate(doc,stream,expected){
 // that PDF.js's text layer trims/collapses. No text is inferred from pixels.
 async function verifyDirectNativeFont(doc,page,rows,hiddenText,live,memo){
  const fonts=page.node.Resources()?.lookup(N('Font')),states=page.node.Resources()?.lookup(N('ExtGState'));
- if(!(fonts instanceof PDFDict)||!(states instanceof PDFDict)||!Array.isArray(rows)||!rows.length||rows.length>24)return false;
+ if(!(fonts instanceof PDFDict)||!(states instanceof PDFDict)||!Array.isArray(rows)||!rows.length)return false;
  const numberArray=(x,expected)=>x instanceof PDFArray&&same(x.asArray().map(v=>Number(String(v))),expected);
  const hex=(v,n)=>v.toString(16).toUpperCase().padStart(n,'0'),commands=[];
  for(const [i,row] of rows.entries()){
@@ -125,7 +125,7 @@ async function construct(clean,tiles,pageNumber,prefix,black,live){
 // never sample the actual rendered colors to construct expected pixels.
 export async function prepareNativeAuthoredColorWitness({clean,cleanSha,actualVisible,actualVisibleSha,pageNumber,tiles,current,signal,onStage,reuseSourceGraph=false}={}){
  try{
-  if(!bytes(clean)||!bytes(actualVisible)||clean===actualVisible||backing(clean)===backing(actualVisible)||length(clean)<14||length(clean)>32*1024*1024||length(actualVisible)<14||length(actualVisible)>32*1024*1024||!sha(cleanSha)||!sha(actualVisibleSha)||cleanSha===actualVisibleSha||!integer(pageNumber,1,24)||!Array.isArray(tiles)||!integer(tiles.length,1,24)||!dense(tiles,tiles.length)||typeof current!=='function'||signal?.aborted)return null;
+  if(!bytes(clean)||!bytes(actualVisible)||clean===actualVisible||backing(clean)===backing(actualVisible)||length(clean)<14||length(actualVisible)<14||!sha(cleanSha)||!sha(actualVisibleSha)||cleanSha===actualVisibleSha||!integer(pageNumber,1,Number.MAX_SAFE_INTEGER)||!Array.isArray(tiles)||!integer(tiles.length,1,Number.MAX_SAFE_INTEGER)||!dense(tiles,tiles.length)||typeof current!=='function'||signal?.aborted)return null;
   const cs=copy(clean),vs=copy(actualVisible),snapshot=[];let pixels=0;
   for(const t of tiles){
    if(!own(t,keys)||!integer(t.width,1,0xffffffff)||!integer(t.height,1,0xffffffff)||!Number.isSafeInteger(t.width*t.height*4)||!Number.isSafeInteger((pixels+=t.width*t.height)*4)||![t.x,t.y,t.drawWidth,t.drawHeight].every(finite)||t.drawWidth!==t.width/4||t.drawHeight!==t.height/4||typeof t.ink!=='string'||!/^#[0-9a-f]{6}$/u.test(t.ink)||!bytes(t.alpha)||length(t.alpha)!==t.width*t.height||!any(t.alpha,v=>v>0))return null;
@@ -134,18 +134,18 @@ export async function prepareNativeAuthoredColorWitness({clean,cleanSha,actualVi
   let valid=true;const live=()=>{if(!valid)return false;try{return valid=!signal?.aborted&&current()===true&&exact(clean,cs)&&exact(actualVisible,vs)&&dense(tiles,snapshot.length)&&snapshot.every((t,i)=>tiles[i]===t.ref&&own(t.ref,keys)&&t.ref.alpha===t.alphaRef&&same(values(t.ref),values(t))&&exact(t.alphaRef,t.alpha));}catch{return valid=false;}};
   if(!live()||await hash(cs)!==cleanSha||await hash(vs)!==actualVisibleSha||!live())return null;
   const stage=s=>{try{onStage?.(s);}catch{}return live();};
-  const original=await PDFDocument.load(cs,{updateMetadata:false,throwOnInvalidObject:true});if(!live()||pageNumber>original.getPageCount()||original.getPageCount()>24)return null;
+  const original=await PDFDocument.load(cs,{updateMetadata:false,throwOnInvalidObject:true});if(!live()||pageNumber>original.getPageCount())return null;
   const page=original.getPage(pageNumber-1),box=page.getMediaBox();if(page.getRotation().angle!==0||snapshot.some(t=>t.x<box.x||t.y<box.y||t.x+t.drawWidth>box.x+box.width||t.y+t.drawHeight>box.y+box.height))return null;
   if(!stage('authored-actual-decode'))return null;
   const memo=createAuthoredDecodeMemo(),actual=await verify(original,vs,snapshot,pageNumber,'LocalRoleImage',false,live,memo);
   if(!actual||!stage('authored-actual-graph'))return null;
   const graphSession=reuseSourceGraph===true?await prepareReviewedAuthoredRoleGraphSession({clean:cs,cleanSha,selectedPage:pageNumber,current:live}):null;if(!live())return null;
-  const graphProof=candidate=>graphSession?graphSession.prove(candidate):proveBoundedNativeRoleCarrierPreservation({clean:cs,cleanSha,candidate,selectedPage:pageNumber,current:live});
+  const graphProof=candidate=>graphSession?graphSession.prove(candidate):proveNativeGenericCarrierPreservation({clean:cs,cleanSha,candidate,selectedPage:pageNumber,current:live});
   const actualGraph=await graphProof(vs);
   if(!actualGraph||actualGraph.candidateSHA!==actualVisibleSha||!stage('authored-actual-graph-current'))return null;
   if(!stage('authored-reference-construction'))return null;
   const expected=await construct(cs,snapshot,pageNumber,'AuthoredWitnessColor',false,live),mask=await construct(cs,snapshot,pageNumber,'AuthoredWitnessMask',true,live);
-  if(!bytes(expected)||!bytes(mask)||length(expected)>32*1024*1024||length(mask)>32*1024*1024||length(cs)+length(vs)+length(expected)+length(mask)>96*1024*1024||backing(expected)===backing(mask)||backing(expected)===backing(vs)||backing(mask)===backing(vs)||!live())return null;
+  if(!bytes(expected)||!bytes(mask)||backing(expected)===backing(mask)||backing(expected)===backing(vs)||backing(mask)===backing(vs)||!live())return null;
   if(!stage('authored-reference-decode'))return null;
   const expectedProof=await verify(original,expected,snapshot,pageNumber,'AuthoredWitnessColor',false,live,memo),maskProof=await verify(original,mask,snapshot,pageNumber,'AuthoredWitnessMask',true,live,memo);
   if(!expectedProof||!maskProof||!expectedProof.every((p,i)=>p.rgbSHA===actual[i].rgbSHA&&p.alphaSHA===actual[i].alphaSHA&&maskProof[i].alphaSHA===p.alphaSHA&&same(p.draw,actual[i].draw)&&same(maskProof[i].draw,p.draw))||!live())return null;
@@ -160,7 +160,7 @@ export async function prepareNativeAuthoredColorWitness({clean,cleanSha,actualVi
 
 // Independent raw readback of a single final PDF. No reference PDF construction.
 export async function verifyReviewedDirectSaveImages({clean,output,tiles,pageNumber,hiddenText,searchRows=null,current}={}){
- try{if(!bytes(clean)||!bytes(output)||!Array.isArray(tiles)||!tiles.length||tiles.length>24||typeof hiddenText!=='string'||!hiddenText.length||hiddenText.length>65536||typeof current!=='function')return null;
+ try{if(!bytes(clean)||!bytes(output)||!Array.isArray(tiles)||!tiles.length||typeof hiddenText!=='string'||!hiddenText.length||hiddenText.length>65536||typeof current!=='function')return null;
  const cs=copy(clean),vs=copy(output),snapshot=tiles.map(t=>({...t,alpha:copy(t.alpha)})),native=searchRows===null?null:searchRows.map(r=>({localized:r.localized,advances:r.advances?.slice(),placement:{...r.placement}})),nativeStamp=JSON.stringify(native);let valid=true;const live=()=>{try{return valid=valid&&exact(clean,cs)&&exact(output,vs)&&(searchRows===null||JSON.stringify(searchRows.map(r=>({localized:r.localized,advances:r.advances,placement:r.placement})))===nativeStamp)&&current()===true&&exact(clean,cs)&&exact(output,vs)&&(searchRows===null||JSON.stringify(searchRows.map(r=>({localized:r.localized,advances:r.advances,placement:r.placement})))===nativeStamp);}catch{return valid=false;}};if(!live())return null;
  const original=await PDFDocument.load(cs,{updateMetadata:false,throwOnInvalidObject:true});if(!live()||pageNumber<1||pageNumber>original.getPageCount())return null;
  return await verify(original,vs,snapshot,pageNumber,'LocalRoleImage',false,live,createAuthoredDecodeMemo(),hiddenText,native);
@@ -176,7 +176,7 @@ export async function prepareReviewedDirectGlyphLayerPdf({actualTiles,independen
  try{
   if(!Array.isArray(view)||view.length!==4||!view.every(finite)||view[0]>=view[2]||view[1]>=view[3]||!Array.isArray(actualTiles)||!Array.isArray(independentTiles)||!integer(actualTiles.length,1,24)||!dense(actualTiles,actualTiles.length)||!dense(independentTiles,actualTiles.length)||typeof current!=='function')return held();
   phase="background";const v=view.slice(),seen=new Set();let total=0;
-  if(!Array.isArray(backgrounds)||backgrounds.length>24||!dense(backgrounds,backgrounds.length))return held();
+  if(!Array.isArray(backgrounds)||!dense(backgrounds,backgrounds.length))return held();
   const bgSource=backgrounds.slice(),bgStamp=JSON.stringify(backgrounds),bg=[];
   for(const r of bgSource){if(!own(r,['box','ink'])||!dense(r.box,4)||!r.box.every(finite)||r.box[0]>=r.box[2]||r.box[1]>=r.box[3]||r.box[0]<v[0]||r.box[1]<v[1]||r.box[2]>v[2]||r.box[3]>v[3]||!/^#[0-9a-f]{6}$/u.test(r.ink)||r.ink==='#ffffff')return held();const q={box:r.box.slice(),ink:r.ink};if(!bg.some(x=>same(x,q)))bg.push(q);}
   if(bg.some((r,i)=>bg.some((q,j)=>i!==j&&Math.min(r.box[2],q.box[2])>Math.max(r.box[0],q.box[0])&&Math.min(r.box[3],q.box[3])>Math.max(r.box[1],q.box[1]))))return held();
@@ -221,7 +221,7 @@ export async function prepareReviewedDirectGlyphLayerPdf({actualTiles,independen
    }
    page.node.set(N('Resources'),doc.context.obj({XObject:objects}));page.node.set(N('Contents'),doc.context.register(doc.context.flateStream((index===2?'':bgDraw)+(blank(index)?'':'q\n'+draw(names,tiles)))));if(!live())return held();
   }
-  phase="output";const output=await doc.save({useObjectStreams:false});if(!live()||!bytes(output)||length(output)>8*1024*1024)return held();
+  phase="output";const output=await doc.save({useObjectStreams:false});if(!live()||!bytes(output))return held();
   phase="reopen";const sealed=copy(output),reopened=await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true});if(!live()||reopened.getPageCount()!==pageTiles.length)return held();
   const memo=createAuthoredDecodeMemo(),seenRefs=new Set();
   // Only exact locally generated compressed bytes reach the synchronous

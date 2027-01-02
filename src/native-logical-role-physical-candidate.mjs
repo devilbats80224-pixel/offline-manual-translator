@@ -4,7 +4,7 @@ import {prepareNativeAuthoredColorWitness,verifyReviewedDirectSaveImages,prepare
 // Hosted candidate only: one current exact reviewed role page. No app
 // placement, Save or memory promotion. Ordinary workers retain their budgets.
 import {readNativeLogicalRolePaintInputs,nativeLogicalRolePageOmissionCurrent,nativeReviewedDamagedPageOmissionCurrent,captureReviewedDamagedAuthoredInkRows,readReviewedDamagedAuthoredInkSegments,prepareReviewedDamagedAdaptivePaintPlan,reviewedDamagedAdaptivePaintPlanCurrent,reviewedDamagedAuthoredInkRowsCurrent,readReviewedDamagedCombinedVisibility,reviewedDamagedSemanticEmphasisSegments,retainedLiteralAnchor} from './native-logical-role-page-omission.mjs';
-import {proveBoundedNativeRoleCarrierPreservation} from './native-original-resource-preservation.mjs';
+import {proveNativeGenericCarrierPreservation} from './native-original-resource-preservation.mjs';
 import {paintAppendOnlyNativeLogicalRoleCandidate,paintReviewedDamagedCanvasTiles,buildReviewedDamagedDirectSave,readReviewedDamagedCanvasTiles,readReviewedDamagedOpticalTiles,appendDisplayScopedPageCarriers,measureReviewedLogicalRoleOpticalRow} from './pdf-native-chinese-carrier.mjs';
 import {proveNativeLogicalRoleSourceInkRenderScale,proveNativeReviewedDamagedCompositorScale,proveReviewedDamagedAdaptiveCompositorScale,proveReviewedDamagedBackgroundCompositorScale,independentNativeParagraphFrames} from './native-paragraph-physical-runtime.mjs';
 import {readPage,readReviewedSingletonPageAtScale,readReviewedSingletonHostPageAtScale,readReviewedVisiblePreviewPageAtScale,readReviewedVisiblePreviewFrameGeometry,readReviewedVisibleGlyphLayerPagesAtScale,carrierOwner} from './pdf-native-display-replacement.mjs';
@@ -573,11 +573,11 @@ async function prepareLogicalRoleCandidate({source,omission,open,OPS,createCanva
   let beforeVisible=null;
   if(!damaged||!previewOnly){
    stage('graph-visible');
-   beforeVisible=await proveBoundedNativeRoleCarrierPreservation({clean,cleanSha:omission.binding.sha,candidate:visible.visiblePdf,selectedPage:pageNumber,current:()=>!signal?.aborted,onRefusal:reason=>stage('graph-visible-'+reason)});
+   beforeVisible=await proveNativeGenericCarrierPreservation({clean,cleanSha:omission.binding.sha,candidate:visible.visiblePdf,selectedPage:pageNumber,current:()=>!signal?.aborted,onRefusal:reason=>stage('graph-visible-'+reason)});
    if(!beforeVisible||!await live())return null;
   }
   if(!previewOnly)stage('graph-carrier');
-  const beforeFinal=previewOnly?null:await proveBoundedNativeRoleCarrierPreservation({clean,cleanSha:omission.binding.sha,candidate:final,selectedPage:pageNumber,current:()=>!signal?.aborted,onRefusal:reason=>stage('graph-carrier-'+reason)});
+  const beforeFinal=previewOnly?null:await proveNativeGenericCarrierPreservation({clean,cleanSha:omission.binding.sha,candidate:final,selectedPage:pageNumber,current:()=>!signal?.aborted,onRefusal:reason=>stage('graph-carrier-'+reason)});
   if(!previewOnly&&!beforeFinal||!await live())return null;
   if(damaged){
    const combinedVisibility=await readReviewedDamagedCombinedVisibility(omission,source);if(!await live())return null;
@@ -659,7 +659,7 @@ export async function proveReviewedDamagedDirectLayoutSave({token,source,open,cr
  const r=damagedPreviews.get(token),d=r?.direct;if(!d||r.source!==source||typeof open!=='function'||typeof createCanvas!=='function'||!await r.live())return null;
  const clean=d.omission.bytes,pageNumber=token.binding.pageNumber,current=()=>!signal?.aborted&&r.current(),live=async()=>current()&&await r.live()&&current();
  stage('direct-save-layout');const built=await buildReviewedDamagedDirectSave({result:d.first,token:d.authoredInk,clean,cleanSha:d.layout.cleanSHA,pageNumber,current});if(!built||!await live()){stage('direct-save-layout-held');return null;}
- stage('direct-save-graph');const graph=await proveBoundedNativeRoleCarrierPreservation({clean,cleanSha:d.layout.cleanSHA,candidate:built.output,selectedPage:pageNumber,current});if(!graph||!await live()){stage('direct-save-graph-held');return null;}
+ stage('direct-save-graph');const graph=await proveNativeGenericCarrierPreservation({clean,cleanSha:d.layout.cleanSHA,candidate:built.output,selectedPage:pageNumber,current});if(!graph||!await live()){stage('direct-save-graph-held');return null;}
  stage('direct-save-authored');const tiles=readReviewedDamagedCanvasTiles(d.first,d.authoredInk),raw=tiles&&await verifyReviewedDirectSaveImages({clean,output:built.output,tiles,pageNumber,hiddenText:built.text,searchRows:built.rows,current});if(!raw||!await live()){stage('direct-save-authored-held');return null;}
  stage('direct-save-reopen');const frame=await readReviewedVisiblePreviewPageAtScale(b=>open(b,{disableFontFace:false,fontExtraProperties:true}),built.output,pageNumber,createCanvas,signal,r.displayScale);
  if(!frame||frame.renders.length!==1||!same(frame.rawItems.slice(0,d.cleanRaw.length),d.cleanRaw)||!await live())return null;
