@@ -401,14 +401,14 @@ export function readFreshReviewedUISourceCells(section,{doc,page}={}){
 }
 
 // An ordinary exact cached draft restores plain serialized readings, not
-// the source-only WeakMap lease used by the physical UI renderer. Reissue
+// the source-only WeakMap lease used by the physical graphic renderer. Reissue
 // that lease only from the current hydrated original owner graph, when
 // every retained source/target/uncertainty row is exactly the same.
 export function rebindRetainedReviewedUISource({doc,page,bytes,retained,revision,current,overridden}={}){
  try{
-  if(!Array.isArray(retained?.lines)||!Array.isArray(retained.result)||!Array.isArray(retained.unresolved)||!Array.isArray(revision)||typeof current!=='function'||!current()||typeof overridden!=='function'||!hasFreshReviewedUISourcePage(doc?.fileDigest,page))return null;
+  if(!Array.isArray(retained?.lines)||!Array.isArray(retained.result)||!Array.isArray(retained.unresolved)||!Array.isArray(revision)||typeof current!=='function'||!current()||typeof overridden!=='function'||!hasFreshReviewedGraphicSourcePage(doc?.fileDigest,page))return null;
   const result=readFreshReviewedGraphicSource({doc,page,bytes,revision,current,overridden});
-  if(!result?.current()||!readFreshReviewedUISourceCells(result.section,{doc,page})?.current())return null;
+  if(!result?.current()||!(readFreshReviewedUISourceCells(result.section,{doc,page})?.current()||readFreshReviewedGraphicNotes(result.section,{doc,page})?.groups.length))return null;
   const sameRows=['lines','result','unresolved'].every(k=>JSON.stringify(retained[k])===JSON.stringify(result.section[k]));
   const revisionProof=sourceNotes.get(result.section)?.exactRetainedRevision;
   // A source-bound complete reflected roster adds the actual missing

@@ -500,3 +500,30 @@ test('Fo31 exact original reviewed camera photos preserve unreadable background;
  const r=fresh.readFreshReviewedGraphicSource(a.req);assert.ok(r?.current());assert.deepEqual(r.section.result,['原設備照片中的機型、品牌及無法可靠讀取的遠處標籤原樣保留。']);assert.equal(r.paintAuthority,false);assert.equal(r.saveAuthority,false);assert.equal(r.section.imageReview.labels,0);
  annotations[0].hasAppearance=true;assert.equal(r.current(),false);assert.equal(fresh.readFreshReviewedGraphicSource(a.req),null);
 });
+
+test('retired Fo12 cover frame retains all nine exact source-owned current graphic readings on lazy native restore, not old pixels',async()=>{
+ const {readEarlyBundledDraft}=await import('../src/reviewed-results-pack.mjs');
+ const pack=packs.find(p=>p.id==='foamtec-12'),prior=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe}),x=fixture('foamtec-12',1),retained=prior.images[0],revision=['current'];
+ const args={doc:x.doc,page:1,bytes:pack.rawBytes,retained,revision,current:x.req.current,overridden:()=>false};
+ assert.equal(retained.lines.length,9);assert.equal(fresh.readFreshReviewedGraphicNotes(retained,{doc:x.doc,page:1}),null);
+ const {readFile}=await import('node:fs/promises'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const start=app.indexOf(' const images=await Promise.all(prior.images.map(async(x,i)=>{',app.indexOf('async function restoreBundledDraftReading(')),end=app.indexOf('  const result=[...section.result]',start);
+ assert.ok(start>=0&&end>start);
+ const restoration=app.slice(start,end).replace(' const images=await Promise.all(prior.images.map(async(x,i)=>{','return async(x,i)=>{')+'return section;};';
+ let fallback=0;const env={plans:[{}],j:{doc:x.doc,file:{size:pack.rawBytes},imageSections:prior.images,reviewedWordmarks:new Map()},prior,doc:x.doc,revision,valid:x.req.current,fullSopOffline:false,syntheticPublic:false,explicitNativeAll:false,workspace:null,exactPrivateSlotsFor:()=>false,$:id=>({value:id==='profile'?'auto':'default'}),defaultTerms:()=> 'default',blocked:()=>false,reviewedMemoryOverridePresent:()=>false,activePrivateEntriesFor:()=>[],scope:'scope',exactScope:'exact',rebindRetainedReviewedUISource:fresh.rebindRetainedReviewedUISource,exactFigureReadiness:null,exactFigureSourceBound:new Set(),overrides:{images:[retained.lines.map(()=>null)]},exactFigureUpdated:new Set(),vendorWordmarkCaption:null,dedupeReviewedWordmarkPaint:r=>r,termMap:new Map(),retainedInstalledImageReading:()=>null,revalidatePublicImageSaved:async(_j,_page,r)=>{fallback++;return r;}};
+ const route=new Function(...Object.keys(env),restoration)(...Object.values(env)),restored=await route(retained,0);
+ assert.equal(fallback,0);assert.equal(fresh.readFreshReviewedGraphicNotes(restored,{doc:x.doc,page:1}).groups.length,2);
+
+ const rebound=fresh.rebindRetainedReviewedUISource(args);
+ assert.ok(rebound,'exact current source graphic rows must recover original owner lease');
+ const proof=fresh.readFreshReviewedGraphicNotes(rebound,{doc:x.doc,page:1});
+ assert.ok(proof?.current());assert.deepEqual(proof.groups.map(g=>[g.ref,g.rows.length]),[['73R',6],['71R',3]]);
+ assert.equal(proof.groups.reduce((n,g)=>n+g.rows.length,0),9);assert.ok(proof.groups.find(g=>g.ref==='71R').indexedProof);
+ assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);assert.equal(rebound.labelBoxes,undefined);
+ assert.equal(fresh.readFreshReviewedGraphicSourceCoverage(rebound,{doc:x.doc,page:1,revision}).rows.length,9);
+ assert.equal(fresh.readFreshReviewedGraphicNotes(structuredClone(rebound),{doc:x.doc,page:1}),null);
+ assert.equal(fresh.rebindRetainedReviewedUISource({...args,retained:pack.images[0]}),null,'obsolete raw OCR does not replace current nine rows');
+ assert.equal(fresh.rebindRetainedReviewedUISource({...args,overridden:s=>s===retained.lines[0]}),null);
+ const changed=structuredClone(retained);changed.result[0]+='改';assert.equal(fresh.rebindRetainedReviewedUISource({...args,retained:changed}),null);
+ x.named[4].anchor[0]++;assert.equal(proof.current(),false);
+});
