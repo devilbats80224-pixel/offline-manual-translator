@@ -103,3 +103,24 @@ test('typed figure error remains independent of committed body and visible pages
  assert.match(app,/const failed=ordinaryFigureFailureError\(j\);if\(failed&&!prefetch\)/u);
  assert.match(app,/if\(cancelled\|\|\$\('status'\)\.dataset\.bad==='true'&&!ordinaryFigureFailureReceipt\(job\)\)break/u);
 });
+
+test('fresh exact QA capture is not denied by a foreign current-run model-only local observation; production, same occurrence and unissued records held',async()=>{
+ const x=fixture(),foreign={kind:'local-observed-v1',status:'draft',sourceOnly:true,origin:'model',edition:'e'.repeat(64),occurrence:{page:1}},sameOtherPage={...foreign,edition:digest,occurrence:{page:3}},samePage={...foreign,edition:digest},online={provider:'MyMemory',status:'draft'},edited={...foreign,origin:'edited'},issued=new WeakSet([foreign,sameOtherPage,samePage,edited]);
+ let drafts=[foreign,sameOtherPage],authorized=true,called=0;
+ const oldGlobal=()=>drafts.length===0;
+ assert.equal(oldGlobal(),false);
+ const eligible=()=>!drafts.length||api.freshQaUnrelatedDrafts(drafts,{edition:digest,page:1,issued,authorized});
+ const p=api.createCanonicalPublisherCapture({verifyOrigin:()=>true,eligible,eligibilityReason:()=> 'eligible-online-draft-memory'});p.register(x.plan,lease=>{called++;assert.equal(lease.read().afterSHA,afterSHA);return true;});
+ assert.ok(p.schedule(x));await x.queue.publisherWrites;assert.equal(called,1);assert.equal(x.queue.publisher.get(1),'persisted');
+ for(const [rows,enabled] of [[[foreign],false],[[samePage],true],[[{...foreign}],true],[[online],true],[[edited],true]]){
+  drafts=rows;authorized=enabled;const y=fixture(),q=api.createCanonicalPublisherCapture({verifyOrigin:()=>true,eligible,eligibilityReason:()=> 'eligible-online-draft-memory'});q.register(y.plan,()=>assert.fail('private or same-page draft admitted'));assert.equal(q.schedule(y),false);y.queue.publisher.set(1,'held');assert.deepEqual(api.ordinaryVisualTerminalSummary(y.job,y.queue).publisherRefusal,{1:'eligible-online-draft-memory'});
+ }
+});
+test('late final evidence becomes the actual newest observation and refusal diagnostics distinguish phase without source text',async()=>{
+ const x=fixture(),old={page:1,partial:true},other={page:3,partial:false},final={page:1,partial:false};
+ x.queue.pageEvidence=new Map([[1,old],[3,other]]);
+ x.queue.pageEvidence.set(1,final);assert.equal([...x.queue.pageEvidence.values()].at(-1),other,'old last-insertion behavior missed late final update');
+ api.noteOrdinaryVisualPageEvidence(x.queue,1,final);assert.equal([...x.queue.pageEvidence.values()].at(-1),final);
+ const y=fixture(),p=api.createCanonicalPublisherCapture({verifyOrigin:()=>true,eligible:()=>true});p.register(y.plan,()=>assert.fail('foreign input reached callback'));y.frame.sourceSHA='e'.repeat(64);assert.equal(p.schedule(y),false);y.queue.publisher.set(1,'held');assert.deepEqual(api.ordinaryVisualTerminalSummary(y.job,y.queue).publisherRefusal,{1:'frame-authority'});
+ const z=fixture(),q=api.createCanonicalPublisherCapture({verifyOrigin:()=>true,eligible:()=>true});q.register(z.plan,lease=>{z.queue.complete.clear();assert.equal(lease.read(),null);return false;});assert.equal(q.schedule(z),true);await z.queue.publisherWrites;assert.deepEqual(api.ordinaryVisualTerminalSummary(z.job,z.queue).publisherRefusal,{1:'lease-queue-current'});
+});

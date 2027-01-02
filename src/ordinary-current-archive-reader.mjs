@@ -1,5 +1,6 @@
 import {readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive} from './reviewed-results-pack.mjs';
 import {captureCurrentInstalledArchiveFrame} from './pdf-preview-scope.mjs';
+import {noteOrdinaryVisualPageEvidence} from './ordinary-terminal-page-capture.mjs';
 
 // A private read lease belongs to the exact document, source section,
 // body/figure identities, geometry and lexical/repair revision, not to
@@ -47,7 +48,7 @@ export function commitCurrentOrdinaryArchiveFrame({reader,queue,frame,page,body,
   const proof=reader.proof(frame,{page,body,image});if(!proof?.current())return false;
   if(queue.frames.get(page)===frame&&queue.complete.has(page)&&queue.attempted.has(page))return true;
   queue.frames.set(page,frame);queue.complete.add(page);queue.attempted.add(page);queue.pendingImage?.set(page,false);
-  queue.pageEvidence.set(page,{...proof.evidence,elapsedMs:Math.max(0,Math.round(elapsedMs))});
+  noteOrdinaryVisualPageEvidence(queue,page,{...proof.evidence,elapsedMs:Math.max(0,Math.round(elapsedMs))});
   publish?.(proof);return true;
  }catch{return false;}
 }

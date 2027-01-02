@@ -32,7 +32,7 @@ import {ordinaryCommittedPageReady,captureOrdinaryHeldAttemptInput,reopenChanged
 import {resolveOrdinaryArchiveMountRoute,canMountCompletedArchiveBeforeNativeHydration,canMountCurrentCapturedOrdinaryBeforeNativeHydration,readCompletedOrdinaryAutoMount} from './ordinary-archive-mount-route.mjs';
 import {createCurrentOrdinaryArchiveReader,commitCurrentOrdinaryArchiveFrame} from './ordinary-current-archive-reader.mjs';
 import {eligibleFullSopVisualArchive,currentFullSopVisualArchiveFrame,currentCompleteInstalledArchiveFrames,eligibleCurrentInstalledVisualArchive,prepareAuthenticatedFullSopArchiveReading,canPrepareAuthenticatedFullSopArchivePage,authenticatedPartialSopVisualArchivePlan} from './sop-current-visual-archive-route.mjs';
-import {ordinaryVisualTerminalSummary,ordinaryEarlyMaterializationHold,recordOrdinaryBodyFailure,clearOrdinaryBodyFailure,ordinaryBodyFailureReceipt,ordinaryBodyFailureHold,recordOrdinaryFigureFailure,clearOrdinaryFigureFailure,ordinaryFigureFailureReceipt,ordinaryFigureFailureError,ordinaryFigureFailureHold,earlyArchiveSourceHoldReason,restoreEarlyArchiveOnCurrentParser,createCanonicalPublisherCapture} from './ordinary-terminal-page-capture.mjs';
+import {ordinaryVisualTerminalSummary,ordinaryEarlyMaterializationHold,recordOrdinaryBodyFailure,clearOrdinaryBodyFailure,ordinaryBodyFailureReceipt,ordinaryBodyFailureHold,recordOrdinaryFigureFailure,clearOrdinaryFigureFailure,ordinaryFigureFailureReceipt,ordinaryFigureFailureError,ordinaryFigureFailureHold,earlyArchiveSourceHoldReason,restoreEarlyArchiveOnCurrentParser,createCanonicalPublisherCapture,freshQaUnrelatedDrafts,noteOrdinaryVisualPageEvidence} from './ordinary-terminal-page-capture.mjs';
 import {planOrdinaryReviewedGroupSource,pendingOrdinaryReconstructedPrimaryPages,ordinaryReconstructedPrimaryPagesCurrent,selectedOrdinaryReconstructedPending,firstOrdinarySelectedSourcePage,ordinarySelectedPrimaryHeld} from './ordinary-reviewed-group-source-plan.mjs';
 import {captureOrdinaryDraftNativeOwner,captureOrdinarySingleLineDraftNativeOwner,readOrdinaryDraftNativeOwner,bindOrdinaryAdaptiveCoverOperation} from './ordinary-native-draft-owner.mjs';
 import {readNativeRunInCelsiusPhysicalGroup} from './native-run-in-celsius-source.mjs';
@@ -902,7 +902,25 @@ function drainMountedCompletionAudit(){mountedCompletionAudits.drain(mountedComp
 // Ordinary reading and visibly rendered page completion are independent.
 // These snapshots belong to the current document/reading, not a Save click.
 const ordinaryVisualCompletionStates=new WeakMap();
-const publisherPageCapture=createCanonicalPublisherCapture({verifyOrigin:verifiedCanonicalPublicSourceOrigin,eligible:(j,page)=>!fullSopOffline&&!syntheticPublic&&!__LITE__&&!cancelled&&jobs.includes(j)&&!memoryPending&&!onlineDraftMemory.length&&$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!corrections.length&&(!memoryOption.checkbox.checked||hasOnlyBundledVerifiedContextualMemory(automaticMemory))&&!j.repairs?.length&&!j.sessionContextualEntries?.length&&j.glossary===activeGlossary(j)&&retainedPreviewIncludes(j,page)});
+// Only the test-only fresh corpus hook can identify its explicitly authorized
+// canonical jobs. Production, imported drafts and same occurrence candidates
+// retain the original global private-memory protection.
+const freshQaIssuedDraftRecords=new WeakSet();
+const authorizedFreshQaCapture=j=>typeof freshAuditPublicJob==='function'&&freshAuditPublicJob(j)===true;
+function canonicalPublisherEligibilityReason(j,page){
+ if(fullSopOffline||syntheticPublic||__LITE__||cancelled)return 'eligible-mode';
+ if(!jobs.includes(j))return 'eligible-job';
+ if(memoryPending)return 'eligible-memory-pending';
+ if(onlineDraftMemory.length&&!freshQaUnrelatedDrafts(onlineDraftMemory,{edition:j.doc?.fileDigest,page,issued:freshQaIssuedDraftRecords,authorized:authorizedFreshQaCapture(j)}))return 'eligible-online-draft-memory';
+ if($('profile').value!=='auto'||$('terms').value!==defaultTerms('auto'))return 'eligible-profile';
+ if(corrections.length)return 'eligible-corrections';
+ if(memoryOption.checkbox.checked&&!hasOnlyBundledVerifiedContextualMemory(automaticMemory))return 'eligible-automatic-memory';
+ if(j.repairs?.length||j.sessionContextualEntries?.length)return 'eligible-job-overrides';
+ if(j.glossary!==activeGlossary(j))return 'eligible-glossary';
+ if(!retainedPreviewIncludes(j,page))return 'eligible-selection';
+ return null;
+}
+const publisherPageCapture=createCanonicalPublisherCapture({verifyOrigin:verifiedCanonicalPublicSourceOrigin,eligible:(j,page)=>canonicalPublisherEligibilityReason(j,page)===null,eligibilityReason:canonicalPublisherEligibilityReason});
 function scheduleCanonicalPageCapture(j,q,page,frame,rawBody,body,image,proof,installed=false){
  if(ordinaryVisualCompletionStates.get(j)!==q)return false;
  const started=publisherPageCapture.schedule({job:j,queue:q,page,frame,rawBody,body,image,proof,installed,recipe:historyRecipe(),queueCurrent:()=>ordinaryVisualCompletionStates.get(j)===q,notify:()=>{if(ordinaryVisualCompletionStates.get(j)===q)publishOrdinaryVisualCompletion(j,q);}});
@@ -1003,7 +1021,7 @@ function publishOrdinaryVisualCompletion(j,q,{validate=false}={}){
  const node=$('ordinary-visual-progress');if(!node)return;
  if(q.generation&&!q.generation.current()){const stale=[...$('queue').querySelectorAll('.doc-tab')].find(b=>b.dataset.job===j.id);if(stale)delete stale.dataset.visualTerminalPages;if(j===current)node.hidden=true;return;}
  if(validate)reopenChangedOrdinaryHeldAttempts(q,j);
- if(validate)for(const [p,f] of q.frames)if(!f.current()||q.pendingImage?.get(p)===true&&!j.publicTechnicalImagePending?.has(p)){q.frames.delete(p);q.mountedVisualDraftFrames?.delete(p);q.projectedFrameBodies?.delete(p);q.complete.delete(p);q.attempted.delete(p);q.pageEvidence.delete(p);q.strictPreviewPages.delete(p);q.pendingImage?.delete(p);q.persistence?.delete(p);q.publisher?.delete(p);}
+ if(validate)for(const [p,f] of q.frames)if(!f.current()||q.pendingImage?.get(p)===true&&!j.publicTechnicalImagePending?.has(p)){q.frames.delete(p);q.mountedVisualDraftFrames?.delete(p);q.projectedFrameBodies?.delete(p);q.complete.delete(p);q.attempted.delete(p);q.pageEvidence.delete(p);q.strictPreviewPages.delete(p);q.pendingImage?.delete(p);q.persistence?.delete(p);q.publisher?.delete(p);q.publisherRefusal?.delete(p);}
  const ready=q.frames.size,complete=q.complete.size,total=q.doc.sections.length,held=[...q.attempted].filter(p=>!q.frames.has(p)||q.frames.get(p)?.partial===true).length;
  const ms=Math.round(performance.now()-q.started),done=ready===total&&complete===total;if(ready===total&&[...q.frames.values()].every(f=>f.partial!==true))q.allRenderedMs??=ms;if(done)q.completeMs??=ms;
  // Retained archive jobs keep their first-page route. Fresh ordinary
@@ -1230,7 +1248,7 @@ async function drainSharedOrdinaryVisualCompletion(){
     q.attemptInputs.set(page,captureOrdinaryHeldAttemptInput(j,page));
     return captureBackgroundPdfVisualPage({job:j,page,allocate:()=>[document.createElement('canvas'),document.createElement('canvas')],figureRevision:()=>coverageRevision(j),cover,damagedCover,retainedOrdinaryBlocked:ordinaryArchiveReadOptions(j).blocked,retainedOrdinaryTerms:termsFor(j),retainedOrdinarySplitReadings:nativeSplitClipReadings.get(j.sections[page-1])??[],current:()=>live()&&workCurrent(),pageCurrent:stable,signal:controller.signal,batchToken,onProgress:async frame=>{if(!live()||frame?.partial!==true||!Array.isArray(frame.rows))return;const old=q.frames.get(page);if(old&&(!old.partial||old.rows.length>=frame.rows.length))return;
       const evidence=ordinaryVisualPartialEvidence(page,frame,doc.fileDigest,performance.now()-pageStart,stages);if(!evidence)return;
-      if(q.mountedVisualDraftFrames?.get(page)!==frame)q.mountedVisualDraftFrames?.delete(page);q.projectedFrameBodies?.delete(page);q.frames.set(page,frame);q.firstMs??=Math.round(performance.now()-q.started);q.pageEvidence.set(page,evidence);publishOrdinaryVisualCompletion(j,q);
+      if(q.mountedVisualDraftFrames?.get(page)!==frame)q.mountedVisualDraftFrames?.delete(page);q.projectedFrameBodies?.delete(page);q.frames.set(page,frame);q.firstMs??=Math.round(performance.now()-q.started);noteOrdinaryVisualPageEvidence(q,page,evidence);publishOrdinaryVisualCompletion(j,q);
      },workerObserve:event=>{if(live())observe(ordinaryVisualStageEvidence(event,performance.now()-pageStart));}});
 
    },onPage:async(item,frame,{peak,elapsedMs})=>{
@@ -1250,7 +1268,7 @@ async function drainSharedOrdinaryVisualCompletion(){
     const retainedMainProjection=!verifiedArchive&&(nativeSplitClipReadings.get(rawBody)?.length||hasCurrentApprovedNativeWholeRecipe(doc,page))?mainBodyProjection(j,rawBody,{includeRaw:false}):null;
     const inspectionInputs=verifiedArchive?null:{page,body,image,nativeSection:doc.sections[page-1],nativeDocumentRef:doc,terms:currentTerms,requiredOverride:source=>findScopedCorrection(corrections,currentScope,source)!==null||findScopedCorrection(corrections,currentExactScope,source)!==null,elapsedMs,stages:stageEvidence.get(page),requiredWholeGroups:item.entry.preparedGroups.get(page)??[],retainedReading:[...readCurrentRetainedOrdinaryGroups({doc,page,body:j.sections,current:stable}),...readNativeMainSplitReadingEvidence(retainedMainProjection,doc,rawBody,page,stable),...readNativeMainApprovedWholeReadingEvidence(retainedMainProjection,doc,rawBody,page,stable)]};
     const inspection=verifiedArchive?null:inspectOrdinaryVisualPage({...inspectionInputs,frame:visible??q.frames.get(page)});
-    q.pageEvidence.set(page,verifiedArchive?{...verifiedArchive.evidence,elapsedMs:Math.round(elapsedMs)}:inspection.evidence);
+    noteOrdinaryVisualPageEvidence(q,page,verifiedArchive?{...verifiedArchive.evidence,elapsedMs:Math.round(elapsedMs)}:inspection.evidence);
     if(visible?.current()){if(q.mountedVisualDraftFrames?.get(page)!==visible)q.mountedVisualDraftFrames?.delete(page);q.frames.set(page,visible);if(verifiedArchive?.current()||!j.publicTechnicalImagePending?.has(page)&&inspection?.complete&&inspection.current()){
       q.complete.add(page);
       if(!verifiedArchive&&inspection?.current()&&isCapturedVisualDraftFrame(visible))(q.currentFreshCompleteInspectionInputs??=new Map()).set(page,Object.freeze({frame:visible,rawBody,image,section:doc.sections[page-1],proof:inspection,inputs:inspectionInputs,evidence:q.pageEvidence.get(page)}));
@@ -1309,7 +1327,7 @@ function currentOrdinaryCapturedMountInput(j,q,p){
 }
 async function mountOrdinaryVisualCompletionFrame(j,p,stage,uiCurrent,{explicitSelection=false}={}){
  const q=ordinaryVisualCompletionStates.get(j);if(!q?.generation?.current())return false;
- const f=q.frames.get(p);if(f&&!f.current()){q.frames.delete(p);q.mountedVisualDraftFrames?.delete(p);q.projectedFrameBodies?.delete(p);q.complete.delete(p);q.attempted.delete(p);q.pageEvidence.delete(p);q.strictPreviewPages.delete(p);q.persistence?.delete(p);q.publisher?.delete(p);publishOrdinaryVisualCompletion(j,q);return false;}if(!f||!uiCurrent())return false;
+ const f=q.frames.get(p);if(f&&!f.current()){q.frames.delete(p);q.mountedVisualDraftFrames?.delete(p);q.projectedFrameBodies?.delete(p);q.complete.delete(p);q.attempted.delete(p);q.pageEvidence.delete(p);q.strictPreviewPages.delete(p);q.persistence?.delete(p);q.publisher?.delete(p);q.publisherRefusal?.delete(p);publishOrdinaryVisualCompletion(j,q);return false;}if(!f||!uiCurrent())return false;
  // Ordinary page/tab selection does not request native Save. A current
  // privately issued exact source-derived frame must mount its actual
  // target pixels rather than fall into the unrelated native preview route.
@@ -6247,7 +6265,7 @@ async function saveOnlineDraftProposals(j){
  if(!allowed())return;
  j.localDraftRetentionHeld=local.some(p=>!combined.some(r=>r.key===p.key&&r.target===p.target));
  if(bytes===serializeOnlineDraftMemory(prior)){refreshMemory();return;}
- try{const readback=await vettedMemory.save({drafts:bytes},{allowed});if(allowed()&&readback?.data?.drafts===bytes){onlineDraftMemory=combined;j.localObservedDraftProposals=(j.localObservedDraftProposals??[]).filter(p=>!local.includes(p));queueFolderBackup();refreshMemory();}}catch{}
+ try{const readback=await vettedMemory.save({drafts:bytes},{allowed});if(allowed()&&readback?.data?.drafts===bytes){if(authorizedFreshQaCapture(j))for(const row of local)if(row.edition===j.doc.fileDigest&&!prior.includes(row)&&combined.includes(row)&&localObservedDraftProposalCurrent(row))freshQaIssuedDraftRecords.add(row);onlineDraftMemory=combined;j.localObservedDraftProposals=(j.localObservedDraftProposals??[]).filter(p=>!local.includes(p));queueFolderBackup();refreshMemory();}}catch{}
 }
 async function runBatch(eligible){
   await memoryBootstrap;

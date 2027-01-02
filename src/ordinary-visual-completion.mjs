@@ -576,7 +576,7 @@ export function reopenChangedOrdinaryHeldAttempts(q,job){
   if(!q.attempted.has(page)||q.frames.has(page)||q.complete.has(page))continue;
   const now=captureOrdinaryHeldAttemptInput(job,page);
   if(prior.section===now.section&&prior.body===now.body&&prior.image===now.image&&prior.pending===now.pending)continue;
-  q.attemptInputs.delete(page);q.attempted.delete(page);q.pageEvidence.delete(page);q.persistence.delete(page);q.publisher.delete(page);q.strictPreviewPages.delete(page);q.pendingImage?.delete(page);
+  q.attemptInputs.delete(page);q.attempted.delete(page);q.pageEvidence.delete(page);q.persistence.delete(page);q.publisher.delete(page);q.publisherRefusal?.delete(page);q.strictPreviewPages.delete(page);q.pendingImage?.delete(page);
   reopened.push(page);
  }
  return reopened;

@@ -5,6 +5,22 @@ import {readOCRFailure} from './ocr-first-failure.mjs';
 const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/u.test(v);
 const persistStages=new Set(['pending','disabled','installed-archive','history-reused','saved','reused-archive','frame-held','physical-held','input-held','record-held','store-missing-document','store-deleted','store-changed','store-capacity','store-source','store-reading','store-frame','store-digest','store-held','exception','not-written']);
 const publisherStages=new Set(['pending','persisted','held']);
+const publisherRefusalStages=new Set(['source-plan','source-geometry','source-body-identity','queue-generation','source-edition','queue-frame-membership','frame-authority','frame-png-custody','frame-layout','inspection-proof','inspection-evidence','queue-evidence','eligible-mode','eligible-job','eligible-memory-pending','eligible-online-draft-memory','eligible-profile','eligible-corrections','eligible-automatic-memory','eligible-job-overrides','eligible-glossary','eligible-selection','eligible-private-source','lease-source-current','lease-page-current','lease-queue-current','lease-proof-current','lease-read-unavailable','callback-rejected','callback-exception','source-exception']);
+const notePublisherRefusal=(queue,page,reason)=>{if(queue&&Number.isSafeInteger(page)&&publisherRefusalStages.has(reason)){queue.publisherRefusal??=new Map();if(!queue.publisherRefusal.has(page))queue.publisherRefusal.set(page,reason);}return false;};
+// A local observation is not an automatic reading. Only exact rows issued
+// by the current explicitly authorized fresh QA run can be classified as
+// unrelated, and only outside the selected edition + page occurrence. Normal
+// production and persisted/imported/manual or online-reusable rows stay held.
+export function freshQaUnrelatedDrafts(rows,{edition,page,issued,authorized}={}){
+ try{return authorized===true&&hex(edition)&&Number.isSafeInteger(page)&&Array.isArray(rows)&&rows.every(r=>r?.kind==='local-observed-v1'&&r.status==='draft'&&r.sourceOnly===true&&r.origin==='model'&&hex(r.edition)&&Number.isSafeInteger(r.occurrence?.page)&&issued?.has(r)===true&&(r.edition!==edition||r.occurrence.page!==page));}catch{return false;}
+}
+// Map.set on an existing partial key does not move it to the last published
+// position. Observers must see the actual final update rather than another
+// page's prior evidence; never create a frame or completion here.
+export function noteOrdinaryVisualPageEvidence(queue,page,evidence){
+ queue.pageEvidence.delete(page);queue.pageEvidence.set(page,evidence);return evidence;
+}
+
 const readingFields=['label','lines','result','review','caution','imageAnchor','unresolved','labelBoxes','imageReview','publicImageSourceReadings','publicImageOcrObservations','nativeLabelReadings','nativeStepReadings','retainedReadingAlignment'];
 const readingCopy=value=>structuredClone(Object.fromEntries(readingFields.filter(k=>Object.hasOwn(value,k)).map(k=>[k,value[k]])));
 const ids=(job,q)=>job?.retainedPreviewPlan?.pages??Array.from({length:q?.doc?.sections?.length??0},(_,i)=>i+1);
@@ -60,7 +76,8 @@ export function ordinaryVisualTerminalSummary(job,q){
  const pages=ids(job,q),failed=ordinaryBodyFailureReceipt(job),figureFailed=ordinaryFigureFailureHold(job),complete=[],held=[],pending=[],persistence={},publisher={},checkpointPublisher={};
  for(const p of pages){if(q.complete.has(p)&&q.frames.has(p)&&q.frames.get(p).partial!==true)complete.push(p);else if(q.attempted.has(p))held.push(p);else if(failed&&p>job.sections.length||figureFailed&&p>(job.imageSections?.length??0)){held.push(p);persistence[p]='not-written';}else pending.push(p);
   const s=q.persistence?.get(p),c=q.publisher?.get(p);if(persistStages.has(s))persistence[p]=s;if(publisherStages.has(c))publisher[p]=c;const k=q.checkpointPublisher?.get(p);if(publisherStages.has(k))checkpointPublisher[p]=k;}
- return {complete,held,pending,persistence,publisher,...(q.checkpointPublisher?{checkpointPublisher}:{})};
+ const publisherRefusal=Object.fromEntries([...q.publisherRefusal??[]].filter(([p,r])=>publisher[p]==='held'&&publisherRefusalStages.has(r)));
+ return {complete,held,pending,persistence,publisher,...(q.checkpointPublisher?{checkpointPublisher}:{}),...(Object.keys(publisherRefusal).length?{publisherRefusal}:{})};
 }
 // Exact early reading may survive an unsuccessful source materialization.
 // Surface the selected work as held (not as rendered or complete), and
@@ -81,7 +98,7 @@ export async function restoreEarlyArchiveOnCurrentParser({job,prior,entry,restor
  if(!eligible()||job.bundledDraftCheck!=='source-revision-changed')return false;
  job.bundledDraftCheck=null;return !!await restore(job,prior);
 }
-export function createCanonicalPublisherCapture({verifyOrigin,eligible}={}){
+export function createCanonicalPublisherCapture({verifyOrigin,eligible,eligibilityReason}={}){
  const registered=new WeakMap(),scheduled=new WeakMap(),checkpointRegistered=new WeakMap(),checkpointScheduled=new WeakMap();
  const canonical=plan=>!!plan&&hex(plan.sha)&&Number.isSafeInteger(plan.bytes)&&plan.bytes>0&&Number.isSafeInteger(plan.documentPages)&&plan.documentPages>0&&Array.isArray(plan.pages)&&typeof verifyOrigin==='function'&&!!verifyOrigin(plan.sha,plan.bytes,plan.documentPages);
  function register(plan,callback){try{if(!canonical(plan)||typeof callback!=='function'||registered.has(plan))return false;registered.set(plan,callback);return true;}catch{return false;}}
@@ -90,17 +107,35 @@ export function createCanonicalPublisherCapture({verifyOrigin,eligible}={}){
   try{
    const plan=job?.retainedPreviewPlan,callback=(checkpoint?checkpointRegistered:registered).get(plan),doc=job?.doc,section=doc?.sections?.[page-1],file=job?.file,view=section?.view;
    const sourceReviewPending=checkpoint&&proof?.complete===true&&job?.publicTechnicalImagePending?.has(page)===true;
-   if(!callback||!canonical(plan)||!Number.isSafeInteger(page)||!plan.pages.includes(page)||!hex(recipe)||!section||!view||!Array.isArray(view.viewBox)||view.viewBox.length!==4||!view.viewBox.every(Number.isFinite)||view.viewBox[0]>=view.viewBox[2]||view.viewBox[1]>=view.viewBox[3]||![0,90,180,270].includes(view.rotation??0)||!Number.isFinite(view.userUnit??1)||(view.userUnit??1)<=0||!body||!image||!Array.isArray(section.units)||!Array.isArray(body.lines)||section.units.length!==body.lines.length||section.units.some((u,i)=>u.orig!==body.lines[i]||u.text!==body.lines[i]))return false;
-   if(typeof queueCurrent!=='function'||queueCurrent()!==true||!queue?.generation?.current()||queue.doc!==doc||doc.fileDigest!==plan.sha||doc.sections.length!==plan.documentPages||file.size!==plan.bytes||queue.frames.get(page)!==frame||queue.complete.has(page)===checkpoint||!queue.attempted.has(page)||frame?.page!==page||frame.partial===true||frame.sourceOnly!==true||frame.saveVerified!==false||(frame.sourceSHA??frame.archiveReceipt?.edition)!==plan.sha||!hex(frame.pngSHA)||!hex(frame.originalPNGSHA)||!(frame.png instanceof Uint8Array)||!(frame.originalPNG instanceof Uint8Array)||!frame.png.length||!frame.originalPNG.length||!Array.isArray(frame.rows)||!Array.isArray(frame.layout)||!Array.isArray(frame.overflow)||typeof proof?.current!=='function'||(checkpoint?installed||proof.complete!==false&&!sourceReviewPending||proof.evidence!==queue.pageEvidence.get(page)||proof.evidence?.rendered!==true||frame.current?.()!==true||frame.png.length>4500000||frame.originalPNG.length>4500000:installed?proof.evidence?.archiveCurrent!==true||proof.edition!==plan.sha:proof.complete!==true)||proof.evidence?.page!==page||proof.evidence.partial!==false||proof.evidence.pngSHA!==frame.pngSHA||proof.evidence.originalPNGSHA!==frame.originalPNGSHA)return false;
+   const refuse=reason=>notePublisherRefusal(queue,page,reason);
+   if(!callback||!canonical(plan)||!Number.isSafeInteger(page)||!plan.pages.includes(page)||!hex(recipe))return refuse('source-plan');
+   if(!section||!view||!Array.isArray(view.viewBox)||view.viewBox.length!==4||!view.viewBox.every(Number.isFinite)||view.viewBox[0]>=view.viewBox[2]||view.viewBox[1]>=view.viewBox[3]||![0,90,180,270].includes(view.rotation??0)||!Number.isFinite(view.userUnit??1)||(view.userUnit??1)<=0)return refuse('source-geometry');
+   if(!body||!image||!Array.isArray(section.units)||!Array.isArray(body.lines)||section.units.length!==body.lines.length||section.units.some((u,i)=>u.orig!==body.lines[i]||u.text!==body.lines[i]))return refuse('source-body-identity');
+   if(typeof queueCurrent!=='function'||queueCurrent()!==true||!queue?.generation?.current()||queue.doc!==doc)return refuse('queue-generation');
+   if(doc.fileDigest!==plan.sha||doc.sections.length!==plan.documentPages||file.size!==plan.bytes)return refuse('source-edition');
+   if(queue.frames.get(page)!==frame||queue.complete.has(page)===checkpoint||!queue.attempted.has(page))return refuse('queue-frame-membership');
+   if(frame?.page!==page||frame.partial===true||frame.sourceOnly!==true||frame.saveVerified!==false||(frame.sourceSHA??frame.archiveReceipt?.edition)!==plan.sha)return refuse('frame-authority');
+   if(!hex(frame.pngSHA)||!hex(frame.originalPNGSHA)||!(frame.png instanceof Uint8Array)||!(frame.originalPNG instanceof Uint8Array)||!frame.png.length||!frame.originalPNG.length)return refuse('frame-png-custody');
+   if(!Array.isArray(frame.rows)||!Array.isArray(frame.layout)||!Array.isArray(frame.overflow))return refuse('frame-layout');
+   if(typeof proof?.current!=='function'||(checkpoint?installed||proof.complete!==false&&!sourceReviewPending||proof.evidence!==queue.pageEvidence.get(page)||proof.evidence?.rendered!==true||frame.current?.()!==true:installed?proof.evidence?.archiveCurrent!==true||proof.edition!==plan.sha:proof.complete!==true))return refuse('inspection-proof');
+   if(proof.evidence?.page!==page||proof.evidence.partial!==false||proof.evidence.pngSHA!==frame.pngSHA||proof.evidence.originalPNGSHA!==frame.originalPNGSHA)return refuse('inspection-evidence');
    const geometry={viewBox:view.viewBox.slice(),rotation:view.rotation??0,userUnit:view.userUnit??1},evidence=queue.pageEvidence.get(page);
-   if(!evidence||evidence.partial!==false||evidence.pngSHA!==frame.pngSHA||evidence.originalPNGSHA!==frame.originalPNGSHA)return false;
-   let live=true;const current=()=>{try{return live=live&&eligible?.(job,page)===true&&job.retainedPreviewPlan===plan&&job.doc===doc&&job.file===file&&doc.fileDigest===plan.sha&&doc.sections[page-1]===section&&job.sections[page-1]===rawBody&&job.imageSections[page-1]===image&&queueCurrent()===true&&queue.generation.current()===true&&queue.frames.get(page)===frame&&queue.complete.has(page)!==checkpoint&&(!sourceReviewPending||job.publicTechnicalImagePending?.has(page)===true)&&(!checkpoint||frame.current?.()===true)&&queue.pageEvidence.get(page)===evidence&&proof.current()===true;}catch{return live=false;}};
+   if(!evidence||evidence.partial!==false||evidence.pngSHA!==frame.pngSHA||evidence.originalPNGSHA!==frame.originalPNGSHA)return refuse('queue-evidence');
+   let live=true;const current=()=>{try{
+    if(!live)return false;
+    if(eligible?.(job,page)!==true)return live=refuse(eligibilityReason?.(job,page)??'eligible-private-source');
+    if(job.retainedPreviewPlan!==plan||job.doc!==doc||job.file!==file||doc.fileDigest!==plan.sha||doc.sections[page-1]!==section)return live=refuse('lease-source-current');
+    if(job.sections[page-1]!==rawBody||job.imageSections[page-1]!==image||sourceReviewPending&&job.publicTechnicalImagePending?.has(page)!==true)return live=refuse('lease-page-current');
+    if(queueCurrent()!==true||queue.generation.current()!==true||queue.frames.get(page)!==frame||queue.complete.has(page)===checkpoint||queue.pageEvidence.get(page)!==evidence)return live=refuse('lease-queue-current');
+    if(checkpoint&&frame.current?.()!==true||proof.current()!==true)return live=refuse('lease-proof-current');
+    return true;
+   }catch{return live=refuse('source-exception');}};
    if(!current())return false;
    const scheduleMap=checkpoint?checkpointScheduled:scheduled;let slots=scheduleMap.get(queue);if(!slots){slots=new Map();scheduleMap.set(queue,slots);}
    if(checkpoint?slots.has(page):slots.get(page)?.frame===frame)return false;
    const slot={frame};slots.set(page,slot);
    const status=s=>{if(slots.get(page)!==slot)return;const field=checkpoint?'checkpointPublisher':'publisher';queue[field]??=new Map();queue[field].set(page,s);try{notify?.();}catch{}};
-   status('pending');
+   queue.publisherRefusal?.delete(page);status('pending');
    let read=false;const lease=Object.freeze({current,read:()=>{
     if(read||!current())return null;read=true;
     // One necessary independent copy for the explicitly supplied local
@@ -108,7 +143,7 @@ export function createCanonicalPublisherCapture({verifyOrigin,eligible}={}){
     // No PNG encoding, hashing, source scan or page assessment is repeated.
     return {schema:checkpoint?'canonical-local-provisional-visual-checkpoint-v1':'canonical-local-visual-page-capture-v1',...(checkpoint?{accepted:false,complete:false,...(sourceReviewPending?{sourceReviewPending:true}:{})}:{}),edition:plan.sha,rawBytes:plan.bytes,documentPages:plan.documentPages,page,recipe,sourceOnly:true,localCapture:true,automaticStore:false,paintAuthority:false,saveAuthority:false,captureKind:checkpoint?'current-ordinary-provisional-visual':installed?'installed-archive':'current-ordinary-visual',geometry:structuredClone(geometry),sourceUnits:section.units.map(u=>({orig:u.orig,text:u.text})),body:readingCopy(body),image:readingCopy(image),beforeSHA:frame.originalPNGSHA,afterSHA:frame.pngSHA,width:frame.canvasWidth,height:frame.canvasHeight,beforePNG:frame.originalPNG.slice(),afterPNG:frame.png.slice(),rows:structuredClone(frame.rows),layout:structuredClone(frame.layout),overflow:structuredClone(frame.overflow),evidence:structuredClone(evidence)};
    }});
-   queue.publisherWrites=(queue.publisherWrites??Promise.resolve()).then(async()=>{try{if(!current()){status('held');return;}const saved=await callback(lease);status(read&&saved===true&&current()?'persisted':'held');}catch{status('held');}});
+   queue.publisherWrites=(queue.publisherWrites??Promise.resolve()).then(async()=>{try{if(!current()){status('held');return;}const saved=await callback(lease);if(read&&saved===true&&current()){queue.publisherRefusal?.delete(page);status('persisted');}else{refuse(!read?'lease-read-unavailable':'callback-rejected');status('held');}}catch{refuse('callback-exception');status('held');}});
    return true;
   }catch{return false;}
  }
