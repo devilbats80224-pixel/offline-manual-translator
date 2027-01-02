@@ -96,3 +96,13 @@ export function currentFo13SourceLabelStillVisible({edition,page,ordinal,unit,vi
  for(let y=0;y<h;y++){const start=((t+y)*width+l)*4,end=start+w*4;before.set(beforePixels.subarray(start,end),y*w*4);after.set(afterPixels.subarray(start,end),y*w*4);}
  return !!unchangedFo13LabelSourceBand({before,after,width:w,height:h});
 }
+
+// Selected direct Fo13TwoLine uses a detached visual overlay on the strict
+// native carrier. A real native label above the image is part of that exact
+// diagram source; requiring its text box to intersect the bitmap omits it.
+export function currentFo13DetachedNativeLabelAdmitted({section,edition,row}={}){
+ try{
+  const u=section?.units?.[row?.ordinal];
+  return !!u&&row.unit===u&&row.source===u.orig&&currentFo13RightDiagramOrdinals(section,edition).includes(row.ordinal)&&!!currentFo13RightDiagramLabel({edition,page:section.p,ordinal:row.ordinal,source:row.source,target:row.target,box:u.boxes[0]});
+ }catch{return false;}
+}

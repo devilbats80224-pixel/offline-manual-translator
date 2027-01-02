@@ -1,5 +1,5 @@
 import {prepareOrdinarySelectedCleanCrop} from './ordinary-selected-clean-crop.mjs';
-import {currentFo13RightDiagramLabel,currentFo13RightDiagramOrdinals,captureFo13RightDiagramSourceBand,fo13DiagramLabelEdition,withdrawFo13LabelPlacementRecords} from './current-fo13-diagram-label-integrity.mjs';
+import {currentFo13RightDiagramLabel,currentFo13RightDiagramOrdinals,currentFo13DetachedNativeLabelAdmitted,captureFo13RightDiagramSourceBand,fo13DiagramLabelEdition,withdrawFo13LabelPlacementRecords} from './current-fo13-diagram-label-integrity.mjs';
 import {printedLiteralPolicy} from './printed-literal-policy.mjs';
 import {prepareProtectedNativeArtifact,completePreparedNativePlacements,capturePreparedNativeGraphicLayer} from './protected-native-prepared-artifact.mjs';
 import {prepareProtectedNativeApprovedSourcePlan} from './protected-native-approved-source-plan.mjs';
@@ -6136,7 +6136,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // or attach its full-raster receipt to an independently edited clone.
         if(artworkControl.nativeOrdinaryVisualDraftOverlay===true&&direct&&!explicitSave&&!basePreviewOnly&&lateLocalLedger&&displayPage?.fo13TwoLine===true&&directOriginalLease&&nativeRegion&&canvasViewport?.rotation===0&&!adaptiveHostContextHeld&&!genericCollector&&!graphicDisplayOwners.length&&localCover?.page===s.p&&localCover.current()){
           const raster=fo13PageRasters.map(q=>physical(q)),intersects=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
-          const rows=localCover.rows.filter(r=>r.ordinaryDraftOwner&&!r.group&&!r.recoveredRunIn&&!r.reviewedCompletePair&&!nativeRegion.placements.some(p=>p.rowId===r.ordinal)&&nativeRegion.rows[r.ordinal]?.boxes?.some(a=>raster.some(b=>intersects(a,b))));
+          const rows=localCover.rows.filter(r=>r.ordinaryDraftOwner&&!r.group&&!r.recoveredRunIn&&!r.reviewedCompletePair&&!nativeRegion.placements.some(p=>p.rowId===r.ordinal)&&(nativeRegion.rows[r.ordinal]?.boxes?.some(a=>raster.some(b=>intersects(a,b)))||currentFo13DetachedNativeLabelAdmitted({section:s,edition:exactEdition,row:r})));
           if(rows.length){
             const strict=directCanvases[1],original=directCanvases[0];let adopted=null;
             const hard=collectReviewedPreviewHardFootprints({stampedRegions,placements:nativeRegion.placements,protectedPaint:nativeRegion.protectedPaint,displayRows,compositeProtected,

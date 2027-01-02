@@ -86,3 +86,15 @@ test('actual right diagram source removal receipt is revoked when a later operat
  b.set(a);assert.equal(receipt.changed(),false,'old source repaint revokes final guard');
  const wrong=structuredClone(s);wrong.units[21].boxes[0].x=144.72;assert.equal(captureFo13RightDiagramSourceBand({edition:p.rawSHA,section:wrong,ordinal:21,before,after}),null);
 });
+test('actual selected strict Fo13 diagram admits the exact native adjacent Inlet to its detached clone without raster intersection',async()=>{
+ const {currentFo13DetachedNativeLabelAdmitted:read}=await import('../src/current-fo13-diagram-label-integrity.mjs');
+ const original=s.units[21],box=original.boxes[0],diagramTop=461.9949217;
+ assert.ok(box.y-box.h*.22>diagramTop,'actual native Inlet is outside the adjacent image');
+ const row={ordinal:21,unit:original,source:original.orig,target:b.result[21]};
+ const args={section:s,edition:p.rawSHA,row};
+ assert.equal(read?.(args),true);assert.equal(read({...args,row:{...row,target:'進口'}}),true);
+ assert.equal(read({...args,row:{...row,target:'出口'}}),false);
+ assert.equal(read({...args,edition:'a'.repeat(64)}),false);
+ assert.equal(read({...args,row:{ordinal:13,unit:s.units[13],source:s.units[13].orig,target:b.result[13]}}),false);
+ assert.equal(read({...args,row:{...row,unit:structuredClone(original)}}),false);
+});

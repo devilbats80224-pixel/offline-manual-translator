@@ -1,4 +1,4 @@
-import {hasFo13RightDiagramBacking} from './current-fo13-diagram-label-integrity.mjs';
+import {hasFo13RightDiagramBacking,currentFo13DetachedNativeLabelAdmitted,captureFo13RightDiagramSourceBand} from './current-fo13-diagram-label-integrity.mjs';
 import {ordinaryLocalVacantArea,reflowOrdinaryLocalTarget} from './ordinary-local-target-reflow.mjs';
 import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
 import {capturePassivePreviewLinkScopes} from './passive-preview-link-scope.mjs';
@@ -733,13 +733,17 @@ export async function composeDetachedOrdinaryNativeLabels({doc,section,rows,term
    if(!visualCurrent())return null;
    const owner=readOrdinaryDraftNativeOwner(row.ordinaryDraftOwner,{doc,section,ordinal:row.ordinal,target:row.target,terms,context:row.context});
    if(!owner||owner.unit.boxes.length!==1||!/^\p{L}[A-Za-z ]{0,23}$/u.test(owner.source)||!/^\p{Script=Han}{1,6}$/u.test(owner.target))continue;
+   const exactDiagram=currentFo13DetachedNativeLabelAdmitted({section,edition:doc.fileDigest,row});
+   const sourceBand=exactDiagram?captureFo13RightDiagramSourceBand({edition:doc.fileDigest,section,ordinal:row.ordinal,before,after:visual}):null;
+   if(exactDiagram&&!sourceBand?.stillVisible()){onStage?.('fo13-detached-right-label-source-held');continue;}
+   if(exactDiagram)onStage?.('fo13-detached-right-label-attempted');
    const hard=[...fixed,...changedAreas],previous=expected;
-   const proof=await renderOrdinaryOwnedWhiteLabelPreview({doc,section,rows:[row],terms,sourceSession,before,after:visual,viewport,protectedBoxes:hard,createCanvas,OPS,current:stable,postCommit:stable,signal,onStage});
+   const proof=await renderOrdinaryOwnedWhiteLabelPreview({doc,section,rows:[row],terms,sourceSession,before,after:visual,viewport,protectedBoxes:hard,createCanvas,OPS,current:stable,postCommit:()=>stable()&&(!exactDiagram||sourceBand.changed()),signal,onStage});
    const next=canvasPixels(visual);
-   if(!proof){if(!visualCurrent())return null;continue;}
+   if(!proof){if(!visualCurrent())return null;if(exactDiagram)onStage?.('fo13-detached-right-label-paint-held');continue;}
    const regions=proof.deltaBoxes,receipt=readOrdinaryFastPagePlacementObservation({before,after:visual,edition:doc.fileDigest,page:section.p});
    if(!stable()||!proof.current()||!receipt?.rows.some(q=>q.ordinal===owner.ordinal&&q.sourceSha===owner.sourceSHA&&q.targetSha===owner.targetSHA)||!verifyDetachedOrdinaryLabelDelta({previous,next,width:W,height:H,regions,protectedBoxes:hard}))return null;
-   expected=new Uint8ClampedArray(copyReviewedFixedBytes(next,true));proofs.push(proof);placements.push(...proof.placements);changedAreas.push(...regions.map(q=>q.slice()));
+   expected=new Uint8ClampedArray(copyReviewedFixedBytes(next,true));proofs.push(exactDiagram?{current:()=>proof.current()&&sourceBand.changed()}:proof);placements.push(...proof.placements);changedAreas.push(...regions.map(q=>q.slice()));if(exactDiagram)onStage?.('fo13-detached-right-label-current');
    if(!visualCurrent())return null;
   }
   if(!placements.length||!visualCurrent()||!verifyDetachedOrdinaryLabelDelta({previous:new Uint8ClampedArray(strict),next:expected,width:W,height:H,regions:changedAreas,protectedBoxes:fixed}))return null;
