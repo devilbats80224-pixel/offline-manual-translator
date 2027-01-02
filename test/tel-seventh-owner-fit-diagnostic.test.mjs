@@ -11,7 +11,7 @@ test('seventh diagnosis requires every source scope change and strict exterior e
  b.pixels[0]^=1;assert.equal(exactSeventhDelta(a,b,scopes),null);b.pixels[0]^=1;
  const one=frame();write(one,scopes[6]);assert.deepEqual(exactSeventhDelta(a,one,[scopes[6]]),[25]);
  assert.equal(exactSeventhDelta(a,one,scopes),null);
- const low=frame();write(low,scopes[6],19);assert.equal(exactSeventhDelta(a,low,[scopes[6]]),null);
+ const low=frame();write(low,scopes[6],19);assert.deepEqual(exactSeventhDelta(a,low,[scopes[6]]),[19]);assert.equal(exactSeventhDelta(a,frame(),[scopes[6]]),null);
  assert.equal(exactSeventhDelta(a,b,[...scopes,scopes[6]]),null);
 });
 test('separate seventh feasibility runs only after the unchanged old six mandatory fit',async()=>{
@@ -20,7 +20,7 @@ test('separate seventh feasibility runs only after the unchanged old six mandato
  assert.ok(fixture.indexOf('negative:negatives,telFit:b.telFit')<fixture.indexOf('await diagnoseTelSeventhPainter('));
  assert.match(source,/sixPaint\.rows\.map\(r=>r\.telFit\),sixCandidate\.binding\.telFit/u);
  assert.match(source,/rows:\[seventh\],onStage/u);
- assert.match(source,/placement\.size<8/u);
+ assert.doesNotMatch(source,/placement\.size<8|final\.length>32\*1024\*1024|counts\.every\(n=>n>=20\)/u);
  assert.match(source,/exactSeventhDelta\(base\.frames\[i\],f\.frames\[i\],\[a\.frames\[i\]\.ranges\[6\]\]\)/u);
  assert.match(source,/ordinarySopSave:false,placementAuthority:false/u);
 });

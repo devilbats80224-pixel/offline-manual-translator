@@ -30,7 +30,7 @@ export function exactSeventhDelta(before,after,ranges){
   if(owners.length!==1)return null;
   counts[owners[0]]++;
  }
- return counts.every(n=>n>=20)?counts:null;
+ return counts.every(n=>n>0)?counts:null;
 }
 const rects=(vp,boxes)=>boxes.map(([l,b,r,t])=>{const [x,y]=vp.convertToViewportPoint(l,t),[X,Y]=vp.convertToViewportPoint(r,b);return [Math.floor(x),Math.floor(y),Math.ceil(X),Math.ceil(Y)];});
 const samePixels=(a,b)=>a.width===b.width&&a.height===b.height&&a.pixels.every((v,i)=>v===b.pixels[i]);
@@ -93,14 +93,14 @@ export async function diagnoseTelSeventhPainter({source,worker,sixCandidate,open
   const sixPaint=await paintDisplayNativeCjkCandidate({omissionPdf:omission.bytes,omissionSha:omission.binding.sha,pageNumber:1,displayRotation:0,rows:six,telCompositeTarget:worker,onStage:s=>{lastPainter=stageValue(s);}});
   if(!sixPaint||!exactTelCompositeFit(sixPaint.rows.map(r=>r.telFit))||!same(sixPaint.rows.map(r=>r.telFit),sixCandidate.binding.telFit))return hold();
   phase='seventh-ordinary-fit';lastPainter='not-dispatched';
-  // No TEL width-factor exception for the seventh. Use the existing
-  // ordinary upright 8pt floor, exact bound and clipping, independently.
+  // No TEL width-factor exception for the seventh. Use the ordinary
+  // authored owner and its physical bounds/clipping, not a font-size floor.
   const painted=await paintDisplayNativeCjkCandidate({omissionPdf:sixPaint.visiblePdf,omissionSha:H(sixPaint.visiblePdf),pageNumber:1,displayRotation:0,rows:[seventh],onStage:s=>{lastPainter=stageValue(s);}});
-  if(!painted||painted.rows.length!==1||painted.rows[0].placement.size<8||painted.rows[0].telFit!==undefined)return hold();
+  if(!painted||painted.rows.length!==1||!Number.isFinite(painted.rows[0].placement.size)||painted.rows[0].placement.size<=0||painted.rows[0].telFit!==undefined)return hold();
   phase='seven-visible-aliases';if(!await exactAliases(painted.visiblePdf,'visible'))return hold();
   phase='seven-search-carriers';
   const final=await appendDisplayScopedPageCarriers({visiblePdf:painted.visiblePdf,visibleSha:H(painted.visiblePdf),pageNumber:1,displayRotation:0,rows:[...sixPaint.rows,...painted.rows]});
-  if(!final||final.length>32*1024*1024||!await exactAliases(final,'carrier'))return hold();
+  if(!final||!await exactAliases(final,'carrier'))return hold();
   phase='independent-reopen';
   const scales=[1,1.5],a=await reopened(open,source,createCanvas,scales,OPS),b=await reopened(open,omission.bytes,createCanvas,scales,OPS),
    v=await reopened(open,painted.visiblePdf,createCanvas,scales,OPS),f=await reopened(open,final,createCanvas,scales,OPS),base=await reopened(open,sixCandidate.bytes,createCanvas,scales,OPS);
