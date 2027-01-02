@@ -2,6 +2,7 @@ import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 import {quantizedOrdinaryAuthoredInk} from './ordinary-selected-source-delta.mjs';
 import {pdfVectorMarks} from './pdf-style.mjs';
 import {readAcceptedPageAssociation} from './reviewed-accepted-page-associations.mjs';
+import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayCropTaskFinished} from './native-recovered-display-binding.mjs';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3],overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
 const issuedOrdinaryUnderlineBindings=new WeakSet();
 const warningEdition='59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a';
@@ -170,6 +171,42 @@ export function extendOrdinaryAuthoredUnderlineDeltaSupports({supports,marks,pro
  }catch{return null;}
 }
 
+// Render only the existing bounded no-text/source-mark planes with the
+// same exact source owner and verified display binding. The private receipt
+// is deliberately issued by this actual render path, not by a pixel caller.
+const sharedAuthoredMarkPlanes=new WeakMap();
+export async function renderOrdinarySharedAuthoredMarkPlane({marks,page,list,OPS,groups,hashes,canvas,context:g,viewport,box,omitMark,current}={}){
+ try{
+  if(current?.()!==true||!Array.isArray(marks)||!marks.length||marks.some(m=>!issuedOrdinaryUnderlineBindings.has(m))||g?.canvas!==canvas||typeof omitMark!=='boolean')return null;
+  const {L,T,R,B}=box;
+  if(![L,T,R,B].every(Number.isSafeInteger)||canvas.width!==R-L||canvas.height!==B-T)return null;
+  const textOps=new Set([OPS.showText,OPS.showSpacedText,OPS.nextLineShowText,OPS.nextLineSetSpacingShowText]);
+  let binding=null,paths=null,valid=true,seen=new Set(),display=null;
+  const filter=(i,actual)=>{
+   display??=actual;
+   if(!binding){binding=bindOrdinaryPreviewDisplayShows({sourceList:list,displayList:actual,ops:OPS,groups,hashes});paths=binding&&bindOrdinaryAuthoredUnderlineDisplay(marks,groups,binding,actual,OPS);}
+   if(!binding?.sameList(actual)||!paths||actual!==display){valid=false;return false;}
+   if(paths.has(i)){seen.add(i);return !omitMark;}
+   return !textOps.has(actual.fnArray[i]);
+  };
+  const task=page.render({canvas,viewport,transform:[1,0,0,1,-L,-T],background:'white',operationsFilter:filter});
+  await task.promise;
+  const finished=()=>valid&&binding?.current()&&current()&&display&&seen.size===paths?.size&&paths.size===marks.length&&recoveredNativeDisplayCropTaskFinished(task,page,canvas,viewport,filter,display,box);
+  if(!finished())return null;
+  const pixels=g.getImageData(0,0,canvas.width,canvas.height).data;
+  if(!(pixels instanceof Uint8ClampedArray)||pixels.length!==canvas.width*canvas.height*4)return null;
+  const sealed=pixels.slice(),stamp=JSON.stringify(box),live=()=>finished()&&JSON.stringify(box)===stamp&&sealed.every((v,i)=>v===pixels[i])&&g.getImageData(0,0,canvas.width,canvas.height).data.every((v,i)=>v===sealed[i]);
+  sharedAuthoredMarkPlanes.set(pixels,{marks,page,list,OPS,groups,hashes,viewport,box:stamp,omitMark,current,live});
+  return pixels;
+ }catch{return null;}
+}
+function currentSharedAuthoredMarkPair(marks,noText,markFree,current){
+ try{
+  const a=sharedAuthoredMarkPlanes.get(noText),b=sharedAuthoredMarkPlanes.get(markFree);
+  return !!a&&!!b&&a!==b&&a.omitMark===false&&b.omitMark===true&&a.marks===marks&&b.marks===marks&&a.current===current&&b.current===current&&['page','list','OPS','groups','hashes','viewport','box'].every(k=>a[k]===b[k])&&a.live()&&b.live()&&current()===true;
+ }catch{return false;}
+}
+
 // Independent completed local no-text source crop with only its exact
 // authored path omitted. Prove every actual source mark delta before
 // using that plane for a partial shared SHOW. No foreign ink, unrelated
@@ -180,6 +217,7 @@ export function proveOrdinarySharedAuthoredMarkDelta({marks,project,mounted,host
   const valid=q=>rect(q)&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[2]<=w&&q[3]<=h,inside=(q,x,y)=>q[0]<=x&&x<q[2]&&q[1]<=y&&y<q[3],eq=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]),paper=[255,255,255,255];
   if(current?.()!==true||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<=0||h<=0||![mounted,host,noText,markFree].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||!Array.isArray(marks)||!marks.length||marks.some(m=>!issuedOrdinaryUnderlineBindings.has(m))||!Array.isArray(supports)||!supports.length||supports.some(q=>!valid(q))||typeof project!=='function'||![blocked,retainedVector,foreignTextBlocked].every(f=>typeof f==='function'))return refuse('input');
   const actual=marks.map(m=>({box:project(m.sourceBox),ink:inkRGB(m.style.ink)})),counts=actual.map(()=>0),runs=[],extra=[];
+  let exactPairedPlane=null;
   if(actual.some(m=>!valid(m.box)||!m.ink)||actual.some((m,i)=>actual.slice(i+1).some(n=>overlap(m.box,n.box))))return refuse('mark-geometry');
   for(let y=0;y<h;y++){
    let run=-1,out=-1;
@@ -192,7 +230,13 @@ export function proveOrdinarySharedAuthoredMarkDelta({marks,project,mounted,host
      if(retainedVector(x,y))return refuse('retained-vector');
      if(foreignTextBlocked(x,y))return refuse('foreign-text');
      if(!eq(b,paper))return refuse('backing');
-     if(!quantizedOrdinaryAuthoredInk(a,b,actual[own[0]].ink))return refuse('ink');
+     if(!quantizedOrdinaryAuthoredInk(a,b,actual[own[0]].ink)){
+      // Exact same-source omission is stronger than a mathematical one-alpha
+      // model of renderer endpoint rounding. Only the complete paired task
+      // witness and an unchanged mounted/host mark pixel may use this path.
+      exactPairedPlane??=currentSharedAuthoredMarkPair(marks,noText,markFree,current);
+      if(!exactPairedPlane||a[3]!==255||!eq(a,mounted.subarray(k,k+4))||!eq(a,host.subarray(k,k+4)))return refuse('ink');
+     }
      if(!eq(mounted.subarray(k,k+4),host.subarray(k,k+4)))return refuse('host-current');
      counts[own[0]]++;if(run<0)run=x;
     }else if(run>=0){runs.push(Object.freeze([run,y,x,y+1]));run=-1;}

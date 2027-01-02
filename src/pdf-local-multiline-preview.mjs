@@ -1,7 +1,7 @@
 import {nativeCountedItemGroup,readNativeCountedItemBoundaries} from './pdf-legacy-counted-bom.mjs';
 import {ordinaryAuthoredOwnerRefusalStage} from './ordinary-source-stage-diagnostic.mjs';
 import {matchOwnedSharedShowLine,readNativeSharedShowOwnerSource} from './native-shared-show-owner-source.mjs';
-import {ordinaryAuthoredUnderlineCandidate,bindOrdinaryAuthoredUnderline,bindOrdinaryAuthoredUnderlineDisplay,ordinaryUnderlineTargetStyles,extendOrdinaryAuthoredUnderlineDeltaSupports,captureOrdinaryAuthoredShowFringe,readOrdinaryAuthoredShowFringe,verifyOrdinaryAuthoredUnderlineClean,proveOrdinarySharedAuthoredMarkDelta} from './ordinary-authored-inline-underline.mjs';
+import {ordinaryAuthoredUnderlineCandidate,bindOrdinaryAuthoredUnderline,bindOrdinaryAuthoredUnderlineDisplay,ordinaryUnderlineTargetStyles,extendOrdinaryAuthoredUnderlineDeltaSupports,captureOrdinaryAuthoredShowFringe,readOrdinaryAuthoredShowFringe,verifyOrdinaryAuthoredUnderlineClean,proveOrdinarySharedAuthoredMarkDelta,renderOrdinarySharedAuthoredMarkPlane} from './ordinary-authored-inline-underline.mjs';
 import {defaultRecipeReferenceSource} from './publisher-profilometer-ui-relations.mjs';
 import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
 import {acquireAdaptivePreviewSourcePage,readAdaptivePreviewSessionSource,currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
@@ -10,7 +10,7 @@ import {acquireAdaptivePreviewSourcePage,readAdaptivePreviewSessionSource,curren
 import {ordinaryVisualTracePaintModesAllowed,ordinaryVisualSelectedModeZeroShowsDisjoint,captureBoundedNativeLogicalOmissionTranscript,captureOrdinaryVisualLogicalSourceTranscript,ordinarySelectedShowHashes,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
 import {matchBoundedNativeLineShows,matchOwnedShiftedNativeLineShows,matchOwnedMixedBaselineLineShows,matchOwnedNativeFiLigatureLineShows} from './native-recovered-line-matching.mjs';
 import {compileNativeMicroUnitIdentity} from './native-micro-unit-identity.mjs';
-import {bindRecoveredNativeDisplayShows,bindOrdinaryPreviewDisplayShows,readAdaptiveRecordedOriginalFrame,readRecordedOrdinarySelectedShowRanges,recoveredNativeDisplayTaskFinished,recoveredNativeDisplayCropTaskFinished} from './native-recovered-display-binding.mjs';
+import {bindRecoveredNativeDisplayShows,bindOrdinaryPreviewDisplayShows,readAdaptiveRecordedOriginalFrame,readRecordedOrdinarySelectedShowRanges,recoveredNativeDisplayTaskFinished} from './native-recovered-display-binding.mjs';
 import {bindAdaptiveAlphaPaintFilter,bindAdaptiveGroupedAlphaPaintFilter} from './pdf-native-display-replacement.mjs';
 import {proveAdaptiveAuthoredShowFonts,readOrdinaryWhiteRenderedShowRoles,readOrdinaryExactSkuInkSpans,readOrdinaryExactRunInHeadingSpans,readOrdinaryNumberedProcedureSpans,readOrdinaryFlexibleAuthoredSpans} from './native-adaptive-authored-font.mjs';
 import {atomicSourceProtectedGeometry,proveAtomicSelectedUnderlineMarks} from './pdf-native-atomic-removal-proof.mjs';
@@ -543,13 +543,9 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    // bounded all-text-free original source plane is a backing witness only.
    // The one independently source-bound authored path may be omitted and
    // projected solely to its real delta plus the selected source slice.
-   const textOps=new Set([OPS.showText,OPS.showSpacedText,OPS.nextLineShowText,OPS.nextLineSetSpacingShowText]);
    const localNoText=async omitMark=>{
-    const c=make(),g=c.getContext('2d',{alpha:attrs?.alpha??true,colorSpace:attrs?.colorSpace??'srgb',willReadFrequently:true});let binding=null,paths=null,valid=true,seen=new Set(),display=null;
-    const filter=(i,actual)=>{display??=actual;if(!binding){binding=bindOrdinaryPreviewDisplayShows({sourceList:list,displayList:actual,ops:OPS,groups,hashes});paths=binding&&bindOrdinaryAuthoredUnderlineDisplay(inline,groups,binding,actual,OPS);}if(!binding?.sameList(actual)||!paths||actual!==display){valid=false;return false;}if(omitMark&&paths.has(i)){seen.add(i);return false;}return !textOps.has(actual.fnArray[i]);};
-    const task=page.render({canvas:c,viewport,transform:[1,0,0,1,-L,-T],background:'white',operationsFilter:filter});await task.promise;
-    if(!valid||!binding?.current()||!current()||!display||!recoveredNativeDisplayCropTaskFinished(task,page,c,viewport,filter,display,{L,T,R,B})||omitMark&&seen.size!==paths.size)return null;
-    return g.getImageData(0,0,w,h).data;
+    const c=make(),g=c.getContext('2d',{alpha:attrs?.alpha??true,colorSpace:attrs?.colorSpace??'srgb',willReadFrequently:true});
+    return renderOrdinarySharedAuthoredMarkPlane({marks:inline,page,list,OPS,groups,hashes,canvas:c,context:g,viewport,box:{L,T,R,B},omitMark,current});
    };
    const markFree=await localNoText(true);
    if(!markFree||!current()||!eq(read(originalCtx).data,snapshot.data)||!eq(read(target).data,host.data))return hold('shared-mark-source-current');

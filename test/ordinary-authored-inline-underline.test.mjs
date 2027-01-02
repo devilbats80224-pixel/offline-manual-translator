@@ -336,3 +336,43 @@ test('shared authored mark refusal reports exact owner and closed first physical
  }
  assert.equal(ordinaryAuthoredOwnerRefusalStage(7,'raw private text'),null);assert.equal(ordinaryAuthoredOwnerRefusalStage(-1,'show-match'),null);
 });
+
+test('Unity3 actual retained endpoint colors require exact paired source omission, not a relaxed RGB rule',async()=>{
+ const {renderOrdinarySharedAuthoredMarkPlane,proveOrdinarySharedAuthoredMarkDelta}=await import('../src/ordinary-authored-inline-underline.mjs');
+ const {reviewedSingletonSelectedRawSHAs}=await import('../src/pdf-native-scoped-omission.mjs');
+ const {quantizedOrdinaryAuthoredInk}=await import('../src/ordinary-selected-source-delta.mjs');
+ const f=fixture({code:'HT4790',source:'Use HT4790',target:'使用 HT4790'}),marks=bindOrdinaryAuthoredUnderline(f);
+ const groups=[[1]],hashes=reviewedSingletonSelectedRawSHAs(f.list,OPS,groups),display={...structuredClone(f.list),lastChunk:true};
+ const w=5,h=3,box={L:0,T:0,R:w,B:h},viewport={width:w,height:h},paper=new Uint8ClampedArray(w*h*4).fill(255);
+ // Actual retained Unity3 original mark endpoints (same original PNG SHA
+ // c310e46b13bb70df865a9728fcee7377079402bdc2bca88657c373c156b45ce3).
+ const samples=[[46,137,203,255],[232,242,250,255],[23,124,197,255]];
+ assert.ok(samples.every(p=>!quantizedOrdinaryAuthoredInk(p,[255,255,255,255],[0,112,192])));
+ const painted=paper.slice();samples.forEach((p,i)=>painted.set(p,((1*w)+i+1)*4));
+ let valid=true,finished=true;
+ const current=()=>valid;
+ const page={pageNumber:1,objs:{},commonObjs:{},render(params){
+  const pass=display.fnArray.map((_,i)=>params.operationsFilter(i,display));
+  assert.equal(pass[1],false); // every text operation omitted in both planes
+  params.canvas.pixels.set(pass[3]?painted:paper);
+  return {promise:Promise.resolve(),_internalRenderTask:{running:!finished,cancelled:false,graphicsReady:true,_pageIndex:0,objs:this.objs,commonObjs:this.commonObjs,params,_operationsFilter:params.operationsFilter,operatorList:display,operatorListIdx:display.fnArray.length}};
+ }};
+ const render=async(omitMark,other={})=>{
+  const canvas={width:w,height:h,pixels:paper.slice()},context={canvas,getImageData:()=>({data:canvas.pixels.slice()})};
+  const pixels=await renderOrdinarySharedAuthoredMarkPlane({marks,page,list:f.list,OPS,groups,hashes,canvas,context,viewport,box,omitMark,current,...other});
+  return {pixels,canvas};
+ };
+ const n=await render(false),m=await render(true);assert.ok(n.pixels&&m.pixels);
+ const args={marks,project:()=>[1,1,4,2],mounted:painted.slice(),host:painted.slice(),noText:n.pixels,markFree:m.pixels,width:w,height:h,supports:[[0,0,w,h]],blocked:()=>false,retainedVector:()=>false,foreignTextBlocked:()=>false,current};
+ assert.equal(proveOrdinarySharedAuthoredMarkDelta({...args,noText:n.pixels.slice()}),null,'unbranded same bytes may not relax color proof');
+ const proof=proveOrdinarySharedAuthoredMarkDelta(args);assert.ok(proof);assert.deepEqual(proof.counts,[3]);assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);
+ assert.equal(proveOrdinarySharedAuthoredMarkDelta({...args,marks:[...marks]}),null,'different owner list cannot borrow paired proof');
+ assert.equal(proveOrdinarySharedAuthoredMarkDelta({...args,host:paper}),null);
+ assert.equal(proveOrdinarySharedAuthoredMarkDelta({...args,mounted:paper}),null);
+ assert.equal(proveOrdinarySharedAuthoredMarkDelta({...args,blocked:()=>true}),null);
+ assert.equal(proveOrdinarySharedAuthoredMarkDelta({...args,foreignTextBlocked:()=>true}),null);
+ assert.equal(proveOrdinarySharedAuthoredMarkDelta({...args,retainedVector:()=>true}),null);
+ finished=false;assert.equal((await render(true)).pixels,null);finished=true;
+ n.canvas.pixels.set([1,2,3,255],24);assert.equal(proveOrdinarySharedAuthoredMarkDelta(args),null,'changed original plane invalidates actual task witness');
+ valid=false;assert.equal(proveOrdinarySharedAuthoredMarkDelta(args),null);
+});
