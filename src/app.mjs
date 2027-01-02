@@ -27,7 +27,7 @@ import {retainedDraftOverridePlan,captureRetainedDamagedSourceDraftPlan} from '.
 import {prepareBundledHistoricalDraftPage} from './public-historical-draft-reading.mjs';
 import {createAdaptivePageWorkController,nativePageWorkCost,readBrowserPagePressure} from './bounded-page-work.mjs';
 import {eligibleCurrentMountedVisualDraftReading} from './current-mounted-visual-draft-save.mjs';
-import {ordinaryCommittedPageReady,runSharedOrdinaryVisualCompletion,inspectOrdinaryVisualPage,ordinaryVisualPartialEvidence,ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence,ordinaryRequiredBodyRepairPlan,applyOrdinaryRequiredBodyRepairs,captureOrdinaryMountedRecoveredVisualBody,currentRequiredReadingEquivalent,createOrdinaryVisualBoundaryCheck} from './ordinary-visual-completion.mjs';
+import {ordinaryCommittedPageReady,captureOrdinaryHeldAttemptInput,reopenChangedOrdinaryHeldAttempts,runSharedOrdinaryVisualCompletion,inspectOrdinaryVisualPage,ordinaryVisualPartialEvidence,ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence,ordinaryRequiredBodyRepairPlan,applyOrdinaryRequiredBodyRepairs,captureOrdinaryMountedRecoveredVisualBody,currentRequiredReadingEquivalent,createOrdinaryVisualBoundaryCheck} from './ordinary-visual-completion.mjs';
 import {resolveOrdinaryArchiveMountRoute,canMountCompletedArchiveBeforeNativeHydration,canMountCurrentCapturedOrdinaryBeforeNativeHydration,readCompletedOrdinaryAutoMount} from './ordinary-archive-mount-route.mjs';
 import {createCurrentOrdinaryArchiveReader,commitCurrentOrdinaryArchiveFrame} from './ordinary-current-archive-reader.mjs';
 import {eligibleFullSopVisualArchive,currentFullSopVisualArchiveFrame,currentCompleteInstalledArchiveFrames,eligibleCurrentInstalledVisualArchive,prepareAuthenticatedFullSopArchiveReading,canPrepareAuthenticatedFullSopArchivePage,authenticatedPartialSopVisualArchivePlan} from './sop-current-visual-archive-route.mjs';
@@ -892,7 +892,7 @@ function scheduleCanonicalPageCapture(j,q,page,frame,rawBody,body,image,proof,in
 function ensureOrdinaryVisualQueue(j){
  const doc=j.doc;let q=ordinaryVisualCompletionStates.get(j);
  if(!q||q.doc!==doc||q.generation&&!q.generation.current()){
-  q={doc,pendingImage:new Map(),started:j.ordinaryVisualStartedAt??performance.now(),firstMs:j.ordinaryFirstVisualMs??null,generation:null,frames:new Map(),complete:new Set(),attempted:new Set(),strictPreviewPages:new Map(),mountedVisualDraftFrames:new Map(),pageEvidence:new Map(),persistence:new Map(),publisher:new Map(),publisherWrites:Promise.resolve(),peak:0,run:null,controller:null,writes:Promise.resolve()};ordinaryVisualCompletionStates.set(j,q);
+  q={doc,pendingImage:new Map(),attemptInputs:new Map(),started:j.ordinaryVisualStartedAt??performance.now(),firstMs:j.ordinaryFirstVisualMs??null,generation:null,frames:new Map(),complete:new Set(),attempted:new Set(),strictPreviewPages:new Map(),mountedVisualDraftFrames:new Map(),pageEvidence:new Map(),persistence:new Map(),publisher:new Map(),publisherWrites:Promise.resolve(),peak:0,run:null,controller:null,writes:Promise.resolve()};ordinaryVisualCompletionStates.set(j,q);
  }
  return q;
 }
@@ -982,6 +982,7 @@ function publishOrdinaryVisualCompletion(j,q,{validate=false}={}){
  sharedOrdinaryVisualRun?.notifySaveProgress?.();
  const node=$('ordinary-visual-progress');if(!node)return;
  if(q.generation&&!q.generation.current()){const stale=[...$('queue').querySelectorAll('.doc-tab')].find(b=>b.dataset.job===j.id);if(stale)delete stale.dataset.visualTerminalPages;if(j===current)node.hidden=true;return;}
+ if(validate)reopenChangedOrdinaryHeldAttempts(q,j);
  if(validate)for(const [p,f] of q.frames)if(!f.current()||q.pendingImage?.get(p)===true&&!j.publicTechnicalImagePending?.has(p)){q.frames.delete(p);q.mountedVisualDraftFrames?.delete(p);q.projectedFrameBodies?.delete(p);q.complete.delete(p);q.attempted.delete(p);q.pageEvidence.delete(p);q.strictPreviewPages.delete(p);q.pendingImage?.delete(p);q.persistence?.delete(p);q.publisher?.delete(p);}
  const ready=q.frames.size,complete=q.complete.size,total=q.doc.sections.length,held=[...q.attempted].filter(p=>!q.frames.has(p)||q.frames.get(p)?.partial===true).length;
  const ms=Math.round(performance.now()-q.started),done=ready===total&&complete===total;if(ready===total&&[...q.frames.values()].every(f=>f.partial!==true))q.allRenderedMs??=ms;if(done)q.completeMs??=ms;
@@ -1175,10 +1176,11 @@ async function drainSharedOrdinaryVisualCompletion(){
   const batchToken=beginBackgroundPdfVisualBatch({jobCurrent:j=>prepared.get(j)?.live()===true,current:live,signal:controller.signal,maximumWorkers:resources.snapshot().ceiling});if(!batchToken)return;
   const surface=matchMedia('(max-width: 767px)').matches?'mobile':'normal',batchLive=()=>live()&&backgroundPdfVisualBatchCurrent(batchToken);
   try{await runSharedOrdinaryVisualCompletion({controller:resources,current:batchLive,selected:()=>current,maximumActive:()=>Math.max(0,resources.snapshot().ceiling-bodyWorkOwners.size-earlyImageWorkResources.count-ordinaryVisualPreparationActive.size-ordinaryArchivePreparationJobs.size-ordinaryInitialReadOwners.size),refresh:admit,waitForChange:()=>changed,waitWhenEmpty:()=>run.pauseForSave?null:preparing.size||((ordinaryArchivePreparationJobs.size||ordinaryInitialReadOwners.size||bodyWorkOwners.size||earlyImageWorkResources.count)&&jobs.some(j=>ordinaryVisualCompletionEligible(j)&&(!prepared.has(j)||prepared.get(j).q.attempted.size<retainedPreviewCount(j,prepared.get(j).doc))))?changed:null,onActive:e=>{ordinaryVisualActiveResources=e;scheduleUnselectedPartialArchives();},
-   work:()=>run.pauseForSave?[]:[...prepared.values()].filter(entry=>entry.live()).flatMap(entry=>entry.doc.sections.filter(s=>retainedPreviewIncludes(entry.j,s.p)&&ordinaryCommittedPageReady(entry.j,s.p)&&!entry.q.attempted.has(s.p)).map(s=>({job:entry.j,page:s.p,priority:entry.j===current&&s.p===Number($('pdf-compare-page').value)?0:s.p,cost:nativePageWorkCost(entry.doc,s.p-1),current:entry.live,entry}))),
+   work:()=>run.pauseForSave?[]:[...prepared.values()].filter(entry=>entry.live()).flatMap(entry=>{reopenChangedOrdinaryHeldAttempts(entry.q,entry.j);return entry.doc.sections.filter(s=>retainedPreviewIncludes(entry.j,s.p)&&ordinaryCommittedPageReady(entry.j,s.p)&&!entry.q.attempted.has(s.p)).map(s=>({job:entry.j,page:s.p,priority:entry.j===current&&s.p===Number($('pdf-compare-page').value)?0:s.p,cost:nativePageWorkCost(entry.doc,s.p-1),current:entry.live,entry}));}),
    capture:async(item,workCurrent)=>{
     const {j,doc,q,stable,live,history,archive,stageEvidence}=item.entry,page=item.page;
     if(!live())return null;
+    q.attemptInputs.set(page,captureOrdinaryHeldAttemptInput(j,page));
     if(ordinarySelectedPrimaryHeld(j,page)){stageEvidence.set(page,[{stage:'primary-source-held',elapsedMs:0}]);return null;}
     // Repair an independently required current source reading *before* any
     // current paint/history lease. Unchanged prior pages take the old fast
@@ -1203,6 +1205,7 @@ async function drainSharedOrdinaryVisualCompletion(){
     const observe=entry=>{if(!entry)return;appendOrdinaryVisualStageEvidence(stages,entry);if(entry.elapsedMs-lastPublished>=500||entry.stage.endsWith('-end')){lastPublished=entry.elapsedMs;const tab=[...$('queue').querySelectorAll('.doc-tab')].find(b=>b.dataset.job===j.id);if(tab)tab.dataset.visualActivePhase=JSON.stringify({page,...entry});}};
     observe({stage:'owner-cover-start',elapsedMs:Math.round(performance.now()-pageStart)});const cover=prepareOrdinaryAdaptivePreviewCover(j,page,surface);if(cover?.supplementalGroups)item.entry.preparedGroups.set(page,cover.supplementalGroups);observe({stage:'owner-cover-end',elapsedMs:Math.round(performance.now()-pageStart)});
     const damagedCover=prepareReviewedDamagedExportCover(j,page,stage=>observe({stage,elapsedMs:Math.round(performance.now()-pageStart)}));observe({stage:'damaged-cover-end',elapsedMs:Math.round(performance.now()-pageStart)});
+    q.attemptInputs.set(page,captureOrdinaryHeldAttemptInput(j,page));
     return captureBackgroundPdfVisualPage({job:j,page,allocate:()=>[document.createElement('canvas'),document.createElement('canvas')],figureRevision:()=>coverageRevision(j),cover,damagedCover,retainedOrdinaryBlocked:ordinaryArchiveReadOptions(j).blocked,retainedOrdinaryTerms:termsFor(j),retainedOrdinarySplitReadings:nativeSplitClipReadings.get(j.sections[page-1])??[],current:()=>live()&&workCurrent(),pageCurrent:stable,signal:controller.signal,batchToken,onProgress:async frame=>{if(!live()||frame?.partial!==true||!Array.isArray(frame.rows))return;const old=q.frames.get(page);if(old&&(!old.partial||old.rows.length>=frame.rows.length))return;
       const evidence=ordinaryVisualPartialEvidence(page,frame,doc.fileDigest,performance.now()-pageStart,stages);if(!evidence)return;
       if(q.mountedVisualDraftFrames?.get(page)!==frame)q.mountedVisualDraftFrames?.delete(page);q.projectedFrameBodies?.delete(page);q.frames.set(page,frame);q.firstMs??=Math.round(performance.now()-q.started);q.pageEvidence.set(page,evidence);publishOrdinaryVisualCompletion(j,q);

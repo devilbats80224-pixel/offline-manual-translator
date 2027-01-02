@@ -526,7 +526,7 @@ export function ordinaryVisualStageEvidence(event,elapsedMs){
  if(typeof stage!=='string'||!Number.isFinite(elapsedMs))return null;
  const known=/^ui-layout-(?:enter|host-admitted|legacy-start|legacy-end|native-deferred|admission-end|compose-start|original-ready|ordinary-start|ordinary-end|compose-end|damaged-prepare-start|damaged-prepare-end|damaged-merge-start|damaged-merge-end)$/u;
  // Accept only closed categories; do not copy adaptive diagnostic payloads.
- const local=/^(?:ordinary-host-clean-(?:start|end|held)|ordinary-(?:entry-(?:admission|input|generation|boundary|signature|worker|canvas)-held|current-reading-repaired|native-carrier-deferred|inline-owner-source-held|inline-authored-owner-attempted|progress-snapshot-(?:end|held)|final-(?:source|procedure|owner|worker|region|snapshot)-held)|white-paragraph-(?:ready|committed|target-ink-held|target-repeat-held|target-optical-(?:shape|backing|color-or-protected|source-scope|target-scope|counts|current)-held)|adaptive-target-fit(?:-current|-held)?|adaptive-owner-(?:prepare-current|prepare-held|compose-current|compose-held))$/u;
+ const local=/^(?:ordinary-host-clean-(?:start|end|held)|ordinary-(?:entry-(?:admission|input|generation|boundary|signature|worker|canvas)-held|current-reading-repaired|native-carrier-deferred|inline-owner-source-held|inline-authored-owner-attempted|progress-snapshot-(?:end|held)|final-(?:source|procedure|owner|worker(?:-boundary|-no-result|-nondirect|-unexpected-blob)?|region|snapshot)-held)|white-paragraph-(?:ready|committed|target-ink-held|target-repeat-held|target-optical-(?:shape|backing|color-or-protected|source-scope|target-scope|counts|current)-held)|adaptive-target-fit(?:-current|-held)?|adaptive-owner-(?:prepare-current|prepare-held|compose-current|compose-held))$/u;
  const group=/^(?:selected-label-group|recovered-group|complete-supplement)-(?:source-ready|source-held|local-render-start|local-render-end|natural-fit-held|prepared|reading-held|crop-held|roles-held|uniform-role-held|source-host-held|lanes-held|current-held|target-held|exception-held|committed)$/u;
  const wholeRoute=/^complete-supplement-(?:route-(?:current|surface-held|cover-held|competing-held|source-session-held)|owner-held|attempted|source-proof-(?:input|body-status|body-owner|installed-reading|competing-reading|prepared-reading|local-reading|local-reading-current|target-current|logical-current|scene-current|source-trace|literal-witness|native-owner|physical-member|physical-rows|show-ineligible|show-geometry|show-identity|show-order|show-role|literal-style|style|backdrop|final-current|exception)-held|source-proof-show-(?:ineligible|geometry|identity)-owner-[0-9]+-line-[0-9]+-held|(?:shared-native-(?:source|renderer|crop)|empty|target-geometry|target-member|foreign-target-pixel)-held|input-held|scene-held|show-held|inventory(?:-(?:input|scene-current|view|selected-shear|link-scope|cache-current|native|exception))?-held|physical-row-(?:plan|fit)-held|inline-emphasis-(?:source-held|source-pixels-held|source-current)|renderer-held|foreign-source-(?:pixel|unowned|protected|host-current|alpha|fallback-delta|fallback-role|fallback-current)-held|foreign-source-delta-(?:unowned-original-ink|nonflat-clean|protected-owner|authored-ink)-x--?[0-9]+-y--?[0-9]+-row-[0-9]+-held|source-host-held|selected-edge-(?:protected|role)-held|product-underline-(?:source-held|source-pixels-held|target-style-held|source-current|target-current))$/u;
  const literalRefusal=/^ordinary-literal-owner-[0-9]{1,4}-(?:(?:owner-current|reading-current|geometry|source-ink|host-current|reserved-host|exception)-held|reserved-current)$/u;
@@ -561,6 +561,24 @@ export function ordinaryCommittedPageReady(job,page){
   if(job.imageSections?.[page-1])return true;
   return !job.autoOcr&&!job.doc.illustratedPages?.length&&!job.publicTechnicalImagePending?.has(page);
  }catch{return false;}
+}
+
+// A failed capture may have no frame to carry its page-generation seal.
+// Retain the exact dispatched page input; only a subsequent source/reading
+// replacement or resolved native figure obligation permits another attempt.
+export function captureOrdinaryHeldAttemptInput(job,page){
+ return Object.freeze({section:job.doc?.sections?.[page-1],body:job.sections?.[page-1],image:job.imageSections?.[page-1],pending:job.publicTechnicalImagePending?.has(page)===true});
+}
+export function reopenChangedOrdinaryHeldAttempts(q,job){
+ const reopened=[];if(q?.doc!==job?.doc||!q.attemptInputs)return reopened;
+ for(const [page,prior] of q.attemptInputs){
+  if(!q.attempted.has(page)||q.frames.has(page)||q.complete.has(page))continue;
+  const now=captureOrdinaryHeldAttemptInput(job,page);
+  if(prior.section===now.section&&prior.body===now.body&&prior.image===now.image&&prior.pending===now.pending)continue;
+  q.attemptInputs.delete(page);q.attempted.delete(page);q.pageEvidence.delete(page);q.persistence.delete(page);q.publisher.delete(page);q.strictPreviewPages.delete(page);q.pendingImage?.delete(page);
+  reopened.push(page);
+ }
+ return reopened;
 }
 
 // A single resource window across documents, not a per-document multiplier.
