@@ -107,3 +107,15 @@ test('shared visual run releases Save handoff and resumes exactly current ready 
  assert.equal(await scenario({paused:false,notified:true,unprepared:true}),1,'new source became ready during current drain');
  for(const patch of [{held:true},{foreign:true},{handoff:true},{reserved:true},{ready:false},{aborted:true},{paused:false,progressed:false},{paused:false,progressed:false,unprepared:true}])assert.equal(await scenario(patch),0,JSON.stringify(patch));
 });
+
+test('shared visual queue waits for a live source preparation occupying the last lane and resumes the same unattempted owner',async()=>{
+ const src=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=src.indexOf('waitWhenEmpty:()=>run.pauseForSave?null:',src.indexOf('async function drainSharedOrdinaryVisualCompletion(')),b=src.indexOf(',onActive:',a);assert.ok(a>=0&&b>a);
+ let release,changed=new Promise(r=>release=r),finished=false,waitChecks=0,started=0;const job={doc:{sections:[{p:1}]}},q={attempted:new Set()},run={},ordinaryVisualPreparationActive=new Set([{source:job}]);
+ const bindings={run,preparing:new Map(),ordinaryArchivePreparationJobs:new Set(),ordinaryInitialReadOwners:new Set(),bodyWorkOwners:new Set(),earlyImageWorkResources:{count:0},ordinaryVisualPreparationActive,jobs:[job],ordinaryVisualCompletionEligible:j=>j===job,prepared:new Map([[job,{doc:job.doc,q}]]),retainedPreviewCount:(_j,d)=>d.sections.length,changed};
+ const wait=new Function('b',`const {${Object.keys(bindings).join(',')}}=b;return (${src.slice(a+'waitWhenEmpty:'.length,b)});`)(bindings);
+ const controller={current:()=>true,snapshot:()=>({ceiling:1}),available:()=>true,now:()=>0,observe:async()=>{}};
+ const task=runSharedOrdinaryVisualCompletion({controller,current:()=>true,selected:()=>job,maximumActive:()=>1-ordinaryVisualPreparationActive.size,work:()=>q.attempted.has(1)?[]:[{job,page:1,priority:1,cost:{bytes:1},current:()=>true}],waitWhenEmpty:()=>{waitChecks++;return wait();},capture:async()=>{started++;return {page:1,current:()=>true};},onPage:()=>q.attempted.add(1)}).then(()=>{finished=true;});
+ while(!waitChecks)await Promise.resolve();await Promise.resolve();assert.equal(started,0);assert.equal(finished,false);assert.equal(wait(),changed,'occupied source lane is live, not a terminal held page');
+ ordinaryVisualPreparationActive.clear();release();await task;assert.equal(started,1);assert.equal(finished,true);assert.equal(wait(),null,'no retry when current ready page is already attempted');
+ ordinaryVisualPreparationActive.add({source:job});assert.equal(wait(),null,'no needless wait with terminal attempted source');q.attempted.clear();run.pauseForSave=true;assert.equal(wait(),null,'Save still owns the handoff');
+});
