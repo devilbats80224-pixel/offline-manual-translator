@@ -12,7 +12,7 @@ test('actual recovered scene refusal crosses passive closed background stage bou
  for(let i=0;i<90;i++)appendOrdinaryVisualStageEvidence(evidence,ordinaryVisualStageEvidence({stage:'ordinary-owner-'+i+'-attempted'},i));
  assert.ok(evidence.some(x=>x.stage==='retained-physical-scene-held'));assert.ok(evidence.some(x=>x.stage==='retained-physical-selected-render-held'));assert.equal(ordinaryVisualStageEvidence({stage:'retained-physical-unrecognized-secret-123'},5),null);
  const layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');assert.match(layout,/nativeOrdinaryAdaptiveCover\|\|isOrdinaryAdjacentArtworkStage\(phase\)\|\|isRetainedPhysicalStage\(phase\)/);
- assert.match(layout,/adaptiveNote\('retained-physical-enter'\);\s*const recovered=await prepareOrdinaryExactRecoveredVisual/);
+ assert.match(layout,/adaptiveNote\('retained-physical-enter'\);\s*adaptiveNote\('retained-physical-final-route-'\+\(ordinarySharedAdaptiveSource\?'shared-session':retainedPageScene\?'retained-page-scene':retainedRawScene\?'retained-raw-scene':'no-retained-scene'\)\);\s*const recovered=await prepareOrdinaryExactRecoveredVisual/);
 });
 
 test('a newly admitted leased ordinary scene does not invalidate already proven mounted pixels when the parser intentionally closes',()=>{
