@@ -6,8 +6,8 @@ const terms=()=>parseGlossary(defaultTerms('fab')),src='Using proper procedures 
 test('exact positive reference index binds current accepted pair order; no duplicated translation or negative candidates',async()=>{
  const raw=await readFile(new URL('../src/reviewed-accepted-page-associations.json',import.meta.url));
  assert.equal(positive.associationFileSHA,createHash('sha256').update(raw).digest('hex'));assert.equal(positive.associationLedgerSHA,pack.ledgerSHA);
- const bit=Buffer.from(positive.eligibleBits,'base64');assert.equal(Array.from(bit).reduce((n,v)=>n+v.toString(2).replace(/0/gu,'').length,0),3780);
- assert.equal(Object.keys(positive.canonicalRefs).length,3533);assert.equal(positive.scopeRequired.length,150);assert.equal(positive.pairCount,3829);assert.equal(positive.canonicalCountAudit,4570);assert.ok(Object.values(positive.canonicalRefs).every(i=>Number.isSafeInteger(i)&&i<pack.pairs.length&&(bit[i>>3]&(1<<(i%8)))));
+ const bit=Buffer.from(positive.eligibleBits,'base64');assert.equal(Array.from(bit).reduce((n,v)=>n+v.toString(2).replace(/0/gu,'').length,0),3799);
+ assert.equal(Object.keys(positive.canonicalRefs).length,3533);assert.equal(positive.scopeRequired.length,169);assert.equal(positive.pairCount,3847);assert.equal(positive.canonicalCountAudit,4570);assert.ok(Object.values(positive.canonicalRefs).every(i=>Number.isSafeInteger(i)&&i<pack.pairs.length&&(bit[i>>3]&(1<<(i%8)))));
  for(const i of [434,435,437]){assert.equal(bit[i>>3]&(1<<(i%8)),0);assert.equal(pack.pairs[i].origins.length,1);assert.equal(pack.pairs[i].origins[0].edition,'fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899');assert.equal(pack.pairs[i].origins[0].page,3);}
  assert.equal(positive.paintAuthority,false);assert.equal(positive.saveAuthority,false);assert.equal(positive.automaticStore,false);assert.ok(!JSON.stringify(positive).includes(target));
 });
@@ -86,7 +86,7 @@ test('four independently qualified current complete source members replace sole 
    const {evidenceSHA,...candidate}={...q,...delta};assert.equal(verifyQualifiedSemanticRevision({...candidate,evidenceSHA:H(JSON.stringify(candidate))}),false);
   }
  }
- const header="PM PROCEDURE USING FOAMTEC'S PM KIT (CONT’D):",first=currentRevision.proofs[0],historical=pack.pairs.find(p=>p.sourceSHA===H(header)&&p.translation==='使用豐美國際保養套件的保養程序（續）：');assert.ok(historical?.origins.some(o=>o.edition===first.edition&&o.page===first.page));const bits=Buffer.from(positive.eligibleBits,'base64'),historicalOrdinal=pack.pairs.indexOf(historical);assert.equal(bits[historicalOrdinal>>3]&(1<<(historicalOrdinal%8)),0);assert.equal(readAcceptedPageAssociation({edition:first.edition,page:first.page,kind:'body',source:header}),null);
+ const header="PM PROCEDURE USING FOAMTEC'S PM KIT (CONT’D):",first=currentRevision.proofs[0],historical=pack.pairs.find(p=>p.sourceSHA===H(header)&&p.translation==='使用豐美國際保養套件的保養程序（續）：');assert.ok(historical?.origins.some(o=>o.edition===first.edition&&o.page===first.page));const bits=Buffer.from(positive.eligibleBits,'base64'),historicalOrdinal=pack.pairs.indexOf(historical);assert.ok(bits[historicalOrdinal>>3]&(1<<(historicalOrdinal%8)));assert.equal(historical.origins.length,7);assert.equal(readAcceptedPageAssociation({edition:first.edition,page:first.page,kind:'body',source:header})?.translation,historical.translation);assert.equal(readPositiveApprovedSense(header).status,'approved-scope-required');assert.equal(bits[117>>3]&(1<<(117%8)),0);
 });
 test('Fo01 actual video-link source moves only its exact approved origin; other known scopes remain and step 1 was already correct',()=>{
  const [q]=currentRevision.scopeTransfers;assert.equal(currentRevision.scopeTransfers.length,1);assert.ok(verifyQualifiedSemanticRevision(q));
