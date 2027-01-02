@@ -1137,3 +1137,16 @@ test('settled actual direct ordinary canvas can be encoded once under the curren
   assert.ok(savedSibling.current(),'actual captured sibling stays source-current after selection retires');sourceLive=false;assert.equal(savedSibling.current(),false);sourceLive=true;assert.equal(savedSibling.current(),false,'stale source cannot revive captured frame');
  }finally{lease.release();}
 });
+
+test('Fo12 explicitly reserved original identifier keeps its genuine unchanged searchable source occurrence beside translated owner',async()=>{
+ const {collectVisualDraftSearchRows}=await import('../src/pdf-preview-scope.mjs');
+ const width=32,height=8,beforePixels=new Uint8ClampedArray(width*height*4).fill(255),afterPixels=beforePixels.slice(),put=(a,x,y)=>a.set([0,0,0,255],(y*width+x)*4);
+ const units=[{orig:'PM Kit P/N:'},{orig:'HT4500-HARP1'}],rows=[{rowId:0,source:units[0].orig,boxes:[[0,1,12,7]]},{rowId:1,source:units[1].orig,boxes:[[14,1,30,7]]}];
+ put(beforePixels,15,3);put(afterPixels,15,3);put(afterPixels,3,3);
+ const literal={rowId:1,source:units[1].orig,translation:units[1].orig,boxes:[[14,1,30,7]]},label={rowId:0,source:units[0].orig,translation:'保養套件料號：',boxes:[[0,1,12,7]]};
+ const args={region:{width,height,rows,placements:[label,literal]},section:{units},beforePixels,afterPixels,width,height};
+ assert.deepEqual(collectVisualDraftSearchRows(args).map(r=>[r.rowId,r.translation]),[[0,label.translation],[1,literal.translation]]);
+ const changed=afterPixels.slice();put(changed,18,3);assert.deepEqual(collectVisualDraftSearchRows({...args,afterPixels:changed}).map(r=>r.rowId),[0]);
+ const blank=afterPixels.slice();blank.set([255,255,255,255],(3*width+15)*4);assert.deepEqual(collectVisualDraftSearchRows({...args,beforePixels:blank,afterPixels:blank}).map(r=>r.rowId),[]);
+ const cropped={...literal,boxes:[[14,1,20,7]]};assert.deepEqual(collectVisualDraftSearchRows({...args,region:{...args.region,placements:[label,cropped]}}).map(r=>r.rowId),[0]);
+});

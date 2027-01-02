@@ -1015,7 +1015,13 @@ export function collectVisualDraftSearchRows({region,section,edition,beforePixel
    // native source occurrence. Refuse independently contradicted claims
    // at final row capture even when the optional repair lane was absent.
    if(p.source!==p.translation&&p.memberOrdinals.some(ordinal=>{const original=sourceRows.get(ordinal);return currentFo13SourceLabelStillVisible({edition,page:section.p,ordinal,unit:section.units[ordinal],view:section.view,sourceBox:original?.boxes?.[0],beforePixels,afterPixels,width,height});}))continue;
-   const v=visual(p.boxes);if(v.changed&&v.ink)result.push(Object.freeze({...p,memberOrdinals:Object.freeze(p.memberOrdinals),boxes:Object.freeze(p.boxes)}));}
+   const v=visual(p.boxes),original=sourceRows.get(p.rowId);
+   // An explicit reserved unchanged native identifier already owns original
+   // visible ink. The placement must match the complete original source
+   // boxes, and its actual bytes must stay unchanged. Otherwise the old
+   // used-set silently suppressed the genuine fallback source row.
+   const sameSourceGeometry=p.source===p.translation&&p.memberOrdinals.length===1&&JSON.stringify(p.boxes)===JSON.stringify(original?.boxes);
+   if(v.ink&&(sameSourceGeometry?!v.changed:v.changed))result.push(Object.freeze({...p,memberOrdinals:Object.freeze(p.memberOrdinals),boxes:Object.freeze(p.boxes)}));}
   for(const p of sourceRows.values())if(!used.has(p.rowId)&&p.source.trim()&&p.boxes.length){const v=visual(p.boxes);if(!v.changed&&v.ink)result.push(Object.freeze({...p,translation:p.source,boxes:Object.freeze(p.boxes)}));}
   return Object.freeze(result.sort((a,b)=>a.rowId-b.rowId));
  }catch{return null;}
