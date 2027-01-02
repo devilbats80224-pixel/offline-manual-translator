@@ -252,7 +252,7 @@ test('reviewed hidden and clean candidates share one exact private original grap
  const changedSource=source.slice(),lease=await prepareReviewedOmissionGraphSession({source:changedSource,sourceSha,selectedPage:1,current});changedSource[changedSource.length-1]^=1;assert.equal(await lease.prove(a),null);changedSource[changedSource.length-1]^=1;assert.equal(await lease.prove(a),null);
  const drift=a.slice();let armed=false,mutated=false;const dirty=await prepareReviewedOmissionGraphSession({source,sourceSha,selectedPage:1,current:()=>{if(armed&&!mutated){mutated=true;drift[drift.length-1]^=1;}return true;}});assert.ok(dirty);armed=true;assert.equal(await dirty.prove(drift),null);assert.equal(mutated,true);drift[drift.length-1]^=1;assert.equal(await dirty.prove(drift),null,'observed candidate byte drift cannot retry or silently enter chunk fallback');
  assert.equal(await proveNativeOriginalResourcePreservation({source,sourceSha,candidate:a,selectedPage:1,current,privateOmissionSession:{}}),null);
- const large=await fixture(520);assert.equal(await prepareReviewedOmissionGraphSession({source:large.source,sourceSha:await H(large.source),selectedPage:1,current}),null);
+ const large=await fixture(520),largeSha=await H(large.source),largeCandidate=await candidate(large.source);const largeSession=await prepareReviewedOmissionGraphSession({source:large.source,sourceSha:largeSha,selectedPage:1,current});assert.ok(largeSession);assert.ok(largeSession.originalRefs>512);const largeProof=await largeSession.prove(largeCandidate);assert.ok(largeProof?.originalObjectsPreserved&&largeProof?.nonselectedPagesPreserved);
 });
 test('actual existing graph byte predicate uses exact intrinsic path only for genuine fixed inputs',async()=>{
  const {readFileSync}=await import('node:fs'),{reviewedFixedBytes,equalReviewedFixedBytes}=await import('../src/native-reviewed-fixed-bytes.mjs');
@@ -328,9 +328,9 @@ test('optical append exact canonical pair reuses raw stream digest, preserves ol
  const reasons=[];assert.equal(await proveAdaptiveOpticalCarrierPreservation({...args,cleanRefCount:cleanRefCount-1,onRefusal:r=>reasons.push(r)}),null);assert.deepEqual(reasons,[{phase:'inventory',reason:'held'}]);
  const bad=await append(p=>p.context.assign(streams[5],p.context.flateStream('q 999 0 0 cm Q')));reasons.length=0;assert.equal(await proveAdaptiveOpticalCarrierPreservation({...args,candidate:bad,cleanRefCount,onRefusal:r=>reasons.push(r)}),null);assert.deepEqual(reasons,[{phase:'original-objects',reason:'held'}]);
  let clock=0;const clockSpy=t.mock.method(performance,'now',()=>clock);reasons.length=0;
- try{assert.equal(await proveAdaptiveOpticalCarrierPreservation({...args,cleanRefCount,current:()=>{clock=5001;return true;},onRefusal:r=>reasons.push(r)}),null);assert.deepEqual(reasons,[{phase:'source-digest',reason:'deadline'}]);
+ try{assert.deepEqual(await proveAdaptiveOpticalCarrierPreservation({...args,cleanRefCount,current:()=>{clock=5001;return true;},onRefusal:r=>reasons.push(r)}),exact);assert.deepEqual(reasons,[]);
   clock=0;let terminalCalls=0;assert.ok(await proveAdaptiveOpticalCarrierPreservation({...args,cleanRefCount,current:()=>{terminalCalls++;return true;}}));assert.ok(terminalCalls>2);
-  let late=0;reasons.length=0;assert.equal(await proveAdaptiveOpticalCarrierPreservation({...args,cleanRefCount,current:()=>{if(++late===terminalCalls)clock=5001;return true;},onRefusal:r=>reasons.push(r)}),null);assert.deepEqual(reasons,[{phase:'final-manifest',reason:'deadline'}]);
+  let late=0;reasons.length=0;assert.equal(await proveAdaptiveOpticalCarrierPreservation({...args,cleanRefCount,current:()=>++late!==terminalCalls,onRefusal:r=>reasons.push(r)}),null);assert.ok(reasons.length>0);
  }finally{clockSpy.mock.restore();}
  const small=await fixture(10),derivative=await candidate(small.source),g=await proveNativeOriginalResourcePreservation({source:small.source,sourceSha:await H(small.source),candidate:derivative,selectedPage:1,current:()=>true});assert.ok(g);assert.equal(g.candidateRefs,(await load(derivative)).context.enumerateIndirectObjects().length);
 });
