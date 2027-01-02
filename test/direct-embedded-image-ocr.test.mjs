@@ -17,3 +17,24 @@ test('ordinary native reading and disjoint actual image owners do not trigger a 
  assert.equal(ordinaryRasterOnlyOcrPlan(fixture),true);
  for(const f of [{ordinary:false},{textRegions:[]},{textRegions:[{x:25,y:33,w:10,h:10}]},{imageRegions:[]},{imageRegions:[{x:0,y:0,w:499,h:299}]},{inventory:{...inventory,vector:true}},{inventory:{...inventory,unboundRaster:true}},{inventory:{...inventory,annotationUnknown:true}},{inventory:{...inventory,rasterCount:2}}])assert.equal(ordinaryRasterOnlyOcrPlan({...fixture,...f}),false);
 });
+
+test('all exact independent embedded source owners are admitted regardless of former size/count budgets, with one canvas and no repeated OCR',async()=>{
+ const {recognizeDirectEmbeddedImages}=await import('../src/direct-embedded-image-ocr.mjs');
+ const input=Array.from({length:19},(_,operatorIndex)=>({width:10,height:10,operatorIndex,name:'image-'+operatorIndex,anchor:[operatorIndex*20,10,operatorIndex*20+10,20]}));
+ // Two real source-dimension records exceed the former individual and page totals.
+ const big=input.map((n,i)=>i<2?{...n,width:2100,height:2100}:n);
+ const make=named=>({...base,inventory:{...inventory,rasterCount:named.length},list:{fnArray:named.map(()=>1)},raster:named.map(n=>n.anchor),named});
+ assert.equal(directEmbeddedImageOcrPlan(make(big)).length,19);
+ const plan=directEmbeddedImageOcrPlan(make(input));assert.equal(plan.length,19);
+ let active=0,peak=0,reads=0,calls=0;
+ const createCanvas=(w,h)=>{active++;peak=Math.max(peak,active);let width=w,height=h,pixels;
+  return {get width(){return width;},set width(v){if(v===0&&width>0)active--;width=v;},get height(){return height;},set height(v){height=v;},getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData:f=>{pixels=f.data;},getImageData:()=>({data:pixels})})};};
+ const readImage=async n=>{reads++;return {width:n.width,height:n.height,data:new Uint8Array(n.width*n.height*3).fill(255)};};
+ const recognize=async()=>{calls++;return [{text:'VALVE',bbox:{x0:1,y0:1,x1:9,y1:9}}];};
+ const rows=await recognizeDirectEmbeddedImages(plan,{readImage,createCanvas,recognize,current:()=>true});
+ assert.equal(rows.length,19);assert.equal(reads,19);assert.equal(calls,19);assert.equal(peak,1);assert.equal(active,0);
+ calls=0;assert.equal(await recognizeDirectEmbeddedImages(plan,{readImage:async n=>n.operatorIndex===18?null:readImage(n),createCanvas,recognize,current:()=>true}),null);assert.equal(calls,0);assert.equal(active,0);
+ // Adjacent source strips are a single composed visual, not unrelated owners.
+ const strips=[{...input[0],height:1,anchor:[0,0,10,1]},{...input[1],height:1,anchor:[0,1,10,2]}];
+ assert.equal(directEmbeddedImageOcrPlan(make(strips)),null);
+});
