@@ -28,17 +28,18 @@ test('actual bulk memory revocation invalidates the active page once even when d
  const source=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const handler=source.slice(source.indexOf("$('memory-clear').onclick="),source.indexOf("async function saveManualGlossary("));
  const action=source.slice(source.indexOf('async function applyMemoryRecycle(action)'),source.indexOf("$('folder-backup-drafts').onchange="));
- const records=[{scope:'scope-a',source:'Example',translation:'舊譯文'}],blocks=[{key:'blocked',blocked:true}];
+ const {fenceRemovableAutomaticRows,isRemovableLocalAutomatic}=await import('../src/local-memory-recycle.mjs');
+ const records=[{scope:'scope-a',source:'Example',translation:'舊譯文'}],blocks=[{key:'blocked',blocked:true},{key:'new',translation:'舊自動譯文'}],fenced=fenceRemovableAutomaticRows(blocks);
  let finish;
  const durable=new Promise(r=>{finish=r;});
- const nodes={terms:{value:'custom'},profile:{value:'fab'},'memory-clear':{},'memory-status':{}};
+ const nodes={terms:{value:'custom'},profile:{value:'auto'},'memory-clear':{},'memory-status':{}};
  const env={
-  records,blocks,$:id=>nodes[id],fullSopOffline:false,loading:false,running:true,
+  records,blocks,fenceRemovableAutomaticRows,isRemovableLocalAutomatic,$:id=>nodes[id],fullSopOffline:false,loading:false,running:true,
   setButtons(){},defaultTerms:()=> 'baseline',localCache:new Map(),folderBootstrap:Promise.resolve(),
   vettedMemory:{start:async()=>({revision:1}),changeRecycle:()=>durable},folderBackupId:null,
   memoryOption:{checkbox:{checked:true}},readCorrections:JSON.parse,serializeCorrections:JSON.stringify,
   readAutomaticMemory:JSON.parse,serializeAutomaticMemory:JSON.stringify,readOnlineDraftMemory:JSON.parse,normalizeAutomaticGlossary:(_preset,terms)=>terms,refreshMemory(){},
-  queueFolderBackup(){},invalidateReviewedCrossPageCards(){},refreshReviewedCrossPageCards(){},clearPendingVerifiedAssociations:()=>true,relationUI:null,recycleUI:null,localStorage:{removeItem(){}},
+  queueFolderBackup(){},invalidateReviewedCrossPageCards(){},refreshReviewedCrossPageCards(){},clearPendingVerifiedAssociations:()=>true,relationUI:null,recycleUI:null,localMemoryUI:null,localStorage:{removeItem(){}},
   memoryKey:'legacy',automaticMemoryKey:'auto',parseGlossary:()=>null
  };
  const page=new Function(...Object.keys(env),`
@@ -53,14 +54,14 @@ test('actual bulk memory revocation invalidates the active page once even when d
  const clear=page.clear();
  assert.notEqual(page.revision()[1],stale.revision[1],'revokes old correction synchronously');
  assert.equal(page.revision()[0],'baseline');
- assert.deepEqual(page.revision()[2],blocks);
+ assert.deepEqual(page.revision()[2],fenced);assert.deepEqual(fenced,[{key:'blocked',blocked:true},{key:'new',blocked:true}]);
  let observedCommit=false,settledBeforeCommit;
  page.bootstrap().then(()=>{observedCommit=true;});
  const final=await verifiedPageDraft(stale,page.revision,async()=>{
   const revision=page.revision();
   await Promise.resolve();
   settledBeforeCommit=observedCommit;
-  finish({data:{corrections:'',automatic:JSON.stringify(blocks),glossary:JSON.stringify({preset:'fab',terms:'baseline'})}});
+  finish({data:{corrections:'',automatic:JSON.stringify(fenced),glossary:JSON.stringify({preset:'auto',terms:'baseline'})}});
   await clear;
   return {revision,drafts:[{text:'新譯文'}]};
  });

@@ -88,7 +88,7 @@ import {mountUtilityPanel,mountRelationBrowser,profileGlossaryRelationRows} from
 import {customGlossaryRows,updateGlossaryText} from './manual-glossary-editor.mjs';
 import {mountStorageManagement,mountLocalMemoryInventory} from './storage-management.mjs';
 import {mountRecyclePanel} from './recycle-panel.mjs';
-import {changeLocalMemoryRecycle,correctionSlotDigest,filterCorrectionImport,isRemovableLocalAutomatic} from './local-memory-recycle.mjs';
+import {changeLocalMemoryRecycle,correctionSlotDigest,filterCorrectionImport,isRemovableLocalAutomatic,fenceRemovableAutomaticRows} from './local-memory-recycle.mjs';
 import {publicCatalogKey,publicManualHistoryKey} from './public-catalog.mjs';
 import {publicChemicalKey} from './public-chemical-identity.mjs';
 import {publicEvidenceKey,publicAcceptedEvidenceKey,publicCandidateEvidenceKey} from './public-excerpt-research.mjs';
@@ -1794,7 +1794,7 @@ async function applyMemoryRecycle(action){
  if(immediate){contextualBackfillSummary=null;automaticMemoryStoredBytes='';}
  // Preserve the existing synchronous revocation fence while a draft is in
  // flight. Roll the visible state back if the durable move does not commit.
- if(immediate){corrections=[];onlineDraftMemory=[];automaticMemory=automaticMemory.filter(x=>!isRemovableLocalAutomatic(x));$('terms').value=defaultTerms($('profile').value);localCache.clear();}
+ if(immediate){corrections=[];onlineDraftMemory=[];automaticMemory=fenceRemovableAutomaticRows(automaticMemory);$('terms').value=defaultTerms($('profile').value);localCache.clear();}
  let committed=false;
  try{
   await folderBootstrap;const prior=await vettedMemory.start();

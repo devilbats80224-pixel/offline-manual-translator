@@ -71,6 +71,7 @@ export function guardLocalDraftPatch(raw,state){
 const unpackAutomatic=raw=>raw?readAutomaticMemory(raw):[];
 const automaticFence=row=>({key:row.key,blocked:true});
 export const isRemovableLocalAutomatic=row=>!!row&&!row.blocked&&typeof row.translation==='string'&&!hasOnlyBundledVerifiedContextualMemory([row]);
+export const fenceRemovableAutomaticRows=rows=>rows.map(x=>isRemovableLocalAutomatic(x)?automaticFence(x):x);
 export function guardAutomaticPatch(raw,state){
  const next=new Map(unpackAutomatic(raw).map(r=>[r.key,r]));
  for(const row of unpackAutomatic(state.data?.automatic))if(row.blocked&&!next.get(row.key)?.blocked)throw invalid('已撤銷或衝突的本機自動詞句不得由舊資料復活。');
@@ -132,7 +133,7 @@ export function changeLocalMemoryRecycle(state,action,{parse,baseline,preset='au
   const local=unpackDrafts(data.drafts).filter(x=>x.kind==='local-observed-v1');
   const all=[...local.filter(x=>x.status==='draft').map(value=>({kind:'local-draft',value})),...custom.map(x=>({kind:'custom',value:{preset:g.preset,source:x.source,target:x.target}})),...records.map(value=>({kind:'correction',value})),...auto.filter(isRemovableLocalAutomatic).map(value=>({kind:'automatic',value}))];
   next=validateLocalMemoryRecycle([...recycle,...all.map(x=>({...x,id:uuid(),deletedAt:now()}))]);
-  data.glossary=JSON.stringify({preset,terms:baseline(preset)});data.corrections='';data.automatic=auto.length?serializeAutomaticMemory(auto.map(x=>isRemovableLocalAutomatic(x)?automaticFence(x):x)):'';
+  data.glossary=JSON.stringify({preset,terms:baseline(preset)});data.corrections='';data.automatic=auto.length?serializeAutomaticMemory(fenceRemovableAutomaticRows(auto)):'';
   // Unreviewed online drafts are disposable, not verified corrections.
   if(Object.hasOwn(data,'drafts'))data.drafts=local.length?serializeOnlineDraftMemory(local.map(localDraftFence)):'';draftsCleared=true;
  }else if(action.type==='restore'||action.type==='purge'){
