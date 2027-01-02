@@ -2,7 +2,6 @@
 // Known source readings are admitted from exact original source owners;
 // all other raster owners stay in the normal recognition pipeline.
 import pins from './reviewed-original-raster-partition-source.json' with {type:'json'};
-import catalogue from './public-embedded-image-draft-catalog.json' with {type:'json'};
 import {readOrdinaryGraphicLinkSource} from './source-graphic-inventory.mjs';
 import {readAcceptedPageAssociation,readPositiveApprovedSense} from './reviewed-accepted-page-associations.mjs';
 import {exactSourceSHA256 as sha} from './bounded-source-sha.mjs';
@@ -20,8 +19,11 @@ export function readReviewedOriginalRasterPartition({edition,page,bytes,section,
  const matchesPage=pins.entries.some(e=>e.edition===edition&&e.page===page),note=reason=>{if(matchesPage&&typeof diagnostic==='function')try{diagnostic(reason);}catch{}return null;};
  try{
   if(pins.schema!=='reviewed-original-raster-partition-source-v1'||pins.sourceOnly!==true||pins.paintAuthority!==false||pins.saveAuthority!==false||pins.automaticStore!==false||current()!==true)return note('source-current-held');
-  const entries=pins.entries.filter(e=>e.edition===edition&&e.page===page),source=catalogue.pages.filter(e=>e.edition===edition&&e.page===page);if(entries.length!==1||source.length!==1)return note('source-edition-role-held');
-  const e=entries[0],c=source[0];if(e.sourceRoleProof!=='original-page-native-text-and-decoration-known-raster-owner-partition'||!hex(e.originalFrameSHA)||!hex(e.sourceCaptureSHA)||e.sourceBytes!==bytes||section.p!==page||section.view.rotation!==e.rotation||!same(section.view.viewBox,e.viewBox)||!hex(e.sourceNativeGraphSHA)||!hex(e.currentOriginalOwnerInventorySHA)||!hex(e.currentActualSourceCaptureSHA)||H(readingRoster(section))!==e.sourceNativeReadingRosterSHA||H(c.sourceOwners)!==e.sourceOwnerRosterSHA||!same(c.sourceOwners.map(o=>({operatorIndex:o.operatorIndex,key:o.key,box:o.box})),e.sourceOwners))return note('source-roster-held');
+  const entries=pins.entries.filter(e=>e.edition===edition&&e.page===page);if(entries.length!==1)return note('source-edition-role-held');
+  // The clean-derived release deliberately omits historical paint/draft
+  // catalogues. The independently reviewed original owner metadata is
+  // compact, source-only and hash-identical to that original owner roster.
+  const e=entries[0],sourceOwners=e.sourceOwnerMetadata;if(!Array.isArray(sourceOwners))return note('source-edition-role-held');if(e.sourceRoleProof!=='original-page-native-text-and-decoration-known-raster-owner-partition'||!hex(e.originalFrameSHA)||!hex(e.sourceCaptureSHA)||e.sourceBytes!==bytes||section.p!==page||section.view.rotation!==e.rotation||!same(section.view.viewBox,e.viewBox)||!hex(e.sourceNativeGraphSHA)||!hex(e.currentOriginalOwnerInventorySHA)||!hex(e.currentActualSourceCaptureSHA)||H(readingRoster(section))!==e.sourceNativeReadingRosterSHA||H(sourceOwners)!==e.sourceOwnerRosterSHA||!same(sourceOwners.map(o=>({operatorIndex:o.operatorIndex,key:o.key,box:o.box})),e.sourceOwners))return note('source-roster-held');
   if(inventory?.annotationUnknown!==false||inventory?.unboundRaster!==false||inventory?.rasterCount!==e.sourceOwners.length||!Array.isArray(raster)||!Array.isArray(named)||raster.length!==e.sourceOwners.length||named.length!==raster.length)return note('source-inventory-held');
   const passive=inventory.annotation===true?readOrdinaryGraphicLinkSource(inventory,edition,page):null;if(inventory.annotation!==false&&(!passive?.current()||passive.linkCount!==inventory.annotationCount))return note('source-annotation-held');
   const used=new Set(),boxes=new Set(),owners=new Map();

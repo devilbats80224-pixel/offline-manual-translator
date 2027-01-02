@@ -62,3 +62,24 @@ test('closed source-role partition admission reports actual first refusal only o
  assert.ok(readReviewedOriginalRasterPartition({...f,diagnostic}));assert.deepEqual(reasons.splice(0),['accepted']);
  assert.equal(readReviewedOriginalRasterPartition({...f,edition:'0'.repeat(64),diagnostic}),null);assert.deepEqual(reasons,[]);
 });
+
+test('real clean-derived release strips the historic embedded catalogue; the reviewed exact original source partition owns independent compact source-role metadata',async()=>{
+ const {publicDerivedModelPlugin}=await import('../scripts/public-derived-model-release.mjs');
+ const resolve=[],load=[];publicDerivedModelPlugin({}).setup({onResolve:(spec,callback)=>resolve.push(callback),onLoad:(spec,callback)=>load.push(callback)});
+ const old=resolve[0]({path:'./public-embedded-image-draft-catalog.json',resolveDir:new URL('../src',import.meta.url).pathname});
+ assert.equal(old.namespace,'public-approved-derived');assert.match(load[0]({path:old.path}).contents,/"pages":\[\]/u);
+ const source=fs.readFileSync(new URL('../src/reviewed-original-raster-partition-source.mjs',import.meta.url),'utf8');
+ assert.doesNotMatch(source,/from ['"]\.\/public-embedded-image-draft-catalog\.json/u,'clean product must not read a deliberately omitted private catalogue');
+ const {exactSourceSHA256}=await import('../src/bounded-source-sha.mjs');
+ assert.equal(exactSourceSHA256(JSON.stringify(p.sourceOwnerMetadata)),p.sourceOwnerRosterSHA);
+ assert.deepEqual(p.sourceOwnerMetadata.map(o=>({operatorIndex:o.operatorIndex,key:o.key,box:o.box})),p.sourceOwners);
+ const proof=readReviewedOriginalRasterPartition(fixture());assert.ok(proof);assert.equal(proof.knownRows.length,3);assert.equal(proof.pending.length,19);
+});
+
+test('independent actual clean-browser RIE original inventory (recorded read-only) proves the same current source-only partition', {skip:!process.env.CURRENT_RIE_ORIGINAL_INVENTORY_RECEIPT},()=>{
+ const r=JSON.parse(fs.readFileSync(process.env.CURRENT_RIE_ORIGINAL_INVENTORY_RECEIPT,'utf8')),f=fixture();
+ assert.equal(r.edition,p.edition);assert.equal(r.sourceLinesSHA,p.sourceNativeReadingRosterSHA);assert.equal(r.sourceNativeGraphSHA,p.sourceNativeGraphSHA);assert.equal(r.bytes,p.sourceBytes);assert.equal(r.unitCount,f.section.units.length);assert.equal(r.pageCount,p.pageCount);
+ const proof=readReviewedOriginalRasterPartition({...f,inventory:r.inventory,raster:r.raster,named:r.named});assert.ok(proof);
+ assert.equal(proof.knownRows.length,3);assert.equal(proof.pending.length,19);assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);
+ assert.equal(readReviewedOriginalRasterPartition({...f,inventory:r.inventory,raster:r.raster,named:r.named.map((x,i)=>i===0?{...x,operatorIndex:x.operatorIndex+1}:x)}),null);
+});

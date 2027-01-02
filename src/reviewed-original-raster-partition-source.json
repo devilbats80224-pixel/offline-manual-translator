@@ -304,7 +304,449 @@
       ],
       "sourceNativeReadingRosterSHA": "381b3c37452676c07f76bdec222462800499ea7107d051eb619fc292daff6e5e",
       "currentOriginalOwnerInventorySHA": "546679c4086ab3309c2f65791fb87741d4e37268c41d63ac58f5f462e19faa5d",
-      "currentActualSourceCaptureSHA": "32aa4cbe9949e4531d8b009ef295810ab06f4b1cd20fbcfb78a0662ab4d4a1e0"
+      "currentActualSourceCaptureSHA": "32aa4cbe9949e4531d8b009ef295810ab06f4b1cd20fbcfb78a0662ab4d4a1e0",
+      "sourceOwnerMetadata": [
+        {
+          "key": "rgba:491x359:37e4db9565382d98cd6be8fc2554d6ad761dc1b847baf51d84cdd53c5186e587",
+          "operatorIndex": 52,
+          "sub": null,
+          "box": [
+            27.48,
+            615.48,
+            205.26,
+            745.08
+          ],
+          "matrix": [
+            177.78,
+            0,
+            0,
+            129.6,
+            27.48,
+            615.48
+          ],
+          "state": "observed-text"
+        },
+        {
+          "key": "rgba:476x359:c6516350a089c35bf14c0cbb839f93b5096f2f19396a532fea7c5fe8284f3e86",
+          "operatorIndex": 60,
+          "sub": null,
+          "box": [
+            414.42,
+            615.48,
+            586.56,
+            745.08
+          ],
+          "matrix": [
+            172.14,
+            0,
+            0,
+            129.6,
+            414.42,
+            615.48
+          ],
+          "state": "observed-text"
+        },
+        {
+          "key": "rgba:225x165:baccc8f115f315d0edad6b452d39e7accdc3f34a63446427a37ab4f8b10badd1",
+          "operatorIndex": 66,
+          "sub": null,
+          "box": [
+            138,
+            61.38,
+            246.84,
+            140.58
+          ],
+          "matrix": [
+            108.84,
+            0,
+            0,
+            79.2,
+            138,
+            61.38
+          ],
+          "state": "observed-text"
+        },
+        {
+          "key": "rgba:225x165:389844d154116b6cc65ee08f08a84f45abaf75389af6a567bbbde6d10d89c063",
+          "operatorIndex": 72,
+          "sub": null,
+          "box": [
+            366.24,
+            61.38,
+            475.08000000000004,
+            140.58
+          ],
+          "matrix": [
+            108.84,
+            0,
+            0,
+            79.2,
+            366.24,
+            61.38
+          ],
+          "state": "negative-unverified"
+        },
+        {
+          "key": "rgba:378x190:80ddd12ce85555a10e780682b7cfa55d4cbb6048c0c421cd99c780a7d54bf7b5",
+          "operatorIndex": 538,
+          "sub": null,
+          "box": [
+            217.92,
+            634.32,
+            398.88,
+            725.0400000000001
+          ],
+          "matrix": [
+            180.96,
+            0,
+            0,
+            90.72,
+            217.92,
+            634.32
+          ],
+          "state": "observed-text"
+        },
+        {
+          "key": "rgba:195x60:2dfb827dc21cb0a73842850b1423500b8e9b7cce26016b908fb9508144b16df5",
+          "operatorIndex": 547,
+          "sub": null,
+          "box": [
+            27.6,
+            111.6,
+            121.19999999999999,
+            140.4
+          ],
+          "matrix": [
+            93.6,
+            0,
+            0,
+            28.8,
+            27.6,
+            111.6
+          ],
+          "state": "negative-unverified"
+        },
+        {
+          "key": "rgba:195x60:39a785e4380da1d9c030f8f4988a23aafb3c88b60ea104511c0f5efeb50620fa",
+          "operatorIndex": 556,
+          "sub": null,
+          "box": [
+            27.6,
+            82.8,
+            121.19999999999999,
+            111.6
+          ],
+          "matrix": [
+            93.6,
+            0,
+            0,
+            28.8,
+            27.6,
+            82.8
+          ],
+          "state": "observed-text"
+        },
+        {
+          "key": "rgba:195x60:7d5fe52ac252da9c2599293cb6cb9e28d4aa61ed38b5963c57440978c46f1857",
+          "operatorIndex": 565,
+          "sub": null,
+          "box": [
+            27.6,
+            54,
+            121.19999999999999,
+            82.8
+          ],
+          "matrix": [
+            93.6,
+            0,
+            0,
+            28.8,
+            27.6,
+            54
+          ],
+          "state": "negative-unverified"
+        },
+        {
+          "key": "rgba:195x23:6ecbade4e67617829909bac032efb711391edb5b7da78c109f7915e3f3da37e8",
+          "operatorIndex": 576,
+          "sub": null,
+          "box": [
+            260.64,
+            129.78,
+            354.24,
+            140.58
+          ],
+          "matrix": [
+            93.6,
+            0,
+            0,
+            10.8,
+            260.64,
+            129.78
+          ],
+          "state": "negative-unverified"
+        },
+        {
+          "key": "rgba:195x23:2c81fd34773fa5d41f654c8f4128e402fdae39f85d869f843e2926631a5f2020",
+          "operatorIndex": 581,
+          "sub": null,
+          "box": [
+            260.64,
+            118.98,
+            354.24,
+            129.78
+          ],
+          "matrix": [
+            93.6,
+            0,
+            0,
+            10.8,
+            260.64,
+            118.98
+          ],
+          "state": "negative-unverified"
+        },
+        {
+          "key": "rgba:195x23:3727169d35d1855b8b70caab1aaf05d51b62e4f589fbef216a757217dec88df6",
+          "operatorIndex": 586,
+          "sub": null,
+          "box": [
+            260.64,
+            108.18,
+            354.24,
+            118.98
+          ],
+          "matrix": [
+            93.6,
+            0,
+            0,
+            10.8,
+            260.64,
+            108.18
+          ],
+          "state": "observed-text"
+        },
+        {
+          "key": "rgba:195x23:aa5fd69d88e2b3247ba03615424abda8eca824117dd90371270c23502e2698bd",
+          "operatorIndex": 591,
+          "sub": null,
+          "box": [
+            260.64,
+            97.38,
+            354.24,
+            108.17999999999999
+          ],
+          "matrix": [
+            93.6,
+            0,
+            0,
+            10.8,
+            260.64,
+            97.38
+          ],
+          "state": "observed-text"
+        },
+        {
+          "key": "rgba:195x23:0f1a5d208233c9c9817025f9a645613a942bf460e8648bfdef64b9b20eecc874",
+          "operatorIndex": 596,
+          "sub": null,
+          "box": [
+            260.64,
+            86.58,
+            354.24,
+            97.38
+          ],
+          "matrix": [
+            93.6,
+            0,
+            0,
+            10.8,
+            260.64,
+            86.58
+          ],
+          "state": "negative-unverified"
+        },
+        {
+          "key": "rgba:195x23:1899e5a18375ca6d4500fa15f24618cf722e0be7569d9aa5a3e4efc4d857784f",
+          "operatorIndex": 601,
+          "sub": null,
+          "box": [
+            260.64,
+            75.78,
+            354.24,
+            86.58
+          ],
+          "matrix": [
+            93.6,
+            0,
+            0,
+            10.8,
+            260.64,
+            75.78
+          ],
+          "state": "negative-unverified"
+        },
+        {
+          "key": "rgba:195x23:6af94030bab6d7e068d2fe50d960b9aff8ede8f9f5275ec13c10eaa660626df9",
+          "operatorIndex": 606,
+          "sub": null,
+          "box": [
+            260.64,
+            64.98,
+            354.24,
+            75.78
+          ],
+          "matrix": [
+            93.6,
+            0,
+            0,
+            10.8,
+            260.64,
+            64.98
+          ],
+          "state": "negative-unverified"
+        },
+        {
+          "key": "rgba:195x23:e915b606673a14e89ab7d0cbe3a058c1f53d1fc9f74e1249676d760fcbedb5d5",
+          "operatorIndex": 611,
+          "sub": null,
+          "box": [
+            260.64,
+            54.18,
+            354.24,
+            64.98
+          ],
+          "matrix": [
+            93.6,
+            0,
+            0,
+            10.8,
+            260.64,
+            54.18
+          ],
+          "state": "negative-unverified"
+        },
+        {
+          "key": "rgba:195x30:d051edc5837a809dfbfea21677abbadc2588712e9cfa087db2fe62d619e4105b",
+          "operatorIndex": 620,
+          "sub": null,
+          "box": [
+            493.02,
+            126,
+            586.62,
+            140.4
+          ],
+          "matrix": [
+            93.6,
+            0,
+            0,
+            14.4,
+            493.02,
+            126
+          ],
+          "state": "negative-unverified"
+        },
+        {
+          "key": "rgba:195x30:a648b4795c6cfbe15bcd406f6ede535e6dccb232351b76c2029a8aba04290a92",
+          "operatorIndex": 629,
+          "sub": null,
+          "box": [
+            493.02,
+            111.6,
+            586.62,
+            126
+          ],
+          "matrix": [
+            93.6,
+            0,
+            0,
+            14.4,
+            493.02,
+            111.6
+          ],
+          "state": "negative-unverified"
+        },
+        {
+          "key": "rgba:195x30:a67f89442c54ec48bf79ae4561410d370fe8ff0ce5351afab0fa0be36af94f1d",
+          "operatorIndex": 638,
+          "sub": null,
+          "box": [
+            493.02,
+            97.2,
+            586.62,
+            111.60000000000001
+          ],
+          "matrix": [
+            93.6,
+            0,
+            0,
+            14.4,
+            493.02,
+            97.2
+          ],
+          "state": "negative-unverified"
+        },
+        {
+          "key": "rgba:195x30:7bc37379c56ebb22ef157537688b282f916111fc9506439d5de16a7072cb7c66",
+          "operatorIndex": 647,
+          "sub": null,
+          "box": [
+            493.02,
+            82.8,
+            586.62,
+            97.2
+          ],
+          "matrix": [
+            93.6,
+            0,
+            0,
+            14.4,
+            493.02,
+            82.8
+          ],
+          "state": "negative-unverified"
+        },
+        {
+          "key": "rgba:195x30:d444523c9eee4e345ed31e2ef99dafcd6d9acdfb9bc07405bb35962d873ff7db",
+          "operatorIndex": 656,
+          "sub": null,
+          "box": [
+            493.02,
+            68.4,
+            586.62,
+            82.80000000000001
+          ],
+          "matrix": [
+            93.6,
+            0,
+            0,
+            14.4,
+            493.02,
+            68.4
+          ],
+          "state": "observed-text"
+        },
+        {
+          "key": "rgba:195x30:cda8dda1abecd3fc6fe34bf18e9e81aa2a05db1fa8bcf7045401e866241f1a85",
+          "operatorIndex": 665,
+          "sub": null,
+          "box": [
+            493.02,
+            54,
+            586.62,
+            68.4
+          ],
+          "matrix": [
+            93.6,
+            0,
+            0,
+            14.4,
+            493.02,
+            54
+          ],
+          "state": "negative-unverified"
+        }
+      ]
     }
   ]
 }
