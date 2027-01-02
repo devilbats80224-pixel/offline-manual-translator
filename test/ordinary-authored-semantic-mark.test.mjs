@@ -57,5 +57,19 @@ test('actual Fo29 current whole-source approved group consumes its individual na
  fnArray[301]=OPS.setFillRGBColor;argsArray[301]=[ink];fnArray[302]=OPS.showText;argsArray[302]=[[...text].map(unicode=>({unicode}))];fnArray[303]=OPS.endText;fnArray[304]=OPS.constructPath;argsArray[304]=[OPS.fill,[[0,box[0],box[1],1,box[2],box[1],1,box[2],box[3],1,box[0],box[3],4]],box];
  const list={fnArray,argsArray},trace=[{i:302,text,eligible:true,bounds:[328,381.7,514.8599853515625,396.0]}],roles=[{index:302,text,ink,bold:true,italic:false}],selected=[302],members=[{source:memberSource,target:memberTarget}],f={edition,page,source,target,list,OPS,trace,selected,roles,annotations:[],members};
  const b=bindOrdinaryWholeAuthoredUnderlines(f);assert.equal(b?.length,1);assert.equal(b[0].index,304);assert.equal(target.slice(b[0].style.start,b[0].style.end),'粒子缺陷');assert.deepEqual([...bindOrdinaryAuthoredUnderlineDisplay(b,[[302]],{groups:[[302]]},list,OPS)],[304]);
+ // Actual retained old source raster of the same path304 at 1200/792
+ // viewport scale. Three fractional endpoint pixels require the already
+ // source-authenticated sequential same-ink role, not one alpha only.
+ const {clearOrdinaryAuthoredGroupUnderline}=await import('../src/ordinary-authored-inline-underline.mjs'),{clearOrdinarySelectedProductUnderline}=await import('../src/ordinary-selected-product-underline.mjs');
+ const s=1200/792,projection=q=>[Math.floor(q[0]*s),Math.floor((792-q[3])*s),Math.ceil(q[2]*s),Math.ceil((792-q[1])*s)],exact=q=>[q[0]*s,(792-q[3])*s,q[2]*s,(792-q[1])*s],q=projection(box),[L,T,R,B]=q,w=R-L,h=B-T,original=new Uint8ClampedArray(w*h*4).fill(255);
+ for(const [x,y,p] of [[602,618,[23,124,197,255]],[780,618,[232,242,250,255]],[780,619,[244,249,253,255]]])original.set(p,((y-T)*w+x-L)*4);
+ const clean=new Uint8ClampedArray(original.length).fill(255),args={binding:b[0],original,prior:original.slice(),base:original.slice(),clean,width:w,height:h,L,T,project:projection,projectExact:exact,blocked:()=>false,current:()=>true};
+ assert.equal(clearOrdinarySelectedProductUnderline({...args,binding:{...b[0],ink}}),null,'prior group selected mark gate refuses real endpoint colors');
+ const current=clearOrdinaryAuthoredGroupUnderline(args);assert.equal(current?.removed,3);
+ assert.equal(clearOrdinaryAuthoredGroupUnderline({...args,blocked:(x,y)=>x===602&&y===618}),null,'genuine protected mark pixel held');
+ assert.equal(clearOrdinaryAuthoredGroupUnderline({...args,binding:{...b[0]}}),null,'unissued mark cannot clear source');
+ assert.equal(clearOrdinaryAuthoredGroupUnderline({...args,current:()=>false}),null);
+ const changed=original.slice();changed[((618-T)*w+602-L)*4]=100;assert.equal(clearOrdinaryAuthoredGroupUnderline({...args,prior:changed}),null,'changed host held');
+ const dirty=clean.slice();dirty[((618-T)*w+602-L)*4]=40;assert.equal(clearOrdinaryAuthoredGroupUnderline({...args,clean:dirty}),null,'unproven backing held');
  assert.equal(bindOrdinaryWholeAuthoredUnderlines({...f,target:target.replace('粒子缺陷','任意')}),null);assert.equal(bindOrdinaryWholeAuthoredUnderlines({...f,target:target+'粒子缺陷'}),null);assert.equal(bindOrdinaryWholeAuthoredUnderlines({...f,annotations:[{rect:box,subtype:'Link'}]}),null);
 });

@@ -253,6 +253,25 @@ function exactAuthoredOrderedColor(pixel,mark,shows,x,y,cache,ownShow,paper=[255
  }
  return false;
 }
+// Whole-group and local selected authored marks are the same physical
+// source role. The already issued bound SHOW/path and actual omitted clean
+// plane authorize only those exact original pixels; use the same ordered
+// native-color witness rather than the old pure-SKU single-alpha rule.
+export function clearOrdinaryAuthoredGroupUnderline({binding,original,prior,base,clean,width:w,height:h,L,T,project,blocked,current,shows=[]}={}){
+ try{
+  const valid=q=>rect(q)&&q.every(Number.isSafeInteger),eq=(a,b)=>a.every((v,i)=>v===b[i]);
+  if(current?.()!==true||!issuedOrdinaryUnderlineBindings.has(binding)||![w,h,L,T].every(Number.isSafeInteger)||w<=0||h<=0||![original,prior,base,clean].every(a=>a instanceof Uint8ClampedArray&&a.length===w*h*4)||typeof project!=='function'||typeof blocked!=='function')return null;
+  const box=project(binding.sourceBox),own=project(binding.sourceShowBox),back=binding.backdrop==='#ffff00'?[255,255,0,255]:[255,255,255,255],cache=new Map(),offsets=[];
+  if(!valid(box)||!valid(own)||box[0]<L||box[1]<T||box[2]>L+w||box[3]>T+h)return null;
+  for(let y=box[1];y<box[3];y++)for(let x=box[0];x<box[2];x++){
+   const k=((y-T)*w+x-L)*4,a=original.subarray(k,k+4),c=clean.subarray(k,k+4);
+   if(eq(a,c))continue;
+   if(blocked(x,y)||!eq(a,prior.subarray(k,k+4))||!eq(a,base.subarray(k,k+4))||!eq(c,back)||!exactAuthoredOrderedColor(a,binding,shows,x,y,cache,own,back))return null;
+   offsets.push(k);
+  }
+  return current()&&offsets.length?Object.freeze({box:Object.freeze(box),offsets:Object.freeze(offsets),removed:offsets.length}):null;
+ }catch{return null;}
+}
 export function verifyOrdinaryAuthoredUnderlineClean({marks,shows=[],project,mounted,original,clean,host,merged,width:w,height:h,blocked,current}={}){
  try{
   const valid=q=>rect(q)&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[2]<=w&&q[3]<=h,eq=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]),paper=[255,255,255,255],pixel=(a,k)=>a.subarray(k,k+4);

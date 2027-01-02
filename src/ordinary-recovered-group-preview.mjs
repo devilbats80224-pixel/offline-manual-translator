@@ -1,4 +1,4 @@
-import {bindOrdinaryWholeAuthoredUnderlines,bindOrdinaryAuthoredUnderlineDisplay,ordinaryUnderlineTargetStyles} from './ordinary-authored-inline-underline.mjs';
+import {bindOrdinaryWholeAuthoredUnderlines,bindOrdinaryAuthoredUnderlineDisplay,ordinaryUnderlineTargetStyles,clearOrdinaryAuthoredGroupUnderline} from './ordinary-authored-inline-underline.mjs';
 import {bindOrdinarySelectedProductUnderlines,bindOrdinarySelectedProductUnderlineDisplay,mergeOrdinarySelectedProductUnderlineStyles,clearOrdinarySelectedProductUnderline} from './ordinary-selected-product-underline.mjs';
 import {ordinaryInlineEmphasisRequired,bindOrdinaryInlineEmphasis,bindOrdinaryInlineEmphasisDisplay,clearOrdinaryInlineEmphasis} from './ordinary-inline-emphasis-source.mjs';
 import {ordinarySourceStage} from './ordinary-source-stage-diagnostic.mjs';
@@ -100,7 +100,9 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   const cleaned=g.getImageData(0,0,w,h).data;let removed=0;
   const inlineCleared=inline?clearOrdinaryInlineEmphasis({binding:inline,original:original.data,prior:prior.data,base,clean:cleaned,width:w,height:h,L,T,project,blocked,current:live}):null;
   if(inline&&!inlineCleared)return hold('inline-emphasis-source-pixels');
-  const productCleared=productUnderlines.map(binding=>clearOrdinarySelectedProductUnderline({binding,original:original.data,prior:prior.data,base,clean:cleaned,width:w,height:h,L,T,project,projectExact,blocked,current:live}));if(productCleared.some(x=>!x))return hold('product-underline-source-pixels');
+  const sourceMarkPixels={original:original.data,prior:prior.data,base,clean:cleaned,width:w,height:h,L,T,project,projectExact,blocked,current:live};
+  const authoredShows=shows.map(r=>({index:r.i,box:project(r.bounds),ink:proof.sourceRoleProof?.roles.find(v=>v.index===r.i)?.ink}));
+  const productCleared=[...legacyUnderlines.map(binding=>clearOrdinarySelectedProductUnderline({...sourceMarkPixels,binding})),...authoredUnderlines.map(binding=>clearOrdinaryAuthoredGroupUnderline({...sourceMarkPixels,binding,shows:authoredShows}))];if(productCleared.some(x=>!x))return hold('product-underline-source-pixels');
   const inlineOffsets=new Set([...(inlineCleared?.offsets??[]),...productCleared.flatMap(x=>x.offsets)]);
   // The complete supplement source already bound these exact selected SHOW
   // roles against the same live source session. Reuse that current receipt;

@@ -44,7 +44,9 @@ test('actual whole-source omission and existing measured target reflow share exa
  assert.match(s,/bindOrdinaryAuthoredUnderlineDisplay\(authoredUnderlines,groups,binding,list,OPS\)/u);
  assert.match(s,/bindOrdinaryWholeAuthoredUnderlines/u);
  assert.match(s,/productOmitted\.size!==productUnderlines\.length/u);
- assert.match(s,/clearOrdinarySelectedProductUnderline\(\{binding,original:original\.data,prior:prior\.data,base,clean:cleaned/u);
+ assert.match(s,/sourceMarkPixels=\{original:original\.data,prior:prior\.data,base,clean:cleaned/u);
+ assert.match(s,/legacyUnderlines\.map\(binding=>clearOrdinarySelectedProductUnderline\(\{\.\.\.sourceMarkPixels,binding\}/u);
+ assert.match(s,/authoredUnderlines\.map\(binding=>clearOrdinaryAuthoredGroupUnderline\(\{\.\.\.sourceMarkPixels,binding,shows:authoredShows\}/u);
  assert.match(s,/ordinaryUnderlineTargetStyles\(proof\.stylePlan\.baseStyle,existingStyles,productUnderlines,proof\.target\):mergeOrdinarySelectedProductUnderlineStyles/u);
  assert.deepEqual(ordinaryVisualStageEvidence({stage:'complete-supplement-product-underline-source-pixels-held'},17),{stage:'complete-supplement-product-underline-source-pixels-held',elapsedMs:17});
 });
