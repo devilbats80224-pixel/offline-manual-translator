@@ -115,7 +115,13 @@ test('exact retained Fo18 and Fo28 conflicts only affect three printed roles, no
    assert.ok(!result.untranslated&&result.sourceConflict&&result.review);found.set(p.id+':'+(i+1)+':'+n,result.text);
   }
  }
- assert.deepEqual(found,expected);
+ const corrected=expected.get('foamtec-28:1:19'),p=packs.find(p=>p.id==='foamtec-28'),source=p.nativeSkeleton[0].units[19].orig,lines=p.nativeSkeleton[0].units.map(u=>u.orig);
+ const {readAcceptedPageAssociation}=await import('../src/reviewed-accepted-page-associations.mjs'),{readApprovedDomainRelation}=await import('../src/approved-domain-relations.mjs');
+ assert.equal(readAcceptedPageAssociation({edition:p.rawSHA,page:1,kind:'body',source})?.translation,corrected);
+ assert.equal(readApprovedDomainRelation(source,lines,{documentDigest:p.rawSHA,sourcePage:1,sourceOrdinal:19}),corrected);
+ assert.equal(p.body[0].result[19],corrected);
+ assert.equal(found.has('foamtec-28:1:19'),false,'retired contradictory lexical candidate no longer triggers a false conflict');
+ expected.delete('foamtec-28:1:19');assert.deepEqual(found,expected);
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),restore=app.slice(app.indexOf('async function restoreBundledDraftReading'),app.indexOf('async function prepareLazyDraftPage'));
  assert.doesNotMatch(restore,/return held\('(body|figure)-override'\)/u);
  assert.match(restore,/if\(!change&&sourceConflictFor\(u\.text,catalog,termMap\)\)\{\s*const fresh=await readPrintedConflict/u);

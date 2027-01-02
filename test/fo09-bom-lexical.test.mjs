@@ -20,7 +20,7 @@ test('only exact source-bound AMAT Etchers BOM corrects the stale reviewed foam 
  assert.equal(scopedLexicalConflict(source,resolved),null);
  const old=resolveScopedLexicalTerms({defaults:new Map(),current:new Map(),catalogue,reviewed:new Map([['ht4790-5',legacy]])});
  assert.equal(scopedLexicalConflict(source,old),'ht4790-5');
- assert.equal(reviewedCorpusTerms(s,'0'.repeat(64)).get('ht4790-5'),legacy);
+ assert.equal(reviewedCorpusTerms(s,'0'.repeat(64)).get('ht4790-5'),undefined,'retired wrong lexical sense is never an alternative for foreign edition');
  for(const mutate of [
   u=>{u[0].units[22].text='HT4790-5 UltraSOLV® Swabs';},
   u=>{u[0].units[22].orig='foreign';},
